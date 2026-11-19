@@ -67,8 +67,8 @@ MATERIALS = {
     'magenta':  [229, 230, 231, 232, 233, 234, 235],
     'ember':    [224, 236, 237, 238, 239, 193, 208],
     'toyblue':  [89, 92, 95, 65, 67, 69, 72],       # bright moulded plastic
-    'bamboo':   [145, 147, 149, 151, 152, 154, 156],
-    'bamboodk': [97, 99, 144, 145, 146, 147, 148], # bamboo in shade, nodes, old cane
+    'bamboo':   [145, 146, 147, 148, 149, 151, 153],
+    'bamboodk': [97, 98, 99, 144, 145, 146, 147], # bamboo in shade, nodes, old cane
     'rope':     [42, 45, 48, 52, 56, 59, 62],
     'leaf':     [100, 102, 104, 106, 108, 110, 113],
 }
