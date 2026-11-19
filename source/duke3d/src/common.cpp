@@ -434,8 +434,67 @@ static void G_ReadVRPackInfo(char const *path, char *name, size_t nameSize, char
 }
 
 #ifdef USE_OPENXR
-// The pack's vrpack/autoload groups. A group can only be mounted from a real file, so one inside a
-// zipped pack is copied once to the user's cache (kept while its size matches) and mounted from there.
+// Mounts a group (zip/grp/pk3) found through the game filesystem. A group can only be mounted from a
+// real file, so one inside a zipped pack is copied once to the user's cache (kept while its size
+// matches) and mounted from there.
+static bool G_MountVRPackGroup(char const *path, char const *name)
+{
+    LOG_F(INFO, "Using group file %s", path);
+    if (initgroupfile(path) != -1)
+        return true;
+    char const *base = getenv("XDG_CACHE_HOME");
+    char dir[BMAX_PATH];
+    if (base && *base)
+        Bsnprintf(dir, sizeof(dir), "%s/eduke32-vr", base);
+    else if ((base = getenv("HOME")) || (base = getenv("LOCALAPPDATA")) || (base = getenv("TEMP")))
+        Bsnprintf(dir, sizeof(dir), "%s/%s", base, getenv("HOME") ? ".cache/eduke32-vr" : "eduke32-vr");
+    else
+        return false;
+    char cached[BMAX_PATH];
+    Bsnprintf(cached, sizeof(cached), "%s/vrpack-%s-%s", dir, g_vrLoadedPack, name);
+    buildvfs_kfd const fd = kopen4load(path, 0);
+    if (fd == buildvfs_kfd_invalid)
+        return false;
+    int32_t const length = kfilelength(fd);
+    struct Bstat st;
+    bool fresh = Bstat(cached, &st) != 0 || st.st_size != length;
+    if (fresh)
+    {
+        // Create the cache folder level by level (~/.cache may not exist yet).
+        for (char *slash = Bstrchr(dir + 1, '/'); ; slash = Bstrchr(slash + 1, '/'))
+        {
+            if (slash) *slash = 0;
+            Bmkdir(dir, 0755);
+            if (!slash) break;
+            *slash = '/';
+        }
+        FILE *out = Bfopen(cached, "wb");
+        char *data = out ? (char *)Xmalloc(length) : nullptr;
+        bool const good = data && kread(fd, data, length) == length && fwrite(data, 1, length, out) == size_t(length);
+        Xfree(data);
+        if (out) Bfclose(out);
+        if (!good)
+        {
+            LOG_F(WARNING, "VR model pack: could not copy %s to %s.", path, cached);
+            remove(cached);
+            kclose(fd);
+            return false;
+        }
+    }
+    kclose(fd);
+    // An absolute path: the default search mode would look for it under the search paths.
+    int32_t const searchMode = pathsearchmode;
+    pathsearchmode = 1;
+    int const mounted = initgroupfile(cached);
+    pathsearchmode = searchMode;
+    if (mounted == -1)
+        LOG_F(WARNING, "VR model pack: could not load %s.", cached);
+    else
+        LOG_F(INFO, "VR model pack: %s mounted from %s%s.", path, cached, fresh ? " (copied)" : "");
+    return mounted != -1;
+}
+
+// The pack's vrpack/autoload groups.
 static void G_LoadVRPackAutoload(void)
 {
     static char const *const extensions[] = { "*.grp", "*.zip", "*.pk3" };
@@ -447,61 +506,51 @@ static void G_LoadVRPackAutoload(void)
         {
             char path[BMAX_PATH];
             Bsnprintf(path, sizeof(path), "vrpack/autoload/%s", rec->name);
-            LOG_F(INFO, "Using group file %s", path);
-            if (initgroupfile(path) != -1)
-                continue;
-            char const *base = getenv("XDG_CACHE_HOME");
-            char dir[BMAX_PATH];
-            if (base && *base)
-                Bsnprintf(dir, sizeof(dir), "%s/eduke32-vr", base);
-            else if ((base = getenv("HOME")) || (base = getenv("LOCALAPPDATA")) || (base = getenv("TEMP")))
-                Bsnprintf(dir, sizeof(dir), "%s/%s", base, getenv("HOME") ? ".cache/eduke32-vr" : "eduke32-vr");
-            else
-                continue;
-            char cached[BMAX_PATH];
-            Bsnprintf(cached, sizeof(cached), "%s/vrpack-%s-%s", dir, g_vrLoadedPack, rec->name);
-            buildvfs_kfd const fd = kopen4load(path, 0);
-            if (fd == buildvfs_kfd_invalid)
-                continue;
-            int32_t const length = kfilelength(fd);
-            struct Bstat st;
-            bool fresh = Bstat(cached, &st) != 0 || st.st_size != length;
-            if (fresh)
-            {
-                // Create the cache folder level by level (~/.cache may not exist yet).
-                for (char *slash = Bstrchr(dir + 1, '/'); ; slash = Bstrchr(slash + 1, '/'))
-                {
-                    if (slash) *slash = 0;
-                    Bmkdir(dir, 0755);
-                    if (!slash) break;
-                    *slash = '/';
-                }
-                FILE *out = Bfopen(cached, "wb");
-                char *data = out ? (char *)Xmalloc(length) : nullptr;
-                bool const good = data && kread(fd, data, length) == length && fwrite(data, 1, length, out) == size_t(length);
-                Xfree(data);
-                if (out) Bfclose(out);
-                if (!good)
-                {
-                    LOG_F(WARNING, "VR model pack: could not copy %s to %s.", path, cached);
-                    remove(cached);
-                    kclose(fd);
-                    continue;
-                }
-            }
-            kclose(fd);
-            // An absolute path: the default search mode would look for it under the search paths.
-            int32_t const searchMode = pathsearchmode;
-            pathsearchmode = 1;
-            int const mounted = initgroupfile(cached);
-            pathsearchmode = searchMode;
-            if (mounted == -1)
-                LOG_F(WARNING, "VR model pack: could not load %s.", cached);
-            else
-                LOG_F(INFO, "VR model pack: %s mounted from %s%s.", path, cached, fresh ? " (copied)" : "");
+            G_MountVRPackGroup(path, rec->name);
         }
         fnlist_clearnames(&fnlist);
     }
+}
+
+// Add-on overlays. An official add-on reskins weapons by replacing the art of the stock tiles, so the
+// game cannot tell a reskin from the base weapon by tile number. A pack may therefore carry, per
+// add-on, an overlay with its own vrpack.def and vrpack/hand-rig.txt (the reskins' models and holds on
+// the stock weapon tiles): "addon=NAME FILE" lines in vrpack/pack.txt name the overlay and a file only
+// that add-on has (e.g. "addon=vacation VACA1.MAP"). When FILE is in the loaded game data the overlay
+// is put in front of the pack: the folder vrpack/addons/NAME of a folder pack (a search path, which
+// wins over the pack's own files), or the group vrpack/addons/NAME.zip of a zipped pack (mounted
+// after it, so its files win).
+static void G_LoadVRPackAddons(void)
+{
+    buildvfs_kfd const fd = kopen4load("vrpack/pack.txt", 0);
+    if (fd == buildvfs_kfd_invalid)
+        return;
+    int32_t const length = kfilelength(fd);
+    char *text = (char *)Xcalloc(1, length + 1);
+    kread(fd, text, length);
+    kclose(fd);
+    for (char *line = strtok(text, "\r\n"); line; line = strtok(NULL, "\r\n"))
+    {
+        char name[32], signature[64];
+        if (Bstrncmp(line, "addon=", 6) || sscanf(line + 6, "%31[A-Za-z0-9_-] %63[A-Za-z0-9_.-]", name, signature) != 2
+            || !testkopen(signature, 0))
+            continue;
+        char path[BMAX_PATH];
+        char *where = nullptr;
+        Bsnprintf(path, sizeof(path), "vrpack/addons/%s", name);
+        if (findfrompath(path, &where) == 0 && where && addsearchpath(where) == 0)
+            LOG_F(INFO, "VR model pack: add-on overlay %s (%s found).", where, signature);
+        else
+        {
+            char zip[40];
+            Bsnprintf(zip, sizeof(zip), "%s.zip", name);
+            Bsnprintf(path, sizeof(path), "vrpack/addons/%s.zip", name);
+            if (testkopen(path, 0) && G_MountVRPackGroup(path, zip))
+                LOG_F(INFO, "VR model pack: add-on overlay %s (%s found).", path, signature);
+        }
+        Xfree(where);
+    }
+    Xfree(text);
 }
 #endif
 
@@ -559,6 +608,8 @@ static void G_LoadVRPack(void)
     bool const aa = g_scriptNamePtr && contains(g_scriptNamePtr, "aa566");
     if (!games[0] || contains(games, aa ? "aa566" : "duke3d"))
         G_LoadVRPackAutoload();
+    if (!aa)
+        G_LoadVRPackAddons();
     if (filter[0] && !SDL_getenv("EDUKE32_XR_MODEL_FILTER"))
         SDL_setenv("EDUKE32_XR_MODEL_FILTER", filter, 0);
 #endif

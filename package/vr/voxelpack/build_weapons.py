@@ -165,7 +165,7 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
         if spec.get('grip_axis') is not None:
             d = np.array(spec['grip_axis'], float)
         axis_author = np.array([d[0], 0.0, d[1]]) / np.linalg.norm(d)
-        if name == 'pipebomb' or name == 'tripbomb':
+        if name == 'pipebomb' or name == 'tripbomb' or spec.get('upright'):
             axis_author = np.array([0.0, 0.0, 1.0])
     # translation: palm_right x,z onto v6 palm_right x,z; grip centre on y = 0
     if spec.get('palm_grid') is not None:         # worn items: the palm is given (grid coords), e.g. ahead of a gauntlet
@@ -217,14 +217,14 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
     cols = flash_colours or FLASH_COLOURS.get(name, ((255, 250, 210), (255, 150, 30)))
     for fname in flash_names:
         mz = muzzle.copy()
-        if name == 'devastator':
-            # flash_r at the right pod (in line with the grip), flash_l at the left pod
-            other = box_mask(solid.shape, dict(y=(28, 49))) & solid
+        # a second muzzle: flash_boxes = {flash name: voxel box}; the stock devastator's left pod
+        fbox = (spec.get('flash_boxes') or ({'flash_l': dict(y=(28, 49))} if name == 'devastator' else {})).get(fname)
+        if fbox:
+            other = box_mask(solid.shape, fbox) & solid
             oc = to_md3(np.argwhere(other) + 0.5) + t
             of = oc[:, 0].max()
             os_ = oc[oc[:, 0] > of - 1.5 * s]
-            if fname == 'flash_l':
-                mz = np.array([of + 0.5 * s, os_[:, 1].mean(), os_[:, 2].mean()])
+            mz = np.array([of + 0.5 * s, os_[:, 1].mean(), os_[:, 2].mean()])
         flash_pos[fname] = mz
         parts.append(flash_part(mz, bore, cols, s))
     extras = extra(dict(muzzle=muzzle, palm_r=palm_r, palm_l=palm_l, support=support, s=s, t=t, M=M, bore=bore)) if extra else []

@@ -1,0 +1,159 @@
+# Modelling voxel weapons for the Voxel Duke pack
+
+How the hand-modelled weapons of the Voxel Duke pack are made: the weapons Voxel Duke Nukem 3D has no
+voxel for (detonator, World Tour Incinerator), the Life's a Beach reskins and the Alien Armageddon arsenal.
+Every weapon is a **recipe** (`recipes/<set>/<name>.py`) that assembles a `voxmodel.Model` from
+
+- **original parts**: MagicaVoxel files `parts/<name>.vox` (+ `parts/<name>.txt`: origin and what it is), drawn
+  with code by a drawing script `parts/src/<weapon>.py` (`make_parts.py`) and editable in
+  [MagicaVoxel](https://ephtracy.github.io/); the older text format `parts/*.json` still loads;
+- **procedural parts**: boxes, cylinders, cones, lathes, rods, coils written in the recipe;
+- **Voxel Duke parts**: boxes cut at build time from the player's own `voxel_duke3d.zip` (`m.vd(...)`),
+  e.g. the shotgun's pistol grip or the freezer's side handle. They keep Cheello's colours.
+
+`build_recipes.py` meshes the result on the held-weapon contract (see the `build_weapons.py` docstring):
+MD3 v15, one surface, 64 units/m, muzzle +X, the v6 file's frames / tags / effect frames, palm tags on the
+grip voxels' side faces, length matched to v6. `solve_holds.py` then solves the hand pose on the new shape.
+
+Sets: `base` (detonator, flamethrower), `vacation` (name = the stock weapon it reskins), `aa` (name = the
+family id in `v6-original/metadata/aa_inventory.json`).
+
+## The bar
+
+- **Reference**: the weapon's own art in its game: every HUD frame (they show the weapon from behind and
+  above, i.e. the top, the rear and one side) and the pickup sprite (the side view). `refsheet.py` cuts them
+  from the player's game data into a scratch folder. The model must read as that weapon from the player's
+  view and in the hand: silhouette, proportions, colour regions, and its telling details (tanks, gauges,
+  nozzles, scopes, toy parts, labels). A reskin must not be the base weapon recoloured.
+- **Really 3D**: model depth deliberately. Barrels and tanks are round, grips are narrower than receivers,
+  scopes sit on top, magazines are thinner than the gun, side handles stick out sideways. A side silhouette
+  extruded to one thickness is not acceptable. Check the top, rear and front views, not only the side.
+- **Voxel Duke style** (compare with the stock voxel pistol and shotgun, shown in every preview):
+  - density: metres per voxel = v6 length / the model's length in voxels. Stock: pistol 0.0068, shotgun
+    0.0094, ripper 0.0116, RPG 0.0134. Aim at 0.006-0.008 for pistols (38-48 voxels long), 0.008-0.011
+    for long guns (65-95 long), 0.010-0.013 for launchers; small throwables 0.004-0.006.
+  - the Duke Nukem 3D palette only (materials are ramps of palette indices, `voxmodel.MATERIALS`);
+  - chunky shading: the kit lights every material top-light / underside-dark, lightens convex edges and
+    darkens creases and the lower outline. Add what a pixel artist would: fixed light highlight voxels
+    along top edges, dark panel lines and grooves, rivets, a label, an LED (`shade=`, `paint`, `decal`).
+  - detail level of the stock pistol / shotgun: 3-6 materials, a few accents, no noise for its own sake.
+- **In the hand**: the grip must be a believable handle: 4-7 voxels wide (y), long enough for three fingers
+  (>= 8 cm), with clearance around the trigger. The hold is part of the model: look at the hold views.
+
+## Coordinates
+
+KVX convention everywhere: **x** runs from the **muzzle (small x) to the rear**, **y** to the weapon's
+**left** (model symmetric things about y = 0), **z** runs **down** (small z = top). Units are voxels, any
+integers. All ranges are inclusive `(lo, hi)`.
+
+## Recipe
+
+```python
+"""Life's a Beach water pistol (reskin of the pistol; HUD 2524-2531, pickup 21).
+What it is and what the art shows; which parts are original and which come from Voxel Duke."""
+
+def build(m):
+    m.part('water_pistol_body')                         # parts/water_pistol_body.vox, where it was drawn
+    m.cyl('x', (0, 4), 1.2, (-3, -2), 'white')          # nozzle: axis x, centre (y, z), radius, x span
+    m.vd('weapons/28_SHOTGUN', box=[(66, 87), (0, 5), (9, 24)], at=(20, -3, 9))   # a Voxel Duke piece
+    m.mark('grip', x=(26, 39), y=(-2, 2), z=(10, 21))   # required
+    m.mark('trigger', x=(20, 22), z=(9, 12))
+    m.mark('muzzle', x=(-3, 2), z=(2, 6))
+    m.option(flash_colours=((235, 245, 255), (120, 170, 235)))
+```
+
+`voxmodel.Model` (read its docstrings):
+
+| call | makes |
+| --- | --- |
+| `box(x, y, z, mat)` | solid box; `mat=None` carves |
+| `cyl(axis, c, r, span, mat, r2=, hollow=, squash=)` | cylinder / cone / tube along an axis; `c` = centre in the two other axes |
+| `lathe(axis, c, [(pos, r), ...], mat)` | body of revolution (nozzles, bottles, domed tanks) |
+| `ellipsoid(c, radii, mat)`, `wedge(...)`, `line(p0, p1, r, mat)`, `coil(...)` | balls, slopes, rods / straps / raked grips, hoses and springs |
+| `part(name, at, flip=, orient=, legend=)` | an original part (`parts/<name>.vox`); `legend` recolours it |
+| `save_vox(path, x=, y=, z=)` | the model (or a box of it) as a MagicaVoxel file |
+| `vd(rel, box, at, orient=, flip=, stretch=, drop=, recolour=)` | a piece of a Voxel Duke voxel |
+| `paint(x, y, z, mat, shade=, only=)` | recolour existing voxels in a box |
+| `decal(face, at, rows, legend)` | pixel art on the outermost voxels of a face (labels, gauges, panel lines) |
+| `stripes(...)`, `mirror_y(...)` | hazard bands; copy one side to the other |
+| `glow(x, y, z)`, `glow_material(name)` | fullbright voxels (LEDs, energy cells, blades) |
+| `material(name, [palette indices dark..light])` | a custom ramp |
+| `mark(name, x=, y=, z=)` | `grip` (required), `trigger`, `muzzle`, `support`, `led` |
+| `option(...)` | `flash_colours`, `flash=False`, `handlebar=True`, `grip_axis=(dx, dz)`, `upright=True`, `muzzle='v6'`, `length_m=`, `scale_axis=2`, `palm=(x, y, z)`, `hold={...}` |
+
+`shade=N` fixes a voxel's ramp step (0 dark .. 6 light) instead of the automatic lighting.
+
+Marks drive the fit to the hand:
+
+- `grip`: the voxels the trigger hand wraps. The palm tags are the centroids of its two side (±y) faces and
+  the model is moved so the right palm sits where v6's does; the grip axis is the grip voxels' long
+  direction in the side view (`grip_axis` overrides). Keep the box on the handle only.
+- `trigger`: the trigger blade; the index finger pad goes on its front face. No trigger: all fingers wrap.
+- `muzzle`: the box whose front-most slab is the muzzle (flash and shots leave there). Default: whole model.
+- `support`: where the off hand holds (a fore-end, a side handle). Default: v6's point.
+- `handlebar=True`: the grip is a horizontal side handle held palm-down; `upright=True`: a thrown / placed
+  item held like a can (pipe bomb); `palm=(x, y, z)`: worn items (the hand sits at that point).
+- `hold={...}` tunes the solver (`poses.py`): `wrap_deg`, `wrist_pitch_deg`, `slide_up` (m along the grip),
+  `knuckle_gap`, `roll_deg`, `dorsal=[x, y, z]`.
+
+## Part files: MagicaVoxel (`parts/<name>.vox`)
+
+A part is a MagicaVoxel `.vox` file (first model of the file, at most 256 voxels a side) with the **kit palette**
+(`vox.py`), which MagicaVoxel shows as rows of eight colours, one row per material of `voxmodel.MATERIAL_ORDER`:
+
+- columns 1-7: that material at a fixed shade, dark to light (a highlight, a groove, a label pixel);
+- column 8: the material, **shaded by the builder** (top light, dark underside, lit edges). Use it for almost
+  everything;
+- the slots after the last material row: plain colours (the builder takes the nearest Duke palette colour).
+
+Axes in the file: x = muzzle (0) to rear, y = the weapon's left, z = up. `parts/<name>.txt` holds
+`origin: x y z` (where the part's low-x / low-y / top corner sits in the weapon's coordinates, so
+`m.part(name)` puts it back where it was drawn) and a line saying what the part is.
+
+Drawing a part with code: `parts/src/<weapon>.py` has `PARTS = {part name: (draw(m), "what it is")}`; each
+`draw(m)` models one part on an empty `Model` with the calls above, standard materials only, no Voxel Duke
+pieces. `python3 -I make_parts.py names=<weapon>` writes the `.vox` and `.txt`. After that the `.vox` is the part:
+re-run the script **or** edit the file in MagicaVoxel (keep its palette), not both. A new material is appended to
+`voxmodel.MATERIALS` (never reorder: the order is the palette).
+
+`build_recipes.py ... vox=DIR` also writes every built model as `DIR/<set>_<name>.vox` to look at in MagicaVoxel
+(scratch only: a model may hold Voxel Duke voxels). The text format `parts/<name>.json` ("voxpart 1": layers of
+character rows, see `voxmodel.py`) still loads.
+
+Keep parts small and reusable (a grip, a stock, a tank, a lashing) and give them specific names; never edit a
+part another recipe uses (copy it under a new name).
+
+## Workflow
+
+```sh
+export EDUKE32_VR_ASSETS=<scratch assets with v6-original/v7-original linked>   # never the real folder
+export EDUKE32_VOXEL_PACK=$EDUKE32_VR_ASSETS/voxel-duke   # a copy of a built pack (source/ = the extracted zip)
+python3 -I refsheet.py REFS                                   # reference sheets (scratch; never commit)
+python3 -I make_parts.py names=super_soaker                   # parts/src/super_soaker.py -> parts/*.vox
+python3 -I voxview.py look.png recipe=vacation/shotgun        # quick look while modelling: 8 voxel views
+python3 -I build_recipes.py names=vacation/shotgun vox=VOX    # MD3 + record (+ a .vox of the whole model)
+python3 -I solve_holds.py names=vacation_shotgun jobs=2       # hold (names: <name>, vacation_<name>, aa_<name>)
+python3 -I preview.py recipes=vacation/shotgun refs=REFS shots=SHOTS
+                                                              # previews/vacation/shotgun.png: turntable, stock
+                                                              # weapons at the same scale, hold, reference art,
+                                                              # and SHOTS/vacation_shotgun*.png (in-game captures)
+python3 -I validate.py                                        # add-on reskins are checked against the base weapon
+```
+
+In game (software XR lab, one at a time): `tools/vr/smoke_xr_scene.py --pack voxel --assets $EDUKE32_VR_ASSETS
+--args=-grp /abs/vacation.grp --script SCENE.json` with `xr_weapons` / `xr_select N` console steps; the log must
+say `add-on overlay ... (VACA1.MAP found)`. The pack's `pack.json` needs `"addons": {"vacation": "VACA1.MAP"}`
+(`build_voxel_pack.py` writes it).
+
+Checklist per weapon: reads as the weapon next to its HUD frames and pickup (turntable and player's view);
+density in range; the stock pistol / shotgun beside it look like the same artist's work; grip in the palm,
+index finger on the trigger, no finger through the model, wrist level; muzzle tag (red ring) at the muzzle,
+palm tags (green / blue) on the grip sides, support (yellow) on the fore-end; effect frame shows the flash at
+the muzzle.
+
+## Licensing
+
+Parts (`.vox`, drawing scripts) and recipes are original work and are committed; a part never holds Voxel Duke,
+AA or game-art voxels. Built models are never committed: they can contain
+Voxel Duke voxels, and the reference art they follow belongs to the games. Never use Duke Nukem Forever
+assets. Reference sheets stay in scratch folders.

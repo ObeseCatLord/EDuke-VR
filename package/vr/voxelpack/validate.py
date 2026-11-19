@@ -26,9 +26,11 @@ EXP = ROOT / 'exports/eduke32'
 # outward as stored: positive signed volume in file coordinates. (Measuring those two mirrored let an
 # inside-out third-person Duke pass: other players and corpses showed their backs through their fronts.)
 
-def check(stem):
+def check(stem, v6_stem=None):
+    """v6_stem: the v6 file whose contract the model follows when it is not its namesake (an add-on reskin
+    follows the base weapon's)."""
     m = read(EXP / f'{stem}.md3')
-    v = read(V6 / 'exports/eduke32' / f'{stem}.md3')
+    v = read(V6 / 'exports/eduke32' / f'{v6_stem or stem}.md3')
     res = dict(file=f'exports/eduke32/{stem}.md3', bytes=m['size'], errors=[], warnings=[])
     E, W = res['errors'], res['warnings']
     if m['version'] != 15:
@@ -146,6 +148,15 @@ def main():
         out[st] = r = check(st)
         if r['errors']:
             print(st, 'ERR', r['errors'][:3])
+    # add-on reskins (build_recipes.py): the base weapon's v6 contract
+    for md3 in sorted(EXP.glob('addons/*/vr_*.md3')):
+        st = md3.relative_to(EXP).with_suffix('').as_posix()
+        if not (V6 / 'exports/eduke32' / f'{md3.stem}.md3').is_file():
+            out[st] = dict(file=f'exports/eduke32/{st}.md3', errors=['no v6 base weapon'], warnings=[])
+            continue
+        out[st] = r = check(st, md3.stem)
+        print(st, 'frames', r['frames'], 'verts', r['verts'], 'tris', r['tris'], 'ratio', r['size_ratio_vs_v6'],
+              'ERR' if r['errors'] else 'ok', r['errors'][:2])
     print('aa models', sum(1 for k in out if k.startswith('aa/')), 'errors', sum(1 for k in out if k.startswith('aa/') and out[k]['errors']))
     # skinned hand shells (build_hands.py): the generic hands and every character's
     shells = sorted((EXP / 'hands').glob('vr_hand_*_shell*.md3')) + sorted((EXP / 'characters').glob('*/hands/vr_hand_*_shell.md3'))

@@ -2,7 +2,10 @@
 """CPU preview sheets for the voxel pack (private output: <pack>/previews/).
 
 python3 -I preview.py weapons=detonator,flamethrower [wt=WORLD_TOUR_DIR] [holds=...] [aa=all|id,id] [aaholds=id,id] [hands=all] [contact=1]
+                       [recipes=vacation/pistol,aa/glock refs=REFSHEET_DIR shots=CAPTURE_DIR]
 
+  previews/<set>/<name>.png  a recipe-built weapon: turntable, the stock voxel pistol and shotgun at the same
+                             scale, its solved hold on both hands and its reference art (refsheet.py output)
   previews/<name>.png        voxel model (re-read from its MD3) next to the v6 original at the same scale,
                              tags marked (muzzle red, palm R green, palm L blue, support yellow), a flash frame
   previews/hold_<name>.png   the model with the pack's skinned hand shells posed from hand_poses_flat.json
@@ -375,10 +378,102 @@ def add_reference_row(path, refs, size=(420, 300)):
     out.save(path)
 
 
+def recipe_sheet(set_, name, flat=None, refs=None, size=(330, 250), shots=None):
+    """previews/<set>/<name>.png for a recipe-built weapon: a turntable (eight yaws, top, first person, an
+    effect frame), the stock voxel pistol and shotgun at the same scale, the solved hold (both hands) and the
+    weapon's reference art (refs = folder written by refsheet.py; scratch, never committed)."""
+    rec_name = {'base': name, 'vacation': f'vacation_{name}', 'aa': f'aa_{name}'}[set_]
+    rec = json.loads((ROOT / 'metadata/assets' / f'{rec_name}.json').read_text())
+    md3 = ROOT / rec['md3'] if rec.get('md3') else EXP / f"{rec['stem']}.md3"
+    mine, mm = load_md3_mesh(md3)
+    P = np.concatenate([q['pos'] for q in mine])
+    c3 = (P.min(0) + P.max(0)) / 2
+    center = c3 * np.array([1, -1, 1])
+    r = np.linalg.norm(np.ptp(P, 0)) / 2
+    upp = 2 * r / (size[0] * 0.92)
+    ims = []
+    for yaw in (90, 135, 180, 225, 270, 315, 0, 45):
+        im, _ = render(mine, yaw, 12, size=size, upp=upp, center=c3)
+        mark(im, mm, 0, yaw, 12, upp, center, size)
+        ims.append(label(im, f'{set_}/{name} yaw {yaw}'))
+    im, _ = render(mine, 0, 89, size=size, upp=upp, center=c3)
+    ims.append(label(im, 'top (muzzle up)'))
+    ext = np.ptp(P, 0)
+    im, _ = render(mine, 200, 22, size=size, upp=upp * 0.75, center=c3 + np.array([-0.12 * ext[0], 0, 0]))
+    ims.append(label(im, "player's view (behind, above)"))
+    fi = flash_frame(md3)
+    if fi is not None:
+        fm, _ = load_md3_mesh(md3, frame=fi)
+        im, _ = render(fm, 120, 15, size=size, upp=upp * 1.15, center=c3)
+        ims.append(label(im, f'{mm["frames"][fi]["name"]} (effect)'))
+    else:
+        ims.append(label(Image.new('RGB', size, BG), 'no effect frames'))
+    for stock in ('pistol', 'shotgun'):             # style / density comparison, same pixels per metre
+        sp = EXP / f'vr_{stock}.md3'
+        if not sp.is_file():
+            sp = ASSETS / 'voxel-duke/exports/eduke32' / f'vr_{stock}.md3'
+        if sp.is_file():
+            sm, _ = load_md3_mesh(sp)
+            sc = np.concatenate([q['pos'] for q in sm])
+            im, _ = render(sm, 90, 12, size=size, upp=upp, center=(sc.min(0) + sc.max(0)) / 2)
+            ims.append(label(im, f'stock voxel {stock}, same scale'))
+    pose = f"hold_{rec.get('hold', {}).get('name', name)}"
+    flat = flat or json.loads((ROOT / 'metadata' / 'hand_poses_flat.json').read_text())
+    if pose in flat['poses']['right'] and str(flat['poses']['right'][pose].get('frame', '')).startswith('weapon'):
+        for side in ('right', 'left'):
+            joints = flat['poses'][side][pose]['joints']
+            allm = mine + hand_mesh(side, joints)
+            palm = np.array(joints[0][:3]) * 64
+            sgn = 1 if side == 'right' else -1
+            for yaw, pitch, whole in ((-90 * sgn, 10, True), (-60 * sgn, 25, False), (200, 35, False), (-150 * sgn, -35, False),
+                                      (90 * sgn, 5, False)):
+                if whole:
+                    im, _ = render(allm, yaw, pitch, size=size)
+                else:
+                    im, _ = render(allm, yaw, pitch, size=size, upp=0.30 / size[0] * 64, center=palm)
+                ims.append(label(im, f'{pose} {side} yaw{yaw} p{pitch}'))
+    sheet = grid(ims, 5)
+    ref = Path(refs) / set_ / f'{name}.png' if refs else None
+    if set_ == 'base' and ref is not None and not ref.is_file():
+        ref = Path(refs) / 'worldtour' / f'{name}.png'
+    if ref is not None and ref.is_file():
+        R_ = Image.open(ref).convert('RGB')
+        if R_.width > sheet.width:
+            R_ = R_.resize((sheet.width, int(R_.height * sheet.width / R_.width)), Image.NEAREST)
+        S = Image.new('RGB', (sheet.width, sheet.height + R_.height + 16), (20, 20, 20))
+        S.paste(sheet, (0, 0))
+        ImageDraw.Draw(S).text((4, sheet.height + 2), f"reference art (the weapon's own HUD frames and pickup sprite)", fill=(255, 255, 140))
+        S.paste(R_, (0, sheet.height + 16))
+        sheet = S
+    # in-game captures (shots = folder with <set>_<name>*.png, e.g. cut from software XR lab captures)
+    caps = sorted(Path(shots).glob(f'{set_}_{name}*.png')) if shots else []
+    if caps:
+        tiles = []
+        for c in caps:
+            im = Image.open(c).convert('RGB')
+            h = 300
+            tiles.append(label(im.resize((max(1, int(im.width * h / im.height)), h), Image.NEAREST), f'in game: {c.stem}'))
+        W = max(sheet.width, sum(t.width for t in tiles))
+        S = Image.new('RGB', (W, sheet.height + tiles[0].height), (20, 20, 20))
+        S.paste(sheet, (0, 0))
+        x = 0
+        for t in tiles:
+            S.paste(t, (x, sheet.height))
+            x += t.width
+        sheet = S
+    out = PREV / set_ / f'{name}.png'
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out)
+    print('wrote', out, flush=True)
+    return out
+
+
 def main():
     args = dict(a.split('=', 1) for a in sys.argv[1:])
     flat = json.loads((ROOT / 'metadata' / 'hand_poses_flat.json').read_text())
     v6 = ASSETS / 'v6-original' / 'exports' / 'eduke32'
+    for item in [x for x in args.get('recipes', '').split(',') if x]:   # recipes=vacation/pistol,aa/glock refs=DIR
+        recipe_sheet(*item.split('/', 1), flat=flat, refs=args.get('refs'), shots=args.get('shots'))
     for n in [x for x in args.get('weapons', '').split(',') if x]:
         weapon_sheet(EXP / f'vr_{n}.md3', v6 / f'vr_{n}.md3', PREV / f'{n}.png', n)
         if n == 'flamethrower' and args.get('wt'):          # wt=PATH: World Tour install (reference only)

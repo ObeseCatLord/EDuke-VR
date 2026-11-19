@@ -48,6 +48,11 @@ def job(name):
 def main():
     args = dict(a.split('=', 1) for a in sys.argv[1:])
     names = NAMES if args.get('names', 'all') == 'all' else args['names'].split(',')
+    if args.get('names', 'all') == 'all':
+        # recipe-built add-on reskins (build_recipes.py): metadata/assets/<addon>_<weapon>.json
+        names = names + sorted(p.stem for p in (ROOT / 'metadata' / 'assets').glob('*.json')
+                               if p.stem not in names and not p.stem.startswith('aa_')
+                               and json.loads(p.read_text()).get('recipe') and json.loads(p.read_text()).get('solve_hold'))
     if args.get('aa'):          # the AA models built by build_aa.py (metadata/assets/aa_<id>.json)
         names = sorted(p.stem for p in (ROOT / 'metadata' / 'assets').glob('aa_*.json')
                        if json.loads(p.read_text()).get('solve_hold')) if args['aa'] == 'all' else \

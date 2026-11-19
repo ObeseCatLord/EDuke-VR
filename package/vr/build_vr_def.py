@@ -2,8 +2,15 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Assemble the EDuke32 VR model DEF, hand rig and HUD-tile map.
 
-Usage: build_vr_def.py ASSETS DATA [--aa] [--release] [--glow] [--pack=NAME]
+Usage: build_vr_def.py ASSETS DATA [--aa] [--release] [--glow] [--pack=NAME] [--addon=NAME]
        build_vr_def.py ASSETS --list-packs [--release]
+
+--addon=NAME (e.g. vacation): the DEF and rig for the game with that official add-on loaded. An add-on
+reskins weapons by replacing the art of the stock tiles, so its reskin models take the stock weapons'
+model tiles: every exports/eduke32/addons/NAME/vr_<weapon>.md3 (and vr_boot.md3) the pack has replaces
+the base weapon's model, with its own hold pose hold_NAME_<weapon>, and its vr_duke / vr_duke_body /
+vr_duke_ik files (the add-on's own Duke) replace the pack's; the rest is the base set.
+build_vr_pack.py writes this as the pack's add-on overlay, which the game loads when it finds the add-on.
 
 ASSETS is the duke-vr-assets checkout, DATA the private output directory (the
 game's -j search path). Prints the DEF to stdout and writes DATA/hand-rig.txt
@@ -68,6 +75,7 @@ def main():
     # --pack NAME: a model pack beside v6-original (e.g. a private one); any file it lacks comes
     # from v6-original, so a pack may replace only some models.
     pack_name = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--pack=')), BASE)
+    addon = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--addon=')), '')
     pack_root = assets / pack_name
     if pack_name not in (BASE, LEGACY) and not pack_root.is_dir():
         sys.exit(f'build_vr_def: no model pack {pack_root}')
@@ -159,13 +167,24 @@ def main():
 
     # Mighty Foot boot (vr_boot) on the held-weapon tile of weapon 0 (KNEE_WEAPON), drawn by the
     # engine during kicks.
-    if (v6 / 'vr_boot.md3').is_file() and (v6 / 'vr_boot.png').is_file():
+    reskin = pack_root / 'exports/eduke32/addons' / addon if addon else None
+    if reskin and (reskin / 'vr_boot.md3').is_file() and (reskin / 'vr_boot.png').is_file():
+        model(reskin / 'vr_boot.md3', reskin / 'vr_boot.png', 30020, f'vr_boot_{addon}')
+        notes.append(f'boot ({addon}): {reskin / "vr_boot.md3"}')
+    elif (v6 / 'vr_boot.md3').is_file() and (v6 / 'vr_boot.png').is_file():
         model(v6 / 'vr_boot.md3', v6 / 'vr_boot.png', 30020, 'vr_boot')
         notes.append(f'boot: {v6 / "vr_boot.md3"}')
 
     # Third-person Duke for other players: native APLAYER (1405) action tiles,
     # from the stock GAME.CON actions (start, frames, 5 view angles each).
     duke_md3, duke_png = v6 / 'vr_duke.md3', v6 / 'vr_duke.png'
+    # An add-on's own Duke (e.g. Life's a Beach: shorts and sandals), all of his files or none.
+    duke_dir, duke_tag = v6, ''          # duke_tag: the overlay's files need names of their own
+    if reskin and all((reskin / f).is_file() for f in ('vr_duke.md3', 'vr_duke.png', 'vr_duke_body.md3', 'vr_duke_ik.md3',
+                                                       'vr_duke_ik.png', 'vr_duke_ik.skel', 'vr_duke_ik.skin')):
+        duke_dir, duke_tag = reskin, f'_{addon}'
+        duke_md3, duke_png = reskin / 'vr_duke.md3', reskin / 'vr_duke.png'
+        notes.append(f'Duke ({addon}): {reskin}')
     # Duke-character players only: other characters (e.g. Alien Armageddon's Bombshell) use their own
     # player tiles and keep their native sprites in multiplayer and mirrors.
     if duke_md3.is_file() and duke_png.is_file():
@@ -182,8 +201,8 @@ def main():
         for frame, name in enumerate(['die_01', 'die_02', 'die_03', 'die_04', 'die_05']):
             tiles[1405 + 106 + frame] = name
         tiles[1405 + 113] = 'dead'
-        link(duke_md3, 'vr_duke.md3')
-        link(duke_png, 'vr_duke.png')
+        link(duke_md3, f'vr_duke{duke_tag}.md3')
+        link(duke_png, f'vr_duke{duke_tag}.png')
         frames = set()
         data_md3 = duke_md3.read_bytes()
         count, offset = struct.unpack_from('<i', data_md3, 76)[0], struct.unpack_from('<i', data_md3, 92)[0]
@@ -195,21 +214,21 @@ def main():
         # 1.0 the 117-unit (64/m) model stands 1.76 m with its eyes ~5 cm
         # above the native eye height (PHEIGHT); xy is ~12% wider, matching
         # the original sprite's aspect.
-        out.append('model "vr_duke.md3" {\n scale 1.0')
+        out.append(f'model "vr_duke{duke_tag}.md3" {{\n scale 1.0')
         for surface in range(surfaces):
-            out.append(f' skin {{ pal 0 surface {surface} file "vr_duke.png" }}')
+            out.append(f' skin {{ pal 0 surface {surface} file "vr_duke{duke_tag}.png" }}')
         for tile, name in sorted(tiles.items()):
             # Multi-surface players hide parts by collapsing them: no blending between frames.
             out.append(f' frame {{ name "{name if name in frames else "stand"}" tile {tile} smoothduration {0 if surfaces > 1 else 0.1} }}')
         out.append('}')
         notes.append(f'player model: {duke_md3} ({len(tiles)} tiles)')
         # First-person body: Duke's torso and legs as their own single shell (same frames).
-        body_md3 = v6 / 'vr_duke_body.md3'
-        body_png = v6 / 'vr_duke_body.png'
+        body_md3 = duke_dir / 'vr_duke_body.md3'
+        body_png = duke_dir / 'vr_duke_body.png'
         if not body_png.is_file():
             body_png = duke_png
         if body_md3.is_file():
-            model(body_md3, body_png, 30066, 'vr_duke_body', frame='stand')
+            model(body_md3, body_png, 30066, f'vr_duke_body{duke_tag}', frame='stand')
 
     holds = []
     if autoload and not aa:
@@ -245,10 +264,16 @@ def main():
                           (v5 / f'vr_{name}.md3', v5 / f'vr_{name}.png', True)]
             if index == 1:
                 candidates.append((old_pistol / 'pistol.md3', old_pistol / 'pistol.png', True))
+            tile = 21 if index == 1 else 30020 + index
+            if reskin and (reskin / f'vr_{name}.md3').is_file() and (reskin / f'vr_{name}.png').is_file():
+                # the add-on's reskin of this weapon, on the stock weapon's model tile, with its own hold
+                model(reskin / f'vr_{name}.md3', reskin / f'vr_{name}.png', tile, f'vr_held_{index}_{addon}')
+                holds.append((tile, f'hold_{addon}_{name}'))
+                notes.append(f'{name} ({addon}): {reskin / f"vr_{name}.md3"}')
+                continue
             chosen = pick(name, candidates)
             if not chosen:
                 continue
-            tile = 21 if index == 1 else 30020 + index
             model(*chosen, tile, 'vr_pistol' if index == 1 else f'vr_held_{index}')
             holds.append((tile, f'hold_{name}'))
 
@@ -296,15 +321,15 @@ def main():
                 link(wrist['.skin'], f'vr_hand_{side}_shell_wrist.skin')
                 rig_lines.append(f'shellwrist {side_index} {tile} vr_hand_{side}_shell_wrist.skin')
         # True full body (IK skeleton + skin + head/hand vertex lists).
-        ik = {ext: v6 / f'vr_duke_ik{ext}' for ext in ('.md3', '.png', '.skel', '.skin', '.headverts', '.handverts_l', '.handverts_r')}
+        ik = {ext: duke_dir / f'vr_duke_ik{ext}' for ext in ('.md3', '.png', '.skel', '.skin', '.headverts', '.handverts_l', '.handverts_r')}
         # First person hides .fphide (head and neck, closed by inner caps) when the pack has it.
-        if (v6 / 'vr_duke_ik.fphide').is_file():
-            ik['.headverts'] = v6 / 'vr_duke_ik.fphide'
+        if (duke_dir / 'vr_duke_ik.fphide').is_file():
+            ik['.headverts'] = duke_dir / 'vr_duke_ik.fphide'
         if all(path.is_file() for path in ik.values()):
-            model(ik['.md3'], ik['.png'], 30067, 'vr_duke_ik', frame='bind')
+            model(ik['.md3'], ik['.png'], 30067, f'vr_duke_ik{duke_tag}', frame='bind')
             for ext in ('.skel', '.skin', '.headverts', '.handverts_l', '.handverts_r'):
-                link(ik[ext], 'vr_duke_ik' + ext)
-            rig_lines.append('ikbody 30067 ' + ' '.join('vr_duke_ik' + ext
+                link(ik[ext], f'vr_duke_ik{duke_tag}' + ext)
+            rig_lines.append('ikbody 30067 ' + ' '.join(f'vr_duke_ik{duke_tag}' + ext
                                                         for ext in ('.skel', '.skin', '.headverts', '.handverts_l', '.handverts_r')))
             notes.append(f'full body: {ik[".md3"]}')
             # A pack whose own body includes the hands (pack.json "ik_hands"): the engine poses its

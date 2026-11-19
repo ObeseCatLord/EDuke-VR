@@ -16,6 +16,10 @@ Layout, like any mod:
   vrpack/hand-rig.txt        VR hand rig, holds and full body (hand-rig-aa.txt for AA)
   vrpack/hud-model-map-aa.txt
   vrpack/autoload/*.zip      game data the pack brings (e.g. a voxel world), loaded with it
+  vrpack/addons/NAME/        add-on overlay (NAME.zip in a zipped pack): vrpack.def, vrpack/hand-rig.txt and the
+                             reskin models for the game with an official add-on loaded. pack.json "addons":
+                             {"vacation": "VACA1.MAP"} names each overlay and a file only that add-on has;
+                             the game puts the overlay in front of the pack when it finds that file.
   vr_*.md3/.png/...          model files referenced by the above
 
 The game loads a pack from a "vrpacks/" folder on its search path ([Setup] VRModelPack in the config
@@ -32,9 +36,11 @@ HERE = Path(__file__).resolve().parent
 SPECIAL = {'hand-rig.txt', 'hud-model-map.txt', 'pack-filter.txt', 'pack-autoload.txt'}
 
 
-def run_builder(assets, data, packdir, aa, flags):
+def run_builder(assets, data, packdir, aa, flags, addon=''):
     data.mkdir(parents=True)
     command = [sys.executable, str(HERE / 'build_vr_def.py'), str(assets), str(data), f'--pack={packdir}', *flags]
+    if addon:
+        command.append(f'--addon={addon}')
     if aa:
         command.append('--aa')
     result = subprocess.run(command, capture_output=True, text=True)
@@ -87,12 +93,27 @@ def main():
                 autoload = [Path(line) for line in (data / 'pack-autoload.txt').read_text().splitlines() if line]
     for path in autoload:
         files[f'vrpack/autoload/{path.name}'] = path
+    # Add-on overlays: the DEF and rig for the game with the add-on loaded, and the files only they use.
+    addons = {n: sig for n, sig in info.get('addons', {}).items()
+              if n.replace('_', '').replace('-', '').isalnum() and (assets / packdir / 'exports/eduke32/addons' / n).is_dir()}
+    overlays = {}
+    for addon in sorted(addons):
+        data = stage / f'addon-{addon}'
+        text, log = run_builder(assets, data, packdir, False, flags, addon)
+        notes += [line for line in log.splitlines() if 'WARNING' in line]
+        own = {'vrpack.def': f'// EDuke32 VR model pack "{name}" (Duke Nukem 3D with the add-on "{addon}"); '
+                             'built by build_vr_pack.py\n' + text,
+               'vrpack/hand-rig.txt': (data / 'hand-rig.txt').read_text() if (data / 'hand-rig.txt').is_file() else ''}
+        links = {entry.name: entry.resolve() for entry in sorted(data.iterdir())
+                 if entry.name not in SPECIAL and (entry.is_symlink() or entry.is_file()) and entry.name not in files}
+        overlays[addon] = (own, links)
     games = info.get('games', ['duke3d', 'aa566'])
     (pack / 'vrpack' / 'pack.txt').write_text(
         f'name={name}\ntitle={info.get("title", name)}\nfilter={texture_filter}\n'
         f'redistributable={0 if info.get("redistributable") is False else 1}\n'
         + (f'autoload_games={",".join(games)}\n' if autoload else '')
-        + (f'supersedes={",".join(info["supersedes"])}\n' if info.get('supersedes') else ''))
+        + (f'supersedes={",".join(info["supersedes"])}\n' if info.get('supersedes') else '')
+        + ''.join(f'addon={addon} {addons[addon]}\n' for addon in sorted(overlays)))
 
     if as_zip:
         target = out / f'{name}.zip'
@@ -103,11 +124,26 @@ def main():
                     archive.write(path, path.relative_to(pack).as_posix())
             for rel, source in sorted(files.items()):
                 archive.write(source, rel)
+            for addon, (own, links) in sorted(overlays.items()):
+                inner = stage / f'{addon}.zip'
+                with zipfile.ZipFile(inner, 'w', zipfile.ZIP_DEFLATED) as overlay:
+                    for rel, text in own.items():
+                        overlay.writestr(rel, text)
+                    for rel, source in sorted(links.items()):
+                        overlay.write(source, rel)
+                archive.write(inner, f'vrpack/addons/{addon}.zip', zipfile.ZIP_STORED)
         tmp.replace(target)
     else:
         for rel, source in files.items():
             (pack / rel).parent.mkdir(parents=True, exist_ok=True)
             (pack / rel).symlink_to(source)
+        for addon, (own, links) in overlays.items():
+            root = pack / 'vrpack/addons' / addon
+            for rel, text in own.items():
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text(text)
+            for rel, source in links.items():
+                (root / rel).symlink_to(source)
         target = out / name
         old = out / f'.{name}.old'
         if old.exists():
