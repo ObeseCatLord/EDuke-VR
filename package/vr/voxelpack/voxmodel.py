@@ -87,6 +87,7 @@ DISPLAY = {
     'magenta': (180, 50, 130), 'ember': (200, 70, 50), 'toyblue': (80, 125, 205), 'bamboo': (170, 140, 40),
     'bamboodk': (110, 90, 30), 'rope': (190, 150, 110), 'leaf': (90, 120, 60),
 }
+PART_RAMPS = {}                                   # materials declared by loaded parts (their .txt)
 NOISY = {'wood': 0.9, 'tan': 0.5}                 # per-voxel variation (ramp steps) for organic materials
 
 _GRID = (384, 160, 224)                           # working volume
@@ -133,7 +134,8 @@ def _runs(col):
 def part_notes(name):
     """parts/<name>.txt -> (origin, materials or None, about). Lines: "origin: x y z" (where the part's low x /
     low y / top corner sits when it is placed at (0, 0, 0), so a part keeps the coordinates it was drawn in),
-    "materials: a b c" (the material of each palette row of the .vox, top row first) and what the part is."""
+    "materials: a b c" (the material of each palette row of the .vox, top row first), "ramp NAME: i ..." (a
+    material of the part's own: Duke palette indices dark to light) and what the part is."""
     org, mats, about = np.zeros(3, int), None, ''
     note = PARTS / f'{name}.txt'
     if note.is_file():
@@ -142,6 +144,8 @@ def part_notes(name):
                 org = np.array([int(v) for v in line.split(':', 1)[1].split()])
             elif line.startswith('materials:'):
                 mats = line.split(':', 1)[1].split()
+            elif line.startswith('ramp '):          # "ramp NAME: i i i i i i i": a material of the part's own
+                PART_RAMPS[line[5:].split(':', 1)[0].strip()] = [int(v) for v in line.split(':', 1)[1].split()]
             elif line.strip():
                 about = (about + ' ' + line.strip()).strip()
     return org, mats, about
@@ -270,9 +274,10 @@ def load_part(name, legend=None):
 
 
 class Model:
-    def __init__(self, palette, vd_root=None):
+    def __init__(self, palette, vd_root=None, aa_root=None):
         self.palette = np.asarray(palette, np.uint8)
         self.vd_root = vd_root                     # <pack>/source/voxels (Voxel Duke, the player's copy)
+        self.aa_root = aa_root                     # the player's Alien Armageddon install (its voxels/AA_voxels)
         self.occ = np.zeros(_GRID, bool)
         self.mat = np.full(_GRID, -1, np.int16)    # material id, -1 = baked rgb
         self.fix = np.full(_GRID, -1, np.int8)     # fixed ramp step or -1 (shaded)
@@ -290,6 +295,8 @@ class Model:
         self.ramps[name] = [int(i) for i in ramp]
 
     def _mid(self, name):
+        if name not in self.ramps and name in PART_RAMPS:
+            self.ramps[name] = list(PART_RAMPS[name])
         if name not in self.ramps:
             raise KeyError(f'unknown material {name!r}')
         if name not in self.names:
@@ -560,21 +567,22 @@ class Model:
         self._log('part', file=f"parts/{name}.{'vox' if (PARTS / f'{name}.vox').is_file() else 'json'}", about=about, at=list(at), flip=flip, orient=orient, legend=legend, note=note,
                   voxels=int(sh.occ.sum()))
 
-    def vd(self, rel, box=None, at=(0, 0, 0), orient=None, flip=(), stretch=(), drop=(), recolour=None, keep=None,
-           under=False, note=None):
-        """A piece of a Voxel Duke voxel (the player's copy): file `rel` under voxels/ without .kvx (e.g.
-        'weapons/28_SHOTGUN'), `box` = [(x0,x1),(y0,y1),(z0,z1)] in the file's own indices, pasted with its
-        (0,0,0) at `at`. orient = axis permutation, flip = new axes to mirror, stretch = [(axis, lo, hi, times)],
-        drop = [(axis, lo, hi)]. recolour = material name: every voxel takes the ramp step of its own
-        brightness (keeps Cheello's shading in another colour). keep = callable(rgb int array) -> bool mask.
-        The voxels keep their baked colours (no reshading)."""
+    def _piece(self, root, rel, box, at, orient, flip, stretch, drop, recolour, keep, under, downsample, fix_magenta):
         from kitbash import Piece
-        if self.vd_root is None:
-            raise RuntimeError('Voxel Duke source not available')
-        p = Piece(self.vd_root, rel, box=[tuple(b) for b in box] if box else None,
+        p = Piece(root, rel, box=[tuple(b) for b in box] if box else None,
                   keep=(lambda rgb, idx: keep(rgb.astype(int))) if keep else None)
+        if fix_magenta:                            # AA's editor marker colour: take the nearest real voxel's colour
+            from scipy import ndimage
+            c = p.rgb.astype(int)
+            bad = p.occ & (c[..., 0] > 180) & (c[..., 1] < 80) & (c[..., 2] > 180)
+            good = p.occ & ~bad
+            if bad.any() and good.any():
+                _, ind = ndimage.distance_transform_edt(~good, return_indices=True)
+                p.rgb = np.where(bad[..., None], p.rgb[tuple(ind)], p.rgb)
+        if downsample:
+            p.downsample(int(downsample), occ_frac=0.4)
         if orient:
-            p.orient(orient, flip)
+            p.orient(['xyz'.index(c) for c in orient] if isinstance(orient, str) else orient, flip)
         elif flip:
             p.orient((0, 1, 2), flip)
         for ax, lo, hi, times in stretch:
@@ -592,12 +600,39 @@ class Model:
         sh = Shape(p.occ.shape)
         sh.occ, sh.rgb = p.occ.copy(), rgb
         self._paste(sh, at, under)
+        return p
+
+    def vd(self, rel, box=None, at=(0, 0, 0), orient=None, flip=(), stretch=(), drop=(), recolour=None, keep=None,
+           under=False, downsample=None, note=None):
+        """A piece of a Voxel Duke voxel (the player's copy): file `rel` under voxels/ without .kvx (e.g.
+        'weapons/28_SHOTGUN'), `box` = [(x0,x1),(y0,y1),(z0,z1)] in the file's own indices, pasted with its
+        (0,0,0) at `at`. orient = axis permutation (three letters or indices: new axis i = old axis), flip = new
+        axes (indices) to mirror, stretch = [(axis, lo, hi, times)], drop = [(axis, lo, hi)], downsample = n
+        (n^3 blocks -> one voxel). recolour = material name: every voxel takes the ramp step of its own
+        brightness (keeps the artist's shading in another colour). keep = callable(rgb int array) -> bool mask.
+        The voxels keep their baked colours (no reshading)."""
+        if self.vd_root is None:
+            raise RuntimeError('Voxel Duke source not available')
+        p = self._piece(self.vd_root, rel, box, at, orient, flip, stretch, drop, recolour, keep, under, downsample, False)
         self._log('voxel_duke', file=f'voxels/{rel}.kvx', box=[list(b) for b in box] if box else None, at=list(at),
                   ops=p.log['ops'], recolour=recolour, note=note, voxels=int(p.occ.sum()),
                   credit='Voxel Duke Nukem 3D by Cheello (the player\'s copy; never redistributed)')
         return p.occ.shape
 
-    def save_vox(self, path, x=None, y=None, z=None):
+    def aa(self, name, box=None, at=(0, 0, 0), orient=None, flip=(), stretch=(), drop=(), recolour=None, keep=None,
+           under=False, downsample=None, note=None):
+        """A piece of one of Alien Armageddon's own voxels (the player's install): voxels/AA_voxels/<name>.kvx,
+        with the same arguments as vd(). AA recipes only (the builder skips them without an AA install)."""
+        if self.aa_root is None:
+            raise RuntimeError('Alien Armageddon install not available')
+        p = self._piece(Path(self.aa_root) / 'voxels' / 'AA_voxels', name, box, at, orient, flip, stretch, drop, recolour,
+                        keep, under, downsample, True)
+        self._log('aa_voxel', file=f'voxels/AA_voxels/{name}.kvx', box=[list(b) for b in box] if box else None, at=list(at),
+                  ops=p.log['ops'], recolour=recolour, note=note, voxels=int(p.occ.sum()),
+                  credit='Alien Armageddon 5.66 (the player\'s install; never redistributed)')
+        return p.occ.shape
+
+    def save_vox(self, path, x=None, y=None, z=None, display=None):
         """Write the model (or the voxels inside a box) as a MagicaVoxel .vox with the kit palette (vox.py):
         to look at it or edit it in MagicaVoxel, or to keep a piece as parts/<name>.vox. One palette row per
         material the model uses, in order of first use (at most 31). Voxel Duke pieces (baked colours) and
@@ -615,7 +650,7 @@ class Model:
         t = tuple((idx + _ORG).T)
         mat, fix, rgb = self.mat[t], self.fix[t], self.rgb[t]
         order = [self.names[i] for i in dict.fromkeys(int(v) for v in mat if v >= 0)][:31]
-        disp = {n: DISPLAY.get(n, tuple(int(v) for v in self.palette[self.ramps[n][len(self.ramps[n]) // 2]])) for n in order}
+        disp = {n: (display or DISPLAY).get(n, tuple(int(v) for v in self.palette[self.ramps[n][len(self.ramps[n]) // 2]])) for n in order}
         pal = vox.kit_palette(order, disp)
         free = list(range(1 + 8 * len(order), 256))
         plain = {}

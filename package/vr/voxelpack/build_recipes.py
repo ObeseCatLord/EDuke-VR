@@ -70,7 +70,11 @@ def load(set_, name):
 def model(set_, name, pal=None):
     """Run a recipe -> (Model, module)."""
     mod = load(set_, name)
-    m = Model(pal if pal is not None else palette(), VOX)
+    aa_root = None
+    if set_ == 'aa':
+        import aaart
+        aa_root = aaart.find_install(os.environ.get('EDUKE32_AA_INSTALL'))
+    m = Model(pal if pal is not None else palette(), VOX, aa_root)
     mod.build(m)
     if 'grip' not in m.marks:
         raise ValueError(f'{set_}/{name}: the recipe sets no grip mark')
@@ -121,7 +125,8 @@ def build(set_, name, pal=None, vox_dir=None):
     stem, sub, meta_name = {'base': (f'vr_{name}', '', name), 'vacation': (f'vr_{name}', 'addons/vacation', f'vacation_{name}'),
                             'aa': (name, 'aa', f'aa_{name}')}[set_]
     source = dict(recipe=f'recipes/{set_}/{name}.py', modelled='by hand for EDuke32 VR (original parts + recipe)',
-                  uses_voxel_duke=any(r['kind'] == 'voxel_duke' for r in m.record))
+                  uses_voxel_duke=any(r['kind'] == 'voxel_duke' for r in m.record),
+                  uses_aa_voxels=any(r['kind'] == 'aa_voxel' for r in m.record))
     rec = BW.build(name if set_ != 'vacation' else f'vacation_{name}', spec=spec, k=k, flashes=flashes,
                    collapsed=con['collapsed'], flash_colours=opt.get('flash_colours'), extra=extra, source=source,
                    v6_path=con['v6_path'], stem=stem, sub=sub, meta_name=meta_name, body_motion=con['motion'],
@@ -157,9 +162,12 @@ def main():
         built[f'{s}/{n}'] = dict(md3=rec.get('md3', f"exports/eduke32/{rec['stem']}.md3"), voxels=rec['voxels'],
                                  metres_per_voxel=rec['metres_per_voxel'], parts=len(rec['parts']))
     out = ROOT / 'metadata' / 'recipe_models.json'
-    old = json.loads(out.read_text()) if out.is_file() else {}
-    old.update(built)
-    out.write_text(json.dumps(old, indent=1))
+    import fcntl
+    with open(ROOT / 'metadata' / '.recipes.lock', 'w') as lock:      # several builders may share a pack
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        old = json.loads(out.read_text()) if out.is_file() else {}
+        old.update(built)
+        out.write_text(json.dumps(old, indent=1))
 
 
 if __name__ == '__main__':

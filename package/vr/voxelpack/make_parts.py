@@ -11,7 +11,10 @@ palette row per material, and its .txt notes the origin, so `m.part(name)` in a 
 was drawn. The .vox file is the part: edit it in MagicaVoxel (keep the palette; paint with a material's 8th
 colour for builder-shaded voxels, the first seven for fixed shades) or re-run its drawing script, not both.
 
-Drawing scripts use only the kit's standard materials and no Voxel Duke pieces: parts are original work and
+A script may declare materials of its own: `MATERIALS = {name: ([7 Duke palette indices dark..light], (r, g, b)
+placeholder colour)}` (written to the part's .txt as `ramp NAME: ...`).
+
+Drawing scripts use no Voxel Duke / AA pieces: parts are original work and
 are committed. Needs the pack environment only for the Duke palette (display colours).
 """
 import importlib.util
@@ -39,14 +42,20 @@ def main():
             if only and part not in only:
                 continue
             m = Model(pal, None)
+            own = getattr(mod, 'MATERIALS', {})          # {name: ([ramp indices], (r, g, b) placeholder)}
+            disp = dict(DISPLAY)
+            for k, (ramp, rgb) in own.items():
+                m.material(k, ramp)
+                disp[k] = tuple(rgb)
             draw(m)
-            if any(k not in DISPLAY or m.ramps[k] != MATERIALS.get(k) for k in m.names):
-                raise SystemExit(f'{part}: parts use the kit materials only (voxmodel.MATERIALS + DISPLAY)')
+            if any(k not in disp or (k not in own and m.ramps[k] != MATERIALS.get(k)) for k in m.names):
+                raise SystemExit(f'{part}: parts use the kit materials or the script\'s own MATERIALS only')
             if (m.mat[m.occ] < 0).any():
-                raise SystemExit(f'{part}: a part holds no Voxel Duke voxels')
-            lo, order = m.save_vox(PARTS / f'{part}.vox')
+                raise SystemExit(f'{part}: a part holds no Voxel Duke / AA voxels')
+            lo, order = m.save_vox(PARTS / f'{part}.vox', display=disp)
             hi = m.bounds()[1]
-            (PARTS / f'{part}.txt').write_text(f'origin: {lo[0]} {lo[1]} {lo[2]}\nmaterials: {" ".join(order)}\n{about}\n')
+            ramps = ''.join(f'ramp {k}: {" ".join(str(i) for i in own[k][0])}\n' for k in order if k in own)
+            (PARTS / f'{part}.txt').write_text(f'origin: {lo[0]} {lo[1]} {lo[2]}\nmaterials: {" ".join(order)}\n{ramps}{about}\n')
             print(f'{part}.vox', tuple(int(v) for v in hi - lo + 1), int(m.occ.sum()), 'voxels')
 
 

@@ -58,29 +58,36 @@ def main():
                        if json.loads(p.read_text()).get('solve_hold')) if args['aa'] == 'all' else \
             [f'aa_{n}' for n in args['aa'].split(',')]
     flat_path = ROOT / 'metadata' / 'hand_poses_flat.json'
-    src = flat_path if flat_path.exists() else V6META / 'hand_poses_flat.json'
-    flat = json.loads(src.read_text())
     stats_path = ROOT / 'metadata' / 'hold_stats.json'
-    stats = json.loads(stats_path.read_text()) if stats_path.exists() else {}
     from multiprocessing import Pool
     with Pool(max(1, min(int(args.get('jobs', 6)), len(names)))) as pool:
-        for name, rec in (pool.map(job, names) if names else []):
+        results = pool.map(job, names) if names else []
+    # read, merge and write under a lock: several solvers may run on one pack (one weapon each)
+    import fcntl
+    with open(ROOT / 'metadata' / '.holds.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        src = flat_path if flat_path.exists() else V6META / 'hand_poses_flat.json'
+        flat = json.loads(src.read_text())
+        stats = json.loads(stats_path.read_text()) if stats_path.exists() else {}
+        for name, rec in results:
             for side in ('left', 'right'):
                 flat['poses'][side][f'hold_{name}'] = dict(frame=f'weapon:{name}', joints=rec[side]['joints'])
             stats[name] = {side: dict(solver=rec[side]['solver'], weapon_to_palm=rec[side]['weapon_to_palm'],
                                       angles_deg=rec[side]['angles']) for side in ('left', 'right')}
             print('hold', name, {s: rec[s]['solver'] for s in ('right', 'left')}, flush=True)
-    if args.get('aa'):
-        # AA families that are the stock voxel weapon renamed share its (voxel-solved) hold
-        for p in sorted((ROOT / 'metadata' / 'assets').glob('aa_*.json')):
-            rec = json.loads(p.read_text())
-            if rec.get('hold_alias'):
-                for side in ('left', 'right'):
-                    src_pose = flat['poses'][side][rec['hold_alias']]
-                    flat['poses'][side][f"hold_{rec['name']}"] = dict(frame=f"weapon:{rec['name']}", joints=src_pose['joints'])
-                print('hold', rec['name'], '=', rec['hold_alias'], flush=True)
-    flat_path.write_text(json.dumps(flat, indent=1))
-    stats_path.write_text(json.dumps(stats, indent=1))
+        if args.get('aa'):
+            # AA families that are the stock voxel weapon renamed share its (voxel-solved) hold
+            for p in sorted((ROOT / 'metadata' / 'assets').glob('aa_*.json')):
+                rec = json.loads(p.read_text())
+                if rec.get('hold_alias'):
+                    for side in ('left', 'right'):
+                        src_pose = flat['poses'][side][rec['hold_alias']]
+                        flat['poses'][side][f"hold_{rec['name']}"] = dict(frame=f"weapon:{rec['name']}", joints=src_pose['joints'])
+                    print('hold', rec['name'], '=', rec['hold_alias'], flush=True)
+        tmp = flat_path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(flat, indent=1))
+        tmp.replace(flat_path)
+        stats_path.write_text(json.dumps(stats, indent=1))
 
 
 if __name__ == '__main__':
