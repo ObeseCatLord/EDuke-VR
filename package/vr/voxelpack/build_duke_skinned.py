@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Skinned voxel Duke: one connected voxel body on v7's 49-bone skeleton, used in third and first person.
 
-python3 -I build_duke_skinned.py [fh=2]
+python3 -I build_duke_skinned.py [fh=2] [style=vacation]
+
+style=NAME builds an add-on look of the same body (duke_styles.py; e.g. Life's a Beach: shorts, bare legs,
+sandals) into exports/eduke32/addons/NAME/ with the same file names; build_vr_def.py --addon=NAME uses it.
 
 Builds (pack folder EDUKE32_VOXEL_PACK, v7 set from EDUKE32_VR_ASSETS/v7-original):
   exports/eduke32/vr_duke_ik.{md3,png,skel,skin,anim,headverts,fphide,handverts_l,handverts_r}
@@ -195,16 +198,29 @@ def pose_points(P, N, idx, w, rest, pose):
 
 
 def main():
+    global OUT
     args = dict(x.split('=', 1) for x in sys.argv[1:])
     fh = int(args.get('fh', 2))
     OUT.mkdir(parents=True, exist_ok=True)
     (ROOT / 'metadata/assets').mkdir(parents=True, exist_ok=True)
     if not (V7 / 'vr_duke_ik.skel').is_file():
         raise SystemExit(f'build_duke_skinned: {V7} (the original v7 set) is needed for the skeleton and frames')
+    style = args.get('style', '')
+    if style:
+        import duke_styles
+        if style not in duke_styles.STYLES:
+            raise SystemExit(f'build_duke_skinned: unknown style {style!r}')
+        OUT = OUT / 'addons' / style
+        OUT.mkdir(parents=True, exist_ok=True)
     sk = Skeleton(V7)
     r = DB.build_body(sk, ROOT, V7, fh=fh, log=log)
     a = DB.assemble(r, log=log)
     G = r['G']
+    if style:
+        a = duke_styles.STYLES[style](a, sk, G, r['pal'], log=log)
+        # removing cells can leave edge-touching cells: repair like assemble does
+        a['solid'], a['pal'], a['bone'], nfix = DB.manifold_fix(a['solid'], a['pal'], a['bone'])
+        a['fine'] = a['fine'] & a['solid']
     m = mesh_body(sk, a, r['pal'], G)
     nv = len(m['pos'])
     if nv > MAX_VERTS:
@@ -274,7 +290,7 @@ def main():
                          [dict(name=surf, shader=f'{stem_out}.png', tris=TM, st=ST, pos=fpos, nrm=fnrm)], tags)
         save_png(m['tex'], OUT / f'{stem_out}.png')
         log(stem_out, 'bytes', size)
-    rec = dict(name='duke_skinned',
+    rec = dict(name='duke_skinned', style=style or None,
                source='voxels/player/1511_DUKE.kvx (torso, legs), 1405_DUKE.kvx (head) of Voxel Duke Nukem 3D by '
                       'Cheello (PRIVATE); arms and hands voxelised from v7\'s bind body, Voxel Duke skin ramp',
                voxel_m=round(G.s, 5), hand_voxel_m=round(G.h, 5), fine_factor=fh,
@@ -284,7 +300,7 @@ def main():
                hand_bind='v7 bind: open flat hand, every finger bone along its own -Z (XR joint frames, +Y = back of '
                          'the hand), index/little slightly splayed; the hand bone = XR wrist joint frame',
                frames=rec_frames)
-    (ROOT / 'metadata/assets/duke.json').write_text(json.dumps(rec, indent=1))
+    (ROOT / 'metadata/assets' / (f'duke_{style}.json' if style else 'duke.json')).write_text(json.dumps(rec, indent=1))
     log(json.dumps({k: v for k, v in rec.items() if k not in ('frames', 'bones_used')}))
 
 

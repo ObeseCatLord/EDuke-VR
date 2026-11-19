@@ -11,7 +11,8 @@ is a separate download; give this script its zip (voxel_duke3d.zip) and it makes
   DUKE_VR_ASSETS/voxel-duke/   the pack's source folder: the held weapons (pistol, shotgun, ripper,
                                RPG, pipe bomb, shrinker, expander, devastator, trip bomb, freezer),
                                the detonator and the World Tour incinerator kitbashed from the mod's
-                               other voxels, the Mighty Foot boot, Duke's voxel hands (floating hands,
+                               other voxels, the Life's a Beach weapons modelled by hand (voxelpack/
+                               recipes, shown when that add-on is loaded), the Mighty Foot boot, Duke's voxel hands (floating hands,
                                shown when the full body is off), the third-person Duke and the
                                first-person body, all with hand poses solved for every weapon.
                                The mod's zip is copied in too, so the game world is voxels as well.
@@ -45,19 +46,24 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE / 'voxelpack'
 # Bumped whenever the built pack changes; eduke32-vr-play rebuilds a pack made by an older builder.
-BUILDER_VERSION = 6
+BUILDER_VERSION = 7
 # Voxel Duke Nukem 3D v1.0 (the release the weapon mapping in voxelpack/weapon_specs.py was made for).
 KNOWN_SHA256 = '935a9079c4f3a3c3a2a869e066c5366b0201a856cc6041644f644d22918178aa'
 # (label, script, arguments, only with --aa-experimental)
 STEPS = [('meshing the weapons', 'build_weapons.py', [], False),
          ('kitbashing the detonator and the flamethrower', 'build_expansion.py', [], False),
+         ('modelling the add-on weapons from their recipes', 'build_recipes.py', ['sets=base,vacation'], False),
          ('meshing the boot', 'build_boot.py', [], False),
          ('building the skinned voxel Duke (third person, first-person and full IK body)', 'build_duke_skinned.py', [], False),
+         ("building the Life's a Beach Duke (shorts, bare legs, sandals)", 'build_duke_skinned.py', ['style=vacation'], False),
          ('voxelising the hands', 'build_hands.py', ['chars={chars}'], False),
          ('building the Alien Armageddon weapons (experimental)', 'build_aa.py', [], True),
+         ('modelling the Alien Armageddon weapons from their recipes (experimental)', 'build_recipes.py', ['sets=aa'], True),
          ('solving the hand poses', 'solve_holds.py', ['jobs={jobs}'], False),
          ('solving the Alien Armageddon hand poses (experimental)', 'solve_holds.py', ['aa=all', 'jobs={jobs}'], True),
          ('checking the result', 'validate.py', [], False)]
+# Official add-ons with reskinned weapons (recipes/<name>/) -> a file only that add-on's game data has.
+ADDONS = {'vacation': 'VACA1.MAP'}
 NEEDED = ['voxels/weapons/21_PISTOL.kvx', 'voxels/player/1536_BOOT.kvx', 'voxels/weapons/27_TRIPBOMB.kvx',
           'voxels/weapons/24_FREEZE.kvx', 'voxels/weapons/28_SHOTGUN.kvx', 'voxels/props/762_MIC.kvx',
           'voxels/effects/2270_FIRE.kvx', 'voxels/effects/2274_FIRE.kvx']
@@ -162,6 +168,12 @@ def main():
                              cwd=stage, env=env, capture_output=True, text=True)
         if run.returncode:
             raise SystemExit(f'build_voxel_pack: {script} failed:\n{run.stdout[-3000:]}{run.stderr[-3000:]}')
+    # Add-on overlays (build_vr_pack.py): a reskin set per official add-on, named with a file only it has.
+    addons = {name: sig for name, sig in ADDONS.items() if any((stage / 'exports/eduke32/addons' / name).glob('*.md3'))}
+    if addons:
+        info = json.loads((stage / 'pack.json').read_text())
+        info['addons'] = addons
+        (stage / 'pack.json').write_text(json.dumps(info, indent=1) + '\n')
     report = json.loads((stage / 'metadata/validation.json').read_text())
     hands = report.pop('hand_poses_flat', {})
     problems = {stem: r['errors'] for stem, r in report.items() if r.get('errors')}

@@ -44,6 +44,8 @@ def main():
     parser.add_argument('--timeout', type=int, default=520)
     parser.add_argument('--pack', default='original-lowres', help='model set for both players (needs the IK body)')
     parser.add_argument('--crouch', action='store_true', help='also capture the VR player crouching (right B held)')
+    parser.add_argument('--assets', type=Path, help='duke-vr-assets folder for the launcher (e.g. a scratch one with a test pack)')
+    parser.add_argument('--args', default='', help='extra EDuke32 arguments for all three games (e.g. -grp ADDON.grp)')
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix='mp-desktop-body-', dir=args.work_dir.resolve()))
@@ -61,7 +63,8 @@ def main():
     console = labs['xr'] / 'console-request'
     xr_env = dict(base, EDUKE32_XR='play', XDG_DATA_HOME=str(labs['xr'] / 'data'), XDG_CONFIG_HOME=str(labs['xr'] / 'config'),
                   EDUKE32_XR_FINGER_TRACKING='0', EDUKE32_XR_CONSOLE_REQUEST=str(console))
-    common = ['-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm']
+    common = ['-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm', *args.args.split()]
+    assets = ['--assets', str(args.assets.resolve())] if args.assets else []
     processes, logs = [], []
     deadline = time.monotonic() + args.timeout
     result = {'passed': False, 'evidence_directory': str(root)}
@@ -87,7 +90,7 @@ def main():
         until(so, lambda t: 'Multiplayer server initialized.' in t, 30)
         so.pause(8)
         x11 = X11(args.display)
-        desk, do = launch('desktop', [str(LAUNCHER), '--desktop', '--no-voxel-build', '--pack', args.pack, '--binary', binary,
+        desk, do = launch('desktop', [str(LAUNCHER), '--desktop', '--no-voxel-build', '--pack', args.pack, *assets, '--binary', binary,
                                       '--', *common, '-connect', f'127.0.0.1:{args.port}'], desktop_env)
         until(do, lambda t: 'Multiplayer client level synchronization complete.' in t, 120)
         do.pause(2)
@@ -96,7 +99,7 @@ def main():
             left.pose.position.x, left.pose.position.y, left.pose.position.z = -.3, 1.5, -.3
             right.pose.position.x, right.pose.position.y, right.pose.position.z = .35, 1.7, -.25
             remote.send()
-            xr, co = launch('xr', [str(LAUNCHER), '--no-voxel-build', '--pack', args.pack, '--binary', binary,
+            xr, co = launch('xr', [str(LAUNCHER), '--no-voxel-build', '--pack', args.pack, *assets, '--binary', binary,
                                    '--', *common, '-connect', f'127.0.0.1:{args.port}'], xr_env)
             until(co, lambda t: 'Multiplayer client level synchronization complete.' in t, 180)
             until(co, lambda t: 'OpenXR world oracle: 60 frames' in t, 240)

@@ -31,9 +31,9 @@ loaded game data (`G_LoadVRPackAddons`, `source/duke3d/src/common.cpp`).
 | # | Stock weapon | Reskin (its pickup quote) | Pickup tile | HUD tiles changed | Other tiles | Plan | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Mighty Foot (`vr_boot`) | sandal on a bare foot | - | 2521, 2522 | - | original: bare foot + leather sandal (Blender: organic) | todo |
-| 1 | pistol | Water Pistol: blue moulded squirt gun | 21 | 2524-2526 idle/fire, 2528-2531 reload (2532 hand unchanged) | ammo 40 (water clip) | original parts | STATUS_PISTOL |
-| 2 | shotgun | Super Soak'em: grey pump gun, blue tank on top, hoops, coiled hose, label | 28 | 2613 idle, 2614/2615 splash, 2616-2619 pump | ammo 49 | original parts | STATUS_SHOTGUN |
-| 3 | chaingun | Triple Poison Shooter: three lashed bamboo blowpipes | 22 | 2536 idle, 2537-2540 barrels + splash (2541-2543 stock flash) | ammo 41 | original parts | STATUS_CHAINGUN |
+| 1 | pistol | Water Pistol: blue moulded squirt gun | 21 | 2524-2526 idle/fire, 2528-2531 reload (2532 hand unchanged) | ammo 40 (water clip) | original parts: `water_pistol_body`, `water_pistol_grip` | **done** |
+| 2 | shotgun | Super Soak'em: grey pump gun, blue tank on top, hoops, coiled hose, label | 28 | 2613 idle, 2614/2615 splash, 2616-2619 pump | ammo 49 | original parts: `super_soaker_gun`, `super_soaker_tank` | **done** |
+| 3 | chaingun | Triple Poison Shooter: three lashed bamboo blowpipes | 22 | 2536 idle, 2537-2540 barrels + splash (2541-2543 stock flash) | ammo 41 | original parts: `poison_shooter_bundle`, `_lashing`, `_handle` | **done** |
 | 4 | RPG | Coconut Launcher: bundle of bamboo, rope lashings, leaf | 23 | 2544 (2545/2546 stock fire frames) | ammo 44, coconut 2605-2611 | original parts (shares bamboo parts with the chaingun) | todo |
 | 5 | pipe bomb | Pineapple | 26 | 2573, 2574 (2575 hand unchanged) | ammo 47 | original (Blender: organic) | todo |
 | 6 | shrinker | Voodoo Ring: skull ring worn on the hand, two bone charms, green eye | 25 | 2556, 2557 (2558-2561 stock crystal) | - | original, worn item (`palm=`) | todo |
@@ -42,6 +42,18 @@ loaded game data (`G_LoadVRPackAddons`, `source/duke3d/src/common.cpp`).
 | 9 | freezer | Ice Crusher "Mr. Ice Maker": white kitchen appliance, vents, glass window, three buttons | 24 | 2548, 2550 | ammo 37 | original parts | todo |
 | 10 | detonator | not reskinned (2570-2572 unchanged) | - | - | - | the base detonator | n/a |
 | 11 | expander | Voodoo Ring, red eye | 32 (unchanged stock pickup) | 2554, 2555 | ammo 45 | the shrinker ring with a red eye | todo |
+
+### Life's a Beach Duke (`build_duke_skinned.py style=vacation` -> `exports/eduke32/addons/vacation/vr_duke*`)
+
+The add-on redraws the player (APLAYER 1405-1519, all five view angles of stand / walk / jump / crouch / swim
+and the death frames): the same Duke (red tank top, sunglasses, jetpack) in cut-off denim shorts with bare legs
+and leather sandals. HUD arm art (2521/2522 the kicking leg, the weapon hands) shows bare skin as in the base
+game.
+
+| Variant | Files | How selected | Build | Status |
+| --- | --- | --- | --- | --- |
+| VR full body (IK skeleton, first-person body, own hands) | `vr_duke_ik.{md3,png,skel,skin,anim,headverts,fphide,handverts_*}` | add-on overlay: `ikbody` + model tile 30067 as `vr_duke_ik_vacation.*` | the voxel Duke's assembled body restyled before meshing (`duke_styles.vacation`): legs below the shorts' hem and the feet recoloured to the skin ramp and slimmed by one voxel, a cuff row, sandal sole and straps; skeleton, weights and hands unchanged | first pass |
+| Third person (other players, mirrors, desktop players) and first-person body shell | `vr_duke.md3`, `vr_duke_body.md3` (v7's 28 native frames) | add-on overlay: APLAYER tiles -> `vr_duke_vacation.md3`, tile 30066 -> `vr_duke_body_vacation.md3` | same mesh | first pass |
 
 ### World Tour and the detonator (`recipes/base/<name>.py` -> `exports/eduke32/vr_<name>.md3`)
 

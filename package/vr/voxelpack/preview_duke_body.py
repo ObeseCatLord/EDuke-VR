@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Preview sheets of the skinned voxel Duke (CPU, softrender; private output).
 
-python3 -I preview_duke_body.py [out=DIR] [which=walk,bind,joints,fp,frames]
+python3 -I preview_duke_body.py [out=DIR] [which=walk,bind,joints,fp,frames] [style=vacation]
 
   duke_walk.png          vr_duke walk_02 from 8 angles (re-read from the MD3)
   duke_bind.png          the IK body (vr_duke_ik.md3 `bind` frame) front and side, and the build pose
@@ -25,6 +25,9 @@ from md3np import read  # noqa: E402
 from duke_skel import Skeleton, fk_pose, rot_axis, U  # noqa: E402
 
 EXP = ROOT / 'exports' / 'eduke32'
+_STYLE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('style=')), '')
+if _STYLE:                                   # an add-on look (build_duke_skinned.py style=NAME)
+    EXP = EXP / 'addons' / _STYLE
 V7 = ASSETS / 'v7-original' / 'exports' / 'eduke32'
 BG = (70, 74, 84)
 

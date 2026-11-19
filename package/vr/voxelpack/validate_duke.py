@@ -255,6 +255,12 @@ def check_all(root=ROOT, assets=ASSETS):
     out['vr_duke_ik'], nv = check_ik(exp, v7, info)
     for stem in ('vr_duke', 'vr_duke_body'):
         out[f'{stem} (v7 contract)'] = check_frames(exp, v7, stem, nv)
+    # the add-on looks of the same body (build_duke_skinned.py style=NAME): the same IK and frame contracts
+    for sub in sorted(p.parent for p in exp.glob('addons/*/vr_duke_ik.md3')):
+        tag = f'addons/{sub.name}/'
+        out[f'{tag}vr_duke_ik'], n2 = check_ik(sub, v7, info)
+        for stem in ('vr_duke', 'vr_duke_body'):
+            out[f'{tag}{stem} (v7 contract)'] = check_frames(sub, v7, stem, n2)
     for k, r in out.items():
         print(k, {x: r[x] for x in ('verts', 'tris', 'max_influences', 'eye_m', 'closed_frames') if x in r},
               'ERR' if r['errors'] else 'ok', r['errors'][:3])
