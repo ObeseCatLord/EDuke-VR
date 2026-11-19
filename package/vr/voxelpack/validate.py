@@ -155,6 +155,12 @@ def main():
             out[st] = dict(file=f'exports/eduke32/{st}.md3', errors=['no v6 base weapon'], warnings=[])
             continue
         out[st] = r = check(st, md3.stem)
+        # a held weapon's reskin needs its own solved hold (hold_<addon>_<weapon>, build_vr_def.py --addon)
+        pose = f'hold_{md3.parent.name}_{md3.stem[3:]}'
+        poses = json.loads((ROOT / 'metadata/hand_poses_flat.json').read_text())['poses']
+        if md3.stem not in ('vr_boot', 'vr_duke', 'vr_duke_body', 'vr_duke_ik') and \
+                any(not str(poses[s].get(pose, {}).get('frame', '')).startswith('weapon:') for s in ('left', 'right')):
+            r['errors'].append(f'no solved hold {pose}')
         print(st, 'frames', r['frames'], 'verts', r['verts'], 'tris', r['tris'], 'ratio', r['size_ratio_vs_v6'],
               'ERR' if r['errors'] else 'ok', r['errors'][:2])
     print('aa models', sum(1 for k in out if k.startswith('aa/')), 'errors', sum(1 for k in out if k.startswith('aa/') and out[k]['errors']))
