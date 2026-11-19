@@ -19,9 +19,9 @@ def cane(m, c, x0, x1, r, nodes, bore=True):
 
 def bundle(m):
     for i, c in enumerate(ROW):
-        cane(m, c, 0 + (i == 1), 84 - 2 * (i == 0), 2.7, [13 + 3 * i, 29 - 2 * i, 45 + 4 * i, 62 - 3 * i, 75 + i])
+        cane(m, c, 0 + (i == 1), 93 - 2 * (i == 0), 2.7, [13 + 3 * i, 29 - 2 * i, 45 + 4 * i, 62 - 3 * i, 78 + i])
     for i, c in enumerate(OUTER):
-        cane(m, c, 24 + 3 * (i % 2) + (i // 2), 80 + (i % 3), 2.7, [37 - 3 * i, 52 + 2 * i, 68 - i])
+        cane(m, c, 26 + 3 * (i % 2) + (i // 2), 89 + (i % 3), 2.7, [39 - 3 * i, 55 + 2 * i, 74 - i])
     # darker streaks of old cane along some flanks
     for c, xs in ((ROW[0], (30, 44)), (OUTER[1], (40, 60)), (OUTER[2], (30, 50)), (ROW[2], (55, 70))):
         m.paint(xs, (c[0] - 3, c[0] + 3), (c[1] - 1, c[1] + 2), 'bamboodk', shade=4, only='bamboo')
@@ -29,13 +29,13 @@ def bundle(m):
 
 def lashing(m):
     # two rope lashings wound round the bundle, a strand crossing the top between them, loose ends
-    for x0 in (28, 60):
+    for x0 in (30, 68):
         m.coil('x', (0, 0), 8.2, (x0, x0 + 5), 'rope', wire=0.95, pitch=2.4)
-    m.line((33, -5, -6.5), (60, 5, -6.5), 0.8, 'rope')
-    m.line((60, -7, 2), (56, -9, 6), 0.7, 'rope')
-    m.line((28, 7, 3), (25, 9, 7), 0.7, 'rope')
+    m.line((35, -5, -6.5), (68, 5, -6.5), 0.8, 'rope')
+    m.line((68, -7, 2), (64, -9, 6), 0.7, 'rope')
+    m.line((30, 7, 3), (27, 9, 7), 0.7, 'rope')
     # a vine with two leaves caught under the front lashing (the tendrils of HUD 2536)
-    m.line((27, -6, -5), (18, -8, -3), 0.6, 'leaf')
+    m.line((29, -6, -5), (18, -8, -3), 0.6, 'leaf')
     m.line((18, -8, -3), (13, -8, 1), 0.6, 'leaf')
     m.ellipsoid((14, -8.5, 2.5), (3.2, 0.8, 1.8), 'leaf')
     m.ellipsoid((21, -8.5, -4), (2.6, 0.8, 1.6), 'leaf')
@@ -44,12 +44,12 @@ def lashing(m):
 def handle(m):
     # a lashed bamboo stub to hold it by, raked back, and a peg for the trigger finger
     for i, z in enumerate(range(6, 20)):
-        cx = 66 + i * 0.3
+        cx = 75 + i * 0.3
         m.cyl('z', (cx, 0), 2.45, (z, z), 'bamboo')
-    m.cyl('z', (66 + 7 * 0.3, 0), 2.9, (13, 13), 'bamboodk', shade=1)
-    m.cyl('z', (66 + 13 * 0.3, 0), 1.2, (19, 19), 'bamboodk', shade=0)
-    m.coil('z', (66.3, 0), 2.9, (6, 8), 'rope', wire=0.8, pitch=1.6)
-    m.line((60, 0, 6), (59, 0, 10), 0.8, 'bamboodk')
+    m.cyl('z', (75 + 7 * 0.3, 0), 2.9, (13, 13), 'bamboodk', shade=1)
+    m.cyl('z', (75 + 13 * 0.3, 0), 1.2, (19, 19), 'bamboodk', shade=0)
+    m.coil('z', (75.3, 0), 2.9, (6, 8), 'rope', wire=0.8, pitch=1.6)
+    m.line((69, 0, 6), (68, 0, 10), 0.8, 'bamboodk')
 
 
 PARTS = {

@@ -11,7 +11,7 @@ All original parts (parts/water_pistol_*.vox, drawn by parts/src/water_pistol.py
 def build(m):
     m.part('water_pistol_body')
     m.part('water_pistol_grip')
-    m.mark('grip', x=(29, 42), y=(-2, 2), z=(12, 23))
+    m.mark('grip', x=(27, 41), y=(-2, 2), z=(12, 24))
     m.mark('trigger', x=(24, 26), z=(13, 15))
     m.mark('muzzle', x=(-3, 2), z=(2, 6))
     m.option(flash_colours=((235, 245, 255), (120, 170, 235)))
