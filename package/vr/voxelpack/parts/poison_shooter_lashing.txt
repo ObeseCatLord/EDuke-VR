@@ -1,2 +1,3 @@
 origin: 12 -9 -9
+materials: leaf rope
 Triple Poison Shooter lashings: two wound rope lashings, a crossing strand, loose ends, a vine with two leaves.

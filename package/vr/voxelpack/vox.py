@@ -11,12 +11,13 @@ Axes: a .vox has z UP. A part file is the weapon seen like the kit's coordinates
 Palette convention ("kit palette", written by kit_palette() / Model.save_vox, shown by MagicaVoxel as rows of 8):
   slot 1 + 8 * k + s   material k of voxmodel.MATERIAL_ORDER, s = 0..6: that fixed ramp step (dark .. light),
                        s = 7: the material, shaded by the builder (top light, dark underside, edge highlights);
-                       drawn in the ramp's middle colour. Paint with the 8th column unless a voxel must keep
+                       drawn in the material's placeholder mid tone. Paint with the 8th column unless a voxel must keep
                        an exact shade (a highlight, a panel line, a label).
   any other slot       a plain colour: the builder takes the nearest Duke Nukem 3D palette colour, unshaded.
 So a part edited and saved by MagicaVoxel (which keeps the palette but no custom chunks) still knows its
-materials. The Duke palette itself is read from the player's files at build time; a part stores only the display
-colours of the ramps its author saw.
+materials. The colours in the file are NEUTRAL PLACEHOLDERS (voxmodel.DISPLAY, this kit's own choice per
+material): the builder reads only the slot numbers and takes the real colours from the material ramps on the
+Duke palette of the player's own files at build time. A committed part carries no game or Voxel Duke colour.
 """
 import struct
 import numpy as np
@@ -81,16 +82,17 @@ def write_vox(path, idx, palette):
         f.write(b'VOX ' + struct.pack('<i', 150) + chunk(b'MAIN', b'', body))
 
 
-def kit_palette(duke_palette, order, ramps):
-    """The kit palette: [256, 3]; slot 1 + 8k + s as described above, the rest mid grey."""
+def kit_palette(order, display):
+    """The kit palette: [256, 3]; slot 1 + 8k + s as described above, the rest mid grey. display = {material:
+    (r, g, b)} placeholder mid tones (voxmodel.DISPLAY): the seven fixed shades run from 45% to 135% of it and
+    the eighth (builder-shaded) is the mid tone itself."""
     pal = np.full((256, 3), 128, np.uint8)
     pal[0] = 0
-    dp = np.asarray(duke_palette, np.uint8)
     for k, name in enumerate(order):
-        ramp = ramps[name]
+        base = np.array(display.get(name, (128, 128, 128)), float)
         for s in range(8):
-            step = min(s, len(ramp) - 1) if s < 7 else len(ramp) // 2
-            pal[1 + 8 * k + s] = dp[ramp[step]]
+            f = 1.0 if s == 7 else 0.45 + 0.15 * s
+            pal[1 + 8 * k + s] = np.clip(base * f + (max(0.0, f - 1.0) * 60), 0, 255)
     return pal
 
 

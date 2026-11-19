@@ -99,22 +99,27 @@ Marks drive the fit to the hand:
 ## Part files: MagicaVoxel (`parts/<name>.vox`)
 
 A part is a MagicaVoxel `.vox` file (first model of the file, at most 256 voxels a side) with the **kit palette**
-(`vox.py`), which MagicaVoxel shows as rows of eight colours, one row per material of `voxmodel.MATERIAL_ORDER`:
+(`vox.py`), which MagicaVoxel shows as rows of eight colours, one row per material the part uses (the
+`materials:` line of `parts/<name>.txt` names the rows, top first; add a name there to use another material):
 
 - columns 1-7: that material at a fixed shade, dark to light (a highlight, a groove, a label pixel);
 - column 8: the material, **shaded by the builder** (top light, dark underside, lit edges). Use it for almost
   everything;
 - the slots after the last material row: plain colours (the builder takes the nearest Duke palette colour).
 
+The colours you see are neutral placeholders per material (`voxmodel.DISPLAY`), not the game's: the builder goes
+by the slot number and takes the real colours from the Duke palette on the player's machine. Parts must not
+carry colours taken from the game palette or from Voxel Duke's files.
+
 Axes in the file: x = muzzle (0) to rear, y = the weapon's left, z = up. `parts/<name>.txt` holds
 `origin: x y z` (where the part's low-x / low-y / top corner sits in the weapon's coordinates, so
-`m.part(name)` puts it back where it was drawn) and a line saying what the part is.
+`m.part(name)` puts it back where it was drawn), `materials: ...` and a line saying what the part is.
 
 Drawing a part with code: `parts/src/<weapon>.py` has `PARTS = {part name: (draw(m), "what it is")}`; each
 `draw(m)` models one part on an empty `Model` with the calls above, standard materials only, no Voxel Duke
 pieces. `python3 -I make_parts.py names=<weapon>` writes the `.vox` and `.txt`. After that the `.vox` is the part:
-re-run the script **or** edit the file in MagicaVoxel (keep its palette), not both. A new material is appended to
-`voxmodel.MATERIALS` (never reorder: the order is the palette).
+re-run the script **or** edit the file in MagicaVoxel (keep its palette), not both. A new material goes into
+`voxmodel.MATERIALS` (its ramp of Duke palette indices) and `voxmodel.DISPLAY` (its placeholder colour).
 
 `build_recipes.py ... vox=DIR` also writes every built model as `DIR/<set>_<name>.vox` to look at in MagicaVoxel
 (scratch only: a model may hold Voxel Duke voxels). The text format `parts/<name>.json` ("voxpart 1": layers of

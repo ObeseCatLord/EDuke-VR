@@ -67,13 +67,26 @@ MATERIALS = {
     'magenta':  [229, 230, 231, 232, 233, 234, 235],
     'ember':    [224, 236, 237, 238, 239, 193, 208],
     'toyblue':  [89, 92, 95, 65, 67, 69, 72],       # bright moulded plastic
-    'bamboo':   [145, 146, 147, 148, 149, 151, 153],
-    'bamboodk': [97, 98, 99, 144, 145, 146, 147], # bamboo in shade, nodes, old cane
+    'bamboo':   [144, 145, 146, 147, 148, 149, 151],
+    'bamboodk': [96, 97, 98, 99, 144, 145, 146], # bamboo in shade, nodes, old cane
     'rope':     [42, 45, 48, 52, 56, 59, 62],
     'leaf':     [100, 102, 104, 106, 108, 110, 113],
 }
-# The materials' order in a .vox part's palette (vox.py): APPEND ONLY, at most 31 names, never reorder.
-MATERIAL_ORDER = list(MATERIALS)
+# Palette row order of a .vox part whose .txt names none ("materials:" line): the first materials, as listed.
+MATERIAL_ORDER = list(MATERIALS)[:31]
+# Placeholder display colours of the materials in .vox files (mid tone; vox.kit_palette makes the eight shades).
+# They are this kit's own neutral choices, NOT the Duke palette: a committed part carries no colour taken from a
+# game or from Voxel Duke. The real colours come from the ramps above on the player's palette at build time.
+DISPLAY = {
+    'black': (40, 40, 44), 'gunmetal': (78, 80, 88), 'steel': (120, 124, 132), 'silver': (165, 168, 176),
+    'white': (225, 225, 230), 'rubber': (30, 30, 30), 'wood': (120, 78, 44), 'tan': (176, 132, 90),
+    'cream': (225, 200, 160), 'lblue': (140, 175, 225), 'blue': (60, 90, 170), 'navy': (34, 44, 96),
+    'olive': (96, 104, 60), 'green': (90, 170, 70), 'red': (200, 50, 40), 'darkred': (120, 30, 26),
+    'gold': (200, 160, 40), 'yellow': (235, 205, 50), 'flesh': (190, 140, 120), 'warmgrey': (150, 130, 124),
+    'orange': (225, 120, 40), 'amber': (235, 170, 80), 'pale': (240, 215, 170), 'purple': (120, 50, 140),
+    'magenta': (180, 50, 130), 'ember': (200, 70, 50), 'toyblue': (80, 125, 205), 'bamboo': (170, 140, 40),
+    'bamboodk': (110, 90, 30), 'rope': (190, 150, 110), 'leaf': (90, 120, 60),
+}
 NOISY = {'wood': 0.9, 'tan': 0.5}                 # per-voxel variation (ramp steps) for organic materials
 
 _GRID = (384, 160, 224)                           # working volume
@@ -117,34 +130,43 @@ def _runs(col):
     return out
 
 
+def part_notes(name):
+    """parts/<name>.txt -> (origin, materials or None, about). Lines: "origin: x y z" (where the part's low x /
+    low y / top corner sits when it is placed at (0, 0, 0), so a part keeps the coordinates it was drawn in),
+    "materials: a b c" (the material of each palette row of the .vox, top row first) and what the part is."""
+    org, mats, about = np.zeros(3, int), None, ''
+    note = PARTS / f'{name}.txt'
+    if note.is_file():
+        for line in note.read_text().splitlines():
+            if line.startswith('origin:'):
+                org = np.array([int(v) for v in line.split(':', 1)[1].split()])
+            elif line.startswith('materials:'):
+                mats = line.split(':', 1)[1].split()
+            elif line.strip():
+                about = (about + ' ' + line.strip()).strip()
+    return org, mats, about
+
+
 def load_vox_part(name, legend=None, palette=None):
     """parts/<name>.vox (MagicaVoxel; palette convention in vox.py) -> (Shape, origin offset, about).
-    legend: {material: other material} recolours it.
-    Plain-colour slots become baked colours (the nearest Duke palette colour at export)."""
+    legend: {material: other material} recolours it. Plain-colour slots become baked colours (the nearest Duke
+    palette colour at export)."""
     import vox
     idx, pal = vox.read_vox(PARTS / f'{name}.vox')
+    org, order, about = part_notes(name)
+    order = order or MATERIAL_ORDER
     idx = idx[:, :, ::-1]                              # z up -> z down
     sh = Shape(idx.shape)
     sh.occ = idx > 0
     for i in np.unique(idx[idx > 0]):
         m = idx == i
-        ms = vox.unslot(MATERIAL_ORDER, i)
+        ms = vox.unslot(order, i)
         if ms is None:
             sh.rgb[m] = pal[i, :3]
             continue
         mname = (legend or {}).get(ms[0], ms[0])
         sh.mat[m] = sh.mat_id(mname)
         sh.fix[m] = ms[1]
-    # parts/<name>.txt: "origin: x y z" (where the part's low x / low y / top corner sits when it is placed
-    # at (0, 0, 0), so a part keeps the coordinates it was drawn in) and a line saying what the part is
-    org, about = np.zeros(3, int), ''
-    note = PARTS / f'{name}.txt'
-    if note.is_file():
-        for line in note.read_text().splitlines():
-            if line.startswith('origin:'):
-                org = np.array([int(v) for v in line.split(':', 1)[1].split()])
-            elif line.strip():
-                about = (about + ' ' + line.strip()).strip()
     return sh, org, about
 
 
@@ -577,8 +599,10 @@ class Model:
 
     def save_vox(self, path, x=None, y=None, z=None):
         """Write the model (or the voxels inside a box) as a MagicaVoxel .vox with the kit palette (vox.py):
-        to look at it or edit it in MagicaVoxel, or to keep a piece as parts/<name>.vox. Voxel Duke pieces
-        (baked colours) go to the plain-colour slots; never commit a file that holds any."""
+        to look at it or edit it in MagicaVoxel, or to keep a piece as parts/<name>.vox. One palette row per
+        material the model uses, in order of first use (at most 31). Voxel Duke pieces (baked colours) and
+        materials past the 31st go to the plain-colour slots; never commit a file that holds baked colours.
+        -> (model coordinates of the file's low x / low y / top corner, the palette rows' materials)."""
         import vox
         idx = np.argwhere(self.occ) - _ORG
         for ax, r in enumerate((x, y, z)):
@@ -588,18 +612,20 @@ class Model:
             raise ValueError('nothing to save')
         lo, hi = idx.min(0), idx.max(0)
         g = np.zeros(tuple(hi - lo + 1), np.uint8)
-        pal = vox.kit_palette(self.palette, MATERIAL_ORDER, MATERIALS)
         t = tuple((idx + _ORG).T)
         mat, fix, rgb = self.mat[t], self.fix[t], self.rgb[t]
-        free = list(range(1 + 8 * len(MATERIAL_ORDER), 256))
+        order = [self.names[i] for i in dict.fromkeys(int(v) for v in mat if v >= 0)][:31]
+        disp = {n: DISPLAY.get(n, tuple(int(v) for v in self.palette[self.ramps[n][len(self.ramps[n]) // 2]])) for n in order}
+        pal = vox.kit_palette(order, disp)
+        free = list(range(1 + 8 * len(order), 256))
         plain = {}
         out = np.zeros(len(idx), np.uint8)
         for i in range(len(idx)):
             name = self.names[mat[i]] if mat[i] >= 0 else None
-            if name in MATERIAL_ORDER and self.ramps[name] == MATERIALS[name]:
-                out[i] = vox.slot(MATERIAL_ORDER, name, fix[i])
+            if name in order:
+                out[i] = vox.slot(order, name, fix[i])
                 continue
-            if name is not None:                   # a recipe's own material: its ramp colour, as a plain colour
+            if name is not None:
                 ramp = self.ramps[name]
                 c = tuple(int(v) for v in self.palette[ramp[fix[i] if fix[i] >= 0 else len(ramp) // 2]])
             else:
@@ -615,7 +641,7 @@ class Model:
         q = idx - lo
         g[q[:, 0], q[:, 1], hi[2] - lo[2] - q[:, 2]] = out
         vox.write_vox(path, g, pal)
-        return lo
+        return lo, order
 
     # ---------------------------------------------------------------- marks
     def mark(self, name, x=None, y=None, z=None):

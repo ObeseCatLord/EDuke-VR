@@ -21,7 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import build_recipes  # noqa: E402
-from voxmodel import Model, PARTS, MATERIALS  # noqa: E402
+from voxmodel import Model, PARTS, MATERIALS, DISPLAY  # noqa: E402
 
 SRC = PARTS / 'src'
 
@@ -40,11 +40,13 @@ def main():
                 continue
             m = Model(pal, None)
             draw(m)
-            if any(m.ramps[k] != MATERIALS.get(k) for k in m.names):
-                raise SystemExit(f'{part}: parts use the standard materials only')
-            lo = m.save_vox(PARTS / f'{part}.vox')
+            if any(k not in DISPLAY or m.ramps[k] != MATERIALS.get(k) for k in m.names):
+                raise SystemExit(f'{part}: parts use the kit materials only (voxmodel.MATERIALS + DISPLAY)')
+            if (m.mat[m.occ] < 0).any():
+                raise SystemExit(f'{part}: a part holds no Voxel Duke voxels')
+            lo, order = m.save_vox(PARTS / f'{part}.vox')
             hi = m.bounds()[1]
-            (PARTS / f'{part}.txt').write_text(f'origin: {lo[0]} {lo[1]} {lo[2]}\n{about}\n')
+            (PARTS / f'{part}.txt').write_text(f'origin: {lo[0]} {lo[1]} {lo[2]}\nmaterials: {" ".join(order)}\n{about}\n')
             print(f'{part}.vox', tuple(int(v) for v in hi - lo + 1), int(m.occ.sum()), 'voxels')
 
 

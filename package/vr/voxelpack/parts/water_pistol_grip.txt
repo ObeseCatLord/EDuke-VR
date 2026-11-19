@@ -1,2 +1,3 @@
 origin: 11 -2 11
+materials: blue black white
 Water pistol grip: raked 5-wide handle with finger ribs and a white butt plug, trigger guard, trigger and the frame bar under the hull.
