@@ -155,7 +155,8 @@ void Net_GetPackets(void)
     {
         if (sentMonke >= 0)
         {
-            Net_SendNewPlayer(0);
+            uint8_t packet[3] = { PACKET_SERVER_FLAGS, uint8_t(mp_monke ? 1 : 0), uint8_t(myconnectindex) };   // older clients ignore it
+            enet_host_broadcast(g_netServer, CHAN_GAMESTATE, enet_packet_create(packet, sizeof(packet), ENET_PACKET_FLAG_RELIABLE));
             LOG_F(INFO, "Monke movement %s on this server.", mp_monke ? "allowed" : "not allowed");
         }
         sentMonke = mp_monke;
@@ -3056,6 +3057,11 @@ static void Net_ParseServerPacket(ENetEvent *event)
 
     case PACKET_END_LEVEL:
         Net_ReceiveEndLevel(event);
+        break;
+
+    case PACKET_SERVER_FLAGS:
+        if (packbufleng >= 2)
+            g_netMonkeAllowed = pbuf[1] & 1;
         break;
 
     case PACKET_ACK:

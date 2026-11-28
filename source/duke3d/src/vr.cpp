@@ -1814,7 +1814,9 @@ static void monkeReset()
     monke.active=false;
 }
 
-// Where a hand (its palm) is relative to the player's eye, in Build units; the arm is at most
+// Where a hand (its palm) is relative to the player's eye, in Build units: measured from the tracked
+// head (the eye is where the head is: ducking for real crouches the game eye by Duke's own amount, so
+// measuring from the standing head put a ducked player's hands below the floor); the arm is at most
 // MonkeMaxArm long.
 static bool monkeHandOffset(int hand, DukePlayer_t const *p, vec3_t &offset)
 {
@@ -1825,7 +1827,8 @@ static bool monkeHandOffset(int hand, DukePlayer_t const *p, vec3_t &offset)
                                        rawInput.headPose.position.z-origin.z});
     XrVector3f const arm{rel.x-head.x,rel.y-head.y,rel.z-head.z};
     float const length=std::sqrt(arm.x*arm.x+arm.y*arm.y+arm.z*arm.z);
-    if (length>MonkeMaxArm) rel={head.x+arm.x*MonkeMaxArm/length,head.y+arm.y*MonkeMaxArm/length,head.z+arm.z*MonkeMaxArm/length};
+    float const scale=length>MonkeMaxArm ? MonkeMaxArm/length : 1.f;
+    rel={arm.x*scale,arm.y*scale,arm.z*scale};
     float const yaw=fix16_to_float(p->q16ang)*Pi/1024.f, co=std::cos(yaw), si=std::sin(yaw);
     offset={int32_t(std::lround((-rel.z*co-rel.x*si)*UnitsPerMetre)),int32_t(std::lround((-rel.z*si+rel.x*co)*UnitsPerMetre)),
             -int32_t(std::lround(rel.y*ZUnitsPerMetre))};
@@ -1940,7 +1943,9 @@ void G_XRMonkeTick(int playerNum)
         {
             int32_t ceilZ,ceilHit,floorZ,floorHit;
             getzrange(&pos,sector,&ceilZ,&ceilHit,&floorZ,&floorHit,163,CLIPMASK0);
-            pos.z=std::max(ceilZ+PMINHEIGHT,std::min(pos.z+move.z,floorZ-PHEIGHT));
+            // Never below the height the player already has (crouching stays crouched), nor above
+            // standing height on the floor through a hand pulling down.
+            pos.z=std::max(ceilZ+PMINHEIGHT,std::min(pos.z+move.z,std::max(p->pos.z,floorZ-PHEIGHT)));
             p->pos=pos; p->cursectnum=sector;
         }
         // Holding on: no falling, no fall damage building up.
