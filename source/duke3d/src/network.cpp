@@ -93,6 +93,7 @@ static bool Net_ClientMayRelay(uint8_t type)
 }
 
 static void Net_HandleClientPackets(void);
+static void Net_SendNewPlayer(int32_t newplayerindex);
 static void Net_HandleServerPackets(void);
 static void Net_ReceiveEndLevel(ENetEvent const *event);
 static void Net_AllocatePacketBuffer(void);
@@ -147,6 +148,18 @@ void Net_GetPackets(void)
 #ifndef NETCODE_DISABLE
     if (g_netServer == NULL && g_netClient == NULL)
         return;
+
+    // The server's mp_monke changed: tell every client (on the same packet joiners get).
+    static int32_t sentMonke = -1;
+    if (g_netServer && sentMonke != mp_monke)
+    {
+        if (sentMonke >= 0)
+        {
+            Net_SendNewPlayer(0);
+            LOG_F(INFO, "Monke movement %s on this server.", mp_monke ? "allowed" : "not allowed");
+        }
+        sentMonke = mp_monke;
+    }
 
     Net_LogStats(false);
 
@@ -1779,7 +1792,9 @@ static void Net_SendNewPlayer(int32_t newplayerindex)
     packbuf[4] = newplayerindex;
     packbuf[5] = g_networkMode;
     packbuf[6] = myconnectindex;
-    enet_host_broadcast(g_netServer, CHAN_GAMESTATE, enet_packet_create(&packbuf[0], 7, ENET_PACKET_FLAG_RELIABLE));
+    // [7]: server flags (bit 0: VR monke movement allowed). Older clients read only [1..6].
+    packbuf[7] = mp_monke ? 1 : 0;
+    enet_host_broadcast(g_netServer, CHAN_GAMESTATE, enet_packet_create(&packbuf[0], 8, ENET_PACKET_FLAG_RELIABLE));
 
     Dbg_PacketSent(PACKET_NUM_PLAYERS);
 }
@@ -2952,6 +2967,7 @@ static void Net_ReceiveNewPlayer(uint8_t *pbuf, int32_t packbufleng)
 
     if (packbufleng < 5 || pbuf[4] >= MAXPLAYERS)
         return;
+    g_netMonkeAllowed = packbufleng >= 8 && (pbuf[7] & 1);   // servers before this byte: no monke
 
     numplayers              = pbuf[1];
     g_mostConcurrentPlayers = pbuf[2];
@@ -5699,6 +5715,7 @@ void Net_Connect(const char *srvaddr)
 
     char *oursrvaddr = Xstrdup(srvaddr);
     Bstrncpyz(cl_joinserver, srvaddr, sizeof(cl_joinserver));   // offered next time by Join Server
+    g_netMonkeAllowed = 0;   // until this server says so
 
     Net_Disconnect();
 
@@ -5778,6 +5795,7 @@ void Net_CancelConnect(void)
 bool Net_BeginConnect(const char *srvaddr)
 {
     Net_CancelConnect();
+    g_netMonkeAllowed = 0;   // until this server says so
     Bstrncpyz(cl_joinserver, srvaddr, sizeof(cl_joinserver));
     Bstrncpyz(s_pendingName, srvaddr, sizeof(s_pendingName));
     char *const copy = Xstrdup(srvaddr);

@@ -1628,6 +1628,8 @@ static MenuOption_t MEO_VR_WRISTMAP = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn
 static MenuEntry_t ME_VR_WRISTMAP = MAKE_MENUENTRY( "Wrist map (tap gadget button)", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_WRISTMAP, Option );
 static MenuOption_t MEO_VR_TWOHAND = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_twohand );
 static MenuEntry_t ME_VR_TWOHAND = MAKE_MENUENTRY( "Two-handed aiming", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_TWOHAND, Option );
+static MenuOption_t MEO_VR_MONKE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_monke );
+static MenuEntry_t ME_VR_MONKE = MAKE_MENUENTRY( "Monke movement", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MONKE, Option );
 // Foveated rendering (vr_foveation): "Auto" names what it picks on this headset (see Menu_PopulateVRSetup).
 static char const *MEOSN_VR_FOVEATION[] = { "Auto", "Off", "Fixed", "Eye tracked", };
 static MenuOptionSet_t MEOS_VR_FOVEATION = MAKE_MENUOPTIONSET( MEOSN_VR_FOVEATION, NULL, 0x2 );
@@ -1658,6 +1660,7 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_HUDMODE,
     &ME_VR_WRISTMAP,
     &ME_VR_TWOHAND,
+    &ME_VR_MONKE,
     &ME_VR_FOVEATION,
     &ME_VR_FOVEATIONLEVEL,
     &ME_VR_LASER,
@@ -3113,6 +3116,11 @@ static void Menu_Pre(MenuID_t cm)
         Voice_SetMenuMonitor(true);
         break;
 #endif
+#ifdef USE_OPENXR
+    case MENU_VRSETUP:
+        MenuEntry_DisableOnCondition(&ME_VR_MONKE, !G_XRMonkeAllowed());   // the server does not allow it (mp_monke)
+        break;
+#endif
     case MENU_MAIN_INGAME:
         MenuEntry_DisableOnCondition(&ME_MAIN_SAVEGAME, ud.recstat == 2);
         MenuEntry_DisableOnCondition(&ME_MAIN_QUITTOTITLE, g_netServer || numplayers > 1);
@@ -3651,6 +3659,8 @@ static void Menu_PreDraw(MenuID_t cm, MenuEntry_t* entry, const vec2_t origin)
     case MENU_VRSETUP:
         if (vr_models && G_XRCanRestartForModelSet())
             mgametextcenter(origin.x, origin.y + (178<<16), "Restart the game to load the chosen models");
+        else if (!G_XRMonkeAllowed())
+            mgametextcenter(origin.x, origin.y + (178<<16), "This server does not allow monke movement");
         break;
 #endif
 

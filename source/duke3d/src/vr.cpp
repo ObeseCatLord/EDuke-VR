@@ -37,7 +37,7 @@
 #endif
 
 // VR settings (cvars; vr.h).
-int32_t vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_physicalcrouch=1, vr_menupointer=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
+int32_t vr_monke=0, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_physicalcrouch=1, vr_menupointer=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
 
 // Engine-private depth-clear latch for Polymost room passes.
@@ -543,6 +543,7 @@ void G_XRRegisterCvars()
         { "vr_menupointer", "VR: point at menu items with a laser from the controller; its trigger selects", (void *)&vr_menupointer, CVAR_BOOL, 0, 1 },
         { "vr_physicalcrouch", "VR: ducking for real (head ~40 cm below your standing height) crouches", (void *)&vr_physicalcrouch, CVAR_BOOL, 0, 1 },
         { "vr_hudmode", "VR HUD placement: 0 = status bar on the wrists (watches), 1 = the whole HUD on the panel in front of you", (void *)&vr_hudmode, CVAR_INT, 0, 1 },
+        { "vr_monke", "VR monke movement: move by pushing off floors, walls and ceilings with your hands and fling yourself (the stick moves at 20%); in multiplayer only where the server allows it (mp_monke)", (void *)&vr_monke, CVAR_BOOL, 0, 1 },
         { "vr_wristmap", "VR minimap on the left forearm (a quick tap of the gadget wheel button toggles it)", (void *)&vr_wristmap, CVAR_BOOL, 0, 1 },
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
         { "vr_lefttrigger", "VR left trigger: 0 = mighty foot (alt fire on the right stick click), 1 = alt fire (kick on the right stick click)", (void *)&vr_lefttrigger, CVAR_BOOL, 0, 1 },
@@ -1507,7 +1508,9 @@ static void publishInput()
     }
     auto const move=inputStick(rawInput.hands[0]), turn=inputStick(rawInput.hands[1]);
     ControlInfo analog{};
-    analog.dx=std::lround(move.x*32767.f); analog.dz=std::lround(-move.y*32767.f);
+    // Monke movement: the stick still moves you, at 20% (as Ancient Dungeon's).
+    float const stickScale=G_XRMonkeActive() ? .2f : 1.f;
+    analog.dx=std::lround(move.x*32767.f*stickScale); analog.dz=std::lround(-move.y*32767.f*stickScale);
     // These are native joystick units, retaining native Strafe/AimWeight/locks.
     analog.dyaw=std::lround(turn.x*16383.f); analog.dpitch=std::lround(-turn.y*16383.f);
     if (!stickPitchAllowed()) analog.dpitch=0;
@@ -1754,6 +1757,245 @@ static void setTrackingReference(XrPosef const &head)
 }
 
 static float wrapRadians(float angle) { return std::remainder(angle,2.f*Pi); }
+
+// ---- Monke movement (vr_monke), after Ancient Dungeon VR's (itself Gorilla Tag's locomotion) ----
+// Each game tick, on the local player only: a hand whose movement would enter a floor, ceiling or
+// wall stays where it was and the body moves the other way (pushing down on the floor lifts you,
+// pulling along it moves you); letting go flings you with the body's recent speed. Positions go to
+// the server in the normal player update, as all client movement does; the client honours the
+// server's switch (mp_monke), as Ancient Dungeon does, and servers that do not say count as off.
+// Duke's jump is far higher than Gorilla Tag's (2.9 m at Duke's scale, with stronger gravity), so the
+// fling multiplier is about three times Ancient Dungeon's and its cap is a native jump.
+namespace
+{
+constexpr float MonkeMaxArm=2.2f;          // metres from the head (Gorilla Tag 1.5: its players are small; a standing
+                                           // adult reaches the floor ~1.6 m below the head)
+constexpr float MonkeHandRadius=.05f;      // metres: a hand this close to a surface takes hold
+constexpr float MonkeReleaseRadius=.125f;  // metres: a holding hand lets go this far from it (without the
+                                           // margin the hand, back on its last free spot after the body
+                                           // moved, let go and took hold on alternate ticks)
+constexpr float MonkeTeleport=.6f;         // metres per tick (Ancient Dungeon: 0.2 per 90 Hz frame)
+constexpr float MonkeVelocityLimit=.4f;    // metres/second before a release flings
+constexpr float MonkeJumpMultiplier=3.5f;
+constexpr int32_t MonkeMaxLaunch=3000;     // Z units per tick: under the player's gravity (256 per tick²) this
+                                           // rises 17,600 units, as high as a native jump (17,558)
+constexpr int MonkeHistory=4;              // ticks of body velocity averaged for a fling
+struct MonkeHand { bool valid=false, touching=false; vec3_t last{}; int16_t lastSector=-1; };
+struct MonkeState
+{
+    MonkeHand hand[2];
+    vec3_t velocity[MonkeHistory]{};
+    int velocityIndex=0, guard=0;
+    bool touching=false, active=false;
+    vec3_t lastBody{};
+    fix16_t lastAngle=0;
+} monke;
+}
+
+} // namespace (the monke entry points are public)
+
+bool G_XRMonkeAllowed()
+{
+    if (g_netServer) return mp_monke;
+    if (g_netClient) return g_netMonkeAllowed;
+    return true;
+}
+
+bool G_XRMonkeActive() { return monke.active; }
+
+namespace
+{
+
+static void monkeReset()
+{
+    for (auto &h:monke.hand) h=MonkeHand{};
+    for (auto &v:monke.velocity) v={0,0,0};
+    monke.touching=false;
+    monke.active=false;
+}
+
+// Where a hand (its palm) is relative to the player's eye, in Build units; the arm is at most
+// MonkeMaxArm long.
+static bool monkeHandOffset(int hand, DukePlayer_t const *p, vec3_t &offset)
+{
+    auto const &in=rawInput.hands[hand];
+    if (!in.gripValid || !validPose(in.gripPose) || !rawInput.headValid) return false;
+    auto rel=rotate(inverseYaw,{in.gripPose.position.x-origin.x,in.gripPose.position.y-origin.y,in.gripPose.position.z-origin.z});
+    auto const head=rotate(inverseYaw,{rawInput.headPose.position.x-origin.x,rawInput.headPose.position.y-origin.y,
+                                       rawInput.headPose.position.z-origin.z});
+    XrVector3f const arm{rel.x-head.x,rel.y-head.y,rel.z-head.z};
+    float const length=std::sqrt(arm.x*arm.x+arm.y*arm.y+arm.z*arm.z);
+    if (length>MonkeMaxArm) rel={head.x+arm.x*MonkeMaxArm/length,head.y+arm.y*MonkeMaxArm/length,head.z+arm.z*MonkeMaxArm/length};
+    float const yaw=fix16_to_float(p->q16ang)*Pi/1024.f, co=std::cos(yaw), si=std::sin(yaw);
+    offset={int32_t(std::lround((-rel.z*co-rel.x*si)*UnitsPerMetre)),int32_t(std::lround((-rel.z*si+rel.x*co)*UnitsPerMetre)),
+            -int32_t(std::lround(rel.y*ZUnitsPerMetre))};
+    return true;
+}
+
+// Would a hand moving from `from` to `to` enter a wall, floor or ceiling? If so `contact` is where it
+// holds on: on the floor or ceiling surface, or (a wall) its last free spot at the new height;
+// otherwise `toSector` is the sector it is in.
+static bool monkeSolid(vec3_t const &from, int16_t fromSector, vec3_t const &to, int16_t &toSector, float radius, vec3_t &contact)
+{
+    int32_t const r=int32_t(std::lround(MonkeHandRadius*ZUnitsPerMetre)), hold=int32_t(std::lround(radius*ZUnitsPerMetre));
+    int16_t sector=fromSector;
+    updatesector(to.x,to.y,&sector);
+    if (sector<0 || (fromSector>=0 && !cansee(from.x,from.y,from.z,fromSector,to.x,to.y,to.z,sector)))
+    {
+        contact={from.x,from.y,to.z};
+        if (fromSector>=0)
+        {
+            int32_t ceilZ,floorZ;
+            getzsofslope(fromSector,from.x,from.y,&ceilZ,&floorZ);
+            contact.z=std::max(ceilZ+r,std::min(contact.z,floorZ-r));
+        }
+        return true;
+    }
+    int32_t ceilZ,floorZ;
+    getzsofslope(sector,to.x,to.y,&ceilZ,&floorZ);
+    if (to.z>floorZ-hold) { contact={to.x,to.y,floorZ-r}; return true; }
+    if (to.z<ceilZ+hold) { contact={to.x,to.y,ceilZ+r}; return true; }
+    toSector=sector;
+    return false;
+}
+
+static bool monkeUsable(DukePlayer_t const *p)
+{
+    return vr_monke && G_XRMonkeAllowed() && inputValid() && recentered && (p->gm & MODE_GAME) && !(p->gm & (MODE_MENU|MODE_TYPE))
+        && (unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && !p->dead_flag && p->newowner<0 && !p->jetpack_on && p->on_crane<0
+        && (unsigned)p->cursectnum<(unsigned)numsectors && sector[p->cursectnum].lotag!=ST_2_UNDERWATER;
+}
+
+} // namespace
+
+void G_XRMonkeTick(int playerNum)
+{
+    if (playerNum!=myconnectindex) return;
+    auto const p=g_player[playerNum].ps;
+    if (!monkeUsable(p))
+    {
+        if (monke.active && sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE")) LOG_F(INFO,"VR monke: off.");
+        monkeReset();
+        return;
+    }
+    if (!monke.active)
+    {
+        monke.active=true; monke.lastBody=p->pos; monke.lastAngle=p->q16ang;
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE")) LOG_F(INFO,"VR monke: on.");
+    }
+    // A turn moves the hands' world positions around the body: re-anchor, so turning never drags you.
+    bool const turned=p->q16ang!=monke.lastAngle;
+    monke.lastAngle=p->q16ang;
+    if (monke.guard>0) --monke.guard;
+
+    vec3_t move{0,0,0};
+    int touches=0;
+    int32_t const bias=std::max<int32_t>(1,int32_t(std::lround(.004f*ZUnitsPerMetre)));   // a resting hand stays on the floor
+    float const teleport=MonkeTeleport*UnitsPerMetre;
+    for (int h=0;h<2;++h)
+    {
+        auto &hand=monke.hand[h];
+        vec3_t offset;
+        bool const ok=monkeHandOffset(h,p,offset);
+        if (!ok) { hand=MonkeHand{}; continue; }
+        vec3_t const current{p->pos.x+offset.x,p->pos.y+offset.y,p->pos.z+offset.z};
+        if (!hand.valid || turned)
+        {
+            hand.valid=true; hand.touching=false; hand.last=current; hand.lastSector=p->cursectnum;
+            continue;
+        }
+        float const jump=std::sqrt(float(current.x-hand.last.x)*float(current.x-hand.last.x)+float(current.y-hand.last.y)*float(current.y-hand.last.y)+(float(current.z-hand.last.z)/16.f)*(float(current.z-hand.last.z)/16.f));
+        if (jump>teleport)
+        {
+            hand.touching=false; hand.last=current; hand.lastSector=p->cursectnum; monke.guard=2;
+            continue;
+        }
+        vec3_t const probe{current.x,current.y,current.z+bias};
+        int16_t sector=-1;
+        vec3_t contact;
+        if (monkeSolid(hand.last,hand.lastSector,probe,sector,hand.touching ? MonkeReleaseRadius : MonkeHandRadius,contact))
+        {
+            // The hand stays where it holds on (where it first touched; along a wall it may slide);
+            // the body takes the movement instead.
+            vec3_t const pin=hand.touching ? vec3_t{hand.last.x,hand.last.y,hand.last.z} : contact;
+            move.x+=pin.x-current.x; move.y+=pin.y-current.y; move.z+=pin.z-current.z;
+            ++touches;
+            hand.touching=true;
+            hand.last=pin;
+        }
+        else
+        {
+            hand.touching=false; hand.last=current; hand.lastSector=sector;
+        }
+    }
+    if (touches==2) { move.x/=2; move.y/=2; move.z/=2; }
+
+    if (touches && !monke.guard)
+    {
+        vec3_t pos=p->pos;
+        int16_t sector=p->cursectnum;
+        if (move.x || move.y)
+            clipmove(&pos,&sector,move.x*(1<<14),move.y*(1<<14),p->clipdist,4<<8,4<<8,CLIPMASK0);
+        if (sector>=0)
+        {
+            int32_t ceilZ,ceilHit,floorZ,floorHit;
+            getzrange(&pos,sector,&ceilZ,&ceilHit,&floorZ,&floorHit,163,CLIPMASK0);
+            pos.z=std::max(ceilZ+PMINHEIGHT,std::min(pos.z+move.z,floorZ-PHEIGHT));
+            p->pos=pos; p->cursectnum=sector;
+        }
+        // Holding on: no falling, no fall damage building up.
+        p->vel={0,0,0};
+        p->falling_counter=0;
+        p->jumping_counter=0;
+    }
+
+    // Body velocity over the last ticks (Build units per tick).
+    vec3_t const step{p->pos.x-monke.lastBody.x,p->pos.y-monke.lastBody.y,p->pos.z-monke.lastBody.z};
+    monke.lastBody=p->pos;
+    if (!monke.guard)
+    {
+        monke.velocity[monke.velocityIndex]=step;
+        monke.velocityIndex=(monke.velocityIndex+1)%MonkeHistory;
+    }
+    bool const wasTouching=monke.touching;
+    monke.touching=touches>0;
+    if (wasTouching && !monke.touching && !monke.guard)
+    {
+        // Let go: fling with the recent body velocity, faster than it, up to a native jump.
+        float vx=0,vy=0,vz=0;
+        for (auto const &v:monke.velocity) { vx+=v.x; vy+=v.y; vz+=v.z; }
+        vx/=MonkeHistory; vy/=MonkeHistory; vz/=MonkeHistory;
+        float const speed=std::sqrt(vx*vx*256.f+vy*vy*256.f+vz*vz);   // Z units per tick (XY are 16 times larger)
+        float const metresPerSecond=speed/ZUnitsPerMetre*REALGAMETICSPERSEC;
+        if (metresPerSecond>MonkeVelocityLimit)
+        {
+            float k=MonkeJumpMultiplier;
+            if (speed*k>MonkeMaxLaunch) k=MonkeMaxLaunch/speed;
+            p->vel.x=int32_t(std::lround(vx*k))*(1<<14);
+            p->vel.y=int32_t(std::lround(vy*k))*(1<<14);
+            p->vel.z=std::min(0,int32_t(std::lround(vz*k)));   // up or level: a fling into the floor only hurts
+            if (p->vel.z<0) { p->pos.z-=1<<8; p->on_ground=0; }   // off the floor, so it is a flight, not a landing
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE"))
+                LOG_F(INFO,"VR monke: fling %.2f m/s -> vel %d,%d,%d.",metresPerSecond,int(p->vel.x>>14),int(p->vel.y>>14),int(p->vel.z));
+        }
+    }
+    {
+        static int airTicks;   // test log: the flight after a fling, tick by tick
+        if (wasTouching && !monke.touching && p->vel.z<0) airTicks=24;
+        if (airTicks>0 && !monke.touching && sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE"))
+        { --airTicks; LOG_F(INFO,"VR monke: air z=%d vel.z=%d on_ground=%d falling=%d.",p->pos.z,p->vel.z,int(p->on_ground),int(p->falling_counter)); }
+    }
+    if (touches && sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE"))
+    {
+        static int logged;
+        if (logged++%5==0)
+            LOG_F(INFO,"VR monke: touching=%d,%d move=%d,%d,%d pos=%d,%d,%d.",int(monke.hand[0].touching),int(monke.hand[1].touching),
+                  move.x,move.y,move.z,p->pos.x,p->pos.y,p->pos.z);
+    }
+}
+
+namespace
+{
 static float nativePitch(fix16_t horizon) { return std::atan((fix16_to_float(horizon)-100.f)/128.f); }
 static float clampNativePitch(float pitch)
 {

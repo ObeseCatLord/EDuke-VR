@@ -110,6 +110,8 @@ static const char *defaultrtsfilename[GAMECOUNT] = { "DUKE.RTS", "NAM.RTS", "NAP
 #endif
 
 int32_t g_Shareware = 0;
+int32_t mp_monke = 1;       // multiplayer: players may use VR monke movement (vr_monke); the server decides
+int32_t g_netMonkeAllowed;  // client: the server allows monke movement (servers that do not say: no)
 int32_t mp_cutscenes = 1;   // multiplayer: episode cutscenes for everyone (the server decides; sent with each level end)
 int32_t g_netCutscenes = 1;
 G_NetLevelStats g_netLevelStats; // client: the server's mp_cutscenes (servers before it always had them)
@@ -8249,6 +8251,10 @@ int G_DoMoveThings(void)
         if (ud.pause_on == 0)
         {
             P_ProcessInput(i);
+#ifdef USE_OPENXR
+            if (i == myconnectindex)
+                G_XRMonkeTick(i);
+#endif
             P_CheckSectors(i);
         }
     }

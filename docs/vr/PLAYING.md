@@ -342,6 +342,18 @@ hand points, on the surface it meets.
   model hides so there are never two hands. Verified with
   `tools/vr/smoke_xr_models_toggle.py` (also with `--assets` lacking a model).
 
+## Monke movement
+
+VR Setup **Monke movement** (`vr_monke`, off by default) lets you move like in Gorilla Tag or Ancient
+Dungeon VR: put a hand on the floor, a wall or the ceiling and it holds on there; move it and your body
+moves the other way. Push down on the floor to rise, pull yourself along walls, and let go while moving
+to fling yourself, as high as a normal Duke jump with a strong push. The stick still moves you, at 20%.
+It is off while you are dead, swimming, on the jetpack, in a security camera or a menu.
+
+In multiplayer it works only where the server allows it: `mp_monke 1` (default) on the server allows it,
+`mp_monke 0` turns it off for everyone, even players who have it on. Servers older than this version count
+as not allowing it. When a server does not allow it, the VR Setup entry is greyed out.
+
 ## Weapon wheel and gadget wheel
 
 Like Q3VR's controller selector. Hold the right stick click (Valve Index: just

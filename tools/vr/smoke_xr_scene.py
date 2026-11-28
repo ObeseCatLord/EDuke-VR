@@ -60,6 +60,7 @@ def main():
     parser.add_argument('--env', action='append', default=[], help='extra KEY=VALUE for the game')
     parser.add_argument('--args', default='', help='extra EDuke32 arguments (space separated)')
     parser.add_argument('--server', type=int, default=0, help='play on a dedicated co-op server on this port')
+    parser.add_argument('--server-binary', type=Path, help='with --server: run the server from this binary (e.g. an older release)')
     parser.add_argument('--bots', type=int, default=0, help='with --server: flat players who join after the VR player')
     parser.add_argument('--pack', default='original-lowres', help='model pack (launcher --pack); "default": the game\'s own choice')
     parser.add_argument('--assets', type=Path, help='duke-vr-assets folder for the launcher (e.g. a scratch one with a test pack)')
@@ -114,7 +115,7 @@ def main():
         flat = {k: v for k, v in env.items() if not k.startswith('XR_') and k not in
                 ('EDUKE32_XR', 'EDUKE32_XR_CAPTURE_REQUEST', 'EDUKE32_XR_CONSOLE_REQUEST', 'EDUKE32_XR_TEST_HELD')}
         server_log = (host / 'game.log').open('w')
-        server = subprocess.Popen([str(args.binary.resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-dedicated',
+        server = subprocess.Popen([str((args.server_binary or args.binary).resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-dedicated',
                                    '-port', str(args.server), '-c2', *level, '-s1', *args.args.split()],
                                   cwd=host, env=flat, stdin=subprocess.PIPE, stdout=server_log, stderr=subprocess.STDOUT)
         server_text = lambda: (host / 'game.log').read_text(errors='replace')
