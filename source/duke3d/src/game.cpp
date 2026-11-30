@@ -111,7 +111,9 @@ static const char *defaultrtsfilename[GAMECOUNT] = { "DUKE.RTS", "NAM.RTS", "NAP
 
 int32_t g_Shareware = 0;
 int32_t mp_monke = 1;       // multiplayer: players may use VR monke movement (vr_monke); the server decides
-int32_t g_netMonkeAllowed;  // client: the server allows monke movement (servers that do not say: no)
+int32_t g_netMonkeAllowed;
+int32_t mp_respawninplace = 1;  // co-op: a dead player respawns where they were, not at a start (the server decides)
+int32_t mp_shareweapons = 1;    // co-op: a weapon one player picks up is given to everyone (the server decides)  // client: the server allows monke movement (servers that do not say: no)
 int32_t mp_cutscenes = 1;   // multiplayer: episode cutscenes for everyone (the server decides; sent with each level end)
 int32_t g_netCutscenes = 1;
 G_NetLevelStats g_netLevelStats; // client: the server's mp_cutscenes (servers before it always had them)
@@ -8256,6 +8258,7 @@ int G_DoMoveThings(void)
                 G_XRMonkeTick(i);
 #endif
             P_CheckSectors(i);
+            P_TrackCoopSafeSpot(i);
         }
     }
 

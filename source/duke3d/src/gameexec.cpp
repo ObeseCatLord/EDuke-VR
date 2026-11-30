@@ -1009,6 +1009,41 @@ static void VM_AddWeapon(DukePlayer_t * const pPlayer, int const weaponNum, int 
     P_AddWeaponAmmoCommon(pPlayer, weaponNum, nAmount);
 }
 
+// Co-op shared weapons (mp_shareweapons, decided by the server): a weapon a player picks up from the
+// level is given to every other living player as well, with the same ammo, so nobody has to go back
+// for it. With weapons that stay, it counts as taken by everyone (no second helping from the same
+// one). Only weapon pickups (an item's addweapon), never ammo or items.
+void G_ShareWeaponPickup(int takerNum, int spriteNum, int weaponNum, int amount)
+{
+    if (!mp_shareweapons || !(g_gametypeFlags[ud.coop] & GAMETYPE_COOP) || g_netClient || (!g_netServer && ud.multimode < 2))
+        return;
+    if ((unsigned)takerNum >= MAXPLAYERS || (unsigned)spriteNum >= MAXSPRITES || (unsigned)weaponNum >= MAX_WEAPONS)
+        return;
+    // From an item: not a player's own script (events run on the player's sprite).
+    if (sprite[spriteNum].picnum == APLAYER || sprite[spriteNum].statnum == STAT_PLAYER)
+        return;
+    bool const stays = (g_gametypeFlags[ud.coop] & GAMETYPE_WEAPSTAY) && sprite[spriteNum].owner == spriteNum;
+    for (bssize_t TRAVERSE_CONNECT(playerNum))
+    {
+        if (playerNum == takerNum || G_DedicatedHostPlayer(playerNum) || G_PlayerOutOfGame(playerNum))
+            continue;
+        auto const ps = g_player[playerNum].ps;
+        if ((unsigned)ps->i >= MAXSPRITES || sprite[ps->i].extra <= 0)
+            continue;
+        uint16_t const bit = uint16_t(1u << playerNum);
+        if (stays && (g_weaponTakenBy[spriteNum] & bit))
+            continue;   // already took this one themselves
+        if (!(ps->gotweapon & (1 << weaponNum)))
+            P_AddWeapon(ps, weaponNum, 0);   // (no switch: they're busy with their own weapon)
+        P_AddAmmo(ps, weaponNum, amount);
+        if (stays)
+            g_weaponTakenBy[spriteNum] |= bit;
+        if (std::getenv("EDUKE32_TEST_PICKUP"))
+            LOG_F(INFO, "Shared weapon: weapon=%d amount=%d sprite=%d from=%d to=%d ammo=%d.", weaponNum, amount, spriteNum, takerNum,
+                  playerNum, ps->ammo_amount[weaponNum]);
+    }
+}
+
 static void VM_AddAmmo(DukePlayer_t * const pPlayer, int const weaponNum, int const nAmount)
 {
     if (EDUKE32_PREDICT_FALSE((unsigned)weaponNum >= MAX_WEAPONS))
@@ -3940,7 +3975,10 @@ breakfor:
                 insptr++;
                 {
                     int const weaponNum = Gv_GetVar(*insptr++);
-                    VM_AddWeapon(vm.pPlayer, weaponNum, Gv_GetVar(*insptr++));
+                    int const amount    = Gv_GetVar(*insptr++);
+                    VM_AddWeapon(vm.pPlayer, weaponNum, amount);
+                    if (!(vm.flags & VM_RETURN))   // (set: the player was full, nothing taken)
+                        G_ShareWeaponPickup(vm.playerNum, vm.spriteNum, weaponNum, amount);
                     dispatch();
                 }
 

@@ -713,6 +713,109 @@ void P_ResetExtents(DukePlayer_t* const pPlayer)
     P_ResetOffsets(pPlayer);
 }
 
+// Co-op respawn in place (mp_respawninplace, decided by the server): a dead player comes back where
+// they last stood safely a few seconds before dying, not at a start spot far behind the others. Each
+// living player's standing spot is sampled once a second; a respawn takes the oldest sample that is
+// still safe (dry floor that does not hurt, room to stand), so a fall into a pit or lava goes back to
+// the ledge before it. No sample (just joined, new level): the usual spawn point.
+namespace
+{
+struct CoopSafeSpot { int32_t x, y; int16_t sect, ang; bool valid; };
+constexpr int CoopSafeSpots = 4;
+CoopSafeSpot g_coopSafeSpots[MAXPLAYERS][CoopSafeSpots];
+uint8_t g_coopSafeNext[MAXPLAYERS], g_coopSafeTicks[MAXPLAYERS];
+}
+
+bool P_CoopRespawnInPlace(void)
+{
+    return mp_respawninplace && (g_gametypeFlags[ud.coop] & GAMETYPE_COOP) && (g_netServer || ud.multimode > 1) && !g_netClient;
+}
+
+void P_ClearCoopSafeSpots(int playerNum)
+{
+    if (playerNum < 0)
+    {
+        Bmemset(g_coopSafeSpots, 0, sizeof(g_coopSafeSpots));
+        Bmemset(g_coopSafeNext, 0, sizeof(g_coopSafeNext));
+        Bmemset(g_coopSafeTicks, 0, sizeof(g_coopSafeTicks));
+    }
+    else if ((unsigned)playerNum < MAXPLAYERS)
+    {
+        Bmemset(g_coopSafeSpots[playerNum], 0, sizeof(g_coopSafeSpots[playerNum]));
+        g_coopSafeNext[playerNum] = g_coopSafeTicks[playerNum] = 0;
+    }
+}
+
+// Where a player could stand at (x, y) in sect: the floor's z, or INT32_MIN if not safe.
+static int32_t P_CoopSafeFloor(int32_t x, int32_t y, int sect)
+{
+    if ((unsigned)sect >= (unsigned)numsectors || !inside(x, y, sect))
+        return INT32_MIN;
+    auto const &sec = sector[sect];
+    if (sec.lotag == ST_1_ABOVE_WATER || sec.lotag == ST_2_UNDERWATER)
+        return INT32_MIN;
+#ifndef EDUKE32_STANDALONE
+    if (!FURY)
+    {
+        switch (tileGetMapping(sec.floorpicnum))
+        {
+            case HURTRAIL__: case FLOORSLIME__: case FLOORPLASMA__: case PURPLELAVA__:
+                return INT32_MIN;
+        }
+        if (sec.ceilingpicnum == PURPLELAVA || (sec.ceilingpicnum >= FLOORSLIME && sec.ceilingpicnum <= FLOORSLIME + 2))
+            return INT32_MIN;
+    }
+#endif
+    int32_t ceilZ, floorZ;
+    getzsofslope(sect, x, y, &ceilZ, &floorZ);
+    if (floorZ - ceilZ < PHEIGHT + (8 << 8))
+        return INT32_MIN;
+    return floorZ;
+}
+
+void P_TrackCoopSafeSpot(int playerNum)
+{
+    if ((unsigned)playerNum >= MAXPLAYERS || !P_CoopRespawnInPlace() || G_DedicatedHostPlayer(playerNum))
+        return;
+    auto const &p = *g_player[playerNum].ps;
+    if ((unsigned)p.i >= MAXSPRITES || sprite[p.i].extra <= 0 || p.dead_flag || p.newowner >= 0 || p.jetpack_on || p.on_crane >= 0)
+        return;
+    if (++g_coopSafeTicks[playerNum] < GAMETICSPERSEC)
+        return;
+    int32_t const floorZ = P_CoopSafeFloor(p.pos.x, p.pos.y, p.cursectnum);
+    if (floorZ == INT32_MIN || floorZ - p.pos.z > PHEIGHT + (16 << 8))   // in the air: not a place to stand
+        return;
+    g_coopSafeTicks[playerNum] = 0;
+    auto &spot = g_coopSafeSpots[playerNum][g_coopSafeNext[playerNum]];
+    spot = { p.pos.x, p.pos.y, p.cursectnum, int16_t(fix16_to_int(p.q16ang) & 2047), true };
+    g_coopSafeNext[playerNum] = (g_coopSafeNext[playerNum] + 1) % CoopSafeSpots;
+}
+
+static bool P_MoveToCoopSafeSpot(int playerNum)
+{
+    if (!P_CoopRespawnInPlace())
+        return false;
+    auto &p = *g_player[playerNum].ps;
+    for (int age = 0; age < CoopSafeSpots; ++age)   // the oldest sample first
+    {
+        auto const &spot = g_coopSafeSpots[playerNum][(g_coopSafeNext[playerNum] + age) % CoopSafeSpots];
+        if (!spot.valid)
+            continue;
+        int32_t const floorZ = P_CoopSafeFloor(spot.x, spot.y, spot.sect);
+        if (floorZ == INT32_MIN)
+            continue;
+        p.opos = p.pos = { spot.x, spot.y, floorZ - PHEIGHT };
+        p.bobpos     = p.pos.xy;
+        p.cursectnum = spot.sect;
+        p.q16ang     = fix16_from_int(spot.ang);
+        sprite[p.i].cstat = CSTAT_SPRITE_BLOCK + CSTAT_SPRITE_BLOCK_HITSCAN;
+        if (std::getenv("EDUKE32_TEST_RESPAWN"))
+            LOG_F(INFO, "Co-op respawn in place: player=%d pos=%d,%d,%d sect=%d.", playerNum, p.pos.x, p.pos.y, p.pos.z, p.cursectnum);
+        return true;
+    }
+    return false;
+}
+
 void P_ResetMultiPlayer(int playerNum)
 {
     G_VRResetShot(playerNum);
@@ -730,7 +833,8 @@ void P_ResetMultiPlayer(int playerNum)
 
     tmpvect.z += p.spritezoffset;
 
-    P_MoveToRandomSpawnPoint(playerNum);
+    if (!P_MoveToCoopSafeSpot(playerNum))
+        P_MoveToRandomSpawnPoint(playerNum);
 
     a.bpos = p.opos = p.pos;
     p.bobpos = p.pos.xy;
@@ -1352,6 +1456,7 @@ static void G_DeleteTempEffectors()
 static void prelevel(int g)
 {
     Bmemset(g_weaponTakenBy, 0, sizeof(g_weaponTakenBy));   // a new level: no lying weapon taken yet
+    P_ClearCoopSafeSpots(-1);                                // nor a place to respawn in
     g_netLevelStats.valid = false;
     //Bmemset(zhit, 0, sizeof(zhit));
     Bmemset(show2dsector, 0, sizeof(show2dsector));

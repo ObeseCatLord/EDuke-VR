@@ -5608,6 +5608,8 @@ DETONATEB:
 
                         P_AddAmmo(pPlayer, HANDBOMB_WEAPON, 1);
                         A_PlaySound(DUKE_GET, pPlayer->i);
+                        if (pSprite->owner == spriteNum)   // a map pipebomb (not a thrown one)
+                            G_ShareWeaponPickup(playerNum, spriteNum, HANDBOMB_WEAPON, 1);
 
                         if ((pPlayer->gotweapon & (1<<HANDBOMB_WEAPON)) == 0 || pSprite->owner == pPlayer->i)
                         {

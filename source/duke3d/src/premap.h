@@ -46,6 +46,9 @@ void P_MoveToRandomSpawnPoint(int playerNum);
 void P_ResetExtents(DukePlayer_t* const pPlayer);
 void P_ResetInventory(int playerNum);
 void P_ResetMultiPlayer(int playerNum);
+bool P_CoopRespawnInPlace(void);
+void P_ClearCoopSafeSpots(int playerNum);   // -1: everyone
+void P_TrackCoopSafeSpot(int playerNum);
 void P_ResetOffsets(DukePlayer_t* const pPlayer);
 void P_ResetPlayer(int playerNum);
 void P_ResetWeapons(int playerNum);

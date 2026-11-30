@@ -2270,6 +2270,7 @@ static void Net_Server_SetupPlayer(int playerindex)
     = actor[g_player[playerindex].ps->i].t_data[4]                                   = 0;
 
     P_ResetPlayer(playerindex);
+    P_ClearCoopSafeSpots(playerindex);   // a new player in this slot: nowhere of theirs to respawn yet
 
     // The copy above put the joining player on top of player 0. Start at a
     // spawn point instead, like a respawn: co-op uses the player's own co-op

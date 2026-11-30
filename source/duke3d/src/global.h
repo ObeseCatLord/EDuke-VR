@@ -69,6 +69,7 @@ G_EXTERN actor_t actor[MAXSPRITES];
 // gets a new sprite, at level start, and for a player when they respawn.
 G_EXTERN uint16_t g_weaponTakenBy[MAXSPRITES];
 void G_ClearWeaponsTakenBy(int playerNum);
+void G_ShareWeaponPickup(int takerNum, int spriteNum, int weaponNum, int amount);
 #ifdef POLYMER
 G_EXTERN practor_t practor[MAXSPRITES];
 #endif
