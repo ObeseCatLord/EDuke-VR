@@ -234,7 +234,7 @@ engine_deps :=
 ifeq ($(USE_OPENXR),1)
     xr_src := $(source)/vr
     xr_obj := $(obj)/vr
-    xr_objs := eduke_xr.cpp
+    xr_objs := eduke_xr.cpp steamvr_keyboard.cpp
     xr_cflags :=
     engine_deps += xr
 endif

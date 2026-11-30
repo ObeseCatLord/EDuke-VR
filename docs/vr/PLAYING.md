@@ -189,7 +189,10 @@ controller aim pose instead of being suppressed.
 | Both stick clicks together | recenter the view and measure your height again (rescale): stand up after starting seated and click both |
 
 In menus: triggers/A advance, B back, sticks navigate. Text fields (names, server, port, save
-names, chat, the console) take typing from a keyboard or the SteamVR on-screen keyboard.
+names, chat, the console) take typing from a keyboard or an on-screen keyboard. With SteamVR, its
+keyboard opens by itself when a field starts taking text, types into it (backspace works) and Done
+submits it; a chat line goes to everyone. Close the keyboard to leave the field to a real keyboard.
+`vr_steamvr_keyboard 0` stops it opening. Other runtimes have no keyboard to open.
 
 **Recenter and rescale.** Click both sticks at the same time: the view recentres on your head and
 your world scale is measured again from your current eye height, so Duke's eyes are at yours. A

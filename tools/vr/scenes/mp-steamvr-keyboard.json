@@ -1,0 +1,7 @@
+[{"pose": {"head": [0, 1.6, 0, 0, 0, 0], "left": [-0.2, 1.3, -0.35, 0, 0, 0], "right": [0.2, 1.3, -0.35, 0, 0, 0]}},
+ {"wait": 40}, {"console": "echo STEP-CHAT"},
+ {"keys": ["t"]}, {"until": "SteamVR keyboard: show", "timeout": 15}, {"wait": 4}, {"capture": "chat-sent"}, {"console": "echo CHAT-CHECK"},
+ {"console": "echo STEP-NAME"}, {"console": "xr_menu 20002"}, {"wait": 2}, {"capture": "player-setup"},
+ {"keys": ["Down", "Up"]}, {"wait": 1}, {"keys": ["Return"]}, {"until": "Menu text submitted", "timeout": 20}, {"wait": 2}, {"capture": "name-set"},
+ {"keys": ["Escape"]}, {"wait": 1}, {"keys": ["Escape"]}, {"wait": 1},
+ {"console": "echo STEAMVR-KEYBOARD-DONE"}, {"wait": 1}]

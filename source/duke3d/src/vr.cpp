@@ -13,6 +13,7 @@
 #include "mdsprite.h"
 #include "colmatch.h"
 #include "../../vr/eduke_xr.h"
+#include "../../vr/steamvr_keyboard.h"
 #include <algorithm>
 #include <cfloat>
 #include <atomic>
@@ -37,7 +38,7 @@
 #endif
 
 // VR settings (cvars; vr.h).
-int32_t vr_monke=0, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_physicalcrouch=1, vr_menupointer=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
+int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_physicalcrouch=1, vr_menupointer=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
 
 // Engine-private depth-clear latch for Polymost room passes.
@@ -546,6 +547,7 @@ void G_XRRegisterCvars()
         { "vr_physicalcrouch", "VR: ducking for real (head ~40 cm below your standing height) crouches", (void *)&vr_physicalcrouch, CVAR_BOOL, 0, 1 },
         { "vr_hudmode", "VR HUD placement: 0 = status bar on the wrists (watches), 1 = the whole HUD on the panel in front of you", (void *)&vr_hudmode, CVAR_INT, 0, 1 },
         { "vr_monke", "VR monke movement: move by pushing off floors, walls and ceilings with your hands and fling yourself (the stick moves at 20%); in multiplayer only where the server allows it (mp_monke)", (void *)&vr_monke, CVAR_BOOL, 0, 1 },
+        { "vr_steamvr_keyboard", "VR with SteamVR: SteamVR's keyboard opens by itself for text fields (names, server, chat, console)", (void *)&vr_steamvr_keyboard, CVAR_BOOL, 0, 1 },
         { "vr_wristmap", "VR minimap on the left forearm (a quick tap of the gadget wheel button toggles it)", (void *)&vr_wristmap, CVAR_BOOL, 0, 1 },
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
         { "vr_lefttrigger", "VR left trigger: 0 = mighty foot (alt fire on the right stick click), 1 = alt fire (kick on the right stick click)", (void *)&vr_lefttrigger, CVAR_BOOL, 0, 1 },
@@ -1571,9 +1573,38 @@ static void recenterAndRescale()
     LOG_F(INFO,"OpenXR recenter: both sticks clicked (view recentred, scale measured again).");
 }
 
+// SteamVR's keyboard opens by itself while a text field takes typing (menu fields, chat, the
+// console) and types into it; other runtimes have no keyboard to open.
+static void steamvrKeyboardLog(char const *message) { LOG_F(INFO,"%s",message); }
+static void steamvrKeyboardType(char c)
+{
+    if (OSD_HandleChar(c)) keyBufferInsert(c);
+    // Chat with three or more in the game asks "Send message to..." after Enter: the keyboard's
+    // Done sends it to everyone (A/Enter = all), as there is no keyboard left to answer with.
+    auto const p=g_player[myconnectindex].ps;
+    if (c==13 && p && (p->gm & MODE_TYPE) && !(p->gm & MODE_MENU) && ud.multimode>=3 && !keyBufferFull()) keyBufferInsert(13);
+}
+static void updateSteamVRKeyboard()
+{
+    static eduke_xr::Runtime *checked;
+    static uint64_t checkedGeneration;
+    static bool steamVR;
+    if (inputRuntime && (inputRuntime!=checked || inputGeneration!=checkedGeneration))
+    {
+        checked=inputRuntime; checkedGeneration=inputGeneration;
+        std::string name=inputRuntime->foveation().runtimeName;
+        std::transform(name.begin(),name.end(),name.begin(),[](unsigned char c) { return char(std::tolower(c)); });
+        steamVR=name.find("steamvr")!=std::string::npos || sdlayer_getenv_cached("EDUKE32_XR_TEST_STEAMVR_KEYBOARD");
+        eduke_xr::steamvrKeyboardSetLog(steamvrKeyboardLog);
+    }
+    bool const want=vr_steamvr_keyboard && inputRuntime && g_textEntryCallback && g_textEntryCallback();
+    eduke_xr::steamvrKeyboardUpdate(steamVR,want,"EDuke VR",64,steamvrKeyboardType);
+}
+
 static void publishInput()
 {
     using namespace eduke_xr;
+    updateSteamVRKeyboard();
     uint32_t down[2]{};
     for (unsigned hand=0;hand<2;++hand)
     {
