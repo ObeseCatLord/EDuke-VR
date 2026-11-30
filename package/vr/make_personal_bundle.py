@@ -113,6 +113,7 @@ run() {   # run MODE(vr|desktop) [game arguments...]
     [[ ${EDUKE32_VR_HITFEEDBACK:-1} != 0 && -f $data/mods/hitfeedback/hitfeedback.con ]] \
         && mods=(-j "$data/mods/hitfeedback" -mx hitfeedback.con)
     [[ -n ${other_game:-} ]] && { mods=(); local_data=(); pack=(-vrpack none); }
+    [[ -n ${addon_game:-} ]] && mods=()   # Alien Armageddon: Duke models, no Duke mods
     while :; do
         : > "$restart"; status=0
         "$bin/$exe" -j "$data" "${local_data[@]}" "${mods[@]}" "${pack[@]}" -nosetup "$@" || status=$?
@@ -127,6 +128,8 @@ def copy_games(dest):
     for game in sorted((HERE / 'games').iterdir()):
         if game.is_dir():
             shutil.copytree(game, dest / game.name)
+    # Alien Armageddon 5.66 (a Duke add-on): its VR profile and input fix (package/vr/aa566/) as games/aa.
+    shutil.copytree(HERE / 'aa566', dest / 'aa', ignore=shutil.ignore_patterns('README.md'))
 
 
 def copy_mods(dest):
@@ -144,13 +147,14 @@ mode=${1:-vr}; [[ $# -gt 0 ]] && shift
 run "$mode" "${grp[@]}" "$@"
 ''')
 SH_GAME = sh_script(r'''# ./play-game.sh GAME_FOLDER [vr|desktop]   another EDuke32 game you own, from its install folder:
-#   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP) or A.W.O.L. (awol.grp). Its own HUD, menus and
+#   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP), A.W.O.L. (awol.grp) or the Duke add-on
+#   Alien Armageddon 5.66 (AA.grp, with your DUKE3D.GRP). Its own HUD, menus and
 #   art; VR weapon and gadget wheels from data/games/. AMC Squad runs on its own engine build
 #   (linux/eduke32-vr-amc) from its folder, where it keeps savegames and progress: use a writable copy.
 dir=${1:?usage: play-game.sh GAME_FOLDER [vr|desktop]}; mode=${2:-vr}; shift $(( $# >= 2 ? 2 : 1 ))
 dir=$(cd "$dir" && pwd)
 found=""
-for name in fury.grp WGR2.grp AMCSQUAD.GRP awol.grp; do
+for name in fury.grp WGR2.grp AMCSQUAD.GRP awol.grp AA.grp; do
     found=$(find "$dir" -maxdepth 1 -iname "$name" -print -quit)
     [[ -n $found ]] && break
 done
@@ -158,10 +162,14 @@ case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
     fury.grp) game=(-j "$dir" -j "$data/games/fury") ;;
     wgr2.grp) game=(-j "$dir" -j "$dir/WGR2" -j "$data/games/demonthrone") ;;   # its scripts include from WGR2/
     awol.grp) game=(-j "$dir" -j "$data/games/awol") ;;
+    aa.grp)
+        # A Duke add-on: Duke's model sets apply, Duke's own mods do not; data/games/aa holds AA's VR profile
+        # and eduke32_vr_aa566.con (AA's scripts, included from the AA folder, with a per-player input fix).
+        addon_game=1; run "$mode" -j "$dir" -j "$data/games/aa" -g "$found" -x eduke32_vr_aa566.con "${grp[@]}" "$@"; exit ;;
     amcsquad.grp)
         [[ -x $bin/eduke32-vr-amc ]] || { echo "play-game: this bundle has no AMC Squad engine build ($bin/eduke32-vr-amc)" >&2; exit 1; }
         exe=eduke32-vr-amc; game=(-j "$dir" -j "$data/games/amc"); [[ -f $data/games/amc/amc_vr_fixes.con ]] && game+=(-mx amc_vr_fixes.con); cd "$dir" ;;
-    *) echo "play-game: no supported game in $dir (Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp)" >&2; exit 2 ;;
+    *) echo "play-game: no supported game in $dir (Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp)" >&2; exit 2 ;;
 esac
 other_game=1
 run "$mode" "${game[@]}" -gamegrp "$(basename "$found")" "$@"
@@ -282,6 +290,7 @@ if /i "%MODE%"=="vr" (set "EDUKE32_XR=play") else (set "EDUKE32_XR=")
 rem Hit Feedback mod (extra blood and sparks on hits): set EDUKE32_VR_HITFEEDBACK=0 to leave it out.
 set "MODS="
 if not "%EDUKE32_VR_HITFEEDBACK%"=="0" if exist "!DATA!\mods\hitfeedback\hitfeedback.con" set MODS=-j "!DATA!\mods\hitfeedback" -mx hitfeedback.con
+if defined ADDONGAME set "MODS="
 rem Personal bundles carry data\local\duke3d (the money wad cut from your GRP); releases do not.
 set "LOCALDATA="
 if exist "!DATA!\local\duke3d\vr-local.def" set LOCALDATA=-j "!DATA!\local\duke3d" -mh vr-local.def
@@ -369,7 +378,8 @@ set "XARGS=!GRP!"
 call :run %M% !REST!
 ''')
 BAT_GAME = bat(r'''rem play-game.bat GAME_FOLDER [vr|desktop]   another EDuke32 game you own, from its install folder:
-rem   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP) or A.W.O.L. (awol.grp). Its own HUD, menus and art;
+rem   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP), A.W.O.L. (awol.grp) or the Duke add-on
+rem   Alien Armageddon 5.66 (AA.grp, with your DUKE3D.GRP). Its own HUD, menus and art;
 rem   VR weapon and gadget wheels from data\games\. AMC Squad runs on its own engine build
 rem   (windows\eduke32-vr-amc.exe) from its folder, where it keeps savegames and progress: use a writable copy.
 set "G=%~1"
@@ -381,6 +391,13 @@ set "XARGS="
 if exist "!G!\fury.grp" set XARGS=-j "!G!" -j "!DATA!\games\fury" -gamegrp fury.grp
 if exist "!G!\WGR2.grp" set XARGS=-j "!G!" -j "!G!\WGR2" -j "!DATA!\games\demonthrone" -gamegrp WGR2.grp
 if exist "!G!\awol.grp" set XARGS=-j "!G!" -j "!DATA!\games\awol" -gamegrp awol.grp
+rem Alien Armageddon: a Duke add-on (Duke's model sets apply, Duke's own mods do not).
+if exist "!G!\AA.grp" (
+    set XARGS=-j "!G!" -j "!DATA!\games\aa" -g "!G!\AA.grp" -x eduke32_vr_aa566.con !GRP!
+    set "ADDONGAME=1"
+    call :run %M%
+    exit /b
+)
 if exist "!G!\AMCSQUAD.GRP" (
     if not exist "!HERE!windows\eduke32-vr-amc.exe" (echo play-game: this bundle has no AMC Squad engine build ^(windows\eduke32-vr-amc.exe^) & exit /b 1)
     set XARGS=-j "!G!" -j "!DATA!\games\amc" -gamegrp AMCSQUAD.GRP
@@ -388,7 +405,7 @@ if exist "!G!\AMCSQUAD.GRP" (
     set "EXE=!HERE!windows\eduke32-vr-amc.exe"
     cd /d "!G!"
 )
-if not defined XARGS (echo play-game: no supported game in !G! ^(Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp^) & exit /b 2)
+if not defined XARGS (echo play-game: no supported game in !G! ^(Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp^) & exit /b 2)
 set "OTHERGAME=1"
 call :run %M%
 ''')
