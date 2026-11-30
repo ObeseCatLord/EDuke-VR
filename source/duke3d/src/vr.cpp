@@ -6543,8 +6543,9 @@ static void runConsoleRequest()
                 auto const q=g_player[i].ps;
                 if ((unsigned)q->i>=MAXSPRITES) continue;
                 auto const &body=sprite[q->i];
-                LOG_F(INFO,"VR where: player=%d local=%d pos=%d,%d,%d ang=%d weapon=%d sprite=%d,%d,%d,%d ammo=%d weapons=%#x yrepeat=%d.",i,int(i==myconnectindex),
-                      q->pos.x,q->pos.y,q->pos.z,fix16_to_int(q->q16ang),q->curr_weapon,int(body.x),int(body.y),int(body.z),int(body.ang),
+                LOG_F(INFO,"VR where: player=%d local=%d pos=%d,%d,%d ang=%d weapon=%d sprite=%d,%d,%d,%d.",i,int(i==myconnectindex),
+                      q->pos.x,q->pos.y,q->pos.z,fix16_to_int(q->q16ang),q->curr_weapon,int(body.x),int(body.y),int(body.z),int(body.ang));
+                LOG_F(INFO,"VR where gear: player=%d ammo=%d weapons=%#x yrepeat=%d.",i,
                       (unsigned)q->curr_weapon<MAX_WEAPONS ? q->ammo_amount[q->curr_weapon] : -1,unsigned(q->gotweapon),int(body.yrepeat));
                 LOG_F(INFO,"VR where sprite: player=%d index=%d picnum=%d cstat=%d xrepeat=%d extra=%d dead=%d floorz=%d access=%d.",i,q->i,
                       int(body.picnum),int(body.cstat),int(body.xrepeat),int(body.extra),int(q->dead_flag),

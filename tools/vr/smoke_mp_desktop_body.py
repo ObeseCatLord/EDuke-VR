@@ -43,6 +43,7 @@ def main():
     parser.add_argument('--port', type=int, default=24613)
     parser.add_argument('--timeout', type=int, default=520)
     parser.add_argument('--pack', default='original-lowres', help='model set for both players (needs the IK body)')
+    parser.add_argument('--crouch', action='store_true', help='also capture the VR player crouching (right B held)')
     args = parser.parse_args()
     args.work_dir.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix='mp-desktop-body-', dir=args.work_dir.resolve()))
@@ -133,6 +134,12 @@ def main():
             result['remote_body_logs'] = re.findall(r'VR remote body: [^\n]*', do.text())[-2:]
             result['desktop_body_logs'] = re.findall(r'VR desktop bodies: [^\n]*', do.text())[-2:]
             result['name_tag_logs'] = re.findall(r'VR remote body name tags: [^\n]*', do.text())[-2:]
+            if args.crouch:
+                remote.packet.right.b_click = 1; remote.send(); co.pause(2.5)
+                result['desktop_crouch_view'] = str(flat_shot(do, 'desktop-crouch'))
+                result['crouch_name_tag_logs'] = re.findall(r'VR remote body name tags: [^\n]*', do.text())[-2:]
+                remote.packet.right.b_click = 0; remote.send(); co.pause(2)
+                result['desktop_stand_again_view'] = str(flat_shot(do, 'desktop-stand-again'))
         result['checks'] = {
             'desktop draws the VR body': bool(result['desktop_body_logs']),
             # Its name tag stays over the body (the body hides the VR player's other sprites).
