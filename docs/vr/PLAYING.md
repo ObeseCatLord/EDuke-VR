@@ -303,7 +303,7 @@ Duke model sets and the Hit Feedback mod are left out. In VR:
   (element INDEX, default the weapon slot), with `fallback ICON` as the static tile when it holds nothing
   valid; `wristhud rest Y unless VAR [is V | not V | below V | above V]` leaves the HUD whole in front
   (floating, like the menus) while a game variable says a full-screen terminal or menu is up;
-  `cursor XVAR YVAR [pixels] when VAR [is V | not V | below V | above V] [when ...]` names the two gamevars
+  `cursor XVAR YVAR [pixels] when VAR [is V | not V | below V | above V | between A B] [when ...]` names the two gamevars
   (16.16 fixed, 320x200 screen space; `pixels`: whole 320x200 pixels) of a game's own mouse cursor: while a
   `when` condition holds the screen floats in front, the menu laser shows from the pointing hand and places
   the cursor where it meets the screen (the right stick moves it too), turning and look input are zeroed and
@@ -334,7 +334,7 @@ wheels keep the usual VR controls.
 **Demon Throne**'s own screens (the title, character and power selection, and the tips, stats, arms,
 items and quests pages) float in front whole, and its cursor follows the menu laser or the right stick;
 the trigger clicks. **Alien Armageddon**'s screens work the same way: the episode and character select,
-the vendors' buy screens, the VR trip and match menus, awards and game over. Its reticle (two marks that spread with the weapon) is drawn where your
+the vendors' buy screens, the VR trip and match menus and game over. Its reticle (two marks that spread with the weapon) is drawn where your
 hand points, on the surface it meets.
 
 ## Menus

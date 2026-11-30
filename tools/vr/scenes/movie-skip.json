@@ -1,0 +1,12 @@
+[
+ {"pose": {"head": [0, 1.6, 0, 0, 0, 0], "left": [-0.2, 1.3, -0.35, 0, 0, 0], "right": [0.2, 1.3, -0.35, 0, 0, 0]}},
+ {"wait": 5},
+ {"console": "echo MOVIE-NOSKIP"},
+ {"console": "xr_anim cineov2.anm"},
+ {"until": "VR anim:", "timeout": 120},
+ {"console": "echo MOVIE-TRIGGER"},
+ {"console": "xr_anim cineov2.anm"}, {"wait": 3},
+ {"console": "echo TRIGGER-NOW"},
+ {"buttons": {"right": {"trigger_value": 1.0}}}, {"wait": 0.5}, {"buttons": {"right": {"trigger_value": 0.0}}},
+ {"until": "VR anim:", "timeout": 120}
+]

@@ -203,7 +203,7 @@ static bool profileWheel();
 //                                    gamevar VAR is non-zero (or is V, is not V, is below V, is above V)
 //                                    nothing is captured, so a full-screen terminal or menu the game
 //                                    puts up in that event stays whole in front
-//   cursor XVAR YVAR [pixels] when VAR [is V | not V | below V | above V] [when VAR ...]
+//   cursor XVAR YVAR [pixels] when VAR [is V | not V | below V | above V | between A B] [when VAR ...]
 //                                    the game draws its own full-screen UIs with its own cursor, kept in
 //                                    the two gamevars XVAR, YVAR (16.16 fixed, 320x200 screen space;
 //                                    `pixels`: whole 320x200 pixels). While any `when` holds (as for
@@ -223,7 +223,7 @@ struct VRGameProfile
 {
     struct Weapon { int weapon, tile, key; bool noAmmo, isBits, isClear; int var, value, isVar, isValue, ownVar, ownMask, ammoVar, ammoMax;
                     int tileArray, tileIndex, fallbackTile; };   // icon from gamearray tileArray[tileIndex] (-1: static tile)
-    struct RestGate { int var, value; int mode; };   // mode 0: var != 0, 1: ==, 2: !=, 3: < value, 4: > value
+    struct RestGate { int var, value; int mode; int value2=0; };   // mode 0: var != 0, 1: ==, 2: !=, 3: < value, 4: > value, 5: value..value2
 
     struct Gadget { int item, tile, function, full; int var=-1; };   // var >= 0: the carried amount is that gamevar
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
@@ -251,6 +251,7 @@ static bool gateHolds(VRGameProfile::RestGate const &gate, int spriteNum, int pl
         case 2: return value!=gate.value;
         case 3: return value<gate.value;
         case 4: return value>gate.value;
+        case 5: return value>=gate.value && value<=gate.value2;
         default: return value!=0;
     }
 }
@@ -311,12 +312,13 @@ static VRGameProfile const &gameProfile()
                 int const id=var ? hash_find(&h_gamevars,var) : -1;
                 token=next();
                 VRGameProfile::RestGate gate{id,0,0};
-                static char const *const modes[]={"is","not","below","above"};
-                for (int m=0;token && m<4;++m)
+                static char const *const modes[]={"is","not","below","above","between"};
+                for (int m=0;token && m<5;++m)
                     if (!Bstrcasecmp(token,modes[m]))
                     {
                         gate.mode=m+1;
                         gate.value=profileValue(next());
+                        if (m==4) gate.value2=profileValue(next());   // between A B (inclusive)
                         token=next();
                         break;
                     }
@@ -5502,8 +5504,7 @@ static void updateUseDot(eduke_xr::Runtime *runtime)
 {
     if (!runtime) return;
     auto const p=g_player[myconnectindex].ps;
-    int const hand=aimHand()==0 ? 1 : 0;
-    auto const &h=rawInput.hands[hand];
+    auto const &h=rawInput.hands[0];   // Use (the left grip) acts where the left hand points
     bool on=vr_usedot && inputValid() && recentered && localAimCamera() && p && (unsigned)p->i<MAXSPRITES
         && (p->gm & MODE_GAME) && !(p->gm & (MODE_MENU|MODE_TYPE)) && screenpeek==myconnectindex && p->newowner<0
         && sprite[p->i].extra>0 && !ud.overhead_on && !wheel.open && !gadgetWheel.open && !G_VRCursorActive()

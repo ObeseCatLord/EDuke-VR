@@ -84,8 +84,10 @@ gadget 4 JETPACK Jetpack JETPACK_AMOUNT
 gadget 7 HEATSENSOR NightVision HEAT_AMOUNT
 
 # AA's own screens (start menu and character select, the vendor/buy screens and AA's own wheel,
-# the VR trip menu, match setup, awards, the episode select, game over) use AA's mouse cursor,
+# the VR trip menu, match setup, the episode select, game over) use AA's mouse cursor,
 # q16_cursorx/q16_cursory (16.16 in 320x200, AAGAME.CON defstate cursorcoords; the sticks move it
 # otherwise). While one is up the menu laser places that cursor and the trigger clicks (AA takes
 # Fire or Use as the click); the screen floats in front like the game's menus.
-cursor q16_cursorx q16_cursory when startmode is -1 when vendor_screen when vrmenu when matchmenu when award_screen when vrscreen_time when epselect is -1 when bonus_screen is GAMEOVERSCREEN
+# Award banners are left out (AA takes Fire/Use on them anyway and they come during play), and match
+# messages above 100 are messages only (AAPLAYER.CON matchmenucode).
+cursor q16_cursorx q16_cursory when startmode is -1 when vendor_screen when vrmenu when matchmenu between 1 100 when vrscreen_time when epselect is -1 when bonus_screen is GAMEOVERSCREEN
