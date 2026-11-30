@@ -235,6 +235,27 @@ gadget 3 HOLODUKE Holo_Duke HOLOPLYR_AMOUNT
 gadget 4 JETPACK Jetpack JETPACK_AMOUNT
 gadget 7 HEATSENSOR NightVision HEAT_AMOUNT
 
+# AMC Squad renames stock functions for its own actions (AMC_MAIN.CON definegamefuncname; handlers in
+# CODE/INPUT). In VR:
+#   right grip (hold)        TurnAround   = SPRINT (replaces walk/run; AMC reads it while held)
+#   left X (Index: left A)   Look_Right   = RELOAD (CODE/INPUT/RELOAD.CON)
+#   left Y (Index: left B)   Look_Left    = SECONDARY FIRE (CODE/INPUT/ALT_FIRE.CON)
+#   right stick up (flick)   Aim_Up       = HOLSTER WEAPON
+#   gadget wheel slices      Look_Up = VOICE MENU, Look_Down = FIRE MODE menu, Holster_Weapon = PDA,
+#                            Inventory = USE SELECTED INVENTORY, Last_Weapon = LAST WEAPON, Alt_Weapon = CYCLE SLOT
+# Fire, throw grenade (right stick click, Alt_Fire), melee (left trigger, Quick_Kick), use, jump and
+# crouch keep their usual VR controls; the weapon wheel replaces previous/next weapon on X/Y.
+bind right_grip TurnAround
+bind left_primary Look_Right
+bind left_secondary Look_Left
+bind right_stickup Aim_Up
+action Look_Up none VOICE MENU
+action Look_Down none FIRE MODE
+action Holster_Weapon none PDA
+action Inventory none USE ITEM
+action Last_Weapon none LAST WEAPON
+action Alt_Weapon none CYCLE SLOT
+
 # The game's HUD is drawn in EVENT_DISPLAYREST (DISPLAY/DISPLAY.CON:2091), in 320x200 units. Per-character
 # bars sit at y>=124 (most at 150-191), centre prompts and fullscreen overlays at y 100-110. 0.6 (y=120)
 # sends the bars to the wrists and keeps the centre prompt (default position 170,110) in front.

@@ -298,7 +298,11 @@ Duke model sets and the Hit Feedback mod are left out. In VR:
   the ring is NAME / FULL), and `bind CONTROL GAMEFUNC` makes a controller control press a stock game
   function (by its stock name, such as `Look_Up`) while held instead of its default one. CONTROL is
   `right_grip` (also replaces run), `left_trigger`, `right_stickclick`, `left_grip`, `right_primary` (A),
-  `right_secondary` (B), `left_primary` (X) or `left_secondary` (Y). Besides a tile number or define, a
+  `right_secondary` (B), `left_primary` (X), `left_secondary` (Y) or `right_stickup` (one press per upward
+  flick of the right stick, on controllers whose weapon wheel has its own button).
+  `action GAMEFUNC ICON|none LABEL` adds a gadget-wheel slice that is always there and presses that game
+  function (stock name) when picked, drawn with the icon or the label; a `gadget` line may end in
+  `select N` to select inventory item N (inven_icon) before its press. Besides a tile number or define, a
   weapon's icon can be `array:NAME` or `array:NAME[INDEX]`, read at draw time from that CON gamearray
   (element INDEX, default the weapon slot), with `fallback ICON` as the static tile when it holds nothing
   valid; `wristhud rest Y unless VAR [is V | not V | below V | above V]` leaves the HUD whole in front
@@ -330,6 +334,20 @@ carry), a gadget wheel (bandages, grenades and throwing knives, with their count
 says), **the right grip sprints** (hold; A.W.O.L. has no run key) and **left X (Index: left A) gives your
 squad its next order** (follow, aggressive, stealth, recall). Fire, jump, crouch, use and the
 wheels keep the usual VR controls.
+
+**Mod actions on VR controls.** Each mod's own actions have a control or a gadget wheel slice; the
+weapon wheel lists every weapon, so left X/Y (Index: left A/B) do mod actions instead of previous/next
+weapon:
+
+| | Alien Armageddon | Demon Throne | AMC Squad | A.W.O.L. |
+|---|---|---|---|---|
+| Left X (Index: left A) | reload | POW on/off | reload | squad orders |
+| Left Y (Index: left B) | swap characters | switch character | secondary fire | next weapon |
+| Right stick up (flick) | dash | dash | holster weapon | — |
+| Right grip | walk | walk | sprint (hold) | sprint (hold) |
+| Gadget wheel slices | buy menu, sub-weapon, deployable cover (with the usual items) | superjump, teleport (while charged), medkit | voice menu, fire mode, PDA, use item, last weapon, cycle slot (with the usual items) | drop weapon (with bandages, grenades, knives) |
+
+The buy menu also opens by facing a vendor and pressing the left grip, as Interact.
 
 **Demon Throne**'s own screens (the title, character and power selection, and the tips, stats, arms,
 items and quests pages) float in front whole, and its cursor follows the menu laser or the right stick;

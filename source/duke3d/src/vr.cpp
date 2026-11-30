@@ -225,10 +225,10 @@ struct VRGameProfile
                     int tileArray, tileIndex, fallbackTile; };   // icon from gamearray tileArray[tileIndex] (-1: static tile)
     struct RestGate { int var, value; int mode; int value2=0; };   // mode 0: var != 0, 1: ==, 2: !=, 3: < value, 4: > value, 5: value..value2
 
-    struct Gadget { int item, tile, function, full; int var=-1; };   // var >= 0: the carried amount is that gamevar
+    struct Gadget { int item, tile, function, full; int var=-1; bool action=false; char label[20]{}; int select=-1; };   // select: inven_icon set before the press   // var >= 0: the carried amount is that gamevar; action: always there, presses `function`
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
-           BindLeftPrimary, BindLeftSecondary, BindCount };
-    int binds[BindCount]={-1,-1,-1,-1,-1,-1,-1,-1};   // bind CONTROL GAMEFUNC: -1 keeps the control's default function
+           BindLeftPrimary, BindLeftSecondary, BindRightStickUp, BindCount };
+    int binds[BindCount]={-1,-1,-1,-1,-1,-1,-1,-1,-1};   // bind CONTROL GAMEFUNC: -1 keeps the control's default function
     std::vector<Weapon> weapons;
     std::vector<Gadget> gadgets;
     std::vector<RestGate> restGates;   // wristhud rest ... unless: any one true skips the capture
@@ -444,14 +444,31 @@ static VRGameProfile const &gameProfile()
                 if (functionNum<0 && function && !Bstrcasecmp(function,entry.name)) functionNum=entry.function;
             if (functionNum<0) functionNum=stockGameFunction(function);
             VRGameProfile::Gadget gadget{item,tile,functionNum,full>0 ? full : 100,gadgetVar};
-            if (((unsigned)gadget.item<GET_MAX || gadget.var>=0) && gadget.function>=0 && profile.gadgets.size()<8)
+            // [select N]: the game uses its selected inventory item (inven_icon) on this function: select N first.
+            for (char const *w=next();w;w=next())
+                if (!Bstrcasecmp(w,"select")) gadget.select=profileValue(next());
+            if (((unsigned)gadget.item<GET_MAX || gadget.var>=0) && gadget.function>=0 && profile.gadgets.size()<12)
                 profile.gadgets.push_back(gadget);
             else LOG_F(WARNING,"vrgame.txt: gadget line ignored (item %s).",itemName ? itemName : "");
+        }
+        else if (!Bstrcasecmp(word,"action"))
+        {
+            // action FUNCTION ICON LABEL...: a gadget-wheel slice that is always there and presses the game
+            // function (by its stock name) when picked; ICON a tile or define, or none (the label is drawn).
+            char const *function=next(), *icon=next();
+            int const functionNum=stockGameFunction(function);
+            VRGameProfile::Gadget gadget{-1,icon && Bstrcasecmp(icon,"none") ? profileValue(icon) : -1,functionNum,1,-1,true};
+            std::string label;
+            for (char const *w=next();w;w=next()) { if (!label.empty()) label+=' '; label+=w; }
+            Bstrncpyz(gadget.label,label.c_str(),sizeof(gadget.label));
+            if (functionNum>=0 && profile.gadgets.size()<12) profile.gadgets.push_back(gadget);
+            else LOG_F(WARNING,"vrgame.txt: action %s ignored (unknown game function).",function ? function : "");
         }
         else if (!Bstrcasecmp(word,"bind"))
         {
             static char const *const controls[VRGameProfile::BindCount]={
-                "right_grip","left_trigger","right_stickclick","left_grip","right_primary","right_secondary","left_primary","left_secondary"};
+                "right_grip","left_trigger","right_stickclick","left_grip","right_primary","right_secondary","left_primary","left_secondary",
+                "right_stickup"};
             char const *control=next(), *function=next();
             int index=-1;
             for (int i=0;i<VRGameProfile::BindCount && control;++i)
@@ -1166,11 +1183,19 @@ static int gadgetFull(int gadget)
 // What is carried: the player's inventory slot, or the gamevar of a `gadget var:NAME` line.
 static int gadgetAmount(DukePlayer_t const *p, int gadget)
 {
+    if ((totalConversion() || !gameProfile().gadgets.empty()) && gameProfile().gadgets[gadget].action) return 1;
     if ((totalConversion() || !gameProfile().gadgets.empty()) && gameProfile().gadgets[gadget].var>=0)
         return p && (unsigned)p->i<MAXSPRITES ? Gv_GetVar(gameProfile().gadgets[gadget].var,p->i,myconnectindex) : 0;
     return p->inv_amount[gadgetItem(gadget)];
 }
 static bool gadgetSelectable(DukePlayer_t const *p, int gadget) { return gadgetAmount(p,gadget)>0; }
+// An `action` slice's label (nullptr for an item).
+static char const *gadgetAction(int gadget)
+{
+    if (!(totalConversion() || !gameProfile().gadgets.empty()) || unsigned(gadget)>=gameProfile().gadgets.size()) return nullptr;
+    auto const &entry=gameProfile().gadgets[gadget];
+    return entry.action ? entry.label : nullptr;
+}
 
 static bool slotSelectable(Wheel const &w, DukePlayer_t const *p, int slot)
 {
@@ -1259,7 +1284,12 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
     {
         if (w.gadgets)
         {
-            if (now<w.pressUntil) buttons|=uint64_t(1)<<gadgetKey(w.target);
+            if (now<w.pressUntil)
+            {
+                if (p && unsigned(w.target)<gameProfile().gadgets.size() && gameProfile().gadgets[w.target].select>=0)
+                    p->inven_icon=gameProfile().gadgets[w.target].select;
+                buttons|=uint64_t(1)<<gadgetKey(w.target);
+            }
             else w.target=-1;
         }
         else
@@ -1354,6 +1384,12 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
     // Pointer from the wrist rotation since opening (22.5 degrees reach the slot circle);
     // slots clockwise from the top.
     float const s=std::sin(22.5f*Pi/180.f);
+    if (wheelLog())
+    {
+        static double lastAim;
+        if (now-lastAim>1.0) { lastAim=now; LOG_F(INFO,"OpenXR %s wheel: hand=%d forward=%.2f,%.2f,%.2f open=%.2f,%.2f,%.2f up=%.2f,%.2f,%.2f.",
+            name,hand,forward.x,forward.y,forward.z,w.forward.x,w.forward.y,w.forward.z,w.up.x,w.up.y,w.up.z); }
+    }
     float x=(forward.x*w.right.x+forward.y*w.right.y+forward.z*w.right.z)/s;
     float y=(forward.x*w.up.x+forward.y*w.up.y+forward.z*w.up.z)/s;
     float const length=std::hypot(x,y);
@@ -1826,6 +1862,20 @@ static void publishInput()
     bool const kickFlick=!cursorOn && !stickPitchAllowed() && !wheelOwnsStick && rawInput.hands[1].stickActive
         && rawInput.hands[1].stick.y<-.7f && std::fabs(rawInput.hands[1].stick.x)<.6f;
     button(kickFlick,gamefunc_Quick_Kick);
+    {
+        // A profile's `bind right_stickup F`: one press of F per upward flick of the right stick (a dash),
+        // re-armed near the centre; only where the weapon wheel has its own button (else stick-up opens it).
+        static bool armed=true;
+        auto const &stick=rawInput.hands[1];
+        float const sy=stick.stickActive ? stick.stick.y : 0.f, sx=stick.stickActive ? stick.stick.x : 0.f;
+        static double pulseUntil;
+        double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+        bool const free=binds[VRGameProfile::BindRightStickUp]>=0 && !cursorOn && !stickPitchAllowed() && !wheelOwnsStick
+            && (stick.activeButtons & ButtonWheel);
+        if (free && armed && sy>.7f && std::fabs(sx)<.6f) { armed=false; pulseUntil=now+.08; }
+        else if (std::hypot(sx,sy)<.3f) armed=true;
+        button(free && now<pulseUntil,binds[VRGameProfile::BindRightStickUp]);
+    }
     // In push-to-talk mode the vr_ptt_button button talks instead of its usual function: left Y
     // (Index: left B, next weapon), left X (Index: left A, previous weapon) or right B (crouch).
     bool const talkMode=Voice_PushToTalkMode();
@@ -1896,6 +1946,13 @@ static void publishInput()
     auto const nav=std::hypot(move.x,move.y) > .6f ? move : turn;
     if (std::max(std::fabs(nav.x),std::fabs(nav.y)) > .6f)
         menu.dir=std::fabs(nav.y) >= std::fabs(nav.x) ? (nav.y > 0 ? dir_Up : dir_Down) : (nav.x > 0 ? dir_Right : dir_Left);
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_BINDS"))
+    {
+        static uint64_t last;
+        for (int f=0;f<NUMGAMEFUNCTIONS;++f)
+            if ((buttons & ~last) & (uint64_t(1)<<f)) LOG_F(INFO,"VR press: function %d (%s).",f,gamefunctions[f]);
+        last=buttons;
+    }
     CONTROL_SetExternalInput(&analog,buttons,&menu,inputValid);
 
     // Aiming with the hand or looking around is activity: the native idle timer (crack_time) only counts
@@ -4625,6 +4682,21 @@ void G_XRDrawWheelPanels()
                 rotatesprite_fs(int(std::lround((cx+ox)*65536.f)),int(std::lround((cy+oy)*65536.f)),drawScale,0,tile,
                                 hovered ? -16 : selectable ? 0 : 28,0,2+8);
             }
+            else if (!models && w->gadgets)
+            {
+                // An action slice without an icon: its label, one word per line.
+                std::vector<std::string> words;
+                for (char const *c=gadgetAction(item);c && *c;)
+                {
+                    while (*c==' ') ++c;
+                    char const *start=c;
+                    while (*c && *c!=' ') ++c;
+                    if (c>start) words.emplace_back(start,c);
+                }
+                for (size_t line=0;line<words.size();++line)
+                    minitext(int(cx)-int(words[line].size())*2,int(cy)-int(words.size())*4+int(line)*8+1,words[line].c_str(),
+                             hovered ? 7 : 0,2+8+16);
+            }
             else if (!models)
             {
                 // No icon known: the slot's weapon key number.
@@ -4632,6 +4704,16 @@ void G_XRDrawWheelPanels()
                 Bsnprintf(number,sizeof(number),"%d",(wheelKey(item)-gamefunc_Weapon_1+1)%10);
                 gametext_(int(std::lround(cx*65536.f)),int(std::lround((cy-4.f)*65536.f)),number,hovered ? -16 : selectable ? 0 : 28,
                           0,0,0,TEXT_XCENTER);
+            }
+            if (w->gadgets && gadgetAction(item))
+            {
+                // An action slice: no charge, a plain bubble rim; its label under an icon.
+                float const bubbleMetres=.055f*(hovered ? 1.2f : 1.f)*frac;
+                float const ringRadius=.92f*bubbleMetres*ringUnits/std::max(1e-4f,wheelRadius(*w,frac));
+                if (rings) drawAmmoRing(cx,cy,ringRadius,0.f,0,frac*(hovered ? 1.15f : 1.f));
+                if ((unsigned)tile<MAXTILES) { char const *label=gadgetAction(item);
+                    minitext(int(cx)-int(std::strlen(label))*2,int(cy+ringRadius)+3,label,hovered ? 7 : 0,2+8+16); }
+                continue;
             }
             int amount=0;
             float const fraction=slotFraction(*w,p,item,amount);
@@ -4651,7 +4733,8 @@ void G_XRDrawWheelPanels()
         if (centreItem<0 && !w->gadgets)
             for (unsigned slot=0;slot<w->count;++slot)
                 if (itemIsCurrent(p,w->slots[slot])) centreItem=w->slots[slot];
-        if (centreItem>=0)
+        if (centreItem>=0 && w->gadgets && gadgetAction(centreItem)) gametext_center(96,gadgetAction(centreItem));
+        else if (centreItem>=0)
         {
             int amount=0;
             float const fraction=slotFraction(*w,p,centreItem,amount);
@@ -7086,10 +7169,10 @@ char const *G_XRGameFuncButton(int gameFunc)
     // The bindable controls in VRGameProfile::Bind order, their names on these controllers and their default functions.
     char const *const names[VRGameProfile::BindCount]={"RIGHT GRIP","LEFT TRIGGER","RIGHT STICK CLICK","LEFT GRIP",
         pads ? "RIGHT TRACKPAD" : "A", pads ? "RIGHT MENU" : "B",
-        index ? "LEFT A" : pads ? "LEFT TRACKPAD" : "X", index ? "LEFT B" : pads ? nullptr : "Y"};
+        index ? "LEFT A" : pads ? "LEFT TRACKPAD" : "X", index ? "LEFT B" : pads ? nullptr : "Y", pads ? nullptr : "RIGHT STICK UP"};
     int const defaults[VRGameProfile::BindCount]={gamefunc_Run,vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick,
         vr_lefttrigger ? gamefunc_Quick_Kick : gamefunc_Alt_Fire,gamefunc_Open,gamefunc_Jump,gamefunc_Crouch,
-        gamefunc_Previous_Weapon,gamefunc_Next_Weapon};
+        gamefunc_Previous_Weapon,gamefunc_Next_Weapon,-1};
     if (gameFunc==gamefunc_Fire) return "TRIGGER";
     auto const &binds=gameProfile().binds;
     for (int control=0;control<VRGameProfile::BindCount;++control)

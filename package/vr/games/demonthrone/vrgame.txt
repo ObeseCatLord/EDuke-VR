@@ -23,6 +23,18 @@ weapon 7 GAUNTSPRITE when character 1
 weapon 8 TRIPBOMBSPRITE when character 1
 weapon 9 CANNONSPRITE when character 1
 gadget 0 FIRSTAID MedKit 100
+# Demon Throne's abilities on stock keys (WGR2GAME.CON): Jetpack toggles the superjump (charge in the
+# jetpack amount), Holo_Duke teleports (holoduke amount); both are gadget slices while charged.
+gadget 4 JETPACK Jetpack 1600
+gadget 3 HOLODUKE Holo_Duke 2400
+# Direct controls:
+#   right stick up (flick)   Holster_Weapon = dash (EVENT_HOLSTER, needs the dash upgrade)
+#   left X (Index: left A)   Steroids       = POW on/off (EVENT_USESTEROIDS)
+#   left Y (Index: left B)   TurnAround     = switch character (EVENT_TURNAROUND)
+# Previous/next weapon leave X/Y: the weapon wheel lists both characters' weapons.
+bind right_stickup Holster_Weapon
+bind left_primary Steroids
+bind left_secondary TurnAround
 wristhud rest 0.82 unless helpmenu unless character below 0 unless LEVEL is 21
 # Its HUD (health, armour, ammo) is drawn along the bottom in EVENT_DISPLAYREST and goes onto the
 # wrists, except while one of its own full-screen screens is up (they stay whole and float in front):

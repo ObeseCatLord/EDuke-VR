@@ -82,6 +82,22 @@ gadget 0 STEROIDS Steroids STEROID_AMOUNT
 gadget 3 HOLODUKE Holo_Duke HOLODUKE_AMOUNT
 gadget 4 JETPACK Jetpack JETPACK_AMOUNT
 gadget 7 HEATSENSOR NightVision HEAT_AMOUNT
+# The deployable cover (COVERBLOCK, cover_amount, 300 per use): AA's Use Inventory key with the cover
+# selected (inven_icon 8, AAPLAYER.CON EVENT_INVENTORY), so the slice selects it first.
+gadget var:cover_amount COVERSPRITE Inventory 900 select 8
+
+# AA renames stock game functions for its own actions (AAPLAYER.CON definegamefuncname). In VR:
+#   right stick up (flick)   Holster_Weapon = DASH (needs AA's boots upgrade)
+#   left X (Index: left A)   Aim_Down       = RELOAD_WEAPON
+#   left Y (Index: left B)   Look_Up        = SWAP_CHARACTERS (with a companion along)
+#   gadget wheel slices      TurnAround = VENDOR_MENU (the buy menu, anywhere), Alt_Weapon = SUBWEAPON
+# Previous/next weapon leave X/Y: the weapon wheel lists AA's weapons. Interact, kick and adrenalin keep
+# their usual VR controls (left grip, left trigger, the steroids slice).
+bind right_stickup Holster_Weapon
+bind left_primary Aim_Down
+bind left_secondary Look_Up
+action TurnAround none BUY MENU
+action Alt_Weapon none SUB WEAPON
 
 # AA's own screens (start menu and character select, the vendor/buy screens and AA's own wheel,
 # the VR trip menu, match setup, the episode select, game over) use AA's mouse cursor,

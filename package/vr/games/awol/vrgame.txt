@@ -44,6 +44,9 @@ bind right_stickclick Look_Up
 bind left_trigger Look_Down
 bind right_grip Aim_Up
 bind left_primary Holo_Duke
+# Drop_Weapon (A.W.O.L.'s TurnAround) on a gadget wheel slice. Lean_Left/Right (Look_Left/Right) are left to
+# leaning with your body.
+action TurnAround none DROP WEAPON
 
 # Gadgets (left stick click: gadget wheel): the usable items are CON gamevars holding the carried amount
 # (data/awol_tokens.con:362-370), so `var:NAME`; FUNCTION is the stock name of the renamed key: Use_Bandages
