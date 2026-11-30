@@ -35,11 +35,15 @@ weapon 1 WEPSPRITE_RPG7    key 4 noammo ammo ammo_rockets MAXAMMO_RPG7 when weps
 #   right stick click  Look_Up  = Reload_Weapon  (press the right stick in)
 #   left trigger       Look_Down = Aim_Down_Sights (hold; with ADS mode "toggle" in Game Setup, a pull toggles it)
 #   right grip         Aim_Up   = Sprint (hold; replaces run / always run, A.W.O.L. has no Run key)
+#   left X (Index: A)  Holo_Duke = squad orders: each press cycles your squad's orders (follow,
+#                      aggressive, stealth, recall; data/awol_aibot.con EVENT_HOLODUKEON), shown on the
+#                      HUD. No other VR control reaches it; the weapon wheel replaces X's previous weapon.
 # Everything else keeps the default VR mapping: right trigger Fire, left grip Open (use), A Jump,
-# B Crouch, X / Y Previous / Next_Weapon, stick-down flick Quick_Kick (A.W.O.L. does not use it).
+# B Crouch, Y Next_Weapon, stick-down flick Quick_Kick (A.W.O.L. does not use it).
 bind right_stickclick Look_Up
 bind left_trigger Look_Down
 bind right_grip Aim_Up
+bind left_primary Holo_Duke
 
 # Gadgets (left stick click: gadget wheel): the usable items are CON gamevars holding the carried amount
 # (data/awol_tokens.con:362-370), so `var:NAME`; FUNCTION is the stock name of the renamed key: Use_Bandages

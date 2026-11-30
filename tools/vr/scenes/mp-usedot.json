@@ -1,0 +1,18 @@
+[
+ {"pose": {"head": [0, 1.6, 0, 0, 0, 0], "left": [-0.2, 1.3, -0.35, 0, -10, 0], "right": [0.2, 1.3, -0.35, 0, 0, 0]}},
+ {"wait": 5},
+ {"capture": "dot-forward"},
+ {"pose": {"left": [-0.2, 1.3, -0.35, 30, -30, 0]}}, {"wait": 2},
+ {"capture": "dot-floor"},
+ {"console": "xr_goto -4224 2250 1536"}, {"wait": 2},
+ {"pose": {"left": [-0.2, 1.3, -0.35, 0, 0, 0]}}, {"wait": 2},
+ {"capture": "dot-use"},
+ {"pose": {"left": [-0.2, 1.3, -0.35, 0, -10, 0]}},
+ {"keys": ["Escape"]}, {"wait": 2},
+ {"pose": {"right": [0.2, 1.3, -0.35, 9.9, 10, 0]}}, {"wait": 2},
+ {"capture": "laser"},
+ {"pose": {"head": [0, 1.6, 0, 18, -10, 0], "right": [0.2, 1.3, -0.35, -15, 20, 0]}}, {"wait": 2},
+ {"capture": "laser-glance"},
+ {"pose": {"head": [0, 1.6, 0, 0, 0, 0], "right": [0.2, 1.3, -0.35, 0, 0, 0]}},
+ {"keys": ["Escape"]}, {"wait": 2}
+]

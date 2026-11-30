@@ -1,0 +1,12 @@
+[
+ {"pose": {"head": [0, 1.6, 0, 0, 0, 0], "left": [-0.2, 1.2, -0.3, 0, 10, 0], "right": [0.2, 1.2, -0.3, 0, 0, 0]}},
+ {"wait": 4},
+ {"console": "xr_goto -4224 2250 1536"}, {"wait": 3},
+ {"capture": "use-vent"},
+ {"console": "xr_goto -16384 30100 512"}, {"wait": 3},
+ {"capture": "use-dancer"},
+ {"console": "xr_goto 21700 60928 0"}, {"wait": 3},
+ {"capture": "use-button"},
+ {"pose": {"left": [-0.2, 1.2, -0.3, 90, 10, 0]}}, {"wait": 2},
+ {"capture": "use-button-away"}
+]

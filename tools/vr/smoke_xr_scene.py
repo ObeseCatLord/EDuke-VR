@@ -68,6 +68,7 @@ def main():
     parser.add_argument('--game', type=Path, help='a total conversion install folder (launcher --game; --grp is then ignored)')
     parser.add_argument('--game-link', type=Path, help='like --game, but plays from a writable folder inside the lab: '
                         'symlinks to every entry of this install, real copies of its .cfg files (the install stays untouched)')
+    parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 install folder (launcher --aa)')
     parser.add_argument('--copy', action='append', default=[], type=Path, help='file copied into the lab directory (e.g. a save game)')
     args = parser.parse_args()
     steps = json.loads(args.script.read_text())
@@ -127,6 +128,8 @@ def main():
     assets = ['--assets', str(args.assets.resolve())] if args.assets else []
     if args.game:
         assets += ['--game', str(args.game.resolve())]
+    if args.aa:
+        assets += ['--aa', str(args.aa.resolve())]
     command = [str(launcher), '--no-voxel-build', '--binary', str(args.binary.resolve()), *pack, *assets, '--',
                '-usecwd', '-noautoload', '-nologo', *level, *([] if args.server else ['-s1']), *args.args.split()]
     log_path = lab / 'game.log'

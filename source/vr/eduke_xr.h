@@ -174,6 +174,18 @@ class Runtime
     // panels) shows a beam from the aim pose and a dot where it meets the panel, and records the
     // hit as panel texture coordinates (u right, v down, 0..1) for the game's menu mouse.
     void        setMenuPointer(bool enabled, XrPosef const &aim);
+    // A full-screen UI (menu, console, a game's own full-screen screen) is up over the game: the
+    // overlay panel then floats in front like the flat menus (see anchoredScreen) instead of being
+    // head-locked like the HUD.
+    void        setPanelFollow(bool follow);
+    // The controllers in use, from the runtime's current interaction profile (for button names).
+    enum class Controllers { Unknown, Touch, Index, Vive, WindowsMR };
+    Controllers controllers() const;
+    // The off hand's Use dot: a small marker at `point` (tracking space) where its ray meets the world,
+    // drawn over the game's 2D layer each frame until turned off. rgb: its colour.
+    void        setHandDot(bool enabled, XrVector3f const &point, float r, float g, float b);
+    // Put the floating screen straight in front again on its next use (recenter).
+    void        resetScreenAnchor();
     bool        menuPointerHit(float &u, float &v) const;
     bool        tintMenuWorld(float const *rgba, float const *correction, std::string &error);
     bool        completeMenuPresentation(std::string &error, char const *capturePrefix = nullptr);
@@ -200,8 +212,9 @@ class Runtime
   private:
     XrPosef anchoredScreen(XrPosef const &head);
     bool drawMenuPointer(XrPosef const &pose, float halfWidth, float halfHeight, std::string &error);
+    bool drawHandDot(std::string &error);
     bool drawMenuCapture(XrPosef const &pose, float halfWidth, float halfHeight, std::string &error, float const *worldClipMatrices = nullptr,
-                         float const *uvRect = nullptr);
+                         float const *uvRect = nullptr, bool pointer = false);
     struct Impl;
     Impl *m_impl;
 };

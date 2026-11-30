@@ -23,4 +23,13 @@ weapon 7 GAUNTSPRITE when character 1
 weapon 8 TRIPBOMBSPRITE when character 1
 weapon 9 CANNONSPRITE when character 1
 gadget 0 FIRSTAID MedKit 100
-wristhud rest 0.82            # its HUD (health, armour, ammo) is drawn along the bottom in EVENT_DISPLAYREST
+wristhud rest 0.82 unless helpmenu unless character below 0 unless LEVEL is 21
+# Its HUD (health, armour, ammo) is drawn along the bottom in EVENT_DISPLAYREST and goes onto the
+# wrists, except while one of its own full-screen screens is up (they stay whole and float in front):
+# the tips/stats/arms/items/quests screens (helpmenu, WGR2PLAYER.CON 1772+), character and power
+# selection (character below 0, WGR2HUD.CON 1418+) and the title map (LEVEL 21, "press fire or
+# interact to start", WGR2HUD.CON 1588).
+#
+# Those screens use Demon Throne's own cursor, cursorx/cursory in whole 320x200 pixels (moved by
+# turning, WGR2PLAYER.CON 1822 / 2234; Fire or Use clicks): the menu laser and the right stick place it.
+cursor cursorx cursory pixels when helpmenu when character below 0

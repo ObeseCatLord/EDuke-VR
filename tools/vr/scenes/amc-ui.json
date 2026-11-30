@@ -1,0 +1,235 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"left": [
+-0.2,
+1.3,
+-0.35,
+0,
+0,
+0
+],
+"right": [
+0.2,
+1.3,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 6
+},
+{
+"console": "xr_setvar cameraskipping 1"
+},
+{
+"buttons": {
+"left": {
+"squeeze_value": 1.0
+}
+}
+},
+{
+"wait": 0.5
+},
+{
+"buttons": {
+"left": {
+"squeeze_value": 0.0
+}
+}
+},
+{
+"wait": 3
+},
+{
+"buttons": {
+"left": {
+"squeeze_value": 1.0
+}
+}
+},
+{
+"wait": 0.5
+},
+{
+"buttons": {
+"left": {
+"squeeze_value": 0.0
+}
+}
+},
+{
+"wait": 3
+},
+{
+"buttons": {
+"left": {
+"squeeze_value": 1.0
+}
+}
+},
+{
+"wait": 0.5
+},
+{
+"buttons": {
+"left": {
+"squeeze_value": 0.0
+}
+}
+},
+{
+"wait": 3
+},
+{
+"wait": 8
+},
+{
+"until": "cursor=1",
+"timeout": 330
+},
+{
+"wait": 3
+},
+{
+"console": "xr_var CHAR MOUSEUP CHARSELECT PCINTER MISSION_UP Q16_MOUSEX Q16_MOUSEY"
+},
+{
+"capture": "ui"
+},
+{
+"pose": {
+"right": [
+0.2,
+1.3,
+-0.35,
+2.5,
+23,
+0
+]
+}
+},
+{
+"wait": 2
+},
+{
+"console": "xr_var MOUSEUP CHARSELECT Q16_MOUSEX Q16_MOUSEY"
+},
+{
+"capture": "ui-laser"
+},
+{
+"buttons": {
+"right": {
+"thumbstick": [
+1,
+-1
+]
+}
+}
+},
+{
+"wait": 1
+},
+{
+"buttons": {
+"right": {
+"thumbstick": [
+0,
+0
+]
+}
+}
+},
+{
+"wait": 1
+},
+{
+"console": "xr_var MOUSEUP CHARSELECT Q16_MOUSEX Q16_MOUSEY"
+},
+{
+"capture": "ui-stick"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+40,
+10,
+0
+]
+}
+},
+{
+"wait": 4
+},
+{
+"capture": "ui-turned"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"right": [
+0.2,
+1.3,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"keys": [
+"Escape"
+]
+},
+{
+"wait": 3
+},
+{
+"capture": "menu"
+},
+{
+"pose": {
+"right": [
+0.2,
+1.3,
+-0.35,
+9.9,
+10,
+0
+]
+}
+},
+{
+"wait": 2
+},
+{
+"capture": "menu-laser"
+}
+]

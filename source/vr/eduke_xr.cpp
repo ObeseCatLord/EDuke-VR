@@ -550,11 +550,15 @@ struct Runtime::Impl
     uint64_t                                nextMenuOwner = 0, menuOwner = 0;
     uint32_t                                menuWidth = 0, menuHeight = 0;
     bool                                    pointerEnabled = false, pointerHit = false;
+    bool                                    handDotEnabled = false;
+    XrVector3f                              handDotPoint {};
+    float                                   handDotColour[3] {1.f,1.f,1.f};
     XrPosef                                 pointerAim {};
     float                                   pointerU = 0.f, pointerV = 0.f;
     XrTime                                  pointerDrawnAt = 0;
-    // World-locked virtual screen for full-screen 2D (menus, intermissions, cutscenes): placed in
-    // front of the head (yaw only, upright) and re-centred when you look well away or it was unused.
+    // Floating virtual screen for full-screen 2D (menus, intermissions, cutscenes, the console): placed
+    // in front of the head and left where it is while you look around it; once the gaze is well away
+    // it glides back in front (see Runtime::anchoredScreen).
     // EDUKE32_XR_PERF accumulators (see Runtime::takePerf).
     PerfStats                               perf {};
     std::chrono::steady_clock::time_point   renderStart {};
@@ -564,9 +568,9 @@ struct Runtime::Impl
     bool                                    gpuActive = false;
     uint32_t                                lastFlushDraws = 0;
     bool                                    overlayKept = false;
-    bool                                    screenAnchorValid = false;
+    bool                                    screenAnchorValid = false, screenFollowing = false, panelFollow = false;
     XrPosef                                 screenAnchor {};
-    std::chrono::steady_clock::time_point   screenAnchorUsed {};
+    std::chrono::steady_clock::time_point   screenAnchorUsed {}, screenLogged {};
     bool                                    menuActive = false, menuArmed = false, menuOverlay = false;
     struct NativeTarget { GLint readFbo=0, drawFbo=0, readBuffer=GL_BACK, drawBuffer=GL_BACK; } menuNativeState;
 
@@ -2475,7 +2479,7 @@ bool Runtime::menuPointerHit(float &u, float &v) const
 }
 
 bool Runtime::drawMenuCapture(XrPosef const &pose, float halfWidth, float halfHeight, std::string &error, float const *worldClipMatrices,
-                              float const *uvRect)
+                              float const *uvRect, bool pointer)
 {
     // The swapchain image is read or drawn: blend a pending foveated world into it first.
     if (m_impl && (m_impl->foveationPending || m_impl->foveateNow) && !m_impl->resolveFoveation(error)) return false;
@@ -2528,8 +2532,13 @@ bool Runtime::drawMenuCapture(XrPosef const &pose, float halfWidth, float halfHe
         glBindVertexArray(m_impl->menuVao);
         glDrawArrays(GL_TRIANGLES, 0, 6);
         rendered = glSucceeded("drawing menu presentation", error);
-        if (rendered && m_impl->pointerEnabled && !worldClipMatrices && !uvRect)
+        // The laser meets the screen the menu is on (the frame's final UI panel), not a HUD segment
+        // flushed before it at another place: hit test and beam both use this panel.
+        if (rendered && pointer && m_impl->pointerEnabled && !worldClipMatrices && !uvRect)
             rendered = drawMenuPointer(pose, halfWidth, halfHeight, error);
+        // In play (no laser) the off hand's Use dot goes over the game's 2D layer.
+        else if (rendered && pointer && m_impl->menuOverlay && !worldClipMatrices && !uvRect)
+            rendered = drawHandDot(error);
     }
     state.restore();
     return rendered;
@@ -2573,15 +2582,18 @@ bool Runtime::drawMenuPointer(XrPosef const &pose, float halfWidth, float halfHe
     if (sl<1e-5f) { side[0]=panel[0]; side[1]=panel[1]; side[2]=panel[2]; sl=1.f; }
     for (float &c : side) c/=sl;
     struct Quad { float x[3], y[3], c[3]; float rgba[4]; };
-    Quad quads[2]; int count=0;
+    Quad quads[3]; int count=0;
     float const half=length*.5f, thick=.0015f;
     quads[count++]={{dir[0]*half,dir[1]*half,dir[2]*half},{side[0]*thick,side[1]*thick,side[2]*thick},
                     {centre[0],centre[1],centre[2]},{1.f,.38f,.18f,1.f}};
     if (impl.pointerHit)
     {
-        float const r=.007f, lift=.003f;
+        // A bright dot with a dark rim where the beam meets the screen, readable on any background.
+        float const r=.009f, rim=.0135f, lift=.003f;
+        quads[count++]={{panel[0]*rim,panel[1]*rim,panel[2]*rim},{panel[4]*rim,panel[5]*rim,panel[6]*rim},
+                        {end[0]+panel[8]*lift,end[1]+panel[9]*lift,end[2]+panel[10]*lift},{.05f,.05f,.05f,1.f}};
         quads[count++]={{panel[0]*r,panel[1]*r,panel[2]*r},{panel[4]*r,panel[5]*r,panel[6]*r},
-                        {end[0]+panel[8]*lift,end[1]+panel[9]*lift,end[2]+panel[10]*lift},{1.f,.92f,.35f,1.f}};
+                        {end[0]+panel[8]*lift*1.5f,end[1]+panel[9]*lift*1.5f,end[2]+panel[10]*lift*1.5f},{1.f,.92f,.35f,1.f}};
     }
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
@@ -2650,30 +2662,144 @@ bool Runtime::flushMenuOverlay(XrPosef const &pose, float halfWidth, float halfH
     return good;
 }
 
-// Virtual screen pose for full-screen 2D: world-locked in front of the head (see Impl::screenAnchor).
-XrPosef Runtime::anchoredScreen(XrPosef const &head)
+void Runtime::setPanelFollow(bool follow) { if (m_impl) m_impl->panelFollow=follow; }
+Runtime::Controllers Runtime::controllers() const
+{
+    if (!m_impl || m_impl->session==XR_NULL_HANDLE) return Controllers::Unknown;
+    for (size_t hand=m_impl->handPaths.size();hand-->0;)
+    {
+        XrInteractionProfileState state { XR_TYPE_INTERACTION_PROFILE_STATE };
+        if (XR_FAILED(xrGetCurrentInteractionProfile(m_impl->session,m_impl->handPaths[hand],&state)) || state.interactionProfile==XR_NULL_PATH)
+            continue;
+        char path[XR_MAX_PATH_LENGTH]; uint32_t length=0;
+        if (XR_FAILED(xrPathToString(m_impl->instance,state.interactionProfile,sizeof(path),&length,path))) continue;
+        if (std::strstr(path,"index_controller")) return Controllers::Index;
+        if (std::strstr(path,"vive_controller")) return Controllers::Vive;
+        if (std::strstr(path,"motion_controller")) return Controllers::WindowsMR;
+        if (std::strstr(path,"touch_controller") || std::strstr(path,"oculus") || std::strstr(path,"meta")) return Controllers::Touch;
+    }
+    return Controllers::Unknown;
+}
+void Runtime::setHandDot(bool enabled, XrVector3f const &point, float r, float g, float b)
+{
+    if (!m_impl) return;
+    m_impl->handDotEnabled=enabled; m_impl->handDotPoint=point;
+    m_impl->handDotColour[0]=r; m_impl->handDotColour[1]=g; m_impl->handDotColour[2]=b;
+}
+
+// The off hand's Use dot: a dark-rimmed square facing the eyes, about 0.6 degrees across wherever it is,
+// drawn over everything (it marks the surface the ray meets, so nothing in the world is in front of it).
+bool Runtime::drawHandDot(std::string &error)
 {
     auto &impl=*m_impl;
+    if (!impl.handDotEnabled) return true;
+    float eye[3]={0,0,0};
+    for (uint32_t i=0;i<kViewCount;++i)
+    { eye[0]+=impl.views[i].pose.position.x/kViewCount; eye[1]+=impl.views[i].pose.position.y/kViewCount; eye[2]+=impl.views[i].pose.position.z/kViewCount; }
+    float const c[3]={impl.handDotPoint.x,impl.handDotPoint.y,impl.handDotPoint.z};
+    float toEye[3]={eye[0]-c[0],eye[1]-c[1],eye[2]-c[2]};
+    float const distance=std::sqrt(toEye[0]*toEye[0]+toEye[1]*toEye[1]+toEye[2]*toEye[2]);
+    if (distance<.05f) return true;
+    for (float &v : toEye) v/=distance;
+    // Billboard axes: right = up x toEye (world up), up = toEye x right.
+    float right[3]={toEye[2],0.f,-toEye[0]};
+    float rl=std::sqrt(right[0]*right[0]+right[2]*right[2]);
+    if (rl<1e-4f) { right[0]=1.f; right[2]=0.f; rl=1.f; }
+    for (float &v : right) v/=rl;
+    float const up[3]={toEye[1]*right[2]-toEye[2]*right[1],toEye[2]*right[0]-toEye[0]*right[2],toEye[0]*right[1]-toEye[1]*right[0]};
+    float const r=distance*.006f, rim=distance*.0095f;
+    struct Quad { float size; float rgba[4]; } const quads[2]={{rim,{.04f,.04f,.04f,1.f}},
+        {r,{impl.handDotColour[0],impl.handDotColour[1],impl.handDotColour[2],1.f}}};
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glUniform1i(glGetUniformLocation(impl.menuProgram,"uMode"),3);
+    for (auto const &quad : quads)
+    {
+        float const s=quad.size, lift=quad.size==r ? distance*.002f : 0.f;
+        float const model[16]={right[0]*s,right[1]*s,right[2]*s,0, up[0]*s,up[1]*s,up[2]*s,0, toEye[0],toEye[1],toEye[2],0,
+                               c[0]+toEye[0]*lift,c[1]+toEye[1]*lift,c[2]+toEye[2]*lift,1};
+        float matrices[kViewCount][16];
+        for (uint32_t i=0;i<kViewCount;++i)
+        {
+            float projection[16], view[16], viewProjection[16];
+            projectionMatrix(impl.views[i].fov,projection);
+            viewMatrix(impl.views[i].pose,view);
+            multiply(viewProjection,projection,view);
+            multiply(matrices[i],viewProjection,model);
+        }
+        glUniformMatrix4fv(glGetUniformLocation(impl.menuProgram,"uViewProj[0]"),kViewCount,GL_FALSE,&matrices[0][0]);
+        glUniform4fv(glGetUniformLocation(impl.menuProgram,"uTint"),1,quad.rgba);
+        glDrawArrays(GL_TRIANGLES,0,6);
+    }
+    return glSucceeded("drawing the hand dot",error);
+}
+void Runtime::resetScreenAnchor() { if (m_impl) m_impl->screenAnchorValid=false; }
+
+// Virtual screen pose for full-screen 2D (see Impl::screenAnchor). The screen stays put in the world
+// while the gaze is within ScreenFollowYaw / ScreenFollowPitch of its centre (seen from the head), so
+// you can look over it and around it; past that, or when the head has moved well away from its
+// distance, it glides back in front (time-based easing), until it is nearly centred again. It always
+// faces the head, upright (no roll), tilted up or down to at most ScreenMaxPitch. First use (or use
+// after a pause) puts it straight in front.
+XrPosef Runtime::anchoredScreen(XrPosef const &head)
+{
+    constexpr float Degree=3.14159265f/180.f;
+    constexpr float ScreenFollowYaw=25.f*Degree, ScreenFollowPitch=20.f*Degree, ScreenSettled=1.5f*Degree,
+                    ScreenMaxPitch=50.f*Degree, ScreenFollowRate=2.2f, ScreenDistanceSlack=.3f;
+    auto &impl=*m_impl;
     float headMatrix[16]; poseMatrix(head,headMatrix);
-    float fx=-headMatrix[8], fz=-headMatrix[10];
-    float const length=std::sqrt(fx*fx+fz*fz);
-    if (length>1e-3f) { fx/=length; fz/=length; } else { fx=0.f; fz=-1.f; }
+    float const fx=-headMatrix[8], fy=-headMatrix[9], fz=-headMatrix[10];
+    float const flat=std::sqrt(fx*fx+fz*fz);
+    float const gazeYaw=flat>1e-3f ? std::atan2(-fx,-fz) : 0.f;
+    float const gazePitch=std::max(-ScreenMaxPitch,std::min(ScreenMaxPitch,std::atan2(fy,std::max(flat,1e-4f))));
     auto const now=std::chrono::steady_clock::now();
-    bool recentre=!impl.screenAnchorValid || now-impl.screenAnchorUsed>std::chrono::milliseconds(750);
+    float dt=std::chrono::duration<float>(now-impl.screenAnchorUsed).count();
+    bool const recentre=!impl.screenAnchorValid || dt>.75f;
+    dt=std::max(0.f,std::min(dt,.1f));
+    float yaw=gazeYaw, pitch=gazePitch, distance=PanelDistance;
     if (!recentre)
     {
-        float const dx=impl.screenAnchor.position.x-head.position.x, dz=impl.screenAnchor.position.z-head.position.z;
-        float const dl=std::sqrt(dx*dx+dz*dz);
-        recentre=dl<1e-3f || (dx*fx+dz*fz)/dl<std::cos(55.f*3.14159265f/180.f);
+        float const vx=impl.screenAnchor.position.x-head.position.x, vy=impl.screenAnchor.position.y-head.position.y,
+                    vz=impl.screenAnchor.position.z-head.position.z;
+        float const vflat=std::sqrt(vx*vx+vz*vz);
+        distance=std::sqrt(vx*vx+vy*vy+vz*vz);
+        yaw=vflat>1e-3f ? std::atan2(-vx,-vz) : gazeYaw;
+        pitch=std::atan2(vy,std::max(vflat,1e-4f));
+        float dyaw=gazeYaw-yaw;
+        while (dyaw>3.14159265f) dyaw-=2*3.14159265f;
+        while (dyaw<-3.14159265f) dyaw+=2*3.14159265f;
+        float const dpitch=gazePitch-pitch, ddistance=PanelDistance-distance;
+        if (std::fabs(dyaw)>ScreenFollowYaw || std::fabs(dpitch)>ScreenFollowPitch || std::fabs(ddistance)>ScreenDistanceSlack)
+            impl.screenFollowing=true;
+        if (impl.screenFollowing)
+        {
+            float const step=1.f-std::exp(-ScreenFollowRate*dt);
+            yaw+=dyaw*step; pitch+=dpitch*step; distance+=ddistance*step;
+        }
     }
-    if (recentre)
+    bool const moved=recentre || impl.screenFollowing;
+    if (impl.screenFollowing && std::fabs(gazeYaw-yaw)<ScreenSettled && std::fabs(gazePitch-pitch)<ScreenSettled
+        && std::fabs(PanelDistance-distance)<.05f)
+        impl.screenFollowing=false;
+    if (recentre) impl.screenFollowing=false;
+    if (moved)
     {
-        float const yaw=std::atan2(-fx,-fz);   // rotation about +Y turning -Z to (fx,fz)
-        impl.screenAnchor.orientation={0.f,std::sin(yaw*.5f),0.f,std::cos(yaw*.5f)};
-        impl.screenAnchor.position={head.position.x+fx*PanelDistance,head.position.y,head.position.z+fz*PanelDistance};
-        impl.screenAnchorValid=true;
+        float const c=std::cos(pitch);
+        impl.screenAnchor.position={head.position.x-std::sin(yaw)*c*distance,head.position.y+std::sin(pitch)*distance,
+                                    head.position.z-std::cos(yaw)*c*distance};
     }
+    // Face the head: yaw about +Y, then pitch about the panel's own +X (no roll).
+    float const sy=std::sin(yaw*.5f), cy=std::cos(yaw*.5f), sp=std::sin(pitch*.5f), cp=std::cos(pitch*.5f);
+    impl.screenAnchor.orientation={cy*sp,sy*cp,-sy*sp,cy*cp};
+    impl.screenAnchorValid=true;
     impl.screenAnchorUsed=now;
+    static int const logPanel=[] { char const *v=std::getenv("EDUKE32_XR_TEST_PANEL"); return v && *v=='1'; }();
+    if (logPanel && now-impl.screenLogged>std::chrono::milliseconds(400))
+    {
+        impl.screenLogged=now;
+        std::fprintf(stderr,"OpenXR screen: yaw=%.1f pitch=%.1f distance=%.2f gaze=%.1f,%.1f following=%d%s.\n",yaw/Degree,
+                     pitch/Degree,distance,gazeYaw/Degree,gazePitch/Degree,int(impl.screenFollowing),recentre ? " placed" : "");
+    }
     return impl.screenAnchor;
 }
 
@@ -2710,7 +2836,7 @@ bool Runtime::presentNativeFrame(uint32_t width, uint32_t height, std::string &e
     state.restore();
     m_impl->menuOverlay=false;   // opaque: black around the screen
     if (good && located)
-        good=drawMenuCapture(anchoredScreen(head.pose),PanelHalfWidth,PanelHalfWidth*float(height)/width,error);
+        good=drawMenuCapture(anchoredScreen(head.pose),PanelHalfWidth,PanelHalfWidth*float(height)/width,error,nullptr,nullptr,true);
     if (good && located && capturePrefix) good=captureFrame(capturePrefix,false,error,false);
     std::string finishError;
     bool const submitted=finishFrame(good && located,finishError);
@@ -2757,9 +2883,10 @@ bool Runtime::completeMenuPresentation(std::string &error, char const *capturePr
     panel.position.x-=PanelDistance*headMatrix[8];
     panel.position.y-=PanelDistance*headMatrix[9];
     panel.position.z-=PanelDistance*headMatrix[10];
-    // Full-screen menus sit on the world-locked virtual screen; the in-game HUD stays head-locked.
-    if (!m_impl->menuOverlay) panel=anchoredScreen(head.pose);
-    bool rendered=drawMenuCapture(panel,PanelHalfWidth,PanelHalfWidth*float(m_impl->menuHeight)/m_impl->menuWidth,error);
+    // Full-screen menus (and menus, the console or a game's own full-screen screens over the game) sit on
+    // the floating virtual screen; the in-game HUD stays head-locked.
+    if (!m_impl->menuOverlay || m_impl->panelFollow) panel=anchoredScreen(head.pose);
+    bool rendered=drawMenuCapture(panel,PanelHalfWidth,PanelHalfWidth*float(m_impl->menuHeight)/m_impl->menuWidth,error,nullptr,nullptr,true);
     if (!rendered)
     {
         std::string cleanup;

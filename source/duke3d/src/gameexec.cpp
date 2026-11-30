@@ -4219,6 +4219,16 @@ breakfor:
                     VM_ABORT_IF(bad_quote(quoteIndex), "invalid quote %d", quoteIndex);
                     VM_ABORT_IF((unsigned)gameFunc >= NUMGAMEFUNCTIONS, "invalid function %d", gameFunc);
 
+#ifdef USE_OPENXR
+                    // In VR the prompt names the controller button ("LEFT GRIP") instead of a keyboard key.
+                    // (A weapon key is the weapon wheel: a HUD's per-slot key label stays empty.)
+                    if (char const *button = G_XRGameFuncButton(gameFunc))
+                    {
+                        Bstrcpy(apStrings[quoteIndex], gameFunc >= gamefunc_Weapon_1 && gameFunc <= gamefunc_Weapon_10 ? "" : button);
+                        G_XRLogPrompt(gameFunc, apStrings[quoteIndex]);
+                        dispatch();
+                    }
+#endif
                     if (funcPos < 2)
                         Bstrcpy(tempbuf, KB_ScanCodeToString(ud.config.KeyboardKeys[gameFunc][funcPos]));
                     else
@@ -4282,6 +4292,14 @@ breakfor:
                         return false;
                     };
 
+#ifdef USE_OPENXR
+                    if (char const *button = G_XRGameFuncButton(gameFunc))
+                    {
+                        snprintf(apStrings[quoteIndex], MAXQUOTELEN, s_JoystickFormat, button);
+                        G_XRLogPrompt(gameFunc, apStrings[quoteIndex]);
+                        dispatch();
+                    }
+#endif
                     if (CONTROL_LastSeenInput == LastSeenInput::Joystick)
                     {
                         if (getjoyname() || getmousename() || getkeyname()) dispatch();

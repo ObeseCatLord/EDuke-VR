@@ -13,6 +13,14 @@ constexpr int32_t XRHeldModelTileBase=XRTile(30020);
 void G_XRBeginFrame();
 void G_XREndFrame();
 void G_XRClearInput();
+// A fresh press of a skip button (A, B, left grip, menu; the trigger too outside AMC Squad) on either
+// controller since the last call: lets VR players skip movies.
+bool G_XRSkipPressed();
+// In VR, the controller button that does game function `gameFunc` ("LEFT GRIP", "A", "WEAPON WHEEL"...)
+// for the game's own button prompts (CON getkeyname / getgamefuncbind); nullptr when not in VR or
+// no button does it.
+char const *G_XRGameFuncButton(int gameFunc);
+void G_XRLogPrompt(int gameFunc, char const *text);
 // A flat screen waiting for a button without drawing: show it again and poll the controllers.
 void G_XRHoldFlatFrame();
 void G_XRResetAim(int playerNum);
@@ -63,7 +71,7 @@ bool G_XRModelsEnabled();
 void G_XRCheckReservedTiles(char const *stage, bool beforeVRPack);
 #endif
 // VR settings (cvars) and model sets for the settings menu.
-extern int32_t vr_monke, vr_wristmap, vr_hudmode, vr_models, vr_laser, vr_fullbody, vr_lefttrigger, vr_ptt_button, vr_twohand, vr_menupointer, vr_ptt_radio, vr_voxeldistance;
+extern int32_t vr_monke, vr_wristmap, vr_hudmode, vr_models, vr_laser, vr_fullbody, vr_lefttrigger, vr_ptt_button, vr_twohand, vr_menupointer, vr_usedot, vr_ptt_radio, vr_voxeldistance;
 extern int32_t vr_foveation, vr_foveation_level;
 char const *G_XRFoveationAutoName();   // "Auto (eye-tracked)" on a Steam Frame, else "Auto (off)"
 int G_XRModelSetCount();

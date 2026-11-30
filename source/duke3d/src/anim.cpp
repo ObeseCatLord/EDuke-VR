@@ -38,6 +38,13 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 #include "vfs.h"
 
+#ifdef USE_OPENXR
+# include "vr.h"
+# define ANIM_XR_SKIP G_XRSkipPressed()
+#else
+# define ANIM_XR_SKIP false
+#endif
+
 // animsound_t.sound
 EDUKE32_STATIC_ASSERT(INT16_MAX >= MAXSOUNDS);
 
@@ -396,7 +403,7 @@ int32_t Anim_Play(const char *fn)
                 gameHandleEvents();
                 Voice_Frame();   // voice chat goes on through cutscenes
 
-                if (VM_OnEventWithReturn(EVENT_SKIPCUTSCENE, g_player[screenpeek].ps->i, screenpeek, I_GeneralTrigger()))
+                if (VM_OnEventWithReturn(EVENT_SKIPCUTSCENE, g_player[screenpeek].ps->i, screenpeek, I_GeneralTrigger() || ANIM_XR_SKIP))
                 {
                     running = 0;
                     break;
@@ -542,7 +549,7 @@ int32_t Anim_Play(const char *fn)
         tileSetSize(TILE_ANIM, 200, 320);
         tileInvalidate(TILE_ANIM, 0, 1 << 4);  // JBF 20031228
 
-        if (VM_OnEventWithReturn(EVENT_SKIPCUTSCENE, g_player[screenpeek].ps->i, screenpeek, I_GeneralTrigger()))
+        if (VM_OnEventWithReturn(EVENT_SKIPCUTSCENE, g_player[screenpeek].ps->i, screenpeek, I_GeneralTrigger() || ANIM_XR_SKIP))
         {
             running = 0;
             goto end_anim_restore_gl;

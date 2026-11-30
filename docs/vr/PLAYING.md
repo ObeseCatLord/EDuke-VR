@@ -301,12 +301,14 @@ Duke model sets and the Hit Feedback mod are left out. In VR:
   `right_secondary` (B), `left_primary` (X) or `left_secondary` (Y). Besides a tile number or define, a
   weapon's icon can be `array:NAME` or `array:NAME[INDEX]`, read at draw time from that CON gamearray
   (element INDEX, default the weapon slot), with `fallback ICON` as the static tile when it holds nothing
-  valid; `wristhud rest Y unless VAR [is V | not V]` leaves the HUD whole in front while a game
-  variable says a full-screen terminal or menu is up; `cursor XVAR YVAR when VAR [is V | not V] [when ...]`
-  names the two gamevars (16.16 fixed, 320x200 screen space) of a game's own mouse cursor: while a `when`
-  condition holds the menu laser shows from the pointing hand, the point it meets on the UI panel is
-  written to the gamevars, turning and look input are zeroed and the trigger is Fire (the click), never a
-  shot; `crosshair TILE [TILE...]` (numbers or CON defines) names the tiles of a reticle the game
+  valid; `wristhud rest Y unless VAR [is V | not V | below V | above V]` leaves the HUD whole in front
+  (floating, like the menus) while a game variable says a full-screen terminal or menu is up;
+  `cursor XVAR YVAR [pixels] when VAR [is V | not V | below V | above V] [when ...]` names the two gamevars
+  (16.16 fixed, 320x200 screen space; `pixels`: whole 320x200 pixels) of a game's own mouse cursor: while a
+  `when` condition holds the screen floats in front, the menu laser shows from the pointing hand and places
+  the cursor where it meets the screen (the right stick moves it too), turning and look input are zeroed and
+  the trigger is Fire (the click), never a shot; `screen when VAR ...` names other full-screen screens (a
+  title card) that float in front like the menus; `crosshair TILE [TILE...]` (numbers or CON defines) names the tiles of a reticle the game
   draws itself with `rotatesprite` (marks that spread apart with the weapon's spread): in the headset those
   sprites are not drawn on the weapon hand's card or the HUD but at the point your aiming hand points at,
   around the screen centre, so the marks keep their spacing. `scale N` on the line (0.25 to 8) draws them N times bigger, spacing included, for reticles too small to aim with in a headset. Without the line the game's reticle is
@@ -325,13 +327,31 @@ and character select whole in front instead of splitting them onto the wrists.
 **A.W.O.L.**'s profile (`data/games/awol/vrgame.txt`) gives it a weapon wheel (the knife and the guns you
 carry), a gadget wheel (bandages, grenades and throwing knives, with their counts) and its own controls:
 **right stick click reloads, the left trigger aims down sights** (hold, or toggle, as its ADS mode option
-says) and **the right grip sprints** (hold; A.W.O.L. has no run key). Fire, jump, crouch, use and the
-wheels keep the usual VR controls. Its reticle (two marks that spread with the weapon) is drawn where your
+says), **the right grip sprints** (hold; A.W.O.L. has no run key) and **left X (Index: left A) gives your
+squad its next order** (follow, aggressive, stealth, recall). Fire, jump, crouch, use and the
+wheels keep the usual VR controls.
+
+**Demon Throne**'s own screens (the title, character and power selection, and the tips, stats, arms,
+items and quests pages) float in front whole, and its cursor follows the menu laser or the right stick;
+the trigger clicks. **Alien Armageddon**'s screens work the same way: the episode and character select,
+the vendors' buy screens, the VR trip and match menus, awards and game over. Its reticle (two marks that spread with the weapon) is drawn where your
 hand points, on the surface it meets.
 
 ## Menus
 
 - **Menu laser pointer** (`vr_menupointer 1`, default; VR Setup **Menu laser pointer**): with a menu up, a beam from the controller shows where it points. The item under it highlights and the trigger selects it (sliders drag). The other hand's trigger takes the pointer over. A / X still select the highlighted item, and the sticks still move through menus.
+- **Floating screen**: menus, the console, movies, loading screens and a mod's own full-screen screens
+  (shops, terminals, character select) float about 1.5 m in front of you. Look around them freely; once
+  you look more than about 25 degrees to the side (20 up or down) away, the screen glides back in front of
+  you. Clicking both sticks puts it straight in front again.
+- The laser ends on the screen with a dot, so you can see exactly what it points at.
+- **Movies** skip with A, B, the left grip, the menu button or the trigger (AMC Squad: not the trigger,
+  as in the game itself).
+- **Button prompts** name the controller button in VR: "press LEFT GRIP to restart", a mod's
+  "[LEFT GRIP] to pick up" (Touch: A/B/X/Y; Index: A/B and LEFT A/LEFT B).
+- **Off hand Use dot** (`vr_usedot 1`, default; VR Setup **Off hand Use dot**): a small dot where your
+  left hand points, on the surface it meets. It turns green when Use (the left grip, which acts where the
+  left hand points) would open or press something there.
 - Menus, the crosshair and other 2D art keep their true proportions on square or tall eye images (Bigscreen Beyond, Index), shown in a centred 4:3 band as on a 4:3 monitor.
 
 ## Aiming, 3D models and the 2D fallback

@@ -38,7 +38,7 @@
 #endif
 
 // VR settings (cvars; vr.h).
-int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_physicalcrouch=1, vr_menupointer=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
+int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
 
 // Engine-private depth-clear latch for Polymost room passes.
@@ -199,24 +199,31 @@ static bool profileWheel();
 //                                    game's own reticle draws exactly as before.
 //   wristhud rest Y                  the game draws its HUD in EVENT_DISPLAYREST: what it draws below
 //                                    Y (a screen fraction) goes onto the wrists, the rest stays in front
-//                                    [unless VAR [is V | not V]]...: while the gamevar VAR is non-zero
-//                                    (or is V / is not V) nothing is captured, so a full-screen
-//                                    terminal or menu the game puts up in that event stays whole in front
-//   cursor XVAR YVAR when VAR [is V | not V] [when VAR ...]
+//                                    [unless VAR [is V | not V | below V | above V]]...: while the
+//                                    gamevar VAR is non-zero (or is V, is not V, is below V, is above V)
+//                                    nothing is captured, so a full-screen terminal or menu the game
+//                                    puts up in that event stays whole in front
+//   cursor XVAR YVAR [pixels] when VAR [is V | not V | below V | above V] [when VAR ...]
 //                                    the game draws its own full-screen UIs with its own cursor, kept in
-//                                    the two gamevars XVAR, YVAR (16.16 fixed, 320x200 screen space).
-//                                    While any `when` holds (non-zero / is V / is not V, as for `unless`)
-//                                    and no native menu is up, the menu laser (the pointing hand's beam)
-//                                    shows on the UI panel and, every frame the beam meets it, sets
-//                                    XVAR/YVAR to the point under it. Turning and look input are zeroed
-//                                    meanwhile (the game's script adds them to the cursor), and the
-//                                    trigger is Fire (the click) and never a hand shot.
+//                                    the two gamevars XVAR, YVAR (16.16 fixed, 320x200 screen space;
+//                                    `pixels`: whole 320x200 pixels). While any `when` holds (as for
+//                                    `unless`) and no native menu is up, the menu laser (the pointing
+//                                    hand's beam) shows on the UI panel and, while the beam moves over
+//                                    it, sets XVAR/YVAR to the point under it; the right stick moves the
+//                                    cursor too. Turning and look input are zeroed meanwhile (the game's
+//                                    script adds them to the cursor), and the trigger is Fire (the click)
+//                                    and never a hand shot.
+//   screen when VAR [is V | ...] [when VAR ...]
+//                                    other full-screen screens the game draws over play without a
+//                                    cursor (a title, a cutscene card): while any `when` holds they float
+//                                    in front like the menus instead of following the head. Screens named
+//                                    by `wristhud ... unless` and `cursor ... when` float as well.
 // Read on first use, after the game's scripts are compiled (their defines name the tiles).
 struct VRGameProfile
 {
     struct Weapon { int weapon, tile, key; bool noAmmo, isBits, isClear; int var, value, isVar, isValue, ownVar, ownMask, ammoVar, ammoMax;
                     int tileArray, tileIndex, fallbackTile; };   // icon from gamearray tileArray[tileIndex] (-1: static tile)
-    struct RestGate { int var, value; int mode; };   // mode 0: var != 0, 1: var == value, 2: var != value
+    struct RestGate { int var, value; int mode; };   // mode 0: var != 0, 1: ==, 2: !=, 3: < value, 4: > value
 
     struct Gadget { int item, tile, function, full; int var=-1; };   // var >= 0: the carried amount is that gamevar
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
@@ -227,6 +234,8 @@ struct VRGameProfile
     std::vector<RestGate> restGates;   // wristhud rest ... unless: any one true skips the capture
     int cursorX=-1, cursorY=-1;        // cursor XVAR YVAR when ...: the game's own UI cursor gamevars
     std::vector<RestGate> cursorGates; // any one true: the cursor UI is up
+    bool cursorPixels=false;           // cursor ... pixels: XVAR/YVAR are whole 320x200 pixels, not 16.16
+    std::vector<RestGate> screenGates; // screen when ...: any one true: a full-screen screen is up
     float restWristBand=0.f;   // wristhud rest Y: EVENT_DISPLAYREST sprites below Y (screen fraction) go to the wrists
     std::vector<int> crosshairTiles;   // crosshair TILE...: reticle ART the game draws itself, replayed at the aim point
     float crosshairScale=1.f;          // crosshair ... scale N: replayed bigger by N about the screen centre
@@ -236,7 +245,14 @@ struct VRGameProfile
 static bool gateHolds(VRGameProfile::RestGate const &gate, int spriteNum, int playerNum)
 {
     int const value=Gv_GetVar(gate.var,spriteNum,playerNum);
-    return gate.mode==0 ? value!=0 : gate.mode==1 ? value==gate.value : value!=gate.value;
+    switch (gate.mode)
+    {
+        case 1: return value==gate.value;
+        case 2: return value!=gate.value;
+        case 3: return value<gate.value;
+        case 4: return value>gate.value;
+        default: return value!=0;
+    }
 }
 
 static int profileValue(char const *token)
@@ -257,6 +273,11 @@ static int stockGameFunction(char const *name)
     size_t const prefix=std::strlen("gamefunc_");
     for (int i=0;i<NUMGAMEFUNCTIONS;++i)
         if (!Bstrcasecmp(gamefunc_symbol_names[i]+prefix,name)) return i;
+    // The inventory functions are Item_1..Item_5 in that table: also take their stock key names.
+    static struct { char const *name; int function; } const items[]={{"Holo_Duke",gamefunc_Holo_Duke},{"Jetpack",gamefunc_Jetpack},
+        {"NightVision",gamefunc_NightVision},{"MedKit",gamefunc_MedKit},{"Steroids",gamefunc_Steroids}};
+    for (auto const &item:items)
+        if (!Bstrcasecmp(item.name,name)) return item.function;
     return -1;
 }
 
@@ -269,7 +290,7 @@ static VRGameProfile const &gameProfile()
     FILE *file=openPackFile("vrgame.txt");
     if (!file) return profile;
     profile.present=true;
-    char line[256];
+    char line[512];
     while (std::fgets(line,sizeof(line),file))
     {
         if (char *comment=std::strchr(line,'#')) *comment=0;
@@ -277,6 +298,33 @@ static VRGameProfile const &gameProfile()
         char const *word=strtok_r(line," \t\r\n",&save);
         if (!word) continue;
         auto next=[&]() { return strtok_r(nullptr," \t\r\n",&save); };
+        // KEYWORD VAR [is V | not V | below V | above V] [KEYWORD ...] to the end of the line, into gates
+        // (at most 16). Returns whether the word `pixels` was among them (cursor ... pixels).
+        auto parseGates=[&](char const *keyword, char const *what, std::vector<VRGameProfile::RestGate> &gates) {
+            bool pixels=false;
+            char const *token=next();
+            while (token)
+            {
+                if (!Bstrcasecmp(token,"pixels")) pixels=true;
+                if (Bstrcasecmp(token,keyword)) { token=next(); continue; }
+                char const *var=next();
+                int const id=var ? hash_find(&h_gamevars,var) : -1;
+                token=next();
+                VRGameProfile::RestGate gate{id,0,0};
+                static char const *const modes[]={"is","not","below","above"};
+                for (int m=0;token && m<4;++m)
+                    if (!Bstrcasecmp(token,modes[m]))
+                    {
+                        gate.mode=m+1;
+                        gate.value=profileValue(next());
+                        token=next();
+                        break;
+                    }
+                if (id>=0 && gates.size()<16) gates.push_back(gate);
+                else LOG_F(WARNING,"vrgame.txt: %s %s ignored (unknown gamevar).",what,var ? var : "");
+            }
+            return pixels;
+        };
         if (!Bstrcasecmp(word,"weapon"))
         {
             VRGameProfile::Weapon weapon{profileValue(next()),-1,-1,false,false,false,-1,0,-1,0,-1,0,-1,0,-1,-1,-1};
@@ -336,23 +384,7 @@ static VRGameProfile const &gameProfile()
             char const *event=next(), *band=next();
             if (event && !Bstrcasecmp(event,"rest") && band) profile.restWristBand=float(std::atof(band));
             // [unless VAR [is V | not V]]...: gamevars that say the game is showing a full-screen screen.
-            char const *token=next();
-            while (token)
-            {
-                if (Bstrcasecmp(token,"unless")) { token=next(); continue; }
-                char const *var=next();
-                int const id=var ? hash_find(&h_gamevars,var) : -1;
-                token=next();
-                VRGameProfile::RestGate gate{id,0,0};
-                if (token && (!Bstrcasecmp(token,"is") || !Bstrcasecmp(token,"not")))
-                {
-                    gate.mode=!Bstrcasecmp(token,"is") ? 1 : 2;
-                    gate.value=profileValue(next());
-                    token=next();
-                }
-                if (id>=0 && profile.restGates.size()<16) profile.restGates.push_back(gate);
-                else LOG_F(WARNING,"vrgame.txt: wristhud unless %s ignored (unknown gamevar).",var ? var : "");
-            }
+            parseGates("unless","wristhud unless",profile.restGates);
         }
         else if (!Bstrcasecmp(word,"crosshair"))
         {
@@ -372,32 +404,22 @@ static VRGameProfile const &gameProfile()
                 else LOG_F(WARNING,"vrgame.txt: crosshair %s ignored (unknown tile).",token);
             }
         }
+        else if (!Bstrcasecmp(word,"screen"))
+        {
+            // screen when VAR [is V | not V | below V | above V] [when ...]: full-screen screens without a cursor.
+            if (parseGates("when","screen when",profile.screenGates) || profile.screenGates.empty())
+                LOG_F(WARNING,"vrgame.txt: screen line without a usable condition.");
+        }
         else if (!Bstrcasecmp(word,"cursor"))
         {
             // cursor XVAR YVAR when VAR [is V | not V] [when VAR ...]
             char const *xName=next(), *yName=next();
             int const xId=xName ? hash_find(&h_gamevars,xName) : -1, yId=yName ? hash_find(&h_gamevars,yName) : -1;
             std::vector<VRGameProfile::RestGate> gates;
-            char const *token=next();
-            while (token)
-            {
-                if (Bstrcasecmp(token,"when")) { token=next(); continue; }
-                char const *var=next();
-                int const id=var ? hash_find(&h_gamevars,var) : -1;
-                token=next();
-                VRGameProfile::RestGate gate{id,0,0};
-                if (token && (!Bstrcasecmp(token,"is") || !Bstrcasecmp(token,"not")))
-                {
-                    gate.mode=!Bstrcasecmp(token,"is") ? 1 : 2;
-                    gate.value=profileValue(next());
-                    token=next();
-                }
-                if (id>=0 && gates.size()<16) gates.push_back(gate);
-                else LOG_F(WARNING,"vrgame.txt: cursor when %s ignored (unknown gamevar).",var ? var : "");
-            }
+            bool const pixels=parseGates("when","cursor when",gates);
             if (xId>=0 && yId>=0 && !gates.empty())
             {
-                profile.cursorX=xId; profile.cursorY=yId;
+                profile.cursorX=xId; profile.cursorY=yId; profile.cursorPixels=pixels;
                 profile.cursorGates.insert(profile.cursorGates.end(),gates.begin(),gates.end());
             }
             else LOG_F(WARNING,"vrgame.txt: cursor line ignored (unknown gamevar or no condition).");
@@ -544,6 +566,7 @@ void G_XRRegisterCvars()
         { "vr_ptt_radio", "VR push-to-talk (voice_mode 1) also by holding a hand up to your head, like a radio", (void *)&vr_ptt_radio, CVAR_BOOL, 0, 1 },
         { "vr_audiomix", "VR audio mix applied (internal: 1 once VR lowered untouched default effect and music volumes under voice chat)", (void *)&vr_audiomix, CVAR_INT, 0, 1 },
         { "vr_menupointer", "VR: point at menu items with a laser from the controller; its trigger selects", (void *)&vr_menupointer, CVAR_BOOL, 0, 1 },
+        { "vr_usedot", "VR: a dot where the off hand points (green: Use would work there)", (void *)&vr_usedot, CVAR_BOOL, 0, 1 },
         { "vr_physicalcrouch", "VR: ducking for real (head ~40 cm below your standing height) crouches", (void *)&vr_physicalcrouch, CVAR_BOOL, 0, 1 },
         { "vr_hudmode", "VR HUD placement: 0 = status bar on the wrists (watches), 1 = the whole HUD on the panel in front of you", (void *)&vr_hudmode, CVAR_INT, 0, 1 },
         { "vr_monke", "VR monke movement: move by pushing off floors, walls and ceilings with your hands and fling yourself (the stick moves at 20%); in multiplayer only where the server allows it (mp_monke)", (void *)&vr_monke, CVAR_BOOL, 0, 1 },
@@ -1424,11 +1447,12 @@ static bool physicallyDucking();
 // takes the pointer over. The runtime draws the beam and finds where it meets the panel.
 static int menuPointerHand=1;
 static bool menuPointerPressed;
-// The game's own UI cursor (vrgame.txt "cursor"): up while one of its `when` gamevars holds, in game and
+// The game's own UI cursor (vrgame.txt "cursor", a total conversion or a Duke mod such as Alien
+// Armageddon): up while one of its `when` gamevars holds, in game and
 // with no native menu. Gamevars read from the local player's sprite.
 static bool cursorUiUp()
 {
-    if (!vr_menupointer || !totalConversion()) return false;
+    if (!vr_menupointer) return false;
     auto const p=g_player[myconnectindex].ps;
     if (!p || (unsigned)p->i>=MAXSPRITES || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || screenpeek!=myconnectindex)
         return false;
@@ -1436,6 +1460,22 @@ static bool cursorUiUp()
     if (profile.cursorGates.empty()) return false;
     for (auto const &gate:profile.cursorGates)
         if (gateHolds(gate,p->i,myconnectindex)) return true;
+    return false;
+}
+// A full-screen UI is up over the game (a menu, the console, the game's own cursor screen or a
+// full-screen screen named by vrgame.txt `wristhud rest ... unless`): the runtime floats it in front
+// like the flat menus instead of locking it to the head like the HUD.
+static bool fullScreenUiUp()
+{
+    auto const p=g_player[myconnectindex].ps;
+    if (!p || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || OSD_GetRowsCur()>0 || cursorUiUp()) return true;
+    if ((unsigned)p->i<MAXSPRITES)
+    {
+        for (auto const &gate:gameProfile().restGates)
+            if (gateHolds(gate,p->i,myconnectindex)) return true;
+        for (auto const &gate:gameProfile().screenGates)
+            if (gateHolds(gate,p->i,myconnectindex)) return true;
+    }
     return false;
 }
 static bool updateMenuPointer(uint32_t const down[2])
@@ -1472,18 +1512,41 @@ static bool updateMenuPointer(uint32_t const down[2])
         if (menuPointerPressed) { g_mouseClickState=MOUSE_RELEASED; menuPointerPressed=false; }
         g_mouseExternal=false;
         bool const hit=runtime->menuPointerHit(u,v);
-        vec2_t position={0,0};
-        if (hit)
+        auto const p=g_player[myconnectindex].ps;
+        auto const &profile=gameProfile();
+        int const unit=profile.cursorPixels ? 1 : 65536;
+        vec2_t position={Gv_GetVar(profile.cursorX,p->i,myconnectindex)*(65536/unit),
+                         Gv_GetVar(profile.cursorY,p->i,myconnectindex)*(65536/unit)};
+        // The laser places the cursor while the beam moves over the panel (a still beam leaves the
+        // cursor to the stick); the right stick moves it at up to 200 px/s.
+        static float lastU=-1.f, lastV=-1.f;
+        static uint64_t lastTicks;
+        uint64_t const ticks=timerGetNanoTicks();
+        float const dt=lastTicks ? std::min(.1f,float(double(ticks-lastTicks)/double(timerGetNanoTickRate()))) : 0.f;
+        lastTicks=ticks;
+        bool moved=false;
+        if (hit && (lastU<0.f || std::fabs(u-lastU)+std::fabs(v-lastV)>.002f))
         {
             // UI pixel -> 320x200 rotatesprite space, as the engine maps a normal rotatesprite (and the
             // menu mouse): see mouseAbsTo320x200.
             vec2_t const pixel={int32_t(u*xres),int32_t(v*yres)};
             mouseAbsTo320x200(&position,&pixel);
+            lastU=u; lastV=v; moved=true;
+        }
+        if (!hit) lastU=lastV=-1.f;
+        auto const &stickHand=rawInput.hands[1];
+        if (stickHand.stickActive && std::fabs(stickHand.stick.x)+std::fabs(stickHand.stick.y)>.25f)
+        {
+            position.x+=int32_t(stickHand.stick.x*200.f*dt*65536.f);
+            position.y-=int32_t(stickHand.stick.y*200.f*dt*65536.f);
+            moved=true;
+        }
+        if (moved)
+        {
             position.x=clamp(position.x,0,320<<16);
             position.y=clamp(position.y,0,200<<16);
-            auto const p=g_player[myconnectindex].ps;
-            Gv_SetVar(gameProfile().cursorX,position.x,p->i,myconnectindex);
-            Gv_SetVar(gameProfile().cursorY,position.y,p->i,myconnectindex);
+            Gv_SetVar(profile.cursorX,position.x/(65536/unit),p->i,myconnectindex);
+            Gv_SetVar(profile.cursorY,position.y/(65536/unit),p->i,myconnectindex);
         }
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MENU_POINTER"))
         {
@@ -1493,7 +1556,7 @@ static bool updateMenuPointer(uint32_t const down[2])
             {
                 last=now;
                 LOG_F(INFO,"VR cursor: active=1 hit=%d u=%.3f v=%.3f x=%d y=%d",int(hit),hit ? u : -1.f,hit ? v : -1.f,
-                      hit ? position.x>>16 : -1,hit ? position.y>>16 : -1);
+                      position.x>>16,position.y>>16);
             }
         }
         return false;
@@ -1569,7 +1632,7 @@ static void recenterAndRescale()
     G_VRBlockShot(myconnectindex);
     wheel.open=gadgetWheel.open=false; wheel.hovered=gadgetWheel.hovered=-1;
     duckReset=rescaleRequested=true;
-    if (inputRuntime) { inputRuntime->vibrate(0,.5f,.08f); inputRuntime->vibrate(1,.5f,.08f); }
+    if (inputRuntime) { inputRuntime->resetScreenAnchor(); inputRuntime->vibrate(0,.5f,.08f); inputRuntime->vibrate(1,.5f,.08f); }
     LOG_F(INFO,"OpenXR recenter: both sticks clicked (view recentred, scale measured again).");
 }
 
@@ -1601,10 +1664,32 @@ static void updateSteamVRKeyboard()
     eduke_xr::steamvrKeyboardUpdate(steamVR,want,"EDuke VR",64,steamvrKeyboardType);
 }
 
+// Duke's "dead" prompt names the Open function ("Press Open to restart", C_InitQuotes): in VR it names
+// the button instead. The game's own text (or a mod's) is kept and put back outside VR.
+static void updateDeadPrompt()
+{
+    static std::string original, shown;
+    char *&quote=apStrings[QUOTE_DEAD];
+    if (!quote) return;
+    if (shown!=quote) { original=quote; shown.clear(); }   // new text from the game or a mod
+    char const *const function=gamefunctions[gamefunc_Open];
+    char const *const button=G_XRGameFuncButton(gamefunc_Open);
+    std::string text=original;
+    size_t at;
+    if (button && *function && (at=text.find(function))!=std::string::npos) text.replace(at,std::strlen(function),button);
+    if (text!=quote && text.size()<MAXQUOTELEN)
+    {
+        Bstrcpy(quote,text.c_str());
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_PROMPTS")) LOG_F(INFO,"VR prompt: dead quote \"%s\".",quote);
+    }
+    shown=quote;
+}
+
 static void publishInput()
 {
     using namespace eduke_xr;
     updateSteamVRKeyboard();
+    updateDeadPrompt();
     uint32_t down[2]{};
     for (unsigned hand=0;hand<2;++hand)
     {
@@ -1675,6 +1760,14 @@ static void publishInput()
     }
     // The menu laser (and the game's cursor laser) first: the cursor turns the right trigger into the click.
     bool const menuPointing=updateMenuPointer(down);
+    {
+        bool const follow=fullScreenUiUp();
+        static int shown=-1;
+        if (follow!=shown && sdlayer_getenv_cached("EDUKE32_XR_TEST_PANEL"))
+            LOG_F(INFO,"VR panel follow: %d (gm=%d osd=%d cursor=%d).",int(follow),g_player[myconnectindex].ps->gm,OSD_GetRowsCur(),int(cursorUiUp()));
+        shown=follow;
+        if (inputRuntime) inputRuntime->setPanelFollow(follow);
+    }
     bool const cursorOn=G_VRCursorActive();
     {
         // The cursor closed with a trigger still held: that press is not Fire (or a pipebomb throw on release).
@@ -5403,6 +5496,70 @@ void G_XRCancelMenuPresentation()
     }
 }
 
+// The off hand's Use dot (vr_usedot): where its ray meets the world, green when Use (the off hand's grip,
+// which searches where that hand points) would find a door, switch or other usable thing in reach.
+static void updateUseDot(eduke_xr::Runtime *runtime)
+{
+    if (!runtime) return;
+    auto const p=g_player[myconnectindex].ps;
+    int const hand=aimHand()==0 ? 1 : 0;
+    auto const &h=rawInput.hands[hand];
+    bool on=vr_usedot && inputValid() && recentered && localAimCamera() && p && (unsigned)p->i<MAXSPRITES
+        && (p->gm & MODE_GAME) && !(p->gm & (MODE_MENU|MODE_TYPE)) && screenpeek==myconnectindex && p->newowner<0
+        && sprite[p->i].extra>0 && !ud.overhead_on && !wheel.open && !gadgetWheel.open && !G_VRCursorActive()
+        && h.aimValid && validPose(h.aimPose) && unsigned(p->cursectnum)<unsigned(numsectors);
+    XrVector3f point{};
+    bool usable=false;
+    if (on)
+    {
+        float const bodyYaw=fix16_to_float(p->q16ang)*Pi/1024.f-aimYawOffset;
+        float const co=std::cos(bodyYaw), si=std::sin(bodyYaw);
+        auto const tracking=multiply(pitchRoll(nativePitch(p->q16horiz)-aimPitchOffset,gtang),inverseYaw);
+        auto const local=rotate(tracking,{h.aimPose.position.x-origin.x,h.aimPose.position.y-origin.y,h.aimPose.position.z-origin.z});
+        auto const forward=rotate(multiply(tracking,h.aimPose.orientation),{0,0,-1});
+        float offsets[3]={(-local.z*co-local.x*si)*UnitsPerMetre,(-local.z*si+local.x*co)*UnitsPerMetre,-local.y*ZUnitsPerMetre};
+        float const reach=std::sqrt(offsets[0]*offsets[0]+offsets[1]*offsets[1]+offsets[2]*offsets[2]/256.f);
+        if (reach>VRShotMaxReach) for (float &o : offsets) o*=VRShotMaxReach/reach;
+        float const direction[3]={-forward.z*co-forward.x*si,-forward.z*si+forward.x*co,-forward.y};
+        vec3_t start={p->pos.x+int32_t(offsets[0]),p->pos.y+int32_t(offsets[1]),p->pos.z+p->pyoff+int32_t(offsets[2])};
+        int16_t sector=p->cursectnum;
+        updatesectorz(start.x,start.y,start.z,&sector);
+        if (sector<0) { start={p->pos.x,p->pos.y,p->pos.z+p->pyoff}; sector=p->cursectnum; }
+        hitdata_t hit{}; hit.sect=-1;
+        auto &owner=sprite[p->i]; auto const cstat=owner.cstat;
+        owner.cstat &= ~(CSTAT_SPRITE_BLOCK|CSTAT_SPRITE_BLOCK_HITSCAN);
+        hitscan(&start,sector,int32_t(direction[0]*32767.f),int32_t(direction[1]*32767.f),int32_t(direction[2]*32767.f)*16,&hit,CLIPMASK1);
+        owner.cstat=cstat;
+        float const dx=float(hit.x-start.x), dy=float(hit.y-start.y), dz=float(hit.z-start.z)/16.f;
+        float const metres=std::sqrt(dx*dx+dy*dy+dz*dz)/UnitsPerMetre;
+        on=hit.sect>=0 && metres<16.f;
+        if (on)
+        {
+            auto const ray=rotate(h.aimPose.orientation,{0,0,-1});
+            point={h.aimPose.position.x+ray.x*metres,h.aimPose.position.y+ray.y*metres,h.aimPose.position.z+ray.z*metres};
+            // As Use does it (P_HandleSharedKeys -> neartag from the body, yaw only, 1280 units).
+            if (direction[0]*direction[0]+direction[1]*direction[1]>1e-4f)
+            {
+                int const angle=int(std::lround(std::atan2(direction[1],direction[0])*1024.f/Pi))&2047;
+                int16_t nearSector=-1, nearWall=-1, nearSprite=-1; int32_t nearDist=0;
+                for (int32_t const z : {0,ZOFFSET3,ZOFFSET2})
+                {
+                    neartag(p->pos.x,p->pos.y,p->pos.z+z,sprite[p->i].sectnum,angle,&nearSector,&nearWall,&nearSprite,&nearDist,1280,1,nullptr);
+                    if (nearSector>=0 || nearWall>=0 || nearSprite>=0) { usable=true; break; }
+                }
+            }
+        }
+    }
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_USEDOT"))
+    {
+        static int last=-1;
+        int const state=int(on)|int(usable)<<1;
+        if (state!=last) { last=state; LOG_F(INFO,"VR use dot: on=%d usable=%d point=%.2f,%.2f,%.2f.",int(on),int(usable),point.x,point.y,point.z); }
+    }
+    if (usable) runtime->setHandDot(on,point,.3f,1.f,.4f);
+    else runtime->setHandDot(on,point,.95f,.95f,.95f);
+}
+
 static void beginMenuPresentation(bool nativeScreen)
 {
     char const *enabled=sdlayer_xr_option("EDUKE32_XR_UI");
@@ -5425,6 +5582,8 @@ static void beginMenuPresentation(bool nativeScreen)
     }
     if (overlay) presentationRuntime=nullptr;
     else pendingRuntime=nullptr; // Runtime now owns capture through the armed final swap.
+    if (overlay) updateUseDot(runtime);
+    else runtime->setHandDot(false,{},0,0,0);
     menuRuntime=runtime; menuGeneration=runtime->generation(); menuOwner=owner;
     static bool injectedNestedSwap;
     if (auto test=sdlayer_getenv_cached("EDUKE32_XR_TEST_MENU_NESTED"))
@@ -6917,6 +7076,58 @@ static void G_XRFlatFrame()
 // Screens that wait for a button without drawing ("press any key" after an episode's ending)
 // never swap, so neither the headset image nor controller input would update: keep showing the
 // last flat screen, which also polls the controllers.
+char const *G_XRGameFuncButton(int gameFunc)
+{
+    using Controllers=eduke_xr::Runtime::Controllers;
+    if (!inputRuntime || !inputValid() || unsigned(gameFunc)>=NUMGAMEFUNCTIONS) return nullptr;
+    Controllers const kind=inputRuntime->controllers();
+    bool const index=kind==Controllers::Index, pads=kind==Controllers::Vive || kind==Controllers::WindowsMR;
+    // The bindable controls in VRGameProfile::Bind order, their names on these controllers and their default functions.
+    char const *const names[VRGameProfile::BindCount]={"RIGHT GRIP","LEFT TRIGGER","RIGHT STICK CLICK","LEFT GRIP",
+        pads ? "RIGHT TRACKPAD" : "A", pads ? "RIGHT MENU" : "B",
+        index ? "LEFT A" : pads ? "LEFT TRACKPAD" : "X", index ? "LEFT B" : pads ? nullptr : "Y"};
+    int const defaults[VRGameProfile::BindCount]={gamefunc_Run,vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick,
+        vr_lefttrigger ? gamefunc_Quick_Kick : gamefunc_Alt_Fire,gamefunc_Open,gamefunc_Jump,gamefunc_Crouch,
+        gamefunc_Previous_Weapon,gamefunc_Next_Weapon};
+    if (gameFunc==gamefunc_Fire) return "TRIGGER";
+    auto const &binds=gameProfile().binds;
+    for (int control=0;control<VRGameProfile::BindCount;++control)
+        if (names[control] && (binds[control]>=0 ? binds[control] : defaults[control])==gameFunc) return names[control];
+    if (gameFunc>=gamefunc_Weapon_1 && gameFunc<=gamefunc_Weapon_10) return "WEAPON WHEEL";
+    for (unsigned gadget=0;gadget<gadgetCount();++gadget)
+        if (gadgetKey(int(gadget))==gameFunc) return "GADGET WHEEL";
+    return nullptr;
+}
+void G_XRLogPrompt(int gameFunc, char const *text)
+{
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_PROMPTS")) LOG_F(INFO,"VR prompt: function %d -> \"%s\".",gameFunc,text);
+}
+
+bool G_XRSkipPressed()
+{
+    using namespace eduke_xr;
+#ifdef AMC_BUILD
+    uint32_t const skip=ButtonPrimary|ButtonSecondary|ButtonGrip|ButtonMenu;   // AMC skips on Escape/Use only, never Fire
+#else
+    uint32_t const skip=ButtonSelect|ButtonPrimary|ButtonSecondary|ButtonGrip|ButtonMenu;
+#endif
+    static uint32_t previous[2];
+    static uint64_t lastCall;
+    uint64_t const now=timerGetNanoTicks();
+    // After a pause (a new movie) the buttons already held are the baseline, not new presses.
+    bool const fresh=lastCall && now-lastCall<timerGetNanoTickRate()/2;
+    lastCall=now;
+    bool pressed=false;
+    for (unsigned hand=0;hand<2;++hand)
+    {
+        uint32_t const held=inputValid() ? rawInput.hands[hand].buttons & rawInput.hands[hand].activeButtons & skip : 0;
+        pressed=pressed || (fresh && (held & ~previous[hand]));
+        previous[hand]=held;
+    }
+    if (pressed) LOG_F(INFO,"VR skip: a controller button skips the movie.");
+    return pressed;
+}
+
 void G_XRHoldFlatFrame()
 {
     auto *runtime=sdlayer_xr_worldRuntime();

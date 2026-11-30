@@ -1649,6 +1649,8 @@ static MenuOption_t MEO_VR_LEFTTRIGGER = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR
 static MenuEntry_t ME_VR_LEFTTRIGGER = MAKE_MENUENTRY( "Left trigger", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_LEFTTRIGGER, Option );
 static MenuOption_t MEO_VR_MENUPOINTER = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_menupointer );
 static MenuEntry_t ME_VR_MENUPOINTER = MAKE_MENUENTRY( "Menu laser pointer", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MENUPOINTER, Option );
+static MenuOption_t MEO_VR_USEDOT = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_usedot );
+static MenuEntry_t ME_VR_USEDOT = MAKE_MENUENTRY( "Off hand Use dot", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_USEDOT, Option );
 static MenuOption_t MEO_VR_NAMETAGS = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &cl_nametags );
 static MenuEntry_t ME_VR_NAMETAGS = MAKE_MENUENTRY( "Name tags (multiplayer)", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_NAMETAGS, Option );
 #ifdef USE_VOICECHAT
@@ -1668,6 +1670,7 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_LASER,
     &ME_VR_LEFTTRIGGER,
     &ME_VR_MENUPOINTER,
+    &ME_VR_USEDOT,
     &ME_VR_NAMETAGS,
 #ifdef USE_VOICECHAT
     &ME_VR_VOICE,
