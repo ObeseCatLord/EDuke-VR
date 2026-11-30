@@ -261,18 +261,24 @@ bool G_VRResolveShot(int player, vec3_t &position, int16_t &sect, bool &clamped,
         clamped=clamped || position.x!=before.x || position.y!=before.y || position.z!=before.z;
         return true;
     }
-    // A long barrel pushed into a wall or a corner: the muzzle comes back toward the body until it
-    // is clear, and at worst the shot leaves from the body itself. Before, the shot (and the
-    // crosshair) were refused for as long as the gun stayed there.
+    // A long barrel pushed into a wall or a corner: the shot leaves from further back along the
+    // barrel itself (toward the hand) where it is clear, never from the body. Before, the shot and
+    // the crosshair were refused for as long as the gun stayed there. Only a gun buried up to the
+    // hand still refuses.
     clamped=true;
-    for (double const f:{.75,.5,.25})
+    double const dx=input.direction[0]/32767., dy=input.direction[1]/32767., dz=input.direction[2]/32767.*16.;
+    for (int const back:{32,64,112,176,256})
     {
-        vec3_t const candidate={anchor.x+int32_t(std::lround((before.x-anchor.x)*f)),anchor.y+int32_t(std::lround((before.y-anchor.y)*f)),
-                                anchor.z+int32_t(std::lround((before.z-anchor.z)*f))};
-        if (usable(candidate,position,sect)) return true;
+        vec3_t const candidate={before.x-int32_t(std::lround(dx*back)),before.y-int32_t(std::lround(dy*back)),
+                                before.z-int32_t(std::lround(dz*back))};
+        if (usable(candidate,position,sect))
+        {
+            if (std::getenv("EDUKE32_XR_TEST_SHOTS")) LOG_F(INFO,"VR shot origin: %d units back along the barrel.",back);
+            return true;
+        }
     }
-    position=anchor; sect=bodySector;
-    return true;
+    if (std::getenv("EDUKE32_XR_TEST_SHOTS")) LOG_F(INFO,"VR shot origin: none clear along the barrel, shot refused.");
+    return false;
 }
 
 namespace

@@ -6399,6 +6399,32 @@ static void runConsoleRequest()
             if (unsigned(weapon)<MAX_WEAPONS) P_AddWeapon(g_player[myconnectindex].ps,weapon,1);
             continue;
         }
+        if (!command.compare(0,13,"xr_shotprobe "))
+        {
+            // Test hook: a muzzle straight ahead at <forward> Build units and <down> Z units below
+            // the eye, aimed ahead: where does the shot resolver start that shot?
+            auto const p=g_player[myconnectindex].ps;
+            int forward=0, down=0;
+            if (std::sscanf(command.c_str()+13,"%d %d",&forward,&down)==2)
+            {
+                float const a=fix16_to_float(p->q16ang)*Pi/1024.f;
+                VRShotInput probe=G_VRGetShotInput(myconnectindex);
+                probe.flags=VRShotEnabled|VRShotValid; probe.use=0;
+                probe.offset[0]=int16_t(std::lround(std::cos(a)*forward)); probe.offset[1]=int16_t(std::lround(std::sin(a)*forward));
+                probe.offset[2]=int16_t(down);
+                probe.direction[0]=int16_t(std::lround(std::cos(a)*32767.f)); probe.direction[1]=int16_t(std::lround(std::sin(a)*32767.f));
+                probe.direction[2]=0; probe.head[0]=probe.head[1]=probe.head[2]=0;
+                auto const saved=G_VRGetShotInput(myconnectindex);
+                G_VRSetShotInput(myconnectindex,probe);
+                vec3_t at; int16_t sect=-1; bool clamped=false;
+                bool const ok=G_VRResolveShot(myconnectindex,at,sect,clamped);
+                G_VRSetShotInput(myconnectindex,saved);
+                double const along=ok ? (std::cos(a)*(at.x-p->pos.x)+std::sin(a)*(at.y-p->pos.y)) : 0.;
+                LOG_F(INFO,"VR shot probe: forward=%d down=%d -> %s start %.0f ahead (z %d below the eye) clamped=%d sector=%d.",forward,down,
+                      ok ? "ok" : "refused",along,ok ? at.z-(p->pos.z+p->pyoff) : 0,int(clamped),int(sect));
+            }
+            continue;
+        }
         if (!command.compare(0,8,"xr_goto "))
         {
             // Test hook: put the local player at x y (standing on the floor there), optionally facing ang;
