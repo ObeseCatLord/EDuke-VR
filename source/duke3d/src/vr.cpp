@@ -43,6 +43,8 @@ int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveat
 // Engine-private depth-clear latch for Polymost room passes.
 extern int32_t yax_polymostclearzbuffer;
 
+static bool xrMonkeReset;   // set by a teleport: monke movement drops its hand anchors
+
 namespace
 {
 constexpr float Pi = 3.14159265358979323846f;
@@ -929,8 +931,75 @@ struct Wheel
     unsigned count=0;
     int target=-1, lastCurrent=-1;
     double deadline=0, pressUntil=0, waitUntil=0;
+    // Weapon wheel, co-op: teammates listed right of the ring (pointer past the ring to the right);
+    // letting go on one teleports you next to them.
+    int players[MAXPLAYERS]{};
+    unsigned playerCount=0;
+    int hoveredPlayer=-1;
 };
 static Wheel wheel, gadgetWheel{true};
+// Player list geometry in ring radii: the column's left edge and centre, and the row spacing.
+constexpr float WheelListLeft=1.3f, WheelListCentre=1.95f, WheelListRow=.3f;
+static float wheelListRowY(Wheel const &w, unsigned row) { return (float(w.playerCount)-1.f)*.5f*WheelListRow-row*WheelListRow; }
+static bool teleportAllowed()
+{
+    if (!(g_gametypeFlags[ud.coop] & GAMETYPE_COOP)) return false;
+    if (g_netClient) return g_netTeleportAllowed;
+    return (g_netServer || ud.multimode>1) && mp_teleport;
+}
+static void wheelFillPlayers(Wheel &w)
+{
+    w.playerCount=0; w.hoveredPlayer=-1;
+    if (w.gadgets || !teleportAllowed()) return;
+    int k;
+    for (TRAVERSE_CONNECT(k))
+    {
+        auto const ps=g_player[k].ps;
+        if (w.playerCount>=ARRAY_SIZE(w.players)) break;
+        if (k==myconnectindex || !ps || G_DedicatedHostPlayer(k) || G_PlayerOutOfGame(k)
+            || (unsigned)ps->i>=MAXSPRITES || sprite[ps->i].extra<=0 || ps->dead_flag) continue;
+        w.players[w.playerCount++]=k;
+    }
+}
+
+// Weapon wheel player list: put the local player beside a teammate (behind them, else at a side,
+// else on their spot), standing, facing the way they face. Positions are the client's own in
+// multiplayer, so the server takes it from the next update.
+static void teleportToPlayer(int playerNum)
+{
+    auto const p=g_player[myconnectindex].ps, t=g_player[playerNum].ps;
+    if (!teleportAllowed() || !p || !t || (unsigned)p->i>=MAXSPRITES || (unsigned)t->i>=MAXSPRITES || sprite[p->i].extra<=0
+        || sprite[t->i].extra<=0 || (unsigned)t->cursectnum>=(unsigned)numsectors || p->newowner>=0 || p->on_crane>=0)
+        return;
+    int const ang=fix16_to_int(t->q16ang)&2047;
+    vec3_t spot=t->pos; int16_t sect=t->cursectnum;
+    for (int turn:{1024,512,1536,0})
+    {
+        vec3_t q=t->pos; int16_t s=t->cursectnum;
+        int const a=(ang+turn)&2047, reach=256;
+        int const dx=mulscale14(sintable[(a+512)&2047],reach), dy=mulscale14(sintable[a],reach);
+        auto &owner=sprite[t->i]; auto const cstat=owner.cstat;
+        owner.cstat&=~CSTAT_SPRITE_BLOCK;   // start inside the teammate's own clip box
+        clipmove(&q,&s,dx<<14,dy<<14,164,4<<8,4<<8,CLIPMASK0);
+        owner.cstat=cstat;
+        if (s>=0 && (int64_t(q.x-t->pos.x)*(q.x-t->pos.x)+int64_t(q.y-t->pos.y)*(q.y-t->pos.y))>=int64_t(160)*160)
+        { spot=q; sect=s; break; }
+    }
+    int32_t ceilZ,floorZ;
+    getzsofslope(sect,spot.x,spot.y,&ceilZ,&floorZ);
+    spot.z=std::max(ceilZ+PMINHEIGHT,std::min(t->pos.z,floorZ-PHEIGHT));
+    p->pos=p->opos=spot; p->bobpos={spot.x,spot.y};
+    p->vel={0,0,0};
+    p->cursectnum=sect;
+    p->q16ang=p->oq16ang=fix16_from_int(ang);
+    p->falling_counter=p->jumping_counter=0;
+    sprite[p->i].xyz={spot.x,spot.y,spot.z+PHEIGHT};
+    changespritesect(p->i,sect);
+    actor[p->i].bpos=sprite[p->i].xyz;
+    xrMonkeReset=true;   // hands pinned at the old place must not fling the body
+    if (inputRuntime) inputRuntime->vibrate(1,.6f,.1f);
+    LOG_F(INFO,"VR teleport: to player %d at %d,%d,%d sector=%d.",playerNum,spot.x,spot.y,spot.z,sect);
+}
 
 static bool weaponWheelEnabled()
 {
@@ -1196,6 +1265,7 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
     {
         if (!held) return false;
         wheelFillSlots(w);
+        wheelFillPlayers(w);
         w.open=true; w.openedAt=now; w.hovered=-1; w.hand=hand; w.pointerX=w.pointerY=0.f;
         // Yaw/pitch frame of the hand at opening (no roll), like Q3VR.
         XrVector3f r={-forward.z,0.f,forward.x};
@@ -1224,6 +1294,13 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
     if (!held)
     {
         w.open=false;
+        if (w.hoveredPlayer>=0 && unsigned(w.hoveredPlayer)<w.playerCount)
+        {
+            int const k=w.players[w.hoveredPlayer];
+            w.hoveredPlayer=-1; w.hovered=-1;
+            teleportToPlayer(k);
+            return !w.gadgets;
+        }
         if (w.hovered>=0)
         {
             int const item=w.slots[w.hovered];
@@ -1253,15 +1330,30 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
     float x=(forward.x*w.right.x+forward.y*w.right.y+forward.z*w.right.z)/s;
     float y=(forward.x*w.up.x+forward.y*w.up.y+forward.z*w.up.z)/s;
     float const length=std::hypot(x,y);
-    if (length>1.15f) { x*=1.15f/length; y*=1.15f/length; }
+    bool const list=w.playerCount>0 && x>.9f;   // towards the player list: the pointer may leave the ring
+    if (list)
+    {
+        float const top=wheelListRowY(w,0)+WheelListRow;
+        x=std::min(x,WheelListCentre+.9f); y=std::max(-top,std::min(top,y));
+    }
+    else if (length>1.15f) { x*=1.15f/length; y*=1.15f/length; }
     w.pointerX=x; w.pointerY=y;
-    int hovered=-1;
+    int hovered=-1, hoveredPlayer=-1;
+    if (list && x>=WheelListLeft && now-w.openedAt>.1)
+        for (unsigned row=0;row<w.playerCount;++row)
+            if (std::fabs(y-wheelListRowY(w,row))<=WheelListRow*.5f) hoveredPlayer=int(row);
+    if (hoveredPlayer!=w.hoveredPlayer)
+    {
+        if (hoveredPlayer>=0) w.hapticPending=true;
+        if (hoveredPlayer>=0 && wheelLog()) LOG_F(INFO,"OpenXR weapon wheel: hover player=%d.",w.players[hoveredPlayer]);
+        w.hoveredPlayer=hoveredPlayer;
+    }
     // A slot is hovered only while the pointer is on it: past the centre, not far beyond the ring,
     // and within 30 degrees of the slot (half the spacing when slots are closer). Before, the
     // nearest slot in any direction stayed hovered, so with one gadget (a medkit) every direction
     // picked it and moving off it was impossible; releasing off every slot now selects nothing.
     // (Far past the ring counts as off only on the gadget wheel: a hard flick still picks a weapon.)
-    if (now-w.openedAt>.1 && length>.55f && (length<1.6f || !w.gadgets) && w.count)
+    if (hoveredPlayer<0 && !(list && x>=WheelListLeft) && now-w.openedAt>.1 && length>.55f && (length<1.6f || !w.gadgets) && w.count)
     {
         float angle=std::atan2(x,y);
         if (angle<0) angle+=2*Pi;
@@ -1872,6 +1964,7 @@ struct MonkeState
     vec3_t lastBody{};
     fix16_t lastAngle=0;
 } monke;
+
 }
 
 } // namespace (the monke entry points are public)
@@ -1956,6 +2049,7 @@ static bool monkeUsable(DukePlayer_t const *p)
 void G_XRMonkeTick(int playerNum)
 {
     if (playerNum!=myconnectindex) return;
+    if (xrMonkeReset) { xrMonkeReset=false; monke=MonkeState{}; }
     auto const p=g_player[playerNum].ps;
     if (!monkeUsable(p))
     {
@@ -4439,6 +4533,33 @@ void G_XRDrawWheelPanels()
             else Bsnprintf(text,sizeof(text),"%d",amount);
             gametext_center(96,text);
         }
+        // Teammates to teleport to, right of the ring: their name tags on dark rows, the hovered
+        // one lit.
+        if (!w->gadgets && w->playerCount && makeRingTiles())
+        {
+            float unitAcross, unitDown;
+            rotatespriteUnitPixels(unitAcross,unitDown);
+            float const stretch=unitDown/unitAcross;
+            float const colX=160.f+stretch*ringUnits*WheelListCentre;
+            minitext(int(colX)-16,int(100.f-ringUnits*(wheelListRowY(*w,0)+WheelListRow*.85f)),"TELEPORT",0,2+8+16);
+            for (unsigned row=0;row<w->playerCount;++row)
+            {
+                bool const lit=int(row)==w->hoveredPlayer;
+                float const y=100.f-ringUnits*wheelListRowY(*w,row);
+                float const rowWidth=stretch*ringUnits*(WheelListCentre-WheelListLeft)*2.f, rowHeight=ringUnits*WheelListRow*.85f;
+                // The row's backing: the small solid ring tile (6x7) in overlapping row-high squares.
+                int const tile=RingTileBase+(lit ? RingYellow : RingTrack);
+                for (float x=colX-rowWidth*.5f+rowHeight*.45f;x<=colX+rowWidth*.5f-rowHeight*.4f;x+=rowHeight*.8f)
+                    rotatesprite_fs(int(std::lround(x*65536.f)),int(std::lround(y*65536.f)),int(rowHeight/7.f*65536.f),0,tile,
+                                    lit ? 8 : 40,0,2+8+(lit ? 1 : 1|32));
+                int const tag=G_NametagTile(w->players[row],false);
+                if (tag>=0 && tilesiz[tag].y>0)
+                {
+                    float const scale=std::min(rowHeight*.75f/tilesiz[tag].y,rowWidth*.9f/std::max<int>(1,tilesiz[tag].x));
+                    rotatesprite_fs(int(std::lround(colX*65536.f)),int(std::lround(y*65536.f)),int(scale*65536.f),0,tag,lit ? -16 : 0,0,2+8);
+                }
+            }
+        }
         polymost_xrSpriteBounds=nullptr;
         float rect[4]={0,0,1,1};
         bool const visible=!wheelPanelBounds.empty() && rawInput.headValid;
@@ -5040,11 +5161,23 @@ void G_XRUpdateShotInput()
             float const head[3]={-look.z*co-look.x*si,-look.z*si+look.x*co,-look.y};
             float const offsets[3]={(-local.z*co-local.x*si)*UnitsPerMetre,(-local.z*si+local.x*co)*UnitsPerMetre,-local.y*ZUnitsPerMetre};
             float const direction[3]={-forward.z*co-forward.x*si,-forward.z*si+forward.x*co,-forward.y};
-            bool bounded=calibrated;
+            // A held model without its muzzle tags aims from the hand (position is then the
+            // controller's) rather than refusing every shot with that weapon.
+            static_cast<void>(calibrated);
+            float reachScale=1.f;
+            {
+                // Walking around the play space moves the hand away from the body: keep the shot
+                // origin within the native reach (2 m) instead of refusing the shot.
+                double const h=double(offsets[0])*offsets[0]+double(offsets[1])*offsets[1], z=double(offsets[2])/16.;
+                double const length=std::sqrt(h+z*z), limit=VRShotMaxReach*.98;
+                if (std::isfinite(length) && length>limit) reachScale=float(limit/length);
+            }
+            bool bounded=true;
             for (int i=0;i<3;++i)
             {
-                bounded=bounded && std::isfinite(offsets[i]) && std::fabs(offsets[i])<32767.f;
-                if (bounded) input.offset[i]=int16_t(std::lround(offsets[i]));
+                float const offset=offsets[i]*reachScale;
+                bounded=bounded && std::isfinite(offset) && std::fabs(offset)<32767.f;
+                if (bounded) input.offset[i]=int16_t(std::lround(offset));
                 input.direction[i]=int16_t(std::lround(std::max(-1.f,std::min(1.f,direction[i]))*32767.f));
                 input.head[i]=int16_t(std::lround(std::max(-1.f,std::min(1.f,head[i]))*32767.f));
             }
@@ -5486,18 +5619,19 @@ bool G_XRBeginWristMap()
         || screenpeek!=myconnectindex || ud.overhead_on || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || ud.camerasprite>=0)
         return false;
     if (!flushHeadPanel()) return false;   // what was drawn so far stays on the head panel
-    // A dark translucent square behind the map (one black pixel, stretched).
+    // A dark square behind the map (one dark pixel, stretched).
     if (!waloff[WristMapBackTile])
     {
         if (auto const pixel=(uint8_t *)tileCreate(WristMapBackTile,1,1))
         {
-            *pixel=paletteGetClosestColorUpToIndex(0,0,0,254);
+            *pixel=paletteGetClosestColorUpToIndex(12,14,20,254);
             picanm[WristMapBackTile].xofs=picanm[WristMapBackTile].yofs=0;
             tileInvalidate(WristMapBackTile,-1,-1);
         }
     }
+    // Solid and larger than the cropped square, so the whole map has the dark backing.
     if (waloff[WristMapBackTile])
-        rotatesprite_(xdim<<15,ydim<<15,divscale16(ydim,1),0,WristMapBackTile,0,0,RS_TRANS1|RS_NOCLIP,0,0,0,0,xdim-1,ydim-1);
+        rotatesprite_(xdim<<15,ydim<<15,divscale16(ydim*2,1),0,WristMapBackTile,0,0,RS_NOCLIP,0,0,0,0,xdim-1,ydim-1);
     wristMapSegment=true;
     return true;
 }
@@ -5805,6 +5939,27 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
         LOG_F(INFO,"OpenXR crosshair visibility: visible=%d hitSector=%d selectedWeapon=%d owned=%d handShots=%d aimUsable=%d head=%d menu=%d.",
               int(visible),int(hit.sect),int(crosshairViews.weapon.selected),int(crosshairViews.weapon.selected && weaponVisualOwned()),
               int(handShotsRequested()),int(aimPoseUsable()),int(rawInput.headValid),int(!!(p->gm & MODE_MENU)));
+    {
+        // Always on, rarely: a crosshair hidden for over 1.5 s with a gun out says why, so a report
+        // of "no crosshair, can't fire" comes with its cause in the log.
+        static double hiddenSince=-1.;
+        static int reports;
+        double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+        bool const gunOut=p->curr_weapon!=KNEE_WEAPON && !(p->gm & MODE_MENU) && sprite[p->i].extra>0 && !wheel.open && !gadgetWheel.open;
+        if (visible && hit.sect>=0 || !gunOut) hiddenSince=-1.;
+        else if (hiddenSince<0.) hiddenSince=now;
+        else if (now-hiddenSince>1.5 && reports<40)
+        {
+            ++reports; hiddenSince=now+30.;   // at most every 30 s
+            auto const shot=G_VRGetShotInput(myconnectindex);
+            LOG_F(WARNING,"VR crosshair hidden: weapon=%d visible=%d hit=%d fromWeapon=%d selected=%d visualValid=%d shotEnabled=%d shotValid=%d "
+                  "canFire=%d pose=%d recentered=%d look=%d invalidated=%d blocked=%u offset=%d,%d,%d family=%d sector=%d.",
+                  p->curr_weapon,int(visible),int(hit.sect>=0),int(fromWeapon),int(crosshairViews.weapon.selected),int(crosshairViews.weapon.valid),
+                  int(G_VRShotEnabled(myconnectindex)),int(G_VRShotValid(myconnectindex)),int(G_VRShotCanFire(myconnectindex)),int(aimPoseUsable()),
+                  int(recentered),int(shotLookAllowed),int(shotReferenceInvalidated),blockedInputButtons[1],shot.offset[0],shot.offset[1],shot.offset[2],
+                  int(crosshairViews.weapon.family),int(p->cursectnum));
+        }
+    }
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_CROSSHAIR"))
     {
         static int last=-1;

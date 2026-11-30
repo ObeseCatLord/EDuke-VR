@@ -1771,6 +1771,7 @@ int32_t registerosdcommands(void)
         { "mp_monke", "multiplayer: players may use VR monke movement (pushing off floors and walls with their hands, VR Setup); 0 turns it off for everyone (set on the server)", (void *)&mp_monke, CVAR_BOOL, 0, 1 },
         { "mp_respawninplace", "co-op: a dead player respawns where they last stood safely instead of at a start spot; 0 = start spots (set on the server)", (void *)&mp_respawninplace, CVAR_BOOL, 0, 1 },
         { "mp_shareweapons", "co-op: a weapon one player picks up is given to every living player too; 0 = each picks up their own (set on the server)", (void *)&mp_shareweapons, CVAR_BOOL, 0, 1 },
+        { "mp_teleport", "co-op: VR players may teleport to a teammate from the weapon wheel's player list; 0 = off (set on the server)", (void *)&mp_teleport, CVAR_BOOL, 0, 1 },
         { "mp_cutscenes", "multiplayer: everyone sees the episode cutscenes (endings, episode 4's opening); 0 skips them (set on the server; each player can still skip one)", (void *)&mp_cutscenes, CVAR_BOOL, 0, 1 },
         { "mp_sharekeys", "co-op: a keycard one player picks up opens doors for everyone (set on the server)", (void *)&mp_sharekeys, CVAR_BOOL, 0, 1 },
         { "cl_showcoords", "DEBUG: coordinate display", (void *)&ud.coords, CVAR_INT, 0,

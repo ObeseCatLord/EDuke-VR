@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #pragma once
+
+// Furthest a hand shot may start from the player's eye: 2 metres (native horizontal 384/metre, Z 6144/metre).
+constexpr int VRShotMaxReach=768;
 #include <cstddef>
 #include <cstdint>
 #include "player.h"

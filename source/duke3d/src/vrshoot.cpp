@@ -8,7 +8,7 @@ namespace
 {
 struct ShotState { VRShotInput input; uint32_t at=0; bool blocked=true; };
 ShotState shots[MAXPLAYERS];
-constexpr int MaxReach=768; // 2 metres; native horizontal384/metre, Z6144/metre.
+constexpr int MaxReach=VRShotMaxReach;
 constexpr uint32_t MaxAge=30; // .25s on the existing120Hz native clock.
 // A frame hitch delays samples without invalidating tracking; only a long gap
 // (pause, reconnect) re-arms the trigger release gate.
@@ -246,14 +246,33 @@ bool G_VRResolveShot(int player, vec3_t &position, int16_t &sect, bool &clamped,
             }
         }
     }
-    updatesectorz(position.x,position.y,position.z,&sect);
-    if (sect<0) return false;
-    auto const before=position;
     // Native radius clearance also handles glancing approaches, where backing
     // along the ray alone can leave a projectile centre too close to a wall.
-    if (pushmove(&position,&sect,16,256,256,CLIPMASK1)<0 || sect<0) return false;
-    clamped=clamped || position.x!=before.x || position.y!=before.y || position.z!=before.z;
-    return cansee(anchor.x,anchor.y,anchor.z,bodySector,position.x,position.y,position.z,sect);
+    auto const usable=[&](vec3_t candidate, vec3_t &out, int16_t &outSect) {
+        int16_t s=bodySector;
+        updatesectorz(candidate.x,candidate.y,candidate.z,&s);
+        if (s<0 || pushmove(&candidate,&s,16,256,256,CLIPMASK1)<0 || s<0) return false;
+        if (!cansee(anchor.x,anchor.y,anchor.z,bodySector,candidate.x,candidate.y,candidate.z,s)) return false;
+        out=candidate; outSect=s; return true;
+    };
+    auto const before=position;
+    if (usable(before,position,sect))
+    {
+        clamped=clamped || position.x!=before.x || position.y!=before.y || position.z!=before.z;
+        return true;
+    }
+    // A long barrel pushed into a wall or a corner: the muzzle comes back toward the body until it
+    // is clear, and at worst the shot leaves from the body itself. Before, the shot (and the
+    // crosshair) were refused for as long as the gun stayed there.
+    clamped=true;
+    for (double const f:{.75,.5,.25})
+    {
+        vec3_t const candidate={anchor.x+int32_t(std::lround((before.x-anchor.x)*f)),anchor.y+int32_t(std::lround((before.y-anchor.y)*f)),
+                                anchor.z+int32_t(std::lround((before.z-anchor.z)*f))};
+        if (usable(candidate,position,sect)) return true;
+    }
+    position=anchor; sect=bodySector;
+    return true;
 }
 
 namespace

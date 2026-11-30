@@ -373,7 +373,7 @@ static FORCE_INLINE int dukeMaybeDrawFrame(void)
 extern int32_t g_BenchmarkMode;
 extern int32_t g_Debug;
 extern int32_t g_Shareware;
-extern int32_t mp_sharekeys, cl_nametags, mp_cutscenes, g_netCutscenes, mp_monke, g_netMonkeAllowed, mp_respawninplace, mp_shareweapons;
+extern int32_t mp_sharekeys, cl_nametags, mp_cutscenes, g_netCutscenes, mp_monke, g_netMonkeAllowed, mp_respawninplace, mp_shareweapons, mp_teleport, g_netTeleportAllowed;
 bool G_PlayEpisodeCutscenes(void);
 struct G_LevelStats { int32_t kills, maxKills, secrets, maxSecrets; };
 G_LevelStats G_GetLevelStats(void);

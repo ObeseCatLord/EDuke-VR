@@ -1,0 +1,11 @@
+[{"pose": {"head": [0, 1.6, 0, 0, 0, 0], "left": [-0.2, 1.3, -0.35, 0, 0, 0], "right": [0.2, 1.3, -0.35, 0, 0, 0]}},
+ {"wait": 40}, {"console": "xr_weapons"}, {"console": "xr_where"}, {"bot": 1, "bot_console": "xr_where"}, {"wait": 2},
+ {"buttons": {"right": {"trackpad_touch": 1}}}, {"until": "weapon wheel: open", "timeout": 15}, {"wait": 1},
+ {"pose": {"right": [0.2, 1.3, -0.35, -48, 0, 0]}}, {"until": "hover player=", "timeout": 15}, {"wait": 1},
+ {"capture": "wheel-players"},
+ {"buttons": {"right": {"trackpad_touch": 0}}}, {"until": "VR teleport", "timeout": 10},
+ {"pose": {"right": [0.2, 1.3, -0.35, 0, 0, 0]}}, {"wait": 3}, {"console": "xr_where"}, {"wait": 1}, {"capture": "after-teleport"},
+ {"server": "mp_teleport 0"}, {"wait": 2},
+ {"buttons": {"right": {"trackpad_touch": 1}}}, {"until": "weapon wheel: open", "timeout": 15}, {"wait": 1},
+ {"pose": {"right": [0.2, 1.3, -0.35, -48, 0, 0]}}, {"wait": 2}, {"capture": "wheel-noteleport"},
+ {"buttons": {"right": {"trackpad_touch": 0}}}, {"wait": 2}, {"console": "echo MP-TELEPORT-DONE"}, {"wait": 1}]
