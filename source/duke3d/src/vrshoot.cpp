@@ -224,8 +224,52 @@ bool G_VRResolveShot(int player, vec3_t &position, int16_t &sect, bool &clamped,
     int16_t const bodySector=p->cursectnum;
     if (unsigned(bodySector)>=unsigned(numsectors)) return false;
     sect=bodySector;
-    // A point-sized body-to-hand ray cannot skip a blocking wall/actor or
-    // ceiling/floor. Keep the projectile16-unit radius inside the first hit.
+    // Where may the shot start? A point the eye sees with nothing (wall, actor, floor) in between,
+    // 16 units clear of walls as a projectile needs. Tried in order: the muzzle; points back along
+    // the barrel (a gun pushed into a wall shoots from where it leaves the wall); the eye's line to
+    // the muzzle just before what blocks it, but only near the gun (most of the way out). Never the
+    // body itself: with nothing clear the shot is refused.
+    auto const clear=[&](vec3_t candidate, vec3_t &out, int16_t &outSect) {
+        int32_t const dx=candidate.x-anchor.x, dy=candidate.y-anchor.y, dz=candidate.z-anchor.z;
+        double const reach=std::sqrt(double(dx)*dx+double(dy)*dy+double(dz)*dz/256.);
+        if (reach>0.)
+        {
+            auto &owner=sprite[p->i]; auto const cstat=owner.cstat;
+            owner.cstat &= ~(CSTAT_SPRITE_BLOCK|CSTAT_SPRITE_BLOCK_HITSCAN);
+            hitdata_t hit; hitscan(&anchor,bodySector,dx,dy,dz,&hit,CLIPMASK1);
+            owner.cstat=cstat;
+            if (hit.sect>=0)
+            {
+                double const distance=std::sqrt((double(hit.x)-anchor.x)*(double(hit.x)-anchor.x)+(double(hit.y)-anchor.y)*(double(hit.y)-anchor.y)
+                                               +(double(hit.z)-anchor.z)*(double(hit.z)-anchor.z)/256.);
+                if (distance<reach+32.) return false;
+            }
+        }
+        int16_t s=bodySector;
+        updatesectorz(candidate.x,candidate.y,candidate.z,&s);
+        if (s<0 || pushmove(&candidate,&s,16,256,256,CLIPMASK1)<0 || s<0) return false;
+        if (!cansee(anchor.x,anchor.y,anchor.z,bodySector,candidate.x,candidate.y,candidate.z,s)) return false;
+        out=candidate; outSect=s; return true;
+    };
+    bool const log=std::getenv("EDUKE32_XR_TEST_SHOTS")!=nullptr;
+    auto const muzzle=position;
+    if (clear(muzzle,position,sect))
+    {
+        clamped=position.x!=muzzle.x || position.y!=muzzle.y || position.z!=muzzle.z;
+        return true;
+    }
+    clamped=true;
+    double const bx=input.direction[0]/32767., by=input.direction[1]/32767., bz=input.direction[2]/32767.*16.;
+    for (int const back:{32,64,112,176,256})
+    {
+        vec3_t const candidate={muzzle.x-int32_t(std::lround(bx*back)),muzzle.y-int32_t(std::lround(by*back)),
+                                muzzle.z-int32_t(std::lround(bz*back))};
+        if (clear(candidate,position,sect))
+        {
+            if (log) LOG_F(INFO,"VR shot origin: %d units back along the barrel.",back);
+            return true;
+        }
+    }
     double const length=std::sqrt(double(delta.x)*delta.x+double(delta.y)*delta.y+double(delta.z)*delta.z/256.);
     if (length>0.)
     {
@@ -237,47 +281,17 @@ bool G_VRResolveShot(int player, vec3_t &position, int16_t &sect, bool &clamped,
         {
             double const distance=std::sqrt((double(hit.x)-anchor.x)*(double(hit.x)-anchor.x)+(double(hit.y)-anchor.y)*(double(hit.y)-anchor.y)
                                            +(double(hit.z)-anchor.z)*(double(hit.z)-anchor.z)/256.);
-            if (distance<length+32.)
+            double const amount=std::max(0.,std::min(length,distance-32.))/length;
+            vec3_t const candidate={anchor.x+int32_t(std::lround(delta.x*amount)),anchor.y+int32_t(std::lround(delta.y*amount)),
+                                    anchor.z+int32_t(std::lround(delta.z*amount))};
+            if (amount>=.6 && clear(candidate,position,sect))
             {
-                double const amount=std::max(0.,std::min(length,distance-32.))/length;
-                position={anchor.x+int32_t(std::lround(delta.x*amount)),anchor.y+int32_t(std::lround(delta.y*amount)),
-                          anchor.z+int32_t(std::lround(delta.z*amount))};
-                clamped=true;
+                if (log) LOG_F(INFO,"VR shot origin: in front of the wall, %.0f%% of the way to the muzzle.",amount*100.);
+                return true;
             }
         }
     }
-    // Native radius clearance also handles glancing approaches, where backing
-    // along the ray alone can leave a projectile centre too close to a wall.
-    auto const usable=[&](vec3_t candidate, vec3_t &out, int16_t &outSect) {
-        int16_t s=bodySector;
-        updatesectorz(candidate.x,candidate.y,candidate.z,&s);
-        if (s<0 || pushmove(&candidate,&s,16,256,256,CLIPMASK1)<0 || s<0) return false;
-        if (!cansee(anchor.x,anchor.y,anchor.z,bodySector,candidate.x,candidate.y,candidate.z,s)) return false;
-        out=candidate; outSect=s; return true;
-    };
-    auto const before=position;
-    if (usable(before,position,sect))
-    {
-        clamped=clamped || position.x!=before.x || position.y!=before.y || position.z!=before.z;
-        return true;
-    }
-    // A long barrel pushed into a wall or a corner: the shot leaves from further back along the
-    // barrel itself (toward the hand) where it is clear, never from the body. Before, the shot and
-    // the crosshair were refused for as long as the gun stayed there. Only a gun buried up to the
-    // hand still refuses.
-    clamped=true;
-    double const dx=input.direction[0]/32767., dy=input.direction[1]/32767., dz=input.direction[2]/32767.*16.;
-    for (int const back:{32,64,112,176,256})
-    {
-        vec3_t const candidate={before.x-int32_t(std::lround(dx*back)),before.y-int32_t(std::lround(dy*back)),
-                                before.z-int32_t(std::lround(dz*back))};
-        if (usable(candidate,position,sect))
-        {
-            if (std::getenv("EDUKE32_XR_TEST_SHOTS")) LOG_F(INFO,"VR shot origin: %d units back along the barrel.",back);
-            return true;
-        }
-    }
-    if (std::getenv("EDUKE32_XR_TEST_SHOTS")) LOG_F(INFO,"VR shot origin: none clear along the barrel, shot refused.");
+    if (log) LOG_F(INFO,"VR shot origin: nothing clear near the gun, shot refused.");
     return false;
 }
 
