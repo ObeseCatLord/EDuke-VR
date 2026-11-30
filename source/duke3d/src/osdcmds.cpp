@@ -1401,6 +1401,28 @@ static int osdcmd_net_kill(osdcmdptr_t parm)
     return OSDCMD_OK;
 }
 
+// Test hook: the server hits a player with a shrinker shot (the game script shrinks them as usual).
+static int osdcmd_net_shrink(osdcmdptr_t parm)
+{
+    if (!parm || parm->numparms != 1)
+        return OSDCMD_SHOWHELP;
+
+    int const i = Batoi(parm->parms[0]);
+    if (g_netClient || (unsigned)i >= MAXPLAYERS || !g_player[i].ps || (unsigned)g_player[i].ps->i >= MAXSPRITES)
+    {
+        LOG_F(INFO, "net_shrink: no player %d here (server or single player only).", i);
+        return OSDCMD_OK;
+    }
+
+    int const spriteNum = g_player[i].ps->i;
+    actor[spriteNum].htpicnum = SHRINKSPARK;
+    actor[spriteNum].htextra  = 1;
+    actor[spriteNum].htowner  = spriteNum;
+    actor[spriteNum].htang    = sprite[spriteNum].ang;
+    LOG_F(INFO, "Shrinker hit on player %d.", i);
+    return OSDCMD_OK;
+}
+
 #if 0
 static int osdcmd_kick(osdcmdptr_t parm)
 {
@@ -1956,6 +1978,7 @@ int32_t registerosdcommands(void)
     OSD_RegisterFunction("net_testpackets","net_testpackets: (test hook, EDUKE32_TEST_BAD_PACKETS) a client sends a chat line and malformed packets", osdcmd_net_testpackets);
     OSD_RegisterFunction("net_countdown","net_countdown <player>: (server, test) starts the 8 s level-end countdown on that player, as an end sector does", osdcmd_net_countdown);
     OSD_RegisterFunction("net_kill","net_kill <player>: (server) kills that player, as from damage", osdcmd_net_kill);
+    OSD_RegisterFunction("net_shrink","net_shrink <player>: (server, test) hits that player with a shrinker shot", osdcmd_net_shrink);
     OSD_RegisterFunction("test_use","test_use: (test hook) presses Use for a moment", osdcmd_test_use);
     OSD_RegisterFunction("net_state","net_state FILE: (test hook) writes players, sectors, switch walls and lasting sprites to FILE", osdcmd_net_state);
     OSD_RegisterFunction("net_givekeys","net_givekeys: (server) gives every connected player all three keycards", osdcmd_net_givekeys);

@@ -5676,7 +5676,23 @@ static void P_ClampZ(DukePlayer_t* const pPlayer, int const sectorLotag, int32_t
     int const  playerShrunk = (pSprite->yrepeat < 32);
 
     if (!FURY && playerShrunk)
+    {
+        // The shrunk view is lowered every tick before clipmove() (above) and nothing pulled it back
+        // (no floor smoothing while shrunk), so a shrunk player sank through the floor without end.
+        // Stop the eye at a shrunk Duke's eye height; his sprite stays in the floor as before.
+        if (sectorLotag != ST_1_ABOVE_WATER && sectorLotag != ST_2_UNDERWATER && !pPlayer->jetpack_on)
+        {
+            int const eyeHeight = max<int32_t>(4 << 8, PHEIGHT * pSprite->yrepeat / 36);
+            if (pPlayer->pos.z > floorZ - eyeHeight)
+            {
+                pPlayer->pos.z = floorZ - eyeHeight;
+                if (pPlayer->vel.z > 0) pPlayer->vel.z = 0;
+            }
+            if (pPlayer->pos.z < ceilZ + (4 << 8))
+                pPlayer->pos.z = ceilZ + (4 << 8);
+        }
         return;
+    }
 #endif
 
     if ((sectorLotag != ST_2_UNDERWATER || ceilZ != pPlayer->truecz) && pPlayer->pos.z < ceilZ + PMINHEIGHT)

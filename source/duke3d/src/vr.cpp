@@ -1889,7 +1889,8 @@ static void updateWorldScale()
     // native shrink/grow animation of the player sprite (yrepeat 36 -> 8).
     float sizeTarget=1.f;
     if (auto const p=g_player[myconnectindex].ps)
-        if ((unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && sprite[p->i].yrepeat<32 && sprite[p->i].yrepeat>0)
+        if ((unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && sprite[p->i].yrepeat<32 && sprite[p->i].yrepeat>0
+            && !sdlayer_getenv_cached("EDUKE32_XR_TEST_NOSIZE"))
             sizeTarget=std::max(.15f,std::min(1.f,sprite[p->i].yrepeat/36.f));
     static float size=1.f;
     size+=(sizeTarget-size)*std::min(1.f,dt*4.f);
@@ -6485,8 +6486,9 @@ static void runConsoleRequest()
                 auto const q=g_player[i].ps;
                 if ((unsigned)q->i>=MAXSPRITES) continue;
                 auto const &body=sprite[q->i];
-                LOG_F(INFO,"VR where: player=%d local=%d pos=%d,%d,%d ang=%d weapon=%d sprite=%d,%d,%d,%d.",i,int(i==myconnectindex),
-                      q->pos.x,q->pos.y,q->pos.z,fix16_to_int(q->q16ang),q->curr_weapon,int(body.x),int(body.y),int(body.z),int(body.ang));
+                LOG_F(INFO,"VR where: player=%d local=%d pos=%d,%d,%d ang=%d weapon=%d sprite=%d,%d,%d,%d ammo=%d weapons=%#x yrepeat=%d.",i,int(i==myconnectindex),
+                      q->pos.x,q->pos.y,q->pos.z,fix16_to_int(q->q16ang),q->curr_weapon,int(body.x),int(body.y),int(body.z),int(body.ang),
+                      (unsigned)q->curr_weapon<MAX_WEAPONS ? q->ammo_amount[q->curr_weapon] : -1,unsigned(q->gotweapon),int(body.yrepeat));
                 LOG_F(INFO,"VR where sprite: player=%d index=%d picnum=%d cstat=%d xrepeat=%d extra=%d dead=%d floorz=%d access=%d.",i,q->i,
                       int(body.picnum),int(body.cstat),int(body.xrepeat),int(body.extra),int(q->dead_flag),
                       (unsigned)int(body.sectnum)<(unsigned)numsectors ? getflorzofslope(body.sectnum,int(body.x),int(body.y)) : 0,q->got_access);
