@@ -186,8 +186,16 @@ controller aim pose instead of being suppressed.
 | Left X / Y (Index: left A / B) | previous / next weapon; Y is voice push-to-talk when `voice_mode 1` |
 | Right grip | walk (you always run; `EDUKE32_XR_ALWAYS_RUN=0` makes the grip run instead) |
 | Menu button | menu |
+| Both stick clicks together | recenter the view and measure your height again (rescale): stand up after starting seated and click both |
 
-In menus: triggers/A advance, B back, sticks navigate.
+In menus: triggers/A advance, B back, sticks navigate. Text fields (names, server, port, save
+names, chat, the console) take typing from a keyboard or the SteamVR on-screen keyboard.
+
+**Recenter and rescale.** Click both sticks at the same time: the view recentres on your head and
+your world scale is measured again from your current eye height, so Duke's eyes are at yours. A
+single stick click waits a moment (0.15 s) for the other stick before doing its own job. Shrunk by
+the shrinker, your whole VR scale shrinks with Duke (reach, steps, the distance between your eyes),
+so the world towers over you; it grows back with him.
 
 Bound profiles: Oculus Touch, Valve Index, HTC Vive (trackpad as stick, right
 menu = crouch, right pad click = jump, hold the right pad up for the weapon
@@ -262,8 +270,8 @@ keeps the whole status bar on the panel in front of you, for players who prefer 
 whose HUD does not split well onto the wrists.
 
 **Wrist map.** A quick tap of the gadget wheel button (left stick click; Index: a quick touch of
-the left trackpad), without picking a gadget, shows the game's map on your left forearm, next to
-the health watch: the areas you have seen, you in the middle facing up, and in multiplayer the
+the left trackpad), without picking a gadget, shows the game's map on your left forearm, 13 cm
+square on a dark backing, just above the health watch: the areas you have seen, you in the middle facing up, and in multiplayer the
 other players with their names. Tap again to hide it. VR Setup **Wrist map** (`vr_wristmap`)
 turns it on and off too.
 
@@ -370,7 +378,13 @@ below two thirds, red below one third (a sliver stays while any is left), with t
 count under it; the hovered weapon's count (else the one in your hand) is shown
 large in the middle. Shrinker/Expander and Freezer/Flamethrower each have their own slot; the
 switch goes through the normal weapon keys, so it works in multiplayer. Turning
-is paused while the weapon wheel is open.
+is paused while the weapon wheel is open. The ammo rings lie on the bubbles in the world, behind
+the weapons, so they also line up on the desktop view.
+
+**Teleport to a teammate (co-op).** With other players in the game, their names are listed to the
+right of the weapon ring under TELEPORT. Turn your wrist further right, past the ring, onto a name
+(it lights up and the controller pulses) and let go: you appear next to that player, facing the
+way they face. The server can turn it off with `mp_teleport 0`.
 
 The **gadget wheel** works the same on the off hand (left stick click; Index:
 rest your thumb on the left trackpad): portable medkit, steroids, HoloDuke,
