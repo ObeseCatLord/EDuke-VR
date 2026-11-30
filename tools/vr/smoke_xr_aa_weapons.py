@@ -5,7 +5,7 @@
 Launches AA 5.66 through package/vr/eduke32-vr-play --aa (play preset), drives
 AA's own character selection with a private Monado remote controller (the
 same driver as smoke_alien_armageddon.py), gives the arsenal through the
-console request hook, cycles weapons with the native Next_Weapon gamefunc and
+console request hook, selects each weapon slot (xr_select) and
 captures every held weapon that reaches the HUD-mapped model path. The
 installed AA directory is read-only; only an observer CON is added with -mx.
 """
@@ -128,9 +128,11 @@ def main():
                     if time.monotonic() > deadline - 30:
                         break
                     start = len(observer.text())
-                    remote.packet.left.b_click = True; remote.send()
-                    wait(lambda text: any(m[0] != last for m in HELD.findall(text[start:])), 25)
-                    remote.packet.left.b_click = False; remote.send()
+                    # AA's VR profile puts its own actions on left X/Y (the weapon wheel replaces previous/
+                    # next weapon): select each weapon slot with the xr_select test hook instead.
+                    slots = [2, 3, 4, 5, 6, 7, 8, 9, 11, 1, 0]
+                    console.write_text(f'xr_select {slots[press % len(slots)]}\n')
+                    wait(lambda text: any(m[0] != last for m in HELD.findall(text[start:])), 8)
                     observer.pause(1.0)
                     rows = HELD.findall(observer.text()[start:])
                     if not rows:

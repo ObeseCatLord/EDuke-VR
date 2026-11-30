@@ -1575,8 +1575,10 @@ static bool updateMenuPointer(uint32_t const down[2])
         auto const &stickHand=rawInput.hands[1];
         if (stickHand.stickActive && std::fabs(stickHand.stick.x)+std::fabs(stickHand.stick.y)>.25f)
         {
-            position.x+=int32_t(stickHand.stick.x*200.f*dt*65536.f);
-            position.y-=int32_t(stickHand.stick.y*200.f*dt*65536.f);
+            // Squared response: fine steps near the centre, up to 200 px/s at full tilt.
+            float const sx=stickHand.stick.x*std::fabs(stickHand.stick.x), sy=stickHand.stick.y*std::fabs(stickHand.stick.y);
+            position.x+=int32_t(sx*200.f*dt*65536.f);
+            position.y-=int32_t(sy*200.f*dt*65536.f);
             moved=true;
         }
         if (moved)

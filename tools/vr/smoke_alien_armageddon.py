@@ -198,6 +198,13 @@ def drive_character_selection(observer, remote, stages=None, before_start=None):
     Cursor direction is calibrated from the installed script's own native input
     rows.  No AA variable or input packet is changed by the wrapper.
     """
+    # AA's screens are VR cursor screens (vrgame.txt `cursor`): the menu laser places AA's cursor where it
+    # meets the screen, and the right stick moves the cursor directly (turning is zeroed meanwhile). Point
+    # both hands at the floor so the laser stays off the screen and the stick alone drives the cursor.
+    original_reset = remote.reset
+    for hand in (remote.packet.left, remote.packet.right):
+        hand.pose.orientation.x, hand.pose.orientation.y, hand.pose.orientation.z, hand.pose.orientation.w = -0.643, 0.0, 0.0, 0.766
+    remote.reset = bytes(remote.packet)
     remote.neutral()
     initial_text = observer.wait(lambda text: len(aa_samples(text)) >= 6, timeout=8)
     initial = aa_samples(initial_text)[-1]
@@ -251,12 +258,11 @@ def drive_character_selection(observer, remote, stages=None, before_start=None):
             setattr(remote.packet.right.thumbstick, axis_name, value)
             remote.send()
 
-        field = 'q16avel' if axis_name == 'x' else 'q16horz'
         held, released = hold_until(
             f'right-stick {axis_name}', send_axis,
-            lambda rows: any(row[field] and row[coordinate] != before[coordinate] for row in rows),
-            lambda rows: any(not row[field] for row in rows))
-        return [row for row in held if row[field] and row[coordinate] != before[coordinate]][-1], released[-1]
+            lambda rows: any(row[coordinate] != before[coordinate] for row in rows),
+            lambda rows: len(rows) > 0)
+        return [row for row in held if row[coordinate] != before[coordinate]][-1], released[-1]
 
     def calibrate(axis_name, coordinate):
         start = aa_samples(observer.text())[-1]
@@ -272,7 +278,6 @@ def drive_character_selection(observer, remote, stages=None, before_start=None):
 
     def steer(axis_name, coordinate, target, rate, low, high):
         nonlocal cursor
-        field = 'q16avel' if axis_name == 'x' else 'q16horz'
         for attempt in range(10):
             cursor = aa_samples(observer.text())[-1]
             error = target - cursor[coordinate]
@@ -284,8 +289,8 @@ def drive_character_selection(observer, remote, stages=None, before_start=None):
                 remote.send()
             held, released = hold_until(
                 f'steer {coordinate}', send_axis,
-                lambda rows: any(row[field] and low <= row[coordinate] <= high for row in rows),
-                lambda rows: any(not row[field] for row in rows), timeout=12)
+                lambda rows: any(low <= row[coordinate] <= high for row in rows),
+                lambda rows: len(rows) > 0, timeout=12)
             cursor = released[-1]
         raise RuntimeError(f'native AA {coordinate} did not reach the START hit box')
 
@@ -312,6 +317,8 @@ def drive_character_selection(observer, remote, stages=None, before_start=None):
     stages['start_press'] = start_press
     stages['start_release'] = start_release
     stages['gameplay'] = gameplay
+    remote.reset = original_reset   # hands forward again for play
+    remote.neutral()
     return {'stages': stages,
             'axis_rates': rates,
             'axis_observed': bool(selected['bits'] & AA_SELECT_BIT) and any(

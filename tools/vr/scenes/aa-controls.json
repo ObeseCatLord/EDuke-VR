@@ -118,6 +118,58 @@
 "wait": 1
 },
 {
+"console": "echo LEFT-TRIGGER"
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"wait": 0.4
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 1
+},
+{
+"console": "echo FLICK-DOWN"
+},
+{
+"buttons": {
+"right": {
+"thumbstick": [
+0,
+-1
+]
+}
+}
+},
+{
+"wait": 0.4
+},
+{
+"buttons": {
+"right": {
+"thumbstick": [
+0,
+0
+]
+}
+}
+},
+{
+"wait": 1
+},
+{
 "console": "echo GADGET-WHEEL"
 },
 {
