@@ -345,6 +345,7 @@ weapon:
 | Left Y (Index: left B) | swap characters | switch character | secondary fire | next weapon |
 | Right stick up (flick) | dash | dash | holster weapon | — |
 | Right grip | walk | walk | sprint (hold) | sprint (hold) |
+| Left trigger | alt fire (kick: right stick down) | kick | melee | aim down sights |
 | Gadget wheel slices | buy menu, sub-weapon, deployable cover (with the usual items) | superjump, teleport (while charged), medkit | voice menu, fire mode, PDA, use item, last weapon, cycle slot (with the usual items) | drop weapon (with bandages, grenades, knives) |
 
 The buy menu also opens by facing a vendor and pressing the left grip, as Interact.
