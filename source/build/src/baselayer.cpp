@@ -390,6 +390,7 @@ void joyReadButtons(int32_t *pResult) { *pResult = appactive ? joystick.bits : 0
 bool joyHasButton(int button) { return !!(joystick.validButtons & (1 << button)); }
 
 void (*g_fileDropCallback)(char const *);
+bool (*g_textEntryCallback)(void);
 
 #if defined __linux || defined EDUKE32_BSD || defined __APPLE__
 # include <sys/mman.h>

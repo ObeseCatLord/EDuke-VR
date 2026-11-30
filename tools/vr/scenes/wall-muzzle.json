@@ -1,0 +1,10 @@
+[{"pose": {"head": [0, 1.6, 0, 0, 0, 0], "left": [-0.2, 1.2, -0.3, 0, 0, 0], "right": [0.2, 1.3, -0.3, 0, 0, 0]}},
+ {"wait": 20}, {"console": "xr_weapons"}, {"wait": 2}, {"console": "xr_select 2"},
+ {"buttons": {"left": {"thumbstick": [-0.3, 1]}}}, {"wait": 4}, {"buttons": {"left": {"thumbstick": [0, 0]}}}, {"wait": 2},
+ {"console": "xr_where"},
+ {"capture": "sg-near"},
+ {"pose": {"right": [0.2, 1.4, -0.5, 0, 0, 0]}}, {"wait": 2}, {"capture": "sg-mid"},
+ {"pose": {"right": [0.2, 1.45, -0.7, 0, 0, 0]}}, {"wait": 2}, {"capture": "sg-far"},
+ {"console": "xr_select 3"}, {"wait": 4}, {"capture": "cg-far"},
+ {"console": "xr_select 1"}, {"wait": 4}, {"capture": "pi-far"},
+ {"pose": {"right": [0.2, 1.4, -0.5, 0, 0, 0]}}, {"wait": 2}, {"capture": "pi-mid"}]

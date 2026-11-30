@@ -447,7 +447,7 @@ struct Runtime::Impl
     XrSpace                                 stageSpace = XR_NULL_HANDLE;   // floor level (eye height for the world scale)
     bool                                    stageTried = false;
     XrActionSet                             actionSet = XR_NULL_HANDLE;
-    std::array<XrAction, 8>                 buttonActions {};
+    std::array<XrAction, 9>                 buttonActions {};
     XrAction                                stickAction = XR_NULL_HANDLE, gripPoseAction = XR_NULL_HANDLE, aimPoseAction = XR_NULL_HANDLE;
     XrAction                                hapticAction = XR_NULL_HANDLE;
     // Valve Index: grip is the force sensor (squeeze/force: on at 15%, off below 5%). squeeze/value
@@ -1222,8 +1222,8 @@ struct Runtime::Impl
             result = xrCreateAction(actionSet, &info, &action);
             return XR_SUCCEEDED(result);
         };
-        char const * const names[] = { "select", "grip", "primary", "secondary", "menu", "stickclick", "weaponwheel", "gadgetwheel" };
-        char const * const labels[] = { "Select", "Grip", "Primary", "Secondary", "Menu", "Stick click", "Weapon wheel", "Gadget wheel" };
+        char const * const names[] = { "select", "grip", "primary", "secondary", "menu", "stickclick", "weaponwheel", "gadgetwheel", "thumbclick" };
+        char const * const labels[] = { "Select", "Grip", "Primary", "Secondary", "Menu", "Stick click", "Weapon wheel", "Gadget wheel", "Both sticks: recenter" };
         for (size_t i = 0; i < buttonActions.size(); ++i)
             if (!create(buttonActions[i], XR_ACTION_TYPE_BOOLEAN_INPUT, names[i], labels[i])) return fail(result, "xrCreateAction button");
         if (!create(stickAction, XR_ACTION_TYPE_VECTOR2F_INPUT, "stick", "Stick")) return fail(result, "xrCreateAction stick");
@@ -1255,7 +1255,7 @@ struct Runtime::Impl
             result = xrSuggestInteractionProfileBindings(instance, &info);
             return XR_SUCCEEDED(result);
         };
-        auto const select = buttonActions[0], grip = buttonActions[1], primary = buttonActions[2], secondary = buttonActions[3], menu = buttonActions[4], click = buttonActions[5], wheel = buttonActions[6], gadget = buttonActions[7];
+        auto const select = buttonActions[0], grip = buttonActions[1], primary = buttonActions[2], secondary = buttonActions[3], menu = buttonActions[4], click = buttonActions[5], wheel = buttonActions[6], gadget = buttonActions[7], thumb = buttonActions[8];
         if (!suggest("/interaction_profiles/khr/simple_controller", {
                 { select, "/user/hand/left/input/select/click" }, { select, "/user/hand/right/input/select/click" },
                 { menu, "/user/hand/left/input/menu/click" }, { menu, "/user/hand/right/input/menu/click" },
@@ -1268,6 +1268,7 @@ struct Runtime::Impl
                 { primary, "/user/hand/left/input/x/click" }, { secondary, "/user/hand/left/input/y/click" },
                 { primary, "/user/hand/right/input/a/click" }, { secondary, "/user/hand/right/input/b/click" },
                 { menu, "/user/hand/left/input/menu/click" },
+                { thumb, "/user/hand/left/input/thumbstick/click" }, { thumb, "/user/hand/right/input/thumbstick/click" },
                 { stickAction, "/user/hand/left/input/thumbstick" }, { stickAction, "/user/hand/right/input/thumbstick" },
                 { gadget, "/user/hand/left/input/thumbstick/click" }, { wheel, "/user/hand/right/input/thumbstick/click" },
                 { gripPoseAction, "/user/hand/left/input/grip/pose" }, { gripPoseAction, "/user/hand/right/input/grip/pose" },
@@ -1281,6 +1282,7 @@ struct Runtime::Impl
                 { gripForceAction, "/user/hand/left/input/squeeze/force" }, { gripForceAction, "/user/hand/right/input/squeeze/force" },
                 { menu, "/user/hand/left/input/thumbstick/click" }, { click, "/user/hand/right/input/thumbstick/click" },
                 { wheel, "/user/hand/right/input/trackpad/touch" }, { gadget, "/user/hand/left/input/trackpad/touch" },
+                { thumb, "/user/hand/left/input/thumbstick/click" }, { thumb, "/user/hand/right/input/thumbstick/click" },
                 { stickAction, "/user/hand/left/input/thumbstick" }, { stickAction, "/user/hand/right/input/thumbstick" },
                 { gripPoseAction, "/user/hand/left/input/grip/pose" }, { gripPoseAction, "/user/hand/right/input/grip/pose" },
                 { aimPoseAction, "/user/hand/left/input/aim/pose" }, { aimPoseAction, "/user/hand/right/input/aim/pose" },
@@ -1289,6 +1291,7 @@ struct Runtime::Impl
                 { select, "/user/hand/left/input/trigger/value" }, { select, "/user/hand/right/input/trigger/value" },
                 { grip, "/user/hand/left/input/squeeze/click" }, { grip, "/user/hand/right/input/squeeze/click" },
                 { menu, "/user/hand/left/input/menu/click" }, { secondary, "/user/hand/right/input/menu/click" },
+                { thumb, "/user/hand/left/input/thumbstick/click" }, { thumb, "/user/hand/right/input/thumbstick/click" },
                 { stickAction, "/user/hand/left/input/thumbstick" }, { stickAction, "/user/hand/right/input/thumbstick" },
                 { gadget, "/user/hand/left/input/thumbstick/click" }, { wheel, "/user/hand/right/input/thumbstick/click" },
                 { primary, "/user/hand/right/input/trackpad/click" }, { primary, "/user/hand/left/input/trackpad/click" },
@@ -1300,6 +1303,7 @@ struct Runtime::Impl
                 { select, "/user/hand/left/input/trigger/value" }, { select, "/user/hand/right/input/trigger/value" },
                 { grip, "/user/hand/left/input/squeeze/click" }, { grip, "/user/hand/right/input/squeeze/click" },
                 { menu, "/user/hand/left/input/menu/click" }, { secondary, "/user/hand/right/input/menu/click" },
+                { thumb, "/user/hand/left/input/trackpad/click" }, { thumb, "/user/hand/right/input/trackpad/click" },
                 { stickAction, "/user/hand/left/input/trackpad" }, { stickAction, "/user/hand/right/input/trackpad" },
                 { primary, "/user/hand/right/input/trackpad/click" }, { gadget, "/user/hand/left/input/trackpad/click" },
                 { gripPoseAction, "/user/hand/left/input/grip/pose" }, { gripPoseAction, "/user/hand/right/input/grip/pose" },
@@ -2606,7 +2610,7 @@ bool Runtime::drawMenuPointer(XrPosef const &pose, float halfWidth, float halfHe
 
 bool Runtime::flushMenuOverlay(XrPosef const &pose, float halfWidth, float halfHeight, bool visible,
                               std::string &error, char const *capturePrefix, float const *worldClipMatrices,
-                              float const *uvRect, bool keep)
+                              float const *uvRect, bool keep, bool mirror)
 {
     error.clear();
     if (!menuOverlayTargetBound()) { error="overlay flush requires the active UI target"; return false; }
@@ -2633,7 +2637,8 @@ bool Runtime::flushMenuOverlay(XrPosef const &pose, float halfWidth, float halfH
     // Mirror each native segment once, in its original flat coordinates. Restore
     // capture binding afterwards; the same owner/target continues through HUD.
     GLState state; state.save();
-    if (good) good=m_impl->mirrorMenuToNative(error);
+    // A segment placed in the world (wheel rings) is already in the mirrored eye: no flat copy.
+    if (good && mirror) good=m_impl->mirrorMenuToNative(error);
     state.restore();
     if (!good) return false;
     glDisable(GL_SCISSOR_TEST); glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE); glDepthMask(GL_TRUE);

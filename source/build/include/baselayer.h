@@ -289,6 +289,8 @@ extern void (*keypresscallback)(int32_t,int32_t);
 extern void (*g_mouseCallback)(int32_t,int32_t);
 extern void (*g_controllerHotplugCallback)(void);
 extern void (*g_fileDropCallback)(const char*);
+// Set by the game: is a text field taking typed text right now? (menu field, chat, console)
+extern bool (*g_textEntryCallback)(void);
 extern char g_controllerSupportFlags;
 enum
 {

@@ -23,6 +23,7 @@ enum HandButton : uint32_t
     ButtonStickClick = 1u << 5,
     ButtonWheel      = 1u << 6,   // weapon wheel (right stick click; Index: touch the right trackpad)
     ButtonGadget     = 1u << 7,   // gadget wheel (left stick click; Index: touch the left trackpad)
+    ButtonThumbClick = 1u << 8,   // either stick clicked, on every controller (both together: recenter)
 };
 
 struct HandInput
@@ -168,7 +169,7 @@ class Runtime
     // leaves the segment in place for another crop.
     bool        flushMenuOverlay(XrPosef const &pose, float halfWidth, float halfHeight, bool visible,
                                  std::string &error, char const *capturePrefix = nullptr, float const *worldClipMatrices = nullptr,
-                                 float const *uvRect = nullptr, bool keep = false);
+                                 float const *uvRect = nullptr, bool keep = false, bool mirror = true);
     // Menu laser pointer: while enabled, every full menu panel drawn (not HUD crops or world
     // panels) shows a beam from the aim pose and a dot where it meets the panel, and records the
     // hit as panel texture coordinates (u right, v down, 0..1) for the game's menu mouse.

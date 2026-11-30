@@ -837,6 +837,8 @@ static eduke_xr::ActionInput rawInput;
 static std::array<uint32_t,2> activeInputButtons{}, blockedInputButtons{};
 static float aimYawOffset, aimPitchOffset;
 static bool aimPoseWasValid, shotLookAllowed=true;
+// Both sticks clicked together (recenterAndRescale): heights are measured afresh.
+static bool duckReset, rescaleRequested;
 static bool shotReferenceInvalidated;
 static bool handShotsRequested()
 {
@@ -1461,6 +1463,22 @@ static bool radioGesture(bool talkMode)
     return held;
 }
 
+static void resetTrackingReference();
+// Both sticks clicked: the view recentres on the head (as at the start) and the world scale is
+// measured again from the current eye height, e.g. after starting seated and standing up.
+static void recenterAndRescale()
+{
+    resetTrackingReference();   // recentres on the next sample
+    aimYawOffset=aimPitchOffset=0;
+    aimPoseWasValid=false;
+    shotReferenceInvalidated=true;
+    G_VRBlockShot(myconnectindex);
+    wheel.open=gadgetWheel.open=false; wheel.hovered=gadgetWheel.hovered=-1;
+    duckReset=rescaleRequested=true;
+    if (inputRuntime) { inputRuntime->vibrate(0,.5f,.08f); inputRuntime->vibrate(1,.5f,.08f); }
+    LOG_F(INFO,"OpenXR recenter: both sticks clicked (view recentred, scale measured again).");
+}
+
 static void publishInput()
 {
     using namespace eduke_xr;
@@ -1473,6 +1491,46 @@ static void publishInput()
         blockedInputButtons[hand] &= held;
         activeInputButtons[hand]=active;
         down[hand]=held & ~blockedInputButtons[hand];
+    }
+    // Both sticks clicked together: recenter and rescale (stand up, click both). A stick click waits
+    // up to 150 ms for the other stick before doing its own job (wheel, gadget wheel, menu, alt fire);
+    // a quicker click is passed on when released.
+    {
+        static bool chord, was[2], pending[2];
+        static double pressedAt[2];
+        static uint32_t gated[2];
+        uint32_t const chordBits=ButtonMenu|ButtonStickClick|ButtonWheel|ButtonGadget;
+        double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+        bool click[2];
+        for (unsigned hand=0;hand<2;++hand)
+            click[hand]=(rawInput.hands[hand].activeButtons & ButtonThumbClick) && (rawInput.hands[hand].buttons & ButtonThumbClick);
+        if (chord)
+        {
+            for (unsigned hand=0;hand<2;++hand)
+            { blockedInputButtons[hand] |= rawInput.hands[hand].buttons & chordBits; down[hand] &= ~chordBits; }
+            if (!click[0] && !click[1]) chord=false;
+        }
+        else
+        {
+            uint32_t pulse[2]{};
+            for (unsigned hand=0;hand<2;++hand)
+            {
+                if (click[hand] && !was[hand]) { pending[hand]=true; pressedAt[hand]=now; gated[hand]=0; }
+                if (!pending[hand]) continue;
+                if (!click[hand]) { pending[hand]=false; pulse[hand]=gated[hand]; }
+                else if (now-pressedAt[hand]>.15) pending[hand]=false;
+                else { gated[hand] |= down[hand] & chordBits; down[hand] &= ~chordBits; }
+            }
+            if (pending[0] && pending[1])
+            {
+                chord=true; pending[0]=pending[1]=false;
+                for (unsigned hand=0;hand<2;++hand)
+                { blockedInputButtons[hand] |= rawInput.hands[hand].buttons & chordBits; down[hand] &= ~chordBits; }
+                recenterAndRescale();
+            }
+            else for (unsigned hand=0;hand<2;++hand) down[hand] |= pulse[hand];
+        }
+        was[0]=click[0]; was[1]=click[1];
     }
     // An off hand holding the weapon does not also use doors or toggle running (until let go).
     if (twoHand.engaged && aimHand()>=0)
@@ -1674,6 +1732,11 @@ static void publishInput()
 static XrVector3f origin;
 static XrQuaternionf inverseYaw;
 static bool recentered, trackingRebase, lastHeadValid;
+static void resetTrackingReference()
+{
+    crosshairViews.weapon.valid=false;
+    recentered=trackingRebase=lastHeadValid=false;
+}
 // Ducking for real (head ~40 cm below the standing height) crouches too. The standing height is
 // the highest the head has been, so it follows the player up at once; a "duck" held for over 8 s
 // is taken as sitting down (or a recenter while standing, then playing seated) and becomes the new
@@ -1683,6 +1746,7 @@ static bool physicallyDucking()
     static bool ducking, valid;
     static float standing;
     static double duckStart;
+    if (duckReset) { duckReset=false; valid=false; ducking=false; }
     if (!vr_physicalcrouch || !recentered || !rawInput.headValid || !validPose(rawInput.headPose))
     {
         valid=false;
@@ -1713,6 +1777,9 @@ static void updateWorldScale()
     float const dt=float(std::max(0.,std::min(.1,now-last)));
     last=now;
     float target=worldScale;
+    bool snap=false;
+    if (rescaleRequested && rawInput.headValid && rawInput.floorValid && rawInput.eyeAboveFloor>.5f && rawInput.eyeAboveFloor<2.6f)
+    { valid=false; snap=true; rescaleRequested=false; }
     if (rawInput.headValid && rawInput.floorValid && rawInput.eyeAboveFloor>.5f && rawInput.eyeAboveFloor<2.6f)
     {
         float const height=rawInput.eyeAboveFloor;
@@ -1724,8 +1791,23 @@ static void updateWorldScale()
     }
     float const before=worldScale;
     worldScale+=(target-worldScale)*std::min(1.f,dt*2.f);
-    if (std::fabs(worldScale-target)<1e-4f) worldScale=target;
-    UnitsPerMetre=DukeUnitsPerMetre*worldScale; ZUnitsPerMetre=DukeZUnitsPerMetre*worldScale;
+    if (snap || std::fabs(worldScale-target)<1e-4f) worldScale=target;
+    // Shrunk (the shrinker): the whole VR scale shrinks with Duke, so the world looks huge and
+    // reach, steps and eye separation are a shrunk Duke's, not only a lower view. Follows the
+    // native shrink/grow animation of the player sprite (yrepeat 36 -> 8).
+    float sizeTarget=1.f;
+    if (auto const p=g_player[myconnectindex].ps)
+        if ((unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && sprite[p->i].yrepeat<32 && sprite[p->i].yrepeat>0)
+            sizeTarget=std::max(.15f,std::min(1.f,sprite[p->i].yrepeat/36.f));
+    static float size=1.f;
+    size+=(sizeTarget-size)*std::min(1.f,dt*4.f);
+    if (std::fabs(size-sizeTarget)<1e-3f) size=sizeTarget;
+    UnitsPerMetre=DukeUnitsPerMetre*worldScale*size; ZUnitsPerMetre=DukeZUnitsPerMetre*worldScale*size;
+    {
+        static float loggedSize=1.f;
+        if (std::fabs(size-loggedSize)>.1f || (size==sizeTarget && size!=loggedSize))
+        { loggedSize=size; LOG_F(INFO,"OpenXR player size: %.2f (VR scale follows a shrunk Duke).",size); }
+    }
     static float logged;
     static bool loggedValid;
     if ((std::fabs(worldScale-logged)>.02f || valid!=loggedValid) && std::fabs(worldScale-before)<1e-3f)
@@ -2244,7 +2326,7 @@ static void heldReject(char const *where)
     last=where;
     // Alternating reasons would flood the log: report each reason once per weapon.
     std::string const key=std::string(where)+"/"+std::to_string(g_player[myconnectindex].ps->curr_weapon);
-    if (std::find(seen.begin(),seen.end(),key)!=seen.end()) return;
+    if (std::find(seen.begin(),seen.end(),key)!=seen.end() && Bstrcmp(sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"),"2")) return;
     seen.push_back(key);
     LOG_F(INFO,"OpenXR held model skipped: %s weapon=%d.",where,g_player[myconnectindex].ps->curr_weapon);
 }
@@ -4375,15 +4457,43 @@ void G_XRDrawWheelPanels()
             halfWidth=(x1-x0)*.5f*metresPerPixel; halfHeight=(y1-y0)*.5f*metresPerPixel;
             float const dx=((x0+x1)*.5f-xdim*.5f)*metresPerPixel, dy=-((y0+y1)*.5f-ydim*.5f)*metresPerPixel;
             auto const c=wheelCentre(*w,frac);
-            // Just in front of the bubbles (3.5 cm behind the slots), so the rings sit on their rims.
-            float const depth=-.03f;
+            // On the bubbles' face (they sit 3.5 cm behind the slots), so the rings lie on their rims.
+            float const depth=-.033f;
             pose.position={c.x+w->faceRight.x*dx+w->faceUp.x*dy+w->faceBack.x*depth,
                            c.y+w->faceRight.y*dx+w->faceUp.y*dy+w->faceBack.y*depth,
                            c.z+w->faceRight.z*dx+w->faceUp.z*dy+w->faceBack.z*depth};
             pose.orientation=quatFromAxes(w->faceRight,w->faceUp,w->faceBack);
         }
+        // Placed in the world like the crosshair: depth-tested against the weapon models and bubbles
+        // (never floating over them), and part of the eye picture the desktop mirrors.
+        float matrices[2][16]={};
+        bool const world=visible && crosshairViews.valid;
+        if (world)
+        {
+            auto const &body=crosshairViews.body;
+            auto const tracking=multiply(pitchRoll(nativePitch(body.horizon),body.roll),inverseYaw);
+            float const yaw=fix16_to_float(body.angle)*Pi/1024.f, co=std::cos(yaw), si=std::sin(yaw);
+            auto const toBuild=[&](XrVector3f v) {
+                v=rotate(tracking,v);
+                return XrVector3f{(-v.z*co-v.x*si)*UnitsPerMetre,(-v.z*si+v.x*co)*UnitsPerMetre,-v.y*ZUnitsPerMetre};
+            };
+            auto const d=toBuild({pose.position.x-origin.x,pose.position.y-origin.y,pose.position.z-origin.z});
+            XrVector3f const point={body.pos.x+d.x,body.pos.y+d.y,body.pos.z+d.z};
+            auto right=toBuild(w->faceRight), up=toBuild(w->faceUp);
+            right={right.x*halfWidth,right.y*halfWidth,right.z*halfWidth};
+            up={up.x*halfHeight,up.y*halfHeight,up.z*halfHeight};
+            for (int eye=0;eye<2;++eye)
+            {
+                auto const &m=crosshairViews.matrix[eye]; auto const e=crosshairViews.eye[eye];
+                float const columns[4][4]={{right.x,right.y,right.z,0},{up.x,up.y,up.z,0},{0,0,0,0},
+                                          {point.x-e.x,point.y-e.y,point.z-e.z,1}};
+                for (int column=0;column<4;++column)
+                    for (int row=0;row<4;++row)
+                        for (int k=0;k<4;++k) matrices[eye][column*4+row]+=m[k*4+row]*columns[column][k];
+            }
+        }
         std::string error;
-        if (!menuRuntime->flushMenuOverlay(pose,halfWidth,halfHeight,visible,error,nullptr,nullptr,rect))
+        if (!menuRuntime->flushMenuOverlay(pose,halfWidth,halfHeight,visible,error,nullptr,world ? &matrices[0][0] : nullptr,rect,false,!world))
         { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); return; }
     }
 }
@@ -5365,6 +5475,8 @@ void G_XREndWristHud(bool captured)
 // segment, cropped to a square and shown on the left forearm, nearer the elbow than the watch.
 static bool wristMapSegment;
 static constexpr int WristMapBackTile=XRTile(30450);
+// The left watch (health, armour, ...) as last placed: the wrist map sits above it.
+static struct { XrPosef pose{}; float halfHeight=0.f; bool visible=false; } leftWatch;
 bool G_XRBeginWristMap()
 {
     auto const p=g_player[myconnectindex].ps;
@@ -5399,13 +5511,17 @@ void G_XREndWristMap()
     float const half=ydim*.3f;
     float rect[4]={(xdim*.5f-half)/xdim,(ydim*.5f-half)/ydim,(xdim*.5f+half)/xdim,(ydim*.5f+half)/ydim};
     XrPosef pose=rawInput.hands[0].aimPose;
-    // Like the left watch (see flushWristWatches), 8 cm further along the forearm, 8 cm square.
-    auto const offset=rotate(pose.orientation,{0.f,.035f,.19f});
+    // On the watch's plane (see flushWristWatches), above the watch as you read it, 13 cm square.
+    float const mapHalf=.065f;
+    auto const offset=rotate(pose.orientation,{0.f,.035f,.11f});
     pose.position.x+=offset.x; pose.position.y+=offset.y; pose.position.z+=offset.z;
     float const tilt=Pi*35.f/360.f;
     pose.orientation=multiply(multiply(pose.orientation,XrQuaternionf{-.5f,.5f,.5f,.5f}),XrQuaternionf{std::sin(tilt),0,0,std::cos(tilt)});
+    float const above=(leftWatch.visible ? leftWatch.halfHeight : .02f)+.008f+mapHalf;
+    auto const up=rotate(pose.orientation,{0.f,above,0.f});
+    pose.position.x+=up.x; pose.position.y+=up.y; pose.position.z+=up.z;
     std::string error;
-    if (!menuRuntime->flushMenuOverlay(pose,.04f,.04f,true,error,nullptr,nullptr,rect,false))
+    if (!menuRuntime->flushMenuOverlay(pose,mapHalf,mapHalf,true,error,nullptr,nullptr,rect,false))
     { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); }
 }
 
@@ -5438,6 +5554,7 @@ static void flushWristWatches(float metresPerPixel, bool keepAll)
             float const half=Pi*35.f/360.f;
             pose.orientation=multiply(multiply(pose.orientation,face),XrQuaternionf{std::sin(half),0,0,std::cos(half)});
         }
+        if (hand==0) { leftWatch.pose=pose; leftWatch.halfHeight=halfHeight; leftWatch.visible=visible; }
         if (!menuRuntime->flushMenuOverlay(pose,halfWidth,halfHeight,visible,error,nullptr,nullptr,rect,keepAll || hand==0))
         { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); return; }
     }
@@ -5688,6 +5805,19 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
         LOG_F(INFO,"OpenXR crosshair visibility: visible=%d hitSector=%d selectedWeapon=%d owned=%d handShots=%d aimUsable=%d head=%d menu=%d.",
               int(visible),int(hit.sect),int(crosshairViews.weapon.selected),int(crosshairViews.weapon.selected && weaponVisualOwned()),
               int(handShotsRequested()),int(aimPoseUsable()),int(rawInput.headValid),int(!!(p->gm & MODE_MENU)));
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_CROSSHAIR"))
+    {
+        static int last=-1;
+        int const state=int(visible)|int(hit.sect>=0)<<1|int(fromWeapon)<<2|int(crosshairViews.weapon.selected)<<3
+            |int(crosshairViews.weapon.valid)<<4|int(G_VRShotValid(myconnectindex))<<5|int(aimPoseUsable())<<6|(p->curr_weapon<<8);
+        if (state!=last)
+        {
+            last=state;
+            LOG_F(INFO,"VR crosshair: visible=%d hit=%d fromWeapon=%d selected=%d visualValid=%d shotValid=%d pose=%d weapon=%d clamped=%d.",
+                  int(visible),int(hit.sect>=0),int(fromWeapon),int(crosshairViews.weapon.selected),int(crosshairViews.weapon.valid),
+                  int(G_VRShotValid(myconnectindex)),int(aimPoseUsable()),p->curr_weapon,int(clamped));
+        }
+    }
     visible=visible && hit.sect>=0;
     float matrices[2][16]={};
     XrPosef unused{}; unused.orientation.w=1;

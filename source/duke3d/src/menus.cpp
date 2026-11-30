@@ -31,6 +31,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "duke3d.h"
 #include "in_android.h"
 #include "input.h"
+#include "osd.h"
+#include "sdlayer.h"
 #include "osdcmds.h"
 #include "savegame.h"
 #include "xxhash.h"
@@ -2387,9 +2389,35 @@ static void Menu_SetKeyboardScanCode(MenuCustom2Col_t* columnEntry, const int32_
 This function prepares data after ART and CON have been processed.
 It also initializes some data in loops rather than statically at compile time.
 */
+// Is a text field taking typed text: a menu string being edited, a text form (cheats, warp,
+// password), chat, or the console? The engine turns SDL text input on for exactly that time, so
+// on-screen keyboards (the SteamVR keyboard) can type into every one of them.
+static bool Menu_TextEntryActive(void)
+{
+    if (osd && (osd->flags & OSD_CAPTURE) == OSD_CAPTURE)
+        return true;
+    auto const p = g_player[myconnectindex].ps;
+    if (!p)
+        return false;
+    if (p->gm & MODE_TYPE)
+        return true;
+    if (!(p->gm & MODE_MENU) || !m_currentMenu)
+        return false;
+    if (m_currentMenu->type == TextForm)
+        return ((MenuTextForm_t *)m_currentMenu->object)->input != nullptr;
+    if (m_currentMenu->type != Menu && m_currentMenu->type != List)   // List: the save slots
+        return false;
+    auto const menu = (MenuMenu_t *)m_currentMenu->object;
+    if (menu->currentEntry < 0 || menu->currentEntry >= menu->numEntries)
+        return false;
+    auto const entry = menu->entrylist[menu->currentEntry];
+    return entry && entry->type == String && ((MenuString_t *)entry->entry)->editfield != nullptr;
+}
+
 void Menu_Init(void)
 {
     int32_t i, j, k;
+    g_textEntryCallback = Menu_TextEntryActive;
     int32_t const *init_keybind_order = NULL;
 
     // always prefer custom order, defined by DEF script
@@ -8175,6 +8203,8 @@ static void Menu_RunInput_EntryString_Activate(MenuEntry_t *entry)
 
 static void Menu_RunInput_EntryString_Submit(/*MenuEntry_t *entry, */MenuString_t *object)
 {
+    if (sdlayer_getenv_cached("EDUKE32_TEST_TEXT"))
+        LOG_F(INFO, "Menu text submitted: menu=%d \"%s\".", m_currentMenu ? m_currentMenu->menuID : -1, object->editfield);
     if (!Menu_EntryStringSubmit(/*entry, */object->editfield))
     {
         if (object->variable)
@@ -8323,6 +8353,8 @@ static void Menu_RunInput(Menu_t *cm)
             {
                 m_mousecaught = 1;
 
+                if (sdlayer_getenv_cached("EDUKE32_TEST_TEXT"))
+                    LOG_F(INFO, "Menu text submitted: menu=%d \"%s\".", cm->menuID, object->input);
                 Menu_TextFormSubmit(object->input);
 
                 object->input = NULL;

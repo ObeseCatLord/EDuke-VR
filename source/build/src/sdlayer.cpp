@@ -3113,6 +3113,23 @@ int32_t handleevents_pollsdl(void)
 
     g_ImGuiCapturedDevices = 0;
 
+    // Text from on-screen keyboards (the SteamVR keyboard, Steam's overlay keyboard, IMEs) arrives
+    // only as SDL text events, and SDL drops those while text input is off. Turn it on while the game
+    // has a text field open and off again after it closes (ImGui's own switching stands otherwise).
+    if (g_textEntryCallback)
+    {
+        static bool textEntry;
+        bool const want = g_textEntryCallback();
+        if (want ? !SDL_IsTextInputActive() : textEntry)
+        {
+            if (want) SDL_StartTextInput();
+            else SDL_StopTextInput();
+            if (sdlayer_getenv_cached("EDUKE32_TEST_TEXT"))
+                LOG_F(INFO, "Text input %s.", want ? "on" : "off");
+        }
+        textEntry = want;
+    }
+
     if (g_ImGui_IO)
     {
         if (g_ImGuiCaptureInput && g_ImGui_IO->WantCaptureKeyboard)
@@ -3189,9 +3206,13 @@ int32_t handleevents_pollsdl(void)
                     if (OSD_HandleChar(keyvalue))
                         keyBufferInsert(keyvalue);
                 }
+                // Test: EDUKE32_TEST_TEXT acts like an on-screen keyboard (the SteamVR keyboard types
+                // text without key codes, which SDL delivers only while text input is on): typed
+                // characters count only while text input is on. (Synthetic X key events in the test
+                // lab never produce SDL text events, so they stand in for them here.)
                 else if (ev.key.type == SDL_KEYDOWN &&
                          ev.key.keysym.sym != g_keyAsciiTable[OSD_OSDKey()] && !keyBufferFull() &&
-                         !SDL_IsTextInputActive())
+                         (sdlayer_getenv_cached("EDUKE32_TEST_TEXT") ? SDL_IsTextInputActive() : !SDL_IsTextInputActive()))
                 {
                     /*
                     Necessary for Duke 3D's method of entering cheats to work without showing IMEs.
