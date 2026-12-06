@@ -1,0 +1,389 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-4,
+0
+]
+}
+},
+{
+"wait": 2
+},
+{
+"console": "god"
+},
+{
+"wait": 1
+},
+{
+"console": "xr_spawn 4610 2300 -1350 0"
+},
+{
+"console": "xr_spawn 4610 2300 -450 256"
+},
+{
+"console": "xr_spawn 4610 2300 450 512"
+},
+{
+"console": "xr_spawn 4610 2300 1350 768"
+},
+{
+"wait": 0.12
+},
+{
+"console": "xr_freeze"
+},
+{
+"wait": 1
+},
+{
+"capture": "Protector_Drone_front_to_side-vox"
+},
+{
+"console": "r_voxels 0"
+},
+{
+"wait": 1
+},
+{
+"capture": "Protector_Drone_front_to_side-spr"
+},
+{
+"console": "r_voxels 1"
+},
+{
+"console": "xr_unspawn"
+},
+{
+"wait": 0.5
+},
+{
+"console": "xr_spawn 4610 2300 -1350 1024"
+},
+{
+"console": "xr_spawn 4610 2300 -450 1280"
+},
+{
+"console": "xr_spawn 4610 2300 450 1536"
+},
+{
+"console": "xr_spawn 4610 2300 1350 1792"
+},
+{
+"wait": 0.12
+},
+{
+"console": "xr_freeze"
+},
+{
+"wait": 1
+},
+{
+"capture": "Protector_Drone_back_to_side-vox"
+},
+{
+"console": "r_voxels 0"
+},
+{
+"wait": 1
+},
+{
+"capture": "Protector_Drone_back_to_side-spr"
+},
+{
+"console": "r_voxels 1"
+},
+{
+"console": "xr_unspawn"
+},
+{
+"wait": 0.5
+},
+{
+"console": "xr_spawn 1975 2600 -1350 0"
+},
+{
+"console": "xr_spawn 1975 2600 -450 340"
+},
+{
+"console": "xr_spawn 1975 2600 450 680"
+},
+{
+"console": "xr_spawn 1975 2600 1350 1024"
+},
+{
+"wait": 0.12
+},
+{
+"console": "xr_freeze"
+},
+{
+"wait": 1
+},
+{
+"capture": "Pig_Cop_Tank_front_to_back-vox"
+},
+{
+"console": "r_voxels 0"
+},
+{
+"wait": 1
+},
+{
+"capture": "Pig_Cop_Tank_front_to_back-spr"
+},
+{
+"console": "r_voxels 1"
+},
+{
+"console": "xr_unspawn"
+},
+{
+"wait": 0.5
+},
+{
+"console": "xr_spawn 4740 5600 -1700 0"
+},
+{
+"console": "xr_spawn 4740 5600 1700 256"
+},
+{
+"wait": 0.12
+},
+{
+"console": "xr_freeze"
+},
+{
+"wait": 1
+},
+{
+"capture": "Alien_Queen_front_and_quarter-vox"
+},
+{
+"console": "r_voxels 0"
+},
+{
+"wait": 1
+},
+{
+"capture": "Alien_Queen_front_and_quarter-spr"
+},
+{
+"console": "r_voxels 1"
+},
+{
+"console": "xr_unspawn"
+},
+{
+"wait": 0.5
+},
+{
+"console": "xr_spawn 4740 5600 -1700 512"
+},
+{
+"console": "xr_spawn 4740 5600 1700 1024"
+},
+{
+"wait": 0.12
+},
+{
+"console": "xr_freeze"
+},
+{
+"wait": 1
+},
+{
+"capture": "Alien_Queen_side_and_back-vox"
+},
+{
+"console": "r_voxels 0"
+},
+{
+"wait": 1
+},
+{
+"capture": "Alien_Queen_side_and_back-spr"
+},
+{
+"console": "r_voxels 1"
+},
+{
+"console": "xr_unspawn"
+},
+{
+"wait": 0.5
+},
+{
+"console": "r_voxels 1"
+},
+{
+"console": "xr_spawn 4610 6400 -700 0"
+},
+{
+"console": "xr_spawn 4610 5600 800 0"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_000"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_001"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_002"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_003"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_004"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_005"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_006"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_007"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_008"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_009"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_010"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqvox_011"
+},
+{
+"console": "xr_unspawn"
+},
+{
+"console": "r_voxels 0"
+},
+{
+"console": "xr_spawn 4610 6400 -700 0"
+},
+{
+"console": "xr_spawn 4610 5600 800 0"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_000"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_001"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_002"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_003"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_004"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_005"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_006"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_007"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_008"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_009"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_010"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "seqspr_011"
+},
+{
+"console": "xr_unspawn"
+}
+]

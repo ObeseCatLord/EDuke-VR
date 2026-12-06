@@ -6553,6 +6553,7 @@ static void dump(char const *path)
 // Test hook: run native console commands written into the request file
 // (one per line), then remove it. Used by harnesses to give/switch weapons.
 static std::string pendingCrosshairCapture;   // xr_crosshair test hook
+static std::vector<int> testSpawned;         // xr_spawn / xr_unspawn test hooks
 static void runConsoleRequest()
 {
     xrprofile::start();
@@ -6589,6 +6590,27 @@ static void runConsoleRequest()
             xrprofile::dump(command.c_str()+11);
             continue;
         }
+        if (command=="xr_unspawn")
+        {
+            // Test hook: remove what xr_spawn made.
+            for (int const j : testSpawned)
+                if ((unsigned)j<MAXSPRITES && sprite[j].statnum<MAXSTATUS) A_DeleteSprite(j);
+            testSpawned.clear();
+            continue;
+        }
+        if (command=="xr_freeze")
+        {
+            // Test hook: every actor stops where it is, in the frame it shows (off the actor list), for
+            // side-by-side looks at how the same scene is drawn.
+            int frozen=0;
+            for (int j=headspritestat[STAT_ACTOR], next;j>=0;j=next)
+            {
+                next=nextspritestat[j];
+                changespritestat(j,STAT_DEFAULT); ++frozen;
+            }
+            LOG_F(INFO,"OpenXR test freeze: %d actors.",frozen);
+            continue;
+        }
         if (!command.compare(0,9,"xr_spawn "))
         {
             // Test hook: an actor (tile number) in front of the player, facing them; an optional
@@ -6596,7 +6618,12 @@ static void runConsoleRequest()
             auto const p=g_player[myconnectindex].ps;
             char *rest=nullptr;
             int const tile=int(std::strtol(command.c_str()+9,&rest,10));
-            int const distance=rest && *rest ? std::max(64,std::min(16384,std::atoi(rest))) : 2048;
+            // Optional third and fourth numbers: a sideways offset (Build units, + = to the player's right) and a
+            // turn of the actor away from facing the player (Build angle units), to line actors up for a look
+            // from every side.
+            int distance=2048, side=0, turn=0;
+            if (rest && *rest) std::sscanf(rest,"%d %d %d",&distance,&side,&turn);
+            distance=std::max(64,std::min(16384,distance));
             if ((unsigned)p->i<MAXSPRITES && (unsigned)tile<MAXTILES)
             {
                 int const spawned=A_Spawn(p->i,tile);
@@ -6606,11 +6633,14 @@ static void runConsoleRequest()
                     auto &spr=sprite[spawned];
                     spr.x=p->pos.x+mulscale14(sintable[(ang+512)&2047],distance);
                     spr.y=p->pos.y+mulscale14(sintable[ang&2047],distance);
-                    spr.ang=(ang+1024)&2047;
+                    spr.x+=mulscale14(sintable[(ang+1024)&2047],side);
+                    spr.y+=mulscale14(sintable[(ang+512)&2047],side);
+                    spr.ang=(ang+1024+turn)&2047;
                     if (!spr.xrepeat || !spr.yrepeat) spr.xrepeat=spr.yrepeat=40;   // map actors carry their size
                     changespritesect(spawned,p->cursectnum);
                     spr.z=sector[p->cursectnum].floorz;
                     LOG_F(INFO,"OpenXR test spawn: tile=%d sprite=%d.",tile,spawned);
+                    testSpawned.push_back(spawned);
                 }
             }
             continue;

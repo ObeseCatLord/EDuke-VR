@@ -2,7 +2,7 @@
 """Quick orthographic looks at a voxel grid (a recipe's model or a KVX file) while modelling: both sides,
 top, underside, front, back and two 3/4 views, upscaled, optionally next to reference images.
 
-python3 -I voxview.py OUT.png FILE.kvx [FILE.kvx ...] [scale=4]
+python3 -I voxview.py OUT.png FILE.kvx|FILE.vox [...] [scale=4]      (a .vox: x = muzzle to rear, y = left, z = up)
 python3 -I voxview.py OUT.png recipe=vacation/pistol [refs=REFSHEET_DIR] [scale=4]   (runs the recipe; needs the pack env)
 or from Python: voxview.sheet(k, scale=4, refs=[PIL images]) with k = read_kvx-like dict / Model.export()[0].
 """
@@ -93,7 +93,14 @@ if __name__ == '__main__':
     opts = dict(a.split('=', 1) for a in sys.argv[2:] if '=' in a)
     args = [a for a in sys.argv[2:] if '=' not in a]
     scale = int(opts.get('scale', 4))
-    ims = [sheet(read_kvx(p), scale, title=Path(p).name) for p in args]
+    def load(p):
+        if str(p).lower().endswith('.vox'):           # a MagicaVoxel file: its own colours, z up
+            import vox
+            idx, pal = vox.read_vox(p)
+            g = np.where(idx > 0, idx.astype(np.int16), -1)[:, :, ::-1]
+            return dict(grid=g, solid=g >= 0, palette=pal[:, :3], size=g.shape)
+        return read_kvx(p)
+    ims = [sheet(load(p), scale, title=Path(p).name) for p in args]
     for item in [x for x in opts.get('recipe', '').split(',') if x]:      # recipe=vacation/pistol[,aa/glock]
         import build_recipes
         set_, name = item.split('/', 1)
