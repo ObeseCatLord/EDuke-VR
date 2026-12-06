@@ -117,6 +117,13 @@ the same way.
   body**: the third-person view, mirrors and other players in multiplayer are the normal game
   sprites (a set with a full body, e.g. Voxel Duke, draws models there).
 - **2D sprites (no models)** (`vr_models 0`) uses nothing from any set.
+- **Traced from the game's sprites:** a weapon's side view is its pickup sprite, pixel for pixel, so a
+  release's set carries art derived from the game's sprites (`docs/vr/PROVENANCE.md`). The release
+  builder gives `make_release.py` the game data (`--game-data DIR`, default `~/.config/eduke32`).
+- **A.W.O.L.:** the set has its Beretta, MP5, SPAS-12, M4, AK-47, RPG-7 and knife (traced from its
+  loadout icons, with iron sights on the eye line when you raise the gun); `eduke32-vr-play --game DIR`
+  and the release's `play-game` keep the model set for it. The other games (Ion Fury, Demon Throne, AMC
+  Squad) still draw their own 2D weapons.
 - **Coverage per game:** `docs/vr/VOXEL_WEAPONS_INVENTORY.md`.
 - **Building it:** releases carry it ready-made (`vrpacks/voxel-original.zip`). From a checkout:
   `python3 package/vr/build_original_voxel_pack.py` (Python 3 with numpy, scipy and Pillow; most of

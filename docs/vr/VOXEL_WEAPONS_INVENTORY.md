@@ -42,6 +42,23 @@ panel (only the chaingun has both), and a hands-on check in a headset.
 | Duke's hands | - | built | - | skinned shells, fingers posed per hold | - | voxelised from the original set's hand shell; not traceable from a sprite |
 | Duke's body | - | none, by design | - | - | - | third person, mirrors and other players are the game's sprites (checked: mirror and multiplayer captures) |
 
+**Style check against Voxel Duke** (`spritematch.py`, `<name>_style.png`: mean brightness / contrast of the top,
+underside and front, ours vs Voxel Duke's). A "traced" row above passes the sprite gate; the style check is a
+second condition, and by it only these are close: chaingun, RPG, shrinker, expander. **Off, to be reworked:**
+
+| Model | Top (ours vs VD) | Underside | Front | What differs |
+| --- | --- | --- | --- | --- |
+| pistol | 27 / 12 vs 95 / 31 | 34 / 23 vs 41 / 16 | 28 / 26 vs 50 / 26 | our top is the sprite's dark outline row carried across; Voxel Duke's slide top is light |
+| shotgun | 41 / 38 vs 52 / 30 | 24 / 47 vs 44 / 45 | 27 / 29 vs 52 / 30 | darker top and front |
+| pipe bomb | 30 / 24 vs 60 / 28 | 54 / 32 vs 48 / 23 | 43 / 25 vs 34 / 14 | the round section takes the sprite's rows, not a lit cylinder |
+| devastator | 71 / 36 vs 76 / 36 | 18 / 24 vs 16 / 23 | 53 / 46 vs 53 / 40 | numbers agree, the plan does not: Voxel Duke's pods stand further apart (50 wide, ours 32) with separate rear stocks and round couplings; ours has a flat body between two pods |
+| freezer | 93 / 58 vs 114 / 59 | 18 / 30 vs 8 / 18 | 80 / 59 vs 63 / 47 | Voxel Duke's hull is oval in plan with a clean top; ours is a chamfered box with the sprite's stripes carried across |
+| trip bomb | 54 / 20 vs 54 / 32 | 13 / 4 vs 34 / 28 | 42 / 18 vs 47 / 24 | Voxel Duke's other face is detailed; ours is dark |
+| chaingun | 52 / 29 vs 56 / 24 | 25 / 21 vs 17 / 17 | 45 / 35 vs 39 / 31 | close |
+| RPG | 76 / 48 vs 99 / 38 | 35 / 27 vs 33 / 22 | 73 / 44 vs 74 / 50 | close; top a little dark |
+| shrinker | 81 / 39 vs 97 / 51 | 26 / 26 vs 31 / 19 | 41 / 30 vs 29 / 38 | close |
+| expander | 89 / 43 vs 96 / 47 | 27 / 26 vs 31 / 20 | 57 / 49 vs 63 / 60 | close |
+
 ### Life's a Beach (`recipes/vacation/`, add-on overlay)
 
 | Weapon | Pickup | Status | Score | Notes |

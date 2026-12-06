@@ -54,6 +54,11 @@ def main():
                         'the add-on reskins, vacation.grp. The voxel set\'s models are traced from its pickup sprites, so '
                         'the shipped set carries art derived from them (the user\'s decision; docs/vr/PROVENANCE.md). '
                         'Default: ~/.config/eduke32')
+    parser.add_argument('--awol', type=Path, default=Path.home() / 'LargeGames/Games/awol',
+                        help='the release builder\'s A.W.O.L. install: its weapons are traced from its loadout icons into the '
+                        'voxel set (left out, with a note, when the folder is missing)')
+    parser.add_argument('--voxel-sets', default='base,vacation', help='recipe sets of the voxel set (default: the traced ones; '
+                        'aa = the Alien Armageddon drafts, not traced yet)')
     parser.add_argument('--hand-modelled', action='store_true', help='build the voxel set without game data: the recipes\' '
                         'hand-modelled fallbacks (no sprite-derived art, lower fidelity)')
     parser.add_argument('--voxel-prebuilt', type=Path, help='a voxel-original asset folder already built by '
@@ -160,6 +165,8 @@ def main():
         else:
             run = subprocess.run([sys.executable, str(game / 'package/vr/build_original_voxel_pack.py'), '--assets',
                                   str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
+                                  '--sets', args.voxel_sets + (',aa' if args.aa and 'aa' not in args.voxel_sets else ''),
+                                  *(['--awol', str(args.awol)] if args.awol.is_dir() and not args.hand_modelled else []),
                                   *(['--aa', str(args.aa)] if args.aa else []),
                                   *([] if args.hand_modelled else ['--game-data', str(args.game_data)])], capture_output=True, text=True)
         if run.returncode:
@@ -187,6 +194,15 @@ def main():
         (voxel / 'AA-VOXELS.txt').write_text('Models of this set built with pieces of Alien Armageddon 5.66\'s own voxels:\n'
                                              + ''.join(f'  {name}\n' for name in with_aa) if with_aa else 'None of this set\'s models use Alien Armageddon voxel data.\n')
         shutil.rmtree(voxel / 'previews', ignore_errors=True)
+        shutil.rmtree(voxel / '.gamecache', ignore_errors=True)
+        # Gate: no game data anywhere in the release (a traced set holds art derived from sprites, never the art files).
+        data_files = [p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()
+                      and (p.suffix.lower() in ('.art', '.grp', '.kvx', '.con') and 'package/vr' not in p.as_posix()
+                           and 'games/' not in p.as_posix() and 'mods/' not in p.as_posix() or p.name.upper() == 'PALETTE.DAT')]
+        if data_files:
+            sys.exit('make_release: game data in the release: ' + ', '.join(data_files[:10]))
+        if not args.awol.is_dir():
+            print(f'make_release: NOTE: no A.W.O.L. install at {args.awol}: the voxel set has no A.W.O.L. weapons', file=sys.stderr)
         print(f'make_release: voxel set: {len(list((voxel / "exports/eduke32").rglob("*.md3")))} models, '
               f'{len(with_aa)} with Alien Armageddon voxel pieces, '
               f'{(game / "vrpacks/voxel-original.zip").stat().st_size / 1e6:.1f} MB zipped')

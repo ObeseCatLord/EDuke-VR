@@ -105,7 +105,8 @@ def game_art(name):
     import zipfile
     root = Path(src)
     if not list(root.glob('tiles[0-9][0-9][0-9].art')) and not list(root.glob('TILES[0-9][0-9][0-9].ART')):
-        cache = Path(os.environ.get('EDUKE32_GAME_CACHE', ROOT / '.gamecache')) / name
+        # outside the pack: the cache is another game's data and must never travel with a built set
+        cache = Path(os.environ.get('EDUKE32_GAME_CACHE', Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache')) / 'eduke32-vr/gamecache')) / name
         if not (cache / 'PALETTE.DAT').is_file():
             cache.mkdir(parents=True, exist_ok=True)
             for grp in sorted(root.glob('*.grp')) + sorted(root.glob('*.GRP')):

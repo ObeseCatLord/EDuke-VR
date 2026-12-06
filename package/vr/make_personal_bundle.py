@@ -112,7 +112,8 @@ run() {   # run MODE(vr|desktop) [game arguments...]
     # Hit Feedback mod (extra blood and sparks on hits): EDUKE32_VR_HITFEEDBACK=0 leaves it out.
     [[ ${EDUKE32_VR_HITFEEDBACK:-1} != 0 && -f $data/mods/hitfeedback/hitfeedback.con ]] \
         && mods=(-j "$data/mods/hitfeedback" -mx hitfeedback.con)
-    [[ -n ${other_game:-} ]] && { mods=(); local_data=(); pack=(-vrpack none); }
+    # Another game uses its own art: no Duke mods, and no model set unless the set has weapons for it (A.W.O.L.).
+    [[ -n ${other_game:-} ]] && { mods=(); local_data=(); [[ -n ${game_models:-} ]] || pack=(-vrpack none); }
     [[ -n ${addon_game:-} ]] && mods=()   # Alien Armageddon: Duke models, no Duke mods
     while :; do
         : > "$restart"; status=0
@@ -161,7 +162,7 @@ done
 case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
     fury.grp) game=(-j "$dir" -j "$data/games/fury") ;;
     wgr2.grp) game=(-j "$dir" -j "$dir/WGR2" -j "$data/games/demonthrone") ;;   # its scripts include from WGR2/
-    awol.grp) game=(-j "$dir" -j "$data/games/awol") ;;
+    awol.grp) game=(-j "$dir" -j "$data/games/awol"); game_models=1 ;;   # the voxel set has A.W.O.L.'s weapons
     aa.grp)
         # A Duke add-on: Duke's model sets apply, Duke's own mods do not; data/games/aa holds AA's VR profile
         # and eduke32_vr_aa566.con (AA's scripts, included from the AA folder, with a per-player input fix).
@@ -299,7 +300,7 @@ rem Another EDuke32 game (play-game.bat) uses its own art: no Duke model sets or
 if defined OTHERGAME (
     set "MODS="
     set "LOCALDATA="
-    set "PACK=-vrpack none"
+    if not defined GAMEMODELS set "PACK=-vrpack none"
 )
 :again
 type nul > "!EDUKE32_XR_RESTART_REQUEST!"
@@ -391,6 +392,7 @@ set "XARGS="
 if exist "!G!\fury.grp" set XARGS=-j "!G!" -j "!DATA!\games\fury" -gamegrp fury.grp
 if exist "!G!\WGR2.grp" set XARGS=-j "!G!" -j "!G!\WGR2" -j "!DATA!\games\demonthrone" -gamegrp WGR2.grp
 if exist "!G!\awol.grp" set XARGS=-j "!G!" -j "!DATA!\games\awol" -gamegrp awol.grp
+if exist "!G!\awol.grp" set "GAMEMODELS=1"
 rem Alien Armageddon: a Duke add-on (Duke's model sets apply, Duke's own mods do not).
 if exist "!G!\AA.grp" (
     set XARGS=-j "!G!" -j "!DATA!\games\aa" -g "!G!\AA.grp" -x eduke32_vr_aa566.con !GRP!
