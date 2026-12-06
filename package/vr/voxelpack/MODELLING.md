@@ -53,6 +53,48 @@ family id in `v6-original/metadata/aa_inventory.json`).
 7. **Sheet per model** (`modelsheet.py`, `spritematch.py`): game references | Voxel Duke at the same angles |
    Blender turntable | front view | sprite / model / difference with the scores | in-hand lab captures.
 
+## Tracing workflow (how a model is made now)
+
+```sh
+export EDUKE32_VR_ASSETS=<scratch assets with v6-original / v7-original linked>
+export EDUKE32_VOXEL_PACK=$EDUKE32_VR_ASSETS/voxel-original        # the set being built
+export EDUKE32_GAME_DATA=~/.config/eduke32                         # DUKE3D.GRP, vacation.grp (EDUKE32_GAME_AWOL=<install> for A.W.O.L.)
+python3 -I refsheet.py REFS sets=base,vacation                     # HUD frames and pickups to look at (scratch)
+python3 -I spritecolour.py tile=22 grid=GRID.png                   # the sprite enlarged with a pixel grid: choose the parts' boxes
+python3 -I voxview.py LOOK.png recipe=base/chaingun VD/22_RIPPER.kvx   # ours above Voxel Duke's, eight views each
+python3 -I spritematch.py OUT vd=VD names=chaingun                 # the gate: IoU / colour match vs the sprite and vs Voxel Duke;
+                                                                   # OUT/<name>.png (sprite | model | difference), OUT/<name>_style.png
+python3 -I modelsheet.py SHEET.png md3=... refs=REFS/base/chaingun shots=capture.png   # turntable, HUD angle, front, captures
+python3 ../build_original_voxel_pack.py --game-data ~/.config/eduke32 --update base/chaingun   # rebuild one model and its hold
+```
+
+A traced recipe:
+
+```python
+def traced(m):
+    ok = m.trace(22, [                       # pickup tile; parts: the first whose box holds a pixel owns it
+        dict(x=(0, 18), z=(11, 17), section='round', y=(4, 0, -4), group=('barrel_l', 'barrel_m', 'barrel_r')),
+        dict(x=(19, 36), section='box', half=6.5, chamfer=2),
+        dict(x=(70, 87), section='round', half=3.3),
+    ])                                       # flip=True when the sprite shows the right side (muzzle to the right)
+    if not ok:                               # no game data: build() falls back to by_hand(m)
+        return False
+    m.cyl('y', (31, 15), 1.3, (7, 22), 'grip')       # what the sprite cannot show (a side handle), in its colours
+    m.animate('barrel_l', {3: dict(move=(2, 0, 0)), 5: {}})
+    m.mark('grip', x=(78, 88), y=(-3, 3), z=(0, 12)); m.mark('trigger', x=(74, 77), z=(2, 5))
+    return True
+```
+
+Part options: `section` ('round': each vertical run of pixels an ellipse across the width, a circle when `half` is
+left out; 'box' with `chamfer`), `half`, `small` (the width of the shorter runs of a column: a grip under a tube),
+`y` (copies side by side), `group` (moving part per copy), `mask` (a slanted split such as a slide), `z`. Widths
+come from Voxel Duke's model (its width per column), the HUD frames and real proportions. The two side faces are
+the sprite's pixels; across the width the sprite's own rows are carried round the section with a small shift from
+line to line (Voxel Duke's mottled look), the underside takes the part's darkest tones. `m.stand_up()` stands a
+traced item on end (pipe bomb); `m.option(pitch_deg=...)` levels a sprite drawn tilted (the pistol) so the sights
+are parallel to the bore. Other games: `recipes/<game>/` with `CONTRACT = 'shotgun'` (the stock weapon it is held
+like), `m.option(length_m=..., hud_tiles=[[first, last, 'rest'], ...])`; the pack carries them as a game overlay.
+
 ## The bar
 
 - **Reference**: the weapon's own art in its game: every HUD frame (they show the weapon from behind and
