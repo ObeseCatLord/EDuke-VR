@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Build "Voxel (original)", the voxel model set that ships with the port.
+
+Usage: build_original_voxel_pack.py [--assets DUKE_VR_ASSETS] [--out VRPACKS] [--zip] [--release] [--aa AA_DIR]
+                                    [--jobs N] [--update NAMES] [--no-holds]
+
+Every model is built by code from this repository's own recipes and parts (voxelpack/recipes, parts): no Voxel
+Duke data, no game art; its colours are the kit's own palette (voxelpack/kitpalette.py). Alien Armageddon
+weapons whose recipes use pieces of AA's own voxels are built only with --aa (an Alien Armageddon 5.66 folder);
+without it those weapons are simply not in the pack. The hand shells are voxelised from the original set's hand
+(v7-original), whose frames, tags and hold contract (v6-original) the weapons follow, so ASSETS must hold both.
+
+The pack is "standalone": a weapon, hand, foot or body it has no model for is drawn as the game's own sprite,
+never as another set's model. It has no Duke body: other players, mirrors and the third-person view are the
+normal sprites.
+
+The pack lands in ASSETS/voxel-original/ (pack.json, exports/, metadata/) and, through build_vr_pack.py, in
+VRPACKS (a linked folder, or voxel-original.zip with --zip). --update a,b rebuilds only those recipes
+(set/name, e.g. base/pistol) in the existing pack folder and re-solves only their holds. make_release.py runs
+this for the release.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCRIPTS = HERE / 'voxelpack'
+BUILDER_VERSION = 1
+ADDONS = {'vacation': 'VACA1.MAP'}
+
+
+def run(script, extra, cwd, env, label):
+    print(f'build_original_voxel_pack: {label}', flush=True)
+    done = subprocess.run([sys.executable, '-I', str(SCRIPTS / script), *extra], cwd=cwd, env=env, capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(f'build_original_voxel_pack: {script} failed:\n{done.stdout[-3000:]}{done.stderr[-3000:]}')
+    return done.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    if sys.argv[1:] == ['--version']:
+        print(BUILDER_VERSION)
+        return
+    parser.add_argument('--assets', type=Path, default=HERE.parents[2] / 'duke-vr-assets')
+    parser.add_argument('--out', type=Path, default=Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'eduke32-vr/vrpacks')
+    parser.add_argument('--folder', default='voxel-original')
+    parser.add_argument('--zip', dest='as_zip', action='store_true')
+    parser.add_argument('--release', action='store_true', help='refuse anything not redistributable (passed to build_vr_pack.py)')
+    parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 folder: also build the AA weapons that use pieces of its voxels')
+    parser.add_argument('--jobs', type=int, default=max(1, min(12, (os.cpu_count() or 4) - 2)))
+    parser.add_argument('--update', default='', help='comma-separated recipes (set/name) to rebuild in place')
+    parser.add_argument('--no-holds', action='store_true', help='skip solving the hand poses (models keep the previous or v6 holds)')
+    parser.add_argument('--no-pack', action='store_true', help='stop after the asset folder (no build_vr_pack.py)')
+    args = parser.parse_args()
+    assets = args.assets.resolve()
+    if not (assets / 'v6-original/exports/eduke32/vr_pistol.md3').is_file() or not (assets / 'v7-original/exports/eduke32/hands').is_dir():
+        raise SystemExit(f'build_original_voxel_pack: {assets} does not hold the original model sets (v6-original, v7-original)')
+    pack = assets / args.folder
+    update = [n for n in args.update.split(',') if n]
+    stage = pack if update else assets / f'.{args.folder}.build'
+    if not update:
+        if stage.exists():
+            shutil.rmtree(stage)
+    elif not (pack / 'pack.json').is_file():
+        raise SystemExit(f'build_original_voxel_pack: --update needs an existing {pack}')
+    for sub in ('exports/eduke32', 'metadata/assets'):
+        (stage / sub).mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, EDUKE32_VOXEL_PACK=str(stage), EDUKE32_VR_ASSETS=str(assets), PYTHONDONTWRITEBYTECODE='1')
+    env.pop('EDUKE32_VOXEL_HD', None)
+    aa = None
+    if args.aa:
+        sys.path.insert(0, str(SCRIPTS))
+        import aaart
+        aa = aaart.find_install(args.aa)
+        if not aa:
+            raise SystemExit(f'build_original_voxel_pack: {args.aa} is not an Alien Armageddon 5.66 folder')
+        env.update(EDUKE32_AA_INSTALL=str(aa), EDUKE32_AA_PARTS='1')
+    info = {'name': 'voxel-original', 'title': 'Voxel (original)', 'texture_filter': 'nearest', 'redistributable': True,
+            'standalone': True, 'builder_version': BUILDER_VERSION,
+            'source': 'Voxel models made for EDuke32 VR, built by build_original_voxel_pack.py from the recipes in '
+                      'package/vr/voxelpack (no Voxel Duke data)'
+                      + ('; some Alien Armageddon weapons use pieces of Alien Armageddon 5.66\'s own voxels' if aa else '')}
+    sets = 'base,vacation,aa'
+    if update:
+        out = run('build_recipes.py', ['names=' + ','.join(update)], stage, env, 'modelling ' + ', '.join(update))
+    else:
+        out = run('build_recipes.py', [f'sets={sets}'], stage, env, 'modelling the weapons from their recipes')
+        run('build_boot.py', [], stage, env, 'modelling the Mighty Foot')
+        run('build_hands.py', ['chars=all'], stage, env, 'voxelising the hands (Duke and the Alien Armageddon characters)')
+    print(''.join(line + '\n' for line in out.splitlines() if 'skipped' in line), end='')
+    if not args.no_holds:
+        metas = {p.stem: json.loads(p.read_text()) for p in (stage / 'metadata/assets').glob('*.json')}
+        want = [n for n, m in metas.items() if m.get('solve_hold') and m.get('recipe')
+                and (not update or m['recipe'][8:-3] in update)]
+        base = [n for n in want if not n.startswith('aa_')]
+        aa_names = [n[3:] for n in want if n.startswith('aa_')]
+        if base:
+            run('solve_holds.py', ['names=' + ','.join(base), f'jobs={args.jobs}'], stage, env, f'solving {len(base)} hand poses')
+        if aa_names:
+            run('solve_holds.py', ['aa=' + ','.join(aa_names), f'jobs={args.jobs}'], stage, env, f'solving {len(aa_names)} Alien Armageddon hand poses')
+    if not (stage / 'metadata/hand_poses_flat.json').is_file():      # no holds solved yet: the contract's own
+        shutil.copy2(assets / 'v6-original/metadata/hand_poses_flat.json', stage / 'metadata/hand_poses_flat.json')
+    addons = {n: sig for n, sig in ADDONS.items() if any((stage / 'exports/eduke32/addons' / n).glob('*.md3'))}
+    if addons:
+        info['addons'] = addons
+    (stage / 'pack.json').write_text(json.dumps(info, indent=1) + '\n')
+    (stage / 'README.txt').write_text('"Voxel (original)" model set of EDuke32 VR, built by package/vr/build_original_voxel_pack.py.\n')
+    run('validate.py', [], stage, env, 'checking the result')
+    report = json.loads((stage / 'metadata/validation.json').read_text())
+    report.pop('hand_poses_flat', None)
+    problems = {stem: [e for e in r['errors'] if not (args.no_holds and e.startswith('no solved hold'))]
+                for stem, r in report.items()}
+    problems = {stem: errors for stem, errors in problems.items() if errors}
+    if problems:
+        raise SystemExit('build_original_voxel_pack: validation found problems:\n' + json.dumps(problems, indent=1)[:3000])
+    if not update:
+        old = assets / f'.{args.folder}.old'
+        if old.exists():
+            shutil.rmtree(old)
+        if pack.exists():
+            pack.rename(old)
+        stage.rename(pack)
+        if old.exists():
+            shutil.rmtree(old)
+    models = sorted(p.relative_to(pack / 'exports/eduke32').as_posix() for p in (pack / 'exports/eduke32').rglob('*.md3'))
+    print(f'build_original_voxel_pack: {len(models)} models in {pack}')
+    if args.no_pack:
+        return
+    built = subprocess.run([sys.executable, str(HERE / 'build_vr_pack.py'), str(assets), args.folder, str(args.out),
+                            *(['--zip'] if args.as_zip else []), *(['--release'] if args.release else [])],
+                           capture_output=True, text=True)
+    if built.returncode:
+        raise SystemExit(f'build_original_voxel_pack: build_vr_pack.py failed:\n{built.stderr}')
+    print(f'build_original_voxel_pack: pack: {built.stdout.strip()}')
+
+
+if __name__ == '__main__':
+    main()

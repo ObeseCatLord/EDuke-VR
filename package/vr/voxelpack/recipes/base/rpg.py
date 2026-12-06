@@ -1,0 +1,66 @@
+"""Duke's RPG (weapon 4; HUD 2544 idle, 2545 / 2546 fire; pickup 23).
+
+A fat steel launch tube with riveted flange rings and two pale bands, a rocket's nose in the muzzle, a thinner
+tube slung underneath, a sight box on top, the exhaust cone at the rear; the trigger grip slants down behind
+the tube and a side handle sticks out to the left half way along. Original work, procedural shapes only.
+
+Moving parts (counters = kickback_pic): the rocket leaves on 4 and its nose is gone until 15 (reloaded); the
+launcher kicks back on 4-10.
+"""
+
+
+def build(m):
+    m.material('tube', [3, 5, 8, 11, 14, 17, 20])
+    c = (0, 0)
+    m.cyl('x', c, 7.6, (3, 64), 'tube')
+    m.cyl('x', c, 8.7, (0, 4), 'gunmetal')                                  # muzzle ring
+    m.cyl('x', c, 5.8, (0, 7), None)                                       # the bore
+    m.cyl('x', c, 5.8, (7, 8), 'black', shade=0)
+    for x in (12, 46):                                                     # flange rings with rivets
+        m.cyl('x', c, 8.8, (x, x + 2), 'gunmetal')
+        for k in range(8):
+            import math
+            a = k * math.pi / 4 + 0.39
+            m.box((x + 1, x + 1), (round(9 * math.cos(a)), round(9 * math.cos(a))),
+                  (round(9 * math.sin(a)), round(9 * math.sin(a))), 'silver', shade=6)
+    for x0 in (22, 34):                                                    # the pale bands
+        m.paint((x0, x0 + 3), (-8, 8), (-8, 8), 'cream', only='tube')
+    m.cyl('x', c, 7.6, (64, 70), 'gunmetal', r2=5.2)                       # exhaust cone
+    m.cyl('x', c, 5.6, (70, 76), 'black', r2=6.8)
+    m.cyl('x', c, 4.6, (72, 76), None)
+    with m.group('rocket'):                                                # the rocket's nose in the muzzle
+        m.cyl('x', c, 1.0, (1, 6), 'silver', r2=4.6)
+        m.cyl('x', c, 4.6, (6, 7), 'red')
+    # the thinner tube underneath, on two brackets
+    m.cyl('x', (0, 11), 3.0, (16, 50), 'gunmetal')
+    m.cyl('x', (0, 11), 3.4, (16, 17), 'tube')
+    m.cyl('x', (0, 11), 3.4, (49, 50), 'tube')
+    m.box((20, 22), (-2, 2), (7, 9), 'gunmetal')
+    m.box((43, 45), (-2, 2), (7, 9), 'gunmetal')
+    # sight box on top
+    m.box((26, 40), (-2, 2), (-11, -8), 'gunmetal')
+    m.box((28, 38), (-1, 1), (-12, -12), 'black')
+    m.box((27, 27), (0, 0), (-13, -13), 'steel', shade=6)                  # front post
+    m.box((39, 39), (-1, -1), (-13, -13), 'black', shade=4)                # rear notch
+    m.box((39, 39), (1, 1), (-13, -13), 'black', shade=4)
+    # side handle (off hand), left
+    m.box((30, 33), (7, 9), (2, 5), 'gunmetal')
+    m.cyl('y', (31.5, 3.5), 2.2, (9, 19), 'black')
+    # trigger grip slanting down behind the tube
+    for z in range(6, 22):
+        dx = int(round((z - 6) * 0.4))
+        m.box((55 + dx, 61 + dx), (-2, 2), (z, z), 'black')
+        if z % 2 and z > 9:
+            m.paint((56 + dx, 60 + dx), (-2, 2), (z, z), 'gunmetal', shade=2)
+    m.box((52, 53), (0, 0), (8, 11), 'steel', shade=2)                     # trigger
+    m.box((50, 50), (-1, 1), (8, 13), 'black')
+    m.box((50, 57), (-1, 1), (13, 13), 'black')
+
+    m.animate('rocket', {4: dict(hide=True), 15: {}})
+    m.animate('all', {4: dict(move=(3, 0, 0)), 6: dict(move=(4, 0, 0)), 8: dict(move=(2, 0, 0)), 10: {}})
+    m.mark('grip', x=(57, 68), y=(-2, 2), z=(9, 21))
+    m.mark('trigger', x=(52, 53), z=(8, 11))
+    m.mark('muzzle', x=(0, 2), y=(-6, 6), z=(-6, 6))
+    m.mark('support', x=(30, 33), y=(10, 19), z=(1, 6))
+    m.mark('sight_rear', x=(39, 39), z=(-13, -13))
+    m.mark('sight_front', x=(27, 27), z=(-13, -13))

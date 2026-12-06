@@ -55,8 +55,8 @@ def list_packs(assets, release):
             continue
         packs.append((info.get('name', root.name), root, info))
     superseded = {name for _, _, info in packs for name in info.get('supersedes', [])}
-    rank = {'voxel': 0, 'original-lowres': 1, 'original': 2}
-    for name, root, info in sorted(packs, key=lambda p: (rank.get(p[0], 3), p[1].name)):
+    rank = {'voxel-original': 0, 'voxel': 1, 'original-lowres': 2, 'original': 3}
+    for name, root, info in sorted(packs, key=lambda p: (rank.get(p[0], 4), p[1].name)):
         if name in superseded or root.name in superseded:
             continue
         title = (info.get('title') or root.name).replace(';', ',').replace('=', '-')
@@ -87,6 +87,11 @@ def main():
         """exports/eduke32 of the chosen pack, falling back file by file to v7-original, then to the
         legacy v6-original for parts not remade yet."""
         def __truediv__(self, rel):
+            # A standalone pack (pack.json "standalone": true) never borrows another set's weapons, hands,
+            # foot or body: what it lacks is drawn as the game's own sprite. Only the port's own interface
+            # parts (aiming laser, weapon wheel) are shared.
+            if pack_info.get('standalone') and not str(rel).startswith(('vr_laser', 'vr_wheel')):
+                return pack_root / 'exports/eduke32' / rel
             for root in (pack_root, assets / BASE, assets / LEGACY):
                 chosen = root / 'exports/eduke32' / rel
                 if chosen.exists():
@@ -136,7 +141,7 @@ def main():
     def pick(label, candidates):
         """First existing (md3, png, private) candidate."""
         for md3, png, private in candidates:
-            if private and release:
+            if private and (release or pack_info.get('standalone')):
                 continue
             if md3.is_file() and png.is_file():
                 if private:

@@ -675,7 +675,7 @@ std::vector<ModelSet> const &modelSets()
             return false;
         }),list.end());
         // The defaults first: Voxel Duke (when built), the low-res original, the full-resolution original.
-        auto const rank=[](ModelSet const &m) { return m.name=="voxel" ? 0 : m.name=="original-lowres" ? 1 : m.name=="original" ? 2 : 3; };
+        auto const rank=[](ModelSet const &m) { return m.name=="voxel-original" ? 0 : m.name=="voxel" ? 1 : m.name=="original-lowres" ? 2 : m.name=="original" ? 3 : 4; };
         std::stable_sort(list.begin(),list.end(),[&](ModelSet const &l, ModelSet const &r) { return rank(l)<rank(r); });
         if (list.empty()) list.push_back({"","3D models"});
         return list;

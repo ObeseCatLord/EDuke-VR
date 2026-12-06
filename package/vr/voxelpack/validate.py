@@ -37,8 +37,15 @@ def check(stem, v6_stem=None):
         E.append('version')
     fn = [f['name'] for f in m['frames']]
     vfn = [f['name'] for f in v['frames']]
-    if fn != vfn:
+    # the contract's frames, in order; a model with moving parts may author more counters between them
+    if [f for f in fn if f in vfn] != vfn:
         E.append(f'frames differ: {fn} vs {vfn}')
+    meta = ROOT / 'metadata/assets' / (stem.replace('addons/', '').replace('/vr_', '_').replace('aa/', 'aa_').replace('vr_', '') + '.json')
+    if meta.is_file():
+        sights = json.loads(meta.read_text()).get('sights') or {}
+        res['sights'] = sights
+        if sights.get('off_bore_deg', 0) > 0.3:
+            E.append(f"sight line {sights['off_bore_deg']} degrees off the bore")
     tn = list(m['tags'][0].keys())
     vtn = list(v['tags'][0].keys())
     if tn != vtn:
@@ -177,8 +184,9 @@ def main():
                if not (ROOT / rel).is_file()]
         out['characters.json'] = dict(file='metadata/characters.json', characters=sorted(info),
                                       pchar={n: c.get('pchar') for n, c in info.items()}, errors=bad, warnings=[])
-    import validate_duke                          # the skinned voxel Duke against v7's IK contract
-    out.update(validate_duke.check_all(ROOT))
+    if (EXP / 'vr_duke_ik.md3').is_file() or (EXP / 'vr_duke.md3').is_file():
+        import validate_duke                      # the skinned voxel Duke against v7's IK contract
+        out.update(validate_duke.check_all(ROOT))
     # hand poses
     flat = json.loads((ROOT / 'metadata/hand_poses_flat.json').read_text())
     v6f = json.loads((V6 / 'metadata/hand_poses_flat.json').read_text())

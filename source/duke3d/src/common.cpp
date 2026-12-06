@@ -559,14 +559,15 @@ static void G_LoadVRPack(void)
 #ifdef USE_OPENXR
     if (!testkopen("vrpack.def", 0))
     {
-        // The chosen pack, else the default: Voxel Duke once the player has built it from their copy of
-        // that mod (build_voxel_pack.py; the launcher does it), else the shipped low-res original set.
+        // The chosen pack, else the default: the port's own voxel set ("Voxel (original)", shipped), else
+        // Voxel Duke when the player has built it from their copy of that mod (build_voxel_pack.py), else
+        // the shipped low-res original set.
         char const *const fallback = getenv("EDUKE32_XR_DEFAULT_PACK");
         char const *const chosen = g_vrModelPackOverride[0] ? g_vrModelPackOverride
                                  : g_vrModelPack[0] ? g_vrModelPack : fallback && *fallback ? fallback : nullptr;
         if (chosen && !Bstrcasecmp(chosen, "none"))
             return;
-        char const *const candidates[] = { chosen, "voxel", "original-lowres" };
+        char const *const candidates[] = { chosen, "voxel-original", "voxel", "original-lowres" };
         for (char const *name : candidates)
         {
             if (!name || !*name)

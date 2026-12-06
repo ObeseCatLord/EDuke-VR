@@ -94,7 +94,7 @@ def led(v6_path, centre_grid, colour=((255, 200, 160), (255, 40, 30))):
 def for_weapon(set_, name, m, k, marks, con):
     """The `extra` callback for build_weapons.build, or None."""
     makers = []
-    if (set_, name) == ('base', 'flamethrower'):
+    if (set_, name) == ('base', 'flamethrower') and m.vd_root is not None:
         logs = []
         makers.append(flame(con['v6_path'], m.vd_root, logs))
         m.record.append(dict(kind='voxel_duke_effect', files=['voxels/effects/2270_FIRE.kvx', 'voxels/effects/2274_FIRE.kvx'],

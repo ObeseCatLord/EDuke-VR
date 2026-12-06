@@ -1,0 +1,62 @@
+"""Duke's Devastator (weapon 7; HUD 2510 idle, 2511 firing with the glowing coils; pickup 29).
+
+Two rocket pods side by side, each with a block of small launch tubes at the front and a grip under its rear,
+joined by a dark central body that carries a ribbed coil block (it glows when firing), a brace running
+diagonally across it and a red status window. Original work, procedural shapes only.
+
+Moving parts (counters = kickback_pic): shots on 3; the pods kick back on 2-6, the left one a counter earlier.
+"""
+
+
+def pod(m, y0):
+    m.box((2, 52), (y0 - 5, y0 + 5), (-4, 5), 'gunmetal')
+    m.box((2, 52), (y0 - 4, y0 + 4), (-5, 6), 'gunmetal')                   # chamfered
+    m.box((0, 3), (y0 - 5, y0 + 5), (-5, 6), 'steel')                      # muzzle block
+    for dy in (-3, 0, 3):
+        for dz in (-3, 0, 3):
+            m.box((0, 2), (y0 + dy, y0 + dy), (dz, dz + 1), None)
+            m.box((3, 3), (y0 + dy, y0 + dy), (dz, dz + 1), 'black', shade=0)
+    for x in range(8, 30, 5):                                              # cooling ribs
+        m.paint((x, x + 1), (y0 - 5, y0 + 5), (-5, 6), 'black', shade=2)
+    m.box((30, 50), (y0 - 5, y0 + 5), (-6, -5), 'steel')                   # top rail
+    m.paint((32, 48), (y0 - 1, y0 + 1), (-6, -6), 'black', shade=1)
+    for z in range(6, 19):                                                 # grip under the rear
+        dx = int(round((z - 6) * 0.3))
+        m.box((42 + dx, 48 + dx), (y0 - 2, y0 + 2), (z, z), 'black')
+    m.box((39, 40), (y0, y0), (7, 10), 'steel', shade=2)                   # trigger
+
+
+def build(m):
+    m.material('coil', [129, 131, 133, 136, 139, 141, 143])
+    with m.group('pod_r'):
+        pod(m, -13)
+    with m.group('pod_l'):
+        pod(m, 13)
+    # central body
+    m.box((20, 66), (-7, 7), (-3, 7), 'black')
+    m.box((24, 62), (-8, 8), (-1, 5), 'gunmetal')
+    m.box((26, 46), (-6, 6), (-7, -4), 'gunmetal')                         # the coil block
+    for x in range(27, 46, 3):
+        m.box((x, x + 1), (-6, 6), (-8, -8), 'coil', shade=2)
+        m.box((x, x + 1), (-7, 7), (-7, -5), 'black', shade=3)
+    m.line((22, -7, -9), (60, 7, -9), 1.2, 'steel')                        # the diagonal brace
+    m.box((50, 58), (-4, 4), (-5, -4), 'gunmetal')
+    m.box((51, 57), (-3, 3), (-6, -6), 'black')
+    m.box((52, 56), (-2, 2), (-6, -6), 'red', shade=5)                     # status window
+    m.glow((52, 56), (-2, 2), (-6, -6))
+    m.box((66, 76), (-5, 5), (-2, 6), 'gunmetal')                          # rear housing
+    m.box((76, 78), (-3, 3), (0, 4), 'black')
+    for y in (-8, 8):                                                      # struts to the pods
+        for x in (26, 44):
+            m.box((x, x + 3), (min(y, y * 2 // 2), max(y, y)), (0, 3), 'steel')
+    m.box((26, 29), (-9, 9), (0, 3), 'steel')
+    m.box((44, 47), (-9, 9), (0, 3), 'steel')
+
+    m.animate('pod_l', {2: dict(move=(2, 0, 0)), 3: dict(move=(4, 0, 0)), 4: dict(move=(2, 0, 0)), 5: {}})
+    m.animate('pod_r', {3: dict(move=(2, 0, 0)), 4: dict(move=(4, 0, 0)), 5: dict(move=(2, 0, 0)), 6: {}})
+    m.mark('grip', x=(43, 52), y=(-15, -11), z=(8, 18))
+    m.mark('trigger', x=(39, 40), y=(-13, -13), z=(7, 10))
+    m.mark('muzzle', x=(0, 3), y=(-18, -8), z=(-5, 6))
+    m.mark('flash_r', x=(0, 3), y=(-18, -8), z=(-5, 6))
+    m.mark('flash_l', x=(0, 3), y=(8, 18), z=(-5, 6))
+    m.mark('support', x=(43, 52), y=(11, 15), z=(8, 18))

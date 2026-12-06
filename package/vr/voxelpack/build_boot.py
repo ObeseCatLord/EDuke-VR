@@ -22,8 +22,29 @@ SRC = ROOT / 'source/voxels/player/1536_BOOT.kvx'
 V6_SOLE_LEN, V6_ANKLE_FROM_HEEL, V6_ANKLE_ABOVE_SOLE, V6_TOE_ABOVE_SOLE, V6_TOTAL_H = 0.313, 0.088, 0.11, 0.035, 0.344
 
 
+def recipe_boot():
+    """The pack's own boot (recipes/base/_boot.py) as a KVX-like grid in the leg gib's layout: toe toward +y,
+    z down, used when there is no Voxel Duke source (the redistributable pack)."""
+    import importlib.util
+    import kitpalette
+    from voxmodel import Model
+    spec = importlib.util.spec_from_file_location('recipe_boot', HERE / 'recipes' / 'base' / '_boot.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    m = Model(kitpalette.palette())
+    mod.build(m)
+    k, _, _ = m.export()
+    # model (x toe -> heel, y left, z down) -> gib layout (x across, y heel -> toe, z down)
+    grid = np.ascontiguousarray(k['grid'][::-1].transpose(1, 0, 2))
+    return dict(grid=grid, solid=grid >= 0, palette=k['palette'], size=grid.shape), (mod.__doc__ or '').strip()
+
+
 def main():
-    k = read_kvx(SRC)
+    about = None
+    if SRC.is_file():
+        k = read_kvx(SRC)
+    else:
+        k, about = recipe_boot()
     solid, grid = k['solid'].copy(), k['grid']
     rgb = k['palette'][np.clip(grid, 0, 255)]
     X, Y, Z = solid.shape
@@ -79,7 +100,7 @@ def main():
     write_md3(out / 'vr_boot.md3', 'vr_boot', ['rest'], [dict(name='vr_boot', shader='vr_boot.png', tris=tris, st=m['st'],
                                                               pos=[pos], nrm=[m['nrm']])], tags)
     save_png(m['tex'], out / 'vr_boot.png')
-    rec = dict(name='boot', stem='vr_boot', source='voxels/player/1536_BOOT.kvx (leg gib; Voxel Duke Nukem 3D by Cheello, PRIVATE)',
+    rec = dict(name='boot', stem='vr_boot', source='recipes/base/_boot.py (original)' if about else 'voxels/player/1536_BOOT.kvx (leg gib; Voxel Duke Nukem 3D by Cheello, PRIVATE)',
                metres_per_voxel=round(float(s), 5), cut_kvx_z=int(cut), bounds_m=[P.min(0).round(4).tolist(), P.max(0).round(4).tolist()],
                tags_m=dict(tag_ankle=[0, 0, 0], tag_toe=toe.round(4).tolist()), verts=len(m['st']), tris=len(tris),
                signed_volume_units3=round(vol, 1), weld=weld_check(pos, tris), atlas=list(m['stats']['atlas']))

@@ -90,6 +90,17 @@ def model(set_, name, pal=None):
     return m, mod
 
 
+def save_shaded_vox(m, path):
+    """The model as it will look, as a MagicaVoxel file: every voxel carries the palette index the builder's
+    shading gave it (x = muzzle to rear, y = left, z up; palette = the build's palette, index for index)."""
+    import vox
+    k, _, _ = m.export()
+    g = k['grid']
+    idx = np.where(g >= 0, np.maximum(g, 1), 0).astype(np.uint8)[:, :, ::-1]
+    vox.write_vox(path, idx, k['palette'])
+    return idx.shape
+
+
 def contract(set_, name):
     """Frames / tags / effect frames the model must follow: dict(v6_path, flashes, collapsed, motion)."""
     if set_ == 'aa':
@@ -167,8 +178,16 @@ def main():
         return
     pal = palette()
     built = {}
+    skipped = {}
     for s, n in todo:
-        rec = build(s, n, pal, args.get('vox'))
+        try:
+            rec = build(s, n, pal, args.get('vox'))
+        except RuntimeError as error:               # a recipe that needs Voxel Duke / AA voxels this build has not got
+            if 'not available' not in str(error):
+                raise
+            skipped[f'{s}/{n}'] = str(error)
+            print(f'{s}/{n}: skipped ({error})', flush=True)
+            continue
         built[f'{s}/{n}'] = dict(md3=rec.get('md3', f"exports/eduke32/{rec['stem']}.md3"), voxels=rec['voxels'],
                                  metres_per_voxel=rec['metres_per_voxel'], parts=len(rec['parts']))
     out = ROOT / 'metadata' / 'recipe_models.json'
@@ -178,6 +197,11 @@ def main():
         old = json.loads(out.read_text()) if out.is_file() else {}
         old.update(built)
         out.write_text(json.dumps(old, indent=1))
+        if skipped:
+            sk = ROOT / 'metadata' / 'recipes_skipped.json'
+            was = json.loads(sk.read_text()) if sk.is_file() else {}
+            was.update(skipped)
+            sk.write_text(json.dumps(was, indent=1))
 
 
 if __name__ == '__main__':
