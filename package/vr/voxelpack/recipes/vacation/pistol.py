@@ -28,7 +28,7 @@ def traced(m):
     m.mark('grip', x=(25, 34), y=(-2, 2), z=(11, 19))
     m.mark('trigger', x=(20, 23), z=(10, 12))
     m.mark('muzzle', x=(0, 1), z=(1, 8))
-    m.option(flash_colours=((235, 245, 255), (120, 170, 235)))
+    m.option(flash_colours=((235, 245, 255), (120, 170, 235)), grip_axis=(0.25, 1.0))
     return True
 
 

@@ -83,11 +83,11 @@ def traced(m):
     m.mark('muzzle', x=(0, 1), z=(4, 8))
     m.mark('sight_front', x=(1, 3), z=(2, 5))
     m.mark('sight_rear', x=(31, 34), z=(0, 1))
-    m.option(pitch_deg=PITCH)
+    m.option(pitch_deg=PITCH, grip_axis=(0.25, 1.0))        # the grip box is as wide as it is high: say which way it runs
     return True
 
 
-PITCH = -7.1          # the sprite's tilt (its top edge falls 4.5 pixels over 36)
+PITCH = -7.6          # the sprite's tilt: levels the line over the front and rear sights
 
 
 def build(m):

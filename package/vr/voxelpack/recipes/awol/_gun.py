@@ -16,4 +16,5 @@ def gun(m, tile, parts, length_m, hud, grip, muzzle, trigger=None, support=None,
     for name, box in (sights or {}).items():
         m.mark(f'sight_{name}', **box)
     # every HUD tile of the weapon (hip, aim-down-sights, fire and reload frames) shows the one model at rest
-    m.option(length_m=length_m, hud_tiles=[[a, b, 'rest'] for a, b in hud], **({'hold_note': note} if note else {}))
+    # grips: upright, raked a little (a grip box about as wide as it is high has no clear long axis of its own)
+    m.option(length_m=length_m, grip_axis=(0.2, 1.0), hud_tiles=[[a, b, 'rest'] for a, b in hud], **({'hold_note': note} if note else {}))

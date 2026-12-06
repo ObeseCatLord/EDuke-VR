@@ -11,52 +11,67 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
 ## Voxel (original) pack: state (branch `voxel-original`)
 
-The port's own voxel set (`package/vr/build_original_voxel_pack.py`, the default model set). **Nothing is "done"
-under the rules now in force** (`package/vr/voxelpack/MODELLING.md`, "Rules in force"): a model is done when its
-side projection scores at least Voxel Duke's against the pickup sprite (`spritematch.py`), its hold passes
-`validate.py`, and its sheet (references, Voxel Duke, turntable, sprite / model / difference, in-hand capture) has
-been looked at. Statuses: **traced** (pickup traced, scores at or above the baseline), **draft** (hand-modelled
-before the trace rule: builds, loads, animated, but below the baseline; to be redone by tracing), **todo**,
-**blocked**.
+The port's own voxel set (`package/vr/build_original_voxel_pack.py`, the default model set), built by the rules in
+`package/vr/voxelpack/MODELLING.md` ("Rules in force"): every weapon with a pickup sprite is **traced** from it
+(the side view is the sprite; hand-set cross-sections; the sprite's texture carried round them in Voxel Duke's
+style), scored against the sprite with Voxel Duke's model as the baseline (`spritematch.py`), held by its rear
+grip (`validate.py`). Releases ship the traced set (the user's decision; `docs/vr/PROVENANCE.md`).
 
-Decided by the user: releases ship the sprite-traced set (`make_release.py --game-data DIR`, default
-`~/.config/eduke32`; `docs/vr/PROVENANCE.md`).
+Statuses: **traced** = traced, scores at or above the baseline, hold solved, seen in the hand in the lab;
+**traced, unchecked** = traced and scored, not yet seen in the lab / no sheet; **draft**; **todo**.
+What no row here has yet: top / underside references from Codex per weapon and the per-model sheet with every
+panel (only the chaingun has both), and a hands-on check in a headset.
 
-### Base game (`recipes/base/`), scores = silhouette IoU / colour match against the pickup (Voxel Duke's in brackets)
+### Base game (`recipes/base/`): silhouette IoU / colour match against the pickup (Voxel Duke's in brackets)
 
-| Model | Pickup | Status | Score | Moving parts | Notes |
-| --- | --- | --- | --- | --- | --- |
-| chaingun | 22 | **traced** (regular and HD density) | 1.00 / 1.00 (0.96 / 0.94) | three barrels kick on 3, 6, 9 | rear grip + red trigger; off hand on the side handle; hold to re-solve; fallback 0.89 / 0.73 |
-| pistol | 21 | draft | 0.50 / 0.41 (0.68 / 0.38) | slide, magazine, muzzle rise | 46 long, the sprite is 36: redo by tracing; sights marked |
-| shotgun | 28 | draft | 0.48 / 0.48 (0.50 / 0.45) | pump, muzzle rise | 83 long, the sprite is 88; sights marked |
-| RPG | 23 | draft | 0.70 / 0.55 (1.00 / 0.92) | rocket in the muzzle, recoil | |
-| pipe bomb | 26 | draft | 0.17 / 0.17 (0.69 / 0.58) | hidden once thrown | modelled upright; the sprite lies on its side |
-| shrinker | 25 | draft | 0.59 / 0.48 (0.73 / 0.70) | crystal, kick | |
-| expander | 32 | draft | 0.50 / 0.48 (0.79 / 0.75) | crystal, kick | |
-| devastator | 29 | draft | 0.67 / 0.59 (0.96 / 0.99) | two pods kick | |
-| trip bomb | 27 | draft | 0.40 / 0.72 (1.00 / 1.00) | hidden once placed | |
-| freezer | 24 | draft | 0.78 / 0.37 (0.98 / 0.94) | front drum turns | |
-| Incinerator | 5134 | draft (inherited recipe) | 0.59 / 0.24 (no Voxel Duke model) | flame (original shapes) | |
-| detonator | none | draft (inherited recipe) | HUD only | LED | no pickup: follows HUD 2570-2572 |
-| Mighty Foot (`_boot.py`) | none | draft | HUD only | - | HUD 2521 / 2522 |
-| Duke's hands | - | built | - | skinned shells | voxelised from the original set's hand; shell-only rigs now draw (engine fix) |
-| Duke's body | - | none by design | - | - | third person, mirrors and other players are sprites |
+| Model | Pickup | Status | Score | Moving parts (counter-keyed frames) | Hold | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| pistol | 21 (36 x 20) | traced | 1.00 / 1.00 (0.68 / 0.38) | slide back on 1-3 and locked through the reload, muzzle rise | grip, index on the trigger | the sprite is drawn tilted: the model is levelled 7.6 degrees so the front and rear sights lie on a line parallel to the bore (0.005 degrees off); the magazine is not a separate part in the traced model |
+| shotgun | 28 (88 x 25, right side: flipped) | traced | 1.00 / 1.00 (1.00 / 0.94) | pump back on 10-12, forward on 14-16; muzzle rise 4-7 | pistol grip; off hand on the pump | bead and rib on one level line |
+| chaingun | 22 (88 x 24) | traced (regular and an HD density) | 1.00 / 1.00 (0.96 / 0.94) | three barrels kick on 3, 6, 9 | rear grip, index on the red trigger; off hand on the side handle | style check against Voxel Duke: top 52 / 29 vs 56 / 24 (brightness / contrast), underside 25 / 21 vs 17 / 17 |
+| RPG | 23 (77 x 24) | traced | 1.00 / 1.00 (1.00 / 0.92) | recoil 4-10 | rear grip; off hand on the side handle | no separate rocket in the traced model |
+| pipe bomb | 26 (86 x 38) | traced | 0.94 / 0.69 laid back down (0.69 / 0.58) | hidden once thrown | held upright in the fist | traced round, then stood on end |
+| shrinker | 25 (99 x 30) | traced | 1.00 / 1.00 (0.73 / 0.70) | kick 10-12 | rear under-grip; off hand under the body | no separate crystal in the traced model |
+| expander | 32 (99 x 50) | traced | 1.00 / 1.00 (0.79 / 0.75) | kick 3-5 | as the shrinker | |
+| devastator | 29 (79 x 25) | traced | 0.98 / 1.00 (0.96 / 0.99) | the two pods kick in turn | a grip under each pod (noted exception: side by side) | side view = one pod, two of them joined by a body, as Voxel Duke builds it |
+| trip bomb | 27 (35 x 12) | traced | 1.00 / 1.00 (1.00 / 1.00) | hidden once placed | flat in the hand | |
+| freezer | 24 (71 x 27) | traced | 1.00 / 0.99 (0.98 / 0.94) | the front drum turns 36 degrees a counter | rear block; off hand on the side handle | |
+| Incinerator | 5134 (71 x 35) | traced, unchecked | 1.00 / 0.99 (Voxel Duke has none) | flame (the pack's own shapes) | rear; off hand on the side handle | World Tour only; not selected in the lab yet |
+| detonator | none | draft (inherited hand-modelled recipe) | HUD only | LED | in the fist | no pickup: follows HUD 2570-2572 |
+| Mighty Foot (`_boot.py`) | none | draft (hand-modelled) | HUD only | - | - | follows HUD 2521 / 2522 |
+| Duke's hands | - | built | - | skinned shells, fingers posed per hold | - | voxelised from the original set's hand shell; not traceable from a sprite |
+| Duke's body | - | none, by design | - | - | - | third person, mirrors and other players are the game's sprites (checked: mirror and multiplayer captures) |
 
-### Other sets
+### Life's a Beach (`recipes/vacation/`, add-on overlay)
 
-| Set | State |
+| Weapon | Pickup | Status | Score | Notes |
+| --- | --- | --- | --- | --- |
+| Water Pistol | 21 | traced, unchecked | 1.00 / 1.00 | the earlier hand-modelled recipe is the fallback |
+| Super Soak'em | 28 (flipped) | traced, unchecked | 1.00 / 1.00 | round tank on top; fallback as above |
+| Triple Poison Shooter | (HUD design, by the user's rule) | draft | - | thick round bundle: three large reeds inside a ring of small ones, lashings; sheet with a front view pending |
+| Coconut Launcher | 23 | traced, unchecked | 0.93 / 1.00 | the sprite shows no handle: bamboo stubs added for both hands (the 0.07) |
+| Pineapple | 26 | traced, unchecked | (0.68 as scored standing and flipped; the trace is exact) | stood on end, leaves up |
+| Voodoo Ring (shrinker / expander) | 25 / 32 | draft (inherited recipe: a worn item) | - | not traced |
+| Conchanator | 29 | traced, unchecked | 0.97 / 1.00 | a handle stub added |
+| Voodoo Trip Bomb | 27 | traced, unchecked | 1.00 / 1.00 | |
+| Ice Crusher | 24 (flipped) | traced, unchecked | 0.94 / 1.00 | a grip added under the rear |
+| sandal foot | none | todo | - | |
+
+### Other games
+
+| Game | State |
 | --- | --- |
-| Life's a Beach (`recipes/vacation/`) | Triple Poison Shooter redone to the handheld design (thick round bundle, three large reeds in a ring of small ones, lashings): draft, hold to re-solve, sheet with front view pending. The other nine reskins are the inherited recipes (no Voxel Duke or AA data in them); all are to be re-checked against their sprites and traced. |
-| Alien Armageddon (`recipes/aa/`) | 58 inherited recipes build (44 original shapes, 14 with pieces of AA's own voxels, built with `--aa`): all draft; character hands build (`build_hands.py chars=all`). Not re-checked against sprites or Voxel Duke. |
-| A.W.O.L., Demon Throne, AMC Squad | todo. Engine groundwork: a HUD map line may name the model frame its HUD tile shows; any game's overlay may bring `vrpack/hud-model-map.txt`. No models, no per-game overlay in the pack, the launcher still starts these games without a model set. |
-| Ion Fury | blocked: no `fury.grp` found on this machine. |
+| A.W.O.L. (`recipes/awol/`) | Beretta, MP5, SPAS-12, M4, AK-47, RPG-7 and the knife are traced from the loadout icons (tiles 5600-5606, the game's side views), with the rear and front sights marked on one line parallel to the bore (0.0 degrees off). They build; the pack carries them as a game overlay (weapons on the HUD-mapped tiles, a HUD-tile map naming the model frame) and the launcher keeps the model set for A.W.O.L. **Not yet shown in the game**: holds not solved in the set, no lab run, no aim-down-sights capture, no moving parts (every HUD frame shows the model at rest), the player's own hand colour not done. |
+| Alien Armageddon (`recipes/aa/`) | 58 inherited hand-modelled recipes (14 with pieces of AA's own voxels): drafts under the old rules, **not traced**. Character hands build (`build_hands.py chars=all`). |
+| Demon Throne, AMC Squad | todo: no recipes. |
+| Ion Fury | unblocked: installed at `~/.local/share/Steam/steamapps/common/Ion Fury` (`fury.grp`, a zip). The port's profile (`package/vr/games/fury/vrgame.txt`) names resolve in its scripts and the launcher detects `fury.grp`; not launched in the lab; no recipes. Comes last. |
 
-### Checks still to run
+### Checks
 
-Hold check captures (chaingun, shrinker, RPG, shotgun), mirror and multiplayer captures with the body-less set,
-a missing-model fallback capture, `smoke_xr_aa_weapons.py`, a multiplayer weapon / wheel scene, `make_release.py`
-end to end. Seen in the lab so far with this set: every base weapon held with voxel hands, counter-keyed frames
-advancing while firing and reloading, the 2D sprite mode (`vr_models 0`) and back.
+Seen in the lab with this set (captures in `work/shots/`, not committed): every base weapon held with voxel
+hands on its rear grip; counter-keyed frames advancing through fire, reload and the shotgun's pump; the 2D
+sprite mode (`vr_models 0`) and back; a weapon whose model is missing drawn as the game's 2D weapon; the mirror
+and another player in multiplayer as the game's sprites with the body-less set.
 
 ### Episode 4 enemy experiment
 
