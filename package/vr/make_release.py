@@ -49,9 +49,13 @@ def main():
     parser.add_argument('--no-source', action='store_true', help='skip the git source archive')
     parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 folder: the voxel set then also gets the AA weapons '
                         'that are built from pieces of AA\'s own voxels')
-    parser.add_argument('--game-data', type=Path, help='build the voxel set with pickup sprites traced from this game data '
-                        '(needs --allow-sprite-traced: the shipped pack then carries art derived from the game\'s sprites)')
-    parser.add_argument('--allow-sprite-traced', action='store_true')
+    parser.add_argument('--game-data', type=Path, default=Path.home() / '.config/eduke32',
+                        help='the release builder\'s own game data: a folder with DUKE3D.GRP (Atomic or World Tour) and, for '
+                        'the add-on reskins, vacation.grp. The voxel set\'s models are traced from its pickup sprites, so '
+                        'the shipped set carries art derived from them (the user\'s decision; docs/vr/PROVENANCE.md). '
+                        'Default: ~/.config/eduke32')
+    parser.add_argument('--hand-modelled', action='store_true', help='build the voxel set without game data: the recipes\' '
+                        'hand-modelled fallbacks (no sprite-derived art, lower fidelity)')
     parser.add_argument('--no-voxel', action='store_true', help='skip building the "Voxel (original)" set (quick tree for tests)')
     args = parser.parse_args()
     out = args.out.resolve()
@@ -144,10 +148,12 @@ def main():
     # "Voxel (original)": the port's own voxel set and the default one, built here from the recipes in
     # voxelpack/ against the assembled tree (kit palette, no Voxel Duke data), and shipped ready to use.
     if not args.no_voxel:
+        if not args.hand_modelled and not any(args.game_data.glob('[Dd][Uu][Kk][Ee]3[Dd].[Gg][Rr][Pp]')):
+            sys.exit(f'make_release: no DUKE3D.GRP in {args.game_data} (--game-data DIR; the voxel set is traced from it)')
         run = subprocess.run([sys.executable, str(game / 'package/vr/build_original_voxel_pack.py'), '--assets',
                               str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
                               *(['--aa', str(args.aa)] if args.aa else []),
-                              *(['--game-data', str(args.game_data)] if args.game_data else [])], capture_output=True, text=True)
+                              *([] if args.hand_modelled else ['--game-data', str(args.game_data)])], capture_output=True, text=True)
         if run.returncode:
             sys.exit('make_release: the voxel set did not build:\n' + run.stdout[-2000:] + run.stderr[-2000:])
         voxel = out / 'duke-vr-assets/voxel-original'
@@ -163,9 +169,11 @@ def main():
             if source.get('uses_aa_voxels'):
                 with_aa.append(meta.stem)
         traced = json.loads((voxel / 'pack.json').read_text()).get('sprite_traced', [])
-        if traced and not args.allow_sprite_traced:
-            sys.exit('make_release: the voxel set holds models traced from the game\'s pickup sprites (' + ', '.join(traced)
-                     + '); pass --allow-sprite-traced to ship them')
+        if not traced and not args.hand_modelled:
+            sys.exit(f'make_release: no model was traced: is DUKE3D.GRP in {args.game_data}? (--game-data DIR, or '
+                     '--hand-modelled for the fallbacks)')
+        (voxel / 'SPRITE-TRACED.txt').write_text('Models of this set whose sides are traced from the game\'s pickup sprites:\n'
+                                                 + ''.join(f'  {name}\n' for name in traced))
         if tainted or (voxel / 'source').exists():
             sys.exit('make_release: the voxel set holds Voxel Duke data: ' + ', '.join(tainted))
         (voxel / 'AA-VOXELS.txt').write_text('Models of this set built with pieces of Alien Armageddon 5.66\'s own voxels:\n'

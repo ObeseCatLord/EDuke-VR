@@ -99,6 +99,10 @@ release tooling:
   5.66's own voxels when the set is built with `--aa DIR`. The release lists those models in
   `duke-vr-assets/voxel-original/AA-VOXELS.txt`.
 - **Traced pickup sprites**: a recipe that calls `m.trace(tile, ...)` takes its side from the game's pickup sprite
-  when the set is built with `--game-data DIR` (`pack.json` `sprite_traced` names those models). Such a set is
-  shipped only with `make_release.py --allow-sprite-traced`; without game data the recipes build their
-  hand-modelled fallbacks, which contain no game art.
+  (every sprite pixel becomes the surface voxel at its place, with its colour), read from the release builder's
+  own game data (`make_release.py --game-data DIR`, default `~/.config/eduke32`: `DUKE3D.GRP` and, for the
+  add-on reskins, `vacation.grp`). **By the user's decision the set shipped in releases is built this way**, so it
+  contains art derived from Duke Nukem 3D's (and the add-ons') pickup sprites; the models are listed in
+  `duke-vr-assets/voxel-original/SPRITE-TRACED.txt` and in `pack.json` (`sprite_traced`). The repository itself
+  holds no game art: recipes name tile numbers and hand-set cross-sections. `make_release.py --hand-modelled`
+  builds the recipes' hand-modelled fallbacks instead (no sprite-derived art, lower fidelity).

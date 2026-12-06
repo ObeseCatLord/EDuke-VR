@@ -46,7 +46,8 @@ family id in `v6-original/metadata/aa_inventory.json`).
    of reach. A weapon really held otherwise says why: `m.option(hold_note='...')`.
 5. **What ships.** No Voxel Duke data, ever. Alien Armageddon models built with pieces of AA's own voxels may
    ship and are listed (`AA-VOXELS.txt`, `docs/vr/PROVENANCE.md`). A pack with sprite-traced models records
-   them (`pack.json` `sprite_traced`) and `make_release.py` ships it only with `--allow-sprite-traced`.
+   them (`pack.json` `sprite_traced`, `SPRITE-TRACED.txt`); releases ship the traced set by the user's decision
+   (`make_release.py --game-data DIR`, default `~/.config/eduke32`).
 6. **A set without a Duke body** leaves the third-person view, mirrors and other players as the game's sprites;
    a weapon, hand or foot it lacks is the game's sprite too (a standalone pack never borrows another set's).
 7. **Sheet per model** (`modelsheet.py`, `spritematch.py`): game references | Voxel Duke at the same angles |

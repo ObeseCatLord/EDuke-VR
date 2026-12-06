@@ -19,9 +19,8 @@ been looked at. Statuses: **traced** (pickup traced, scores at or above the base
 before the trace rule: builds, loads, animated, but below the baseline; to be redone by tracing), **todo**,
 **blocked**.
 
-Open decision (the user's): a sprite-traced pack carries art derived from the game's sprites. Ship it with
-releases (`make_release.py --game-data DIR --allow-sprite-traced`), build it on the player's machine, or ship
-the hand-modelled fallbacks. Until then releases build the fallbacks.
+Decided by the user: releases ship the sprite-traced set (`make_release.py --game-data DIR`, default
+`~/.config/eduke32`; `docs/vr/PROVENANCE.md`).
 
 ### Base game (`recipes/base/`), scores = silhouette IoU / colour match against the pickup (Voxel Duke's in brackets)
 
