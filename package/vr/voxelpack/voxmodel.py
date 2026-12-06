@@ -386,6 +386,7 @@ class Model:
             if not mine.any():
                 continue
             sec, chamfer = part.get('section', 'round'), part.get('chamfer', 0) * scale
+            px0, px1 = part.get('x', (0, W // scale))
             ys = part.get('y', (0,))
             ys = (ys,) if np.isscalar(ys) else ys
             groups = part.get('group')
@@ -403,10 +404,15 @@ class Model:
                         if minor:
                             half = part['small'] * scale
                             hw = half
+                        elif isinstance(part.get('half'), (tuple, list)):     # a width that runs out along the part (plan taper)
+                            t_ = (col / scale - px0) / max(1, px1 - px0)
+                            half = (part['half'][0] + (part['half'][1] - part['half'][0]) * min(1.0, max(0.0, t_))) * scale
+                            edge = min(row - r0, r1 - row)
+                            hw = half * np.sqrt(max(0.0, 1 - ((row - zc) / hh) ** 2)) if sec == 'round' else half - max(0, chamfer - edge)
                         elif sec == 'round':
                             half = part.get('half', hh / scale) * scale
                             hw = half * np.sqrt(max(0.0, 1 - ((row - zc) / hh) ** 2))
-                        if not minor and sec != 'round':
+                        if not minor and sec != 'round' and not isinstance(part.get('half'), (tuple, list)):
                             half = part.get('half', 3) * scale
                             edge = min(row - r0, r1 - row)
                             hw = half - max(0, chamfer - edge)
@@ -428,12 +434,19 @@ class Model:
                             tt = np.abs(yy - yc) / max(half, 1.0)
                             drop = np.round(tt * min(2 * scale, hh / 2)).astype(int)
                             src_row = np.clip(np.where(row < zc, row + drop, row - drop), r0, r1)
+                            if row - r0 < scale and r1 - r0 >= 3 * scale:
+                                # the top face: not the sprite's dark outline row but the lightest of the rows
+                                # just under it (Voxel Duke's tops are lit)
+                                cand = np.arange(r0, min(r1, r0 + 3 * scale) + 1)
+                                lum_c = self.palette[img[cand, col].astype(int)].astype(float) @ np.array([0.299, 0.587, 0.114])
+                                lum_c[img[cand, col] == 255] = -1
+                                src_row = np.full(len(yy), cand[int(np.argmax(lum_c))])
                             dx = ((yy * 7 + row * 3) % 5 - 2) * (1 if scale == 1 else 1)
                             src_col = np.clip(col + dx, 0, W - 1)
                             src = img[src_row, src_col]
                             bad = (src == 255) | (owner[src_row, src_col] != k)
                             src = np.where(bad, img[row, col], src)
-                            if r1 - row < scale and len(yy) > 2:               # the underside: the part's darkest tones
+                            if (r1 - row < scale or (sec == 'round' and not minor and row > zc + 0.45 * hh)) and len(yy) > 2:   # the underside: the part's darkest tones
                                 pick = (yy * 5 + col * 3) % len(darkest)
                                 src = np.where((np.arange(len(yy)) > 0) & (np.arange(len(yy)) < len(yy) - 1), darkest[pick], src)
                             src[0] = src[-1] = img[row, col]                  # the faces the side views show

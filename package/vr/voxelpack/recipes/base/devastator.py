@@ -65,21 +65,23 @@ def traced(m):
     """Pickup 29 traced (79 x 25, Voxel Duke's size) as Voxel Duke builds it: the side view is one pod, and there
     are two of them side by side (each its own moving part) joined by a centre body; the tail is single."""
     ok = m.trace(29, [
-        dict(x=(0, 57), section='box', half=5, chamfer=2, small=2, y=(11, -11), group=('pod_l', 'pod_r')),
+        dict(x=(0, 57), section='box', half=5, chamfer=2, small=2, y=(16, -16), group=('pod_l', 'pod_r')),   # Voxel Duke's pods: 42 across
         dict(x=(58, 78), section='box', half=5, chamfer=2, small=2),
     ])
     if not ok:
         return False
     m.material('body', [1, 2, 3, 4, 6, 8, 11], sprite=True)
-    m.box((14, 57), (-6, 6), (8, 17), 'body')                              # the body between the pods
+    for x in (12, 26, 46):                                                 # round couplings between the pods (Voxel Duke), no flat body
+        m.cyl('y', (x, 12), 3.2, (-11, 11), 'body')
+    m.box((52, 60), (-11, 11), (9, 15), 'body')                            # the yoke that carries the tail
     m.animate('pod_l', {2: dict(move=(2, 0, 0)), 3: dict(move=(4, 0, 0)), 4: dict(move=(2, 0, 0)), 5: {}})
     m.animate('pod_r', {3: dict(move=(2, 0, 0)), 4: dict(move=(4, 0, 0)), 5: dict(move=(2, 0, 0)), 6: {}})
-    m.mark('grip', x=(48, 52), y=(-13, -9), z=(17, 23))
-    m.mark('trigger', x=(46, 46), y=(-11, -11), z=(17, 20))
-    m.mark('muzzle', x=(0, 3), y=(-16, -6))
-    m.mark('flash_r', x=(0, 3), y=(-16, -6))
-    m.mark('flash_l', x=(0, 3), y=(6, 16))
-    m.mark('support', x=(48, 52), y=(9, 13), z=(17, 23))
+    m.mark('grip', x=(48, 52), y=(-18, -14), z=(17, 23))
+    m.mark('trigger', x=(46, 46), y=(-16, -16), z=(17, 20))
+    m.mark('muzzle', x=(0, 3), y=(-21, -11))
+    m.mark('flash_r', x=(0, 3), y=(-21, -11))
+    m.mark('flash_l', x=(0, 3), y=(11, 21))
+    m.mark('support', x=(48, 52), y=(14, 18), z=(17, 23))
     m.option(hold_note='twin pods: each hand holds the grip under its own pod, side by side')
     return True
 

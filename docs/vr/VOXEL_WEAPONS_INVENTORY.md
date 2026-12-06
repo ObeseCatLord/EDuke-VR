@@ -26,7 +26,7 @@ panel (only the chaingun has both), and a hands-on check in a headset.
 
 | Model | Pickup | Status | Score | Moving parts (counter-keyed frames) | Hold | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| pistol | 21 (36 x 20) | traced | 1.00 / 1.00 (0.68 / 0.38) | slide back on 1-3 and locked through the reload, muzzle rise | grip, index on the trigger | the sprite is drawn tilted: the model is levelled 7.6 degrees so the front and rear sights lie on a line parallel to the bore (0.005 degrees off); the magazine is not a separate part in the traced model |
+| pistol | 21 (36 x 20) | traced | 1.00 / 1.00 (0.68 / 0.38) | slide back on 1-3 and locked through the reload, muzzle rise | grip, index on the trigger | the sprite is drawn tilted: the model is levelled 7.6 degrees so the front and rear sights lie on a line parallel to the bore (0.005 degrees off); the magazine drops and returns on the reload |
 | shotgun | 28 (88 x 25, right side: flipped) | traced | 1.00 / 1.00 (1.00 / 0.94) | pump back on 10-12, forward on 14-16; muzzle rise 4-7 | pistol grip; off hand on the pump | bead and rib on one level line |
 | chaingun | 22 (88 x 24) | traced (regular and an HD density) | 1.00 / 1.00 (0.96 / 0.94) | three barrels kick on 3, 6, 9 | rear grip, index on the red trigger; off hand on the side handle | style check against Voxel Duke: top 52 / 29 vs 56 / 24 (brightness / contrast), underside 25 / 21 vs 17 / 17 |
 | RPG | 23 (77 x 24) | traced | 1.00 / 1.00 (1.00 / 0.92) | recoil 4-10 | rear grip; off hand on the side handle | no separate rocket in the traced model |
@@ -43,21 +43,24 @@ panel (only the chaingun has both), and a hands-on check in a headset.
 | Duke's body | - | none, by design | - | - | - | third person, mirrors and other players are the game's sprites (checked: mirror and multiplayer captures) |
 
 **Style check against Voxel Duke** (`spritematch.py`, `<name>_style.png`: mean brightness / contrast of the top,
-underside and front, ours vs Voxel Duke's). A "traced" row above passes the sprite gate; the style check is a
-second condition, and by it only these are close: chaingun, RPG, shrinker, expander. **Off, to be reworked:**
+underside and front, ours vs Voxel Duke's), after the second pass (tops take the lightest of the sprite's upper
+rows instead of its dark outline row; round sections are dark underneath; the freezer's hull is oval in plan; the
+devastator's pods stand 42 apart on round couplings):
 
-| Model | Top (ours vs VD) | Underside | Front | What differs |
+| Model | Top (ours vs VD) | Underside | Front | Verdict |
 | --- | --- | --- | --- | --- |
-| pistol | 27 / 12 vs 95 / 31 | 34 / 23 vs 41 / 16 | 28 / 26 vs 50 / 26 | our top is the sprite's dark outline row carried across; Voxel Duke's slide top is light |
-| shotgun | 41 / 38 vs 52 / 30 | 24 / 47 vs 44 / 45 | 27 / 29 vs 52 / 30 | darker top and front |
-| pipe bomb | 30 / 24 vs 60 / 28 | 54 / 32 vs 48 / 23 | 43 / 25 vs 34 / 14 | the round section takes the sprite's rows, not a lit cylinder |
-| devastator | 71 / 36 vs 76 / 36 | 18 / 24 vs 16 / 23 | 53 / 46 vs 53 / 40 | numbers agree, the plan does not: Voxel Duke's pods stand further apart (50 wide, ours 32) with separate rear stocks and round couplings; ours has a flat body between two pods |
-| freezer | 93 / 58 vs 114 / 59 | 18 / 30 vs 8 / 18 | 80 / 59 vs 63 / 47 | Voxel Duke's hull is oval in plan with a clean top; ours is a chamfered box with the sprite's stripes carried across |
-| trip bomb | 54 / 20 vs 54 / 32 | 13 / 4 vs 34 / 28 | 42 / 18 vs 47 / 24 | Voxel Duke's other face is detailed; ours is dark |
-| chaingun | 52 / 29 vs 56 / 24 | 25 / 21 vs 17 / 17 | 45 / 35 vs 39 / 31 | close |
-| RPG | 76 / 48 vs 99 / 38 | 35 / 27 vs 33 / 22 | 73 / 44 vs 74 / 50 | close; top a little dark |
-| shrinker | 81 / 39 vs 97 / 51 | 26 / 26 vs 31 / 19 | 41 / 30 vs 29 / 38 | close |
-| expander | 89 / 43 vs 96 / 47 | 27 / 26 vs 31 / 20 | 57 / 49 vs 63 / 60 | close |
+| pistol | 74 / 62 vs 95 / 31 | 34 / 23 vs 41 / 16 | 42 / 47 vs 50 / 26 | closer; the top is still streakier than Voxel Duke's |
+| shotgun | 52 / 48 vs 52 / 30 | 24 / 47 vs 44 / 45 | 28 / 29 vs 52 / 30 | top agrees; underside and front darker |
+| chaingun | 65 / 37 vs 56 / 24 | 25 / 21 vs 17 / 17 | 47 / 38 vs 39 / 31 | close |
+| RPG | 97 / 48 vs 99 / 38 | 33 / 27 vs 33 / 22 | 71 / 49 vs 74 / 50 | close |
+| pipe bomb | 30 / 25 vs 60 / 28 | 51 / 34 vs 48 / 23 | 39 / 26 vs 34 / 14 | off: the crest of a round section is the sprite's outline row |
+| shrinker | 98 / 38 vs 97 / 51 | 26 / 26 vs 31 / 19 | 44 / 33 vs 29 / 38 | close |
+| expander | 102 / 41 vs 96 / 47 | 27 / 26 vs 31 / 20 | 58 / 50 vs 63 / 60 | close |
+| devastator | 82 / 37 vs 76 / 36 | 18 / 24 vs 16 / 23 | 54 / 49 vs 53 / 40 | close in numbers; plan now two pods 42 apart, still without Voxel Duke's separate rear stocks |
+| trip bomb | 68 / 28 vs 54 / 32 | 13 / 4 vs 34 / 28 | 43 / 19 vs 47 / 24 | the far face is plain dark; Voxel Duke's is detailed |
+| freezer | 94 / 59 vs 114 / 59 | 39 / 57 vs 8 / 18 | 87 / 61 vs 63 / 47 | plan now oval; the underside is still too light |
+
+Codex top / bottom references exist for the chaingun only; no other model has them or the full sheet yet.
 
 ### Life's a Beach (`recipes/vacation/`, add-on overlay)
 
@@ -65,13 +68,13 @@ second condition, and by it only these are close: chaingun, RPG, shrinker, expan
 | --- | --- | --- | --- | --- |
 | Water Pistol | 21 | traced, seen in the lab | 1.00 / 1.00 | the earlier hand-modelled recipe is the fallback |
 | Super Soak'em | 28 (flipped) | traced, seen in the lab | 1.00 / 1.00 | round tank on top; fallback as above |
-| Triple Poison Shooter | (HUD design, by the user's rule) | draft, seen in the lab | - | thick round bundle: three large reeds inside a ring of small ones, lashings; sheet with a front view made; its rear end shows the dark packing between the reeds and needs closing |
-| Coconut Launcher | 23 | traced, seen in the lab (looks too fat in the hand: 18 voxels across at the RPG's length) | 0.93 / 1.00 | the sprite shows no handle: bamboo stubs added for both hands (the 0.07) |
+| Triple Poison Shooter | (HUD design, by the user's rule) | draft, seen in the lab | - | redone again: twelve separate round reeds with node rings and open ends round the three blowpipes, the HUD's yellows, both ends closed with reed ends, no peg: the hand lies on the bundle as in HUD 2536. The sheet is to be regenerated |
+| Coconut Launcher | 23 | traced, seen in the lab (scaled to a 13 cm bundle) | 0.93 / 1.00 | the sprite shows no handle: bamboo stubs added for both hands (the 0.07) |
 | Pineapple | 26 | traced, unchecked | (0.68 as scored standing and flipped; the trace is exact) | stood on end, leaves up |
 | Voodoo Ring (shrinker / expander) | 25 / 32 | draft (inherited recipe: a worn item) | - | not traced |
 | Conchanator | 29 | traced, seen in the lab | 0.97 / 1.00 | a handle stub added |
 | Voodoo Trip Bomb | 27 | traced, unchecked | 1.00 / 1.00 | |
-| Ice Crusher | 24 (flipped) | traced, seen in the lab (large in the hand) | 0.94 / 1.00 | a grip added under the rear |
+| Ice Crusher | 24 (flipped) | traced, seen in the lab (scaled to a 17 cm appliance) | 0.94 / 1.00 | a grip added under the rear |
 | sandal foot | none | todo | - | |
 
 ### Other games

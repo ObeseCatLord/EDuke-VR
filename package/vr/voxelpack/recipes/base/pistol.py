@@ -75,6 +75,10 @@ def traced(m):
     ])
     if not ok:
         return False
+    # the magazine: the core of the grip, a moving part of its own (it shows only when it drops out on a reload)
+    m.assign('mag', (27, 33), (-1, 1), (11, 19))
+    m.animate('mag', {6: dict(move=(1, 0, 4)), 8: dict(move=(2, 0, 9)), 10: dict(hide=True),
+                      14: dict(move=(2, 0, 9)), 17: dict(move=(1, 0, 4)), 19: {}})
     m.animate('slide', {1: dict(move=(3, 0, 0)), 2: dict(move=(5, 0, 0)), 3: dict(move=(2, 0, 0)), 4: {},
                         6: dict(move=(5, 0, 0)), 22: dict(move=(2, 0, 0)), 24: {}})
     m.animate('all', {2: dict(rot=('y', 5, (30, 0, 14))), 3: dict(rot=('y', 2, (30, 0, 14))), 4: {}})

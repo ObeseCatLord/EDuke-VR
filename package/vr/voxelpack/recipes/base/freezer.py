@@ -67,9 +67,9 @@ def traced(m):
         dict(x=(0, 3), section='round', half=3),
         dict(x=(4, 8), section='round', half=8.5, group='drum'),
         dict(x=(9, 16), section='round', half=6.5, group='drum'),
-        dict(x=(17, 24), section='box', half=10, chamfer=4),
-        dict(x=(25, 54), section='box', half=12.5, chamfer=4, small=3),
-        dict(x=(55, 63), section='box', half=8, chamfer=3, small=3),
+        dict(x=(17, 26), section='round', half=(8.5, 12.5), small=3),      # the hull: oval in plan like Voxel Duke's,
+        dict(x=(27, 50), section='round', half=12.5, small=3),             # rounded over the top
+        dict(x=(51, 63), section='round', half=(12.5, 4.5), small=3),
         dict(x=(64, 70), section='box', half=3.5, chamfer=1),
     ])
     if not ok:
