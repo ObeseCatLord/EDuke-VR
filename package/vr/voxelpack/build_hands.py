@@ -656,7 +656,12 @@ def main():
     args = dict(a.split('=', 1) for a in sys.argv[1:])
     names = ['duke'] if args.get('chars', 'duke') == 'duke' else \
         (list(CHARS) if args['chars'] == 'all' else args['chars'].split(','))
-    palette = read_kvx(ROOT / 'source/voxels/weapons/21_PISTOL.kvx')['palette']
+    kvx = ROOT / 'source/voxels/weapons/21_PISTOL.kvx'
+    if kvx.is_file():
+        palette = read_kvx(kvx)['palette']
+    else:                                          # the redistributable pack: no Voxel Duke data, the kit's colours
+        import kitpalette
+        palette = kitpalette.palette()
     data = {n: build_char(n, palette, wrist=args.get('wrist') == '1') for n in names}
     (ROOT / 'metadata' / 'assets').mkdir(parents=True, exist_ok=True)
     (ROOT / 'metadata' / 'assets' / 'duke_hands.json').write_text(json.dumps(data['duke'], indent=1))

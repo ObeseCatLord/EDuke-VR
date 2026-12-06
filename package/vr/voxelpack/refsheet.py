@@ -42,7 +42,8 @@ REFS = {
     'vacation': {k: v for k, v in STOCK.items() if k not in ('detonator', 'flamethrower')},
     # World Tour: the Incinerator's tiles are in the loose TILES020.ART
     'worldtour': {'flamethrower': STOCK['flamethrower']},
-    'base': {'detonator': STOCK['detonator'], 'flamethrower': STOCK['flamethrower']},
+    # the base game: every stock weapon and the Mighty Foot
+    'base': dict(STOCK),
 }
 # the player's own sprites (APLAYER 1405..: stand / walk / jump / crouch / die, five view angles each), for the
 # add-on looks of the voxel Duke (duke_styles.py)

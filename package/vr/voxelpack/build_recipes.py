@@ -45,8 +45,15 @@ META = ROOT / 'metadata' / 'assets'
 SETS = ('base', 'vacation', 'aa')
 
 
+ORIGINAL = not (VOX / 'weapons' / '21_PISTOL.kvx').is_file()   # no Voxel Duke source: the redistributable pack
+
+
 def palette():
-    """The Duke Nukem 3D palette, as carried by the player's Voxel Duke files."""
+    """The Duke Nukem 3D palette as carried by the player's Voxel Duke files; the redistributable pack (built
+    without any third-party data) uses the kit's own palette instead (kitpalette.py)."""
+    if ORIGINAL:
+        import kitpalette
+        return kitpalette.palette()
     return read_kvx(VOX / 'weapons' / '21_PISTOL.kvx')['palette']
 
 
@@ -74,7 +81,9 @@ def model(set_, name, pal=None):
     if set_ == 'aa':
         import aaart
         aa_root = aaart.find_install(os.environ.get('EDUKE32_AA_INSTALL'))
-    m = Model(pal if pal is not None else palette(), VOX, aa_root)
+    if ORIGINAL and not os.environ.get('EDUKE32_AA_PARTS'):
+        aa_root = None                                # the shipped pack never reads AA's voxels
+    m = Model(pal if pal is not None else palette(), None if ORIGINAL else VOX, aa_root)
     mod.build(m)
     if 'grip' not in m.marks:
         raise ValueError(f'{set_}/{name}: the recipe sets no grip mark')
@@ -130,7 +139,8 @@ def build(set_, name, pal=None, vox_dir=None):
     rec = BW.build(name if set_ != 'vacation' else f'vacation_{name}', spec=spec, k=k, flashes=flashes,
                    collapsed=con['collapsed'], flash_colours=opt.get('flash_colours'), extra=extra, source=source,
                    v6_path=con['v6_path'], stem=stem, sub=sub, meta_name=meta_name, body_motion=con['motion'],
-                   scale_m=opt.get('length_m'))
+                   scale_m=opt.get('length_m'),
+                   sights={n[6:]: marks[n] for n in marks if n.startswith('sight_')} or None)
     rec.update(set=set_, weapon=name, recipe=f'recipes/{set_}/{name}.py', about=(mod.__doc__ or '').strip(),
                parts=m.record, materials={n: m.ramps[n] for n in m.names}, marks=marks,
                voxels=int(k['solid'].sum()), grid=list(k['size']), solve_hold=True,

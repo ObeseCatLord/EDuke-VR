@@ -110,7 +110,7 @@ def flash_part(muzzle, bore, colours, s_unit):
 
 
 def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=None, extra=None, source=None,
-          v6_path=None, stem=None, sub='', meta_name=None, body_motion=None, scale_m=None):
+          v6_path=None, stem=None, sub='', meta_name=None, body_motion=None, scale_m=None, sights=None):
     """Mesh one weapon. The defaults build the stock voxel weapon `name`; the expansion and AA builders pass
     their own `spec`, voxel grid `k` (a read_kvx-like dict, e.g. a kitbash), flash frames, `extra` shells
     (a callable receiving the placement and returning [dict(part, show=[frames], hide=xyz m, affine={frame:
@@ -205,12 +205,29 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
         z = zhi - 0.6 * (zhi - zlo)
         trig_author = [float(tc[:, 0].max() + 0.5 * s), float(-tc[:, 1].mean()), float(z)]
 
+    # sights: the top centre of the rear and the front sight; the line between them must be parallel to the bore
+    sight_rec = None
+    if sights:
+        pts_s = {}
+        for key_, box in sights.items():
+            reg = box_mask(solid.shape, box) & solid
+            sc = to_md3(np.argwhere(reg) + 0.5) + t
+            pts_s[key_] = [float(sc[:, 0].mean()), float(sc[:, 1].mean()), float(sc[:, 2].max() + 0.5 * s)]
+        sight_rec = {k_: [round(v, 5) for v in p_] for k_, p_ in pts_s.items()}
+        if 'rear' in pts_s and 'front' in pts_s:
+            d_ = np.array(pts_s['front']) - np.array(pts_s['rear'])
+            sight_rec['off_bore_deg'] = round(float(np.degrees(np.arctan2(np.hypot(d_[1], d_[2]), abs(d_[0])))), 3)
+            sight_rec['above_muzzle_m'] = round(float(pts_s['rear'][2] - muzzle[2]), 5)
     # ---- mesh
     A = np.concatenate([M * 64, (t * 64)[:, None]], 1)
     glow = glow_mask(rgb, solid, spec.get('glow'), grid)
     if spec.get('glow_mask') is not None:
         glow = spec['glow_mask'] & solid
-    parts = [dict(solid=solid, rgb=rgb, glow=glow, A=A)]
+    groups = list(k.get('groups') or [])            # moving parts (recipes: Model.group / animate)
+    moving = np.zeros_like(solid)
+    for _, gm in groups:
+        moving |= gm
+    parts = [dict(solid=solid & ~moving, rgb=rgb, glow=None if glow is None else glow & ~moving, A=A)]
     flashes = FLASH.get(name, {}) if flashes is None else flashes
     flash_names = list(flashes)
     flash_pos = {}
@@ -229,15 +246,53 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
         parts.append(flash_part(mz, bore, cols, s))
     extras = extra(dict(muzzle=muzzle, palm_r=palm_r, palm_l=palm_l, support=support, s=s, t=t, M=M, bore=bore)) if extra else []
     parts += [e['part'] for e in extras]
+    first_group = len(parts)
+    parts += [dict(solid=gm, rgb=rgb, glow=None if glow is None else glow & gm, A=A) for _, gm in groups]
     m = mesh_parts(parts)
     pos, nrm, tris, st = m['pos'], m['nrm'], m['tris'], m['st']
     vol = signed_volume(pos, tris)
     assert vol > 0, (name, vol)
     ranges = m['part_ranges']
-    # ---- frames
+    # ---- frames: v6's, plus every counter a moving part has a key at
+    anim = k.get('anim') or {}
+    shift = np.asarray(k.get('shift', (0, 0, 0)), float)
+
+    def counter(fr):
+        return 0 if fr == 'rest' else int(fr.rsplit('_', 1)[1])
+
+    frame_names = list(v6['frames'])
+    for c in sorted({c for keys in anim.values() for c in keys}):
+        if c and not any(counter(f) == c for f in frame_names):
+            frame_names.append('fire_%02d' % c)
+    frame_names.sort(key=counter)
+
+    def pose(keys, c):
+        """(R, t metres, hidden) of a part at counter c: the latest key at or before c (stepped)."""
+        at = [kc for kc in keys if kc <= c]
+        key = keys[max(at)] if at and c else {}
+        R_, t_ = np.eye(3), np.zeros(3)
+        if key.get('rot'):
+            axis, deg, piv = key['rot']
+            a_ = np.radians(deg)
+            i, j = [(1, 2), (2, 0), (0, 1)]['xyz'.index(axis)]
+            Rk = np.eye(3)
+            Rk[i, i] = Rk[j, j] = np.cos(a_)
+            Rk[i, j], Rk[j, i] = -np.sin(a_), np.sin(a_)
+            R_ = L @ Rk @ L.T
+            cpt = to_md3(np.asarray(piv, float) + shift + 0.5) + t
+            t_ = cpt - R_ @ cpt
+        if key.get('move'):
+            t_ = t_ + to_md3(np.asarray(key['move'], float))
+        return R_, t_, bool(key.get('hide'))
+
     frames_pos, frames_nrm = [], []
-    for fr in v6['frames']:
+    for fr in frame_names:
         P = pos.copy()
+        for gi, (gname, _) in enumerate(groups):
+            if gname in anim:
+                R_, t_, hidden = pose(anim[gname], counter(fr))
+                v0, v1 = ranges[first_group + gi]
+                P[v0:v1] = palm_r * 64 if hidden else P[v0:v1] @ R_.T + t_ * 64
         if body_motion and fr in body_motion:          # v6's whole-body motion in this frame (recoil, swing)
             R_, t_ = body_motion[fr]
             v0, v1 = ranges[0]
@@ -253,6 +308,9 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
             elif fr in e.get('affine', {}):
                 R_, t_ = e['affine'][fr]
                 P[v0:v1] = P[v0:v1] @ np.asarray(R_, float).T + np.asarray(t_, float) * 64
+        if 'all' in anim:                               # the whole weapon: recoil, muzzle rise
+            R_, t_, _h = pose(anim['all'], counter(fr))
+            P[:] = P @ R_.T + t_ * 64
         if fr in (COLLAPSED.get(name, []) if collapsed is None else collapsed):
             P[:] = palm_r * 64
         frames_pos.append(P / 64.0)
@@ -261,13 +319,13 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
     tagv = dict(tag_muzzle=muzzle, tag_palm_left=palm_l, tag_palm_right=palm_r, tag_support=support, tag_grip=palm_r)
     for tn in v6['tag_order']:
         tags[tn] = tuple(float(x) for x in tagv[tn])
-    tag_frames = [dict((tn, tuple(np.array(tags[tn]) * 64)) for tn in v6['tag_order']) for _ in v6['frames']]
+    tag_frames = [dict((tn, tuple(np.array(tags[tn]) * 64)) for tn in v6['tag_order']) for _ in frame_names]
     stem = stem or f'vr_{name}'
     out_dir = OUT / sub
     out_dir.mkdir(parents=True, exist_ok=True)
     surf = dict(name=stem, shader=f'{stem}.png', tris=tris, st=st,
                 pos=[p * 64 for p in frames_pos], nrm=frames_nrm)
-    size = write_md3(out_dir / f'{stem}.md3', stem, v6['frames'], [surf], tag_frames)
+    size = write_md3(out_dir / f'{stem}.md3', stem, frame_names, [surf], tag_frames)
     save_png(m['tex'], out_dir / f'{stem}.png')
     save_png(m['glow'], out_dir / f'{stem}_glow.png')
     wc = weld_check(pos, tris)
@@ -283,7 +341,10 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
                grip_axis_author=[round(float(x), 6) for x in axis_author],
                handlebar=bool(spec.get('handlebar')),
                trigger_author=trig_author, hold={'dorsal': [0.0, 0.0, 1.0]} if spec.get('handlebar') else {},
-               frames=v6['frames'], flash={k_: v for k_, v in flashes.items()},
+               frames=frame_names, v6_frames=v6['frames'],
+               moving_parts={gname: {str(c): v for c, v in sorted(anim.get(gname, {}).items())} for gname in
+                             [g_[0] for g_ in groups] + (['all'] if 'all' in anim else [])},
+               sights=sight_rec, flash={k_: v for k_, v in flashes.items()},
                collapsed=COLLAPSED.get(name, []) if collapsed is None else collapsed,
                verts=int(len(st)), tris=int(len(tris)), atlas=list(m['stats']['atlas']), rects=m['stats']['rects'],
                over_md3_spec_limits=bool(len(st) > MD3_SPEC_MAX_VERTS or len(tris) > MD3_SPEC_MAX_TRIS),

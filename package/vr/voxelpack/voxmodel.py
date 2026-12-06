@@ -283,6 +283,10 @@ class Model:
         self.fix = np.full(_GRID, -1, np.int8)     # fixed ramp step or -1 (shaded)
         self.rgb = np.zeros(_GRID + (3,), np.uint8)
         self.glowm = np.zeros(_GRID, bool)
+        self.grp = np.zeros(_GRID, np.int8)        # moving group of each voxel (0 = the body)
+        self.groups = ['body']
+        self._cur = 0
+        self.anim = {}                             # group name (or 'all') -> {counter: transform}
         self.names = []
         self.ramps = {k: list(v) for k, v in MATERIALS.items()}
         self.marks = {}
@@ -319,6 +323,41 @@ class Model:
         self.occ[t] = True
         self.mat[t] = self._mid(mat)
         self.fix[t] = -1 if shade is None else int(shade)
+        self.grp[t] = self._cur
+
+    # ---------------------------------------------------------------- moving parts
+    def group(self, name):
+        """`with m.group('slide'):` everything modelled inside belongs to the moving part `name` (a slide, a
+        pump, a magazine, a barrel cluster). The builder meshes each group as its own shell and moves it per
+        frame as `animate` says. Voxels outside any group are the body."""
+        import contextlib
+
+        @contextlib.contextmanager
+        def ctx():
+            if name not in self.groups:
+                self.groups.append(name)
+            old, self._cur = self._cur, self.groups.index(name)
+            try:
+                yield self
+            finally:
+                self._cur = old
+        return ctx()
+
+    def assign(self, name, x, y, z):
+        """Put the EXISTING voxels of a box into the moving part `name`."""
+        if name not in self.groups:
+            self.groups.append(name)
+        g = self._grid(x, y, z) + _ORG
+        g = g[self.occ[tuple(g.T)]]
+        self.grp[tuple(g.T)] = self.groups.index(name)
+
+    def animate(self, name, keys):
+        """How the moving part `name` (or 'all': the whole weapon) sits at the weapon's animation counters
+        (the game's kickback_pic: frame fire_NN = counter NN, the counters the HUD sprite frames change at):
+        keys = {counter: dict(move=(dx, dy, dz) voxels, rot=(axis, degrees, (px, py, pz)), hide=True)}.
+        A key holds until the next one (stepped, like the HUD sprite); counter 0 is rest and is always the
+        modelled position. rot turns the part about the model axis 'x' / 'y' / 'z' through the pivot point."""
+        self.anim.setdefault(name, {}).update({int(c): dict(v) for c, v in keys.items()})
 
     @staticmethod
     def _grid(xr, yr, zr):
@@ -516,7 +555,7 @@ class Model:
         dst = src.copy()
         dst[:, 1] = np.round(2 * about - src[:, 1]).astype(int)
         s, d = tuple((src + _ORG).T), tuple((dst + _ORG).T)
-        for arr in (self.occ, self.mat, self.fix, self.rgb, self.glowm):
+        for arr in (self.occ, self.mat, self.fix, self.rgb, self.glowm, self.grp):
             arr[d] = arr[s]
         self._log('mirror_y', about=about)
 
@@ -536,6 +575,7 @@ class Model:
             t = tuple(g.T)
         s = tuple(idx.T)
         self.occ[t] = True
+        self.grp[t] = self._cur
         ids = np.array([self._mid(n) for n in sh.names] + [-1])
         self.mat[t] = ids[sh.mat[s]]
         self.fix[t] = sh.fix[s]
@@ -612,7 +652,7 @@ class Model:
         brightness (keeps the artist's shading in another colour). keep = callable(rgb int array) -> bool mask.
         The voxels keep their baked colours (no reshading)."""
         if self.vd_root is None:
-            raise RuntimeError('Voxel Duke source not available')
+            raise RuntimeError('Voxel Duke voxels are not available (and never in the redistributable pack)')
         p = self._piece(self.vd_root, rel, box, at, orient, flip, stretch, drop, recolour, keep, under, downsample, False)
         self._log('voxel_duke', file=f'voxels/{rel}.kvx', box=[list(b) for b in box] if box else None, at=list(at),
                   ops=p.log['ops'], recolour=recolour, note=note, voxels=int(p.occ.sum()),
@@ -624,7 +664,7 @@ class Model:
         """A piece of one of Alien Armageddon's own voxels (the player's install): voxels/AA_voxels/<name>.kvx,
         with the same arguments as vd(). AA recipes only (the builder skips them without an AA install)."""
         if self.aa_root is None:
-            raise RuntimeError('Alien Armageddon install not available')
+            raise RuntimeError("Alien Armageddon's voxels are not available (and never in the redistributable pack)")
         p = self._piece(Path(self.aa_root) / 'voxels' / 'AA_voxels', name, box, at, orient, flip, stretch, drop, recolour,
                         keep, under, downsample, True)
         self._log('aa_voxel', file=f'voxels/AA_voxels/{name}.kvx', box=[list(b) for b in box] if box else None, at=list(at),
@@ -766,4 +806,7 @@ class Model:
         glow &= solid
         k = dict(grid=g, solid=solid, palette=self.palette, size=tuple(int(v) for v in g.shape),
                  pivot=tuple(float(v) / 2 for v in g.shape), shift=(-origin).tolist())
+        grp = np.where(solid, self.grp[sl][crop][tuple(ind)], 0)       # interior cells follow the nearest voxel
+        k['groups'] = [(name, grp == i) for i, name in enumerate(self.groups) if i and (grp == i).any()]
+        k['anim'] = {n: dict(v) for n, v in self.anim.items()}
         return k, marks, glow

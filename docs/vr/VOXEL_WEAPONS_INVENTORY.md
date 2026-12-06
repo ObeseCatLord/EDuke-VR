@@ -9,6 +9,20 @@ Status values: **done** (validate passes, hold solved, reference sheet + Blender
 capture checked, committed), **draft** (recipe exists, not through the checks), **todo**, **stock** (a plain
 stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
+## Voxel (original) pack: work in progress (branch `voxel-original`)
+
+The port's own redistributable voxel set (no Voxel Duke, no third-party voxel data; colours from
+`voxelpack/kitpalette.py`). Builder support so far: moving parts (`Model.group` / `animate`, frames keyed on the
+weapon counter), sight marks (`sight_rear` / `sight_front`, checked against the bore), the kit palette.
+
+| Item | Status |
+| --- | --- |
+| Base pistol (`recipes/base/pistol.py`: slide, magazine, muzzle rise) | draft (recipe and MD3 build; hold solve, pack build, turntable and lab capture pending) |
+| Pack builder / release tooling / default pack / per-item sprite fallback / body-less sets use sprites | todo |
+| Every other base weapon, hands, Mighty Foot | todo |
+| Life's a Beach: Triple Poison Shooter redo (wide, dark, many reeds); the other reskins are kept | todo |
+| Parked for the episode 4 enemy voxel experiment (`work/e4-enemies`) | in progress |
+
 ## Official add-ons
 
 How the game selects a reskin: the official add-ons add no weapons and no weapon tiles. An add-on reskins a
