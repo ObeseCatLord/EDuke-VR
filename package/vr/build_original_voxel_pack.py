@@ -32,6 +32,8 @@ HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE / 'voxelpack'
 BUILDER_VERSION = 1
 ADDONS = {'vacation': 'VACA1.MAP'}
+# Other games with weapon sets (recipes/<game>/) -> a file only that game's data has.
+GAME_SIGNATURES = {'awol': 'data/awol_names.con'}
 
 
 def run(script, extra, cwd, env, label):
@@ -56,6 +58,7 @@ def main():
     parser.add_argument('--game-data', type=Path, help='a folder with DUKE3D.GRP (and the add-on GRPs): recipes then TRACE their '
                         'pickup sprites, so the models match the sprites exactly; the built pack then holds sprite-derived '
                         'art of that game data (pack.json "sprite_traced")')
+    parser.add_argument('--awol', type=Path, help='an A.W.O.L. install folder: also build its weapons (recipes/awol) from its loadout icons')
     parser.add_argument('--sets', default='base,vacation,aa', help='recipe sets to build (default: all)')
     parser.add_argument('--jobs', type=int, default=max(1, min(12, (os.cpu_count() or 4) - 2)))
     parser.add_argument('--update', default='', help='comma-separated recipes (set/name) to rebuild in place')
@@ -80,6 +83,9 @@ def main():
     env.pop('EDUKE32_GAME_DATA', None)
     if args.game_data:
         env['EDUKE32_GAME_DATA'] = str(args.game_data.resolve())
+    if args.awol:
+        env['EDUKE32_GAME_AWOL'] = str(args.awol.resolve())
+        args.sets += ',awol'
     aa = None
     if args.aa:
         sys.path.insert(0, str(SCRIPTS))
@@ -116,6 +122,9 @@ def main():
     addons = {n: sig for n, sig in ADDONS.items() if any((stage / 'exports/eduke32/addons' / n).glob('*.md3'))}
     if addons:
         info['addons'] = addons
+    overlays = {g: sig for g, sig in GAME_SIGNATURES.items() if any((stage / 'exports/eduke32/games' / g).glob('*.md3'))}
+    if overlays:
+        info['game_overlays'] = overlays
     traced = sorted(p.stem for p in (stage / 'metadata/assets').glob('*.json')
                     if (json.loads(p.read_text()).get('source') or {}) and isinstance(json.loads(p.read_text()).get('source'), dict)
                     and json.loads(p.read_text())['source'].get('traces_sprites'))

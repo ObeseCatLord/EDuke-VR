@@ -76,6 +76,10 @@ def main():
     # from v6-original, so a pack may replace only some models.
     pack_name = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--pack=')), BASE)
     addon = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--addon=')), '')
+    # --game=NAME (awol, dt, amc, fury): the DEF, rig and HUD-tile map for another game built on EDuke32. Its
+    # weapons are the pack's exports/eduke32/games/NAME/*.md3 on the HUD-mapped tiles (30100+), each shown for
+    # the game's HUD tiles its record lists; none of Duke's weapons, foot or body are in it.
+    game = next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--game=')), '')
     pack_root = assets / pack_name
     if pack_name not in (BASE, LEGACY) and not pack_root.is_dir():
         sys.exit(f'build_vr_def: no model pack {pack_root}')
@@ -173,7 +177,9 @@ def main():
     # Mighty Foot boot (vr_boot) on the held-weapon tile of weapon 0 (KNEE_WEAPON), drawn by the
     # engine during kicks.
     reskin = pack_root / 'exports/eduke32/addons' / addon if addon else None
-    if reskin and (reskin / 'vr_boot.md3').is_file() and (reskin / 'vr_boot.png').is_file():
+    if game:
+        pass
+    elif reskin and (reskin / 'vr_boot.md3').is_file() and (reskin / 'vr_boot.png').is_file():
         model(reskin / 'vr_boot.md3', reskin / 'vr_boot.png', 30020, f'vr_boot_{addon}')
         notes.append(f'boot ({addon}): {reskin / "vr_boot.md3"}')
     elif (v6 / 'vr_boot.md3').is_file() and (v6 / 'vr_boot.png').is_file():
@@ -192,7 +198,7 @@ def main():
         notes.append(f'Duke ({addon}): {reskin}')
     # Duke-character players only: other characters (e.g. Alien Armageddon's Bombshell) use their own
     # player tiles and keep their native sprites in multiplayer and mirrors.
-    if duke_md3.is_file() and duke_png.is_file():
+    if duke_md3.is_file() and duke_png.is_file() and not game:
         actions = [  # (first tile offset, frame names) — later entries win on shared art
             (0, ['stand']), (40, ['stand', 'stand']), (20, ['walk_01', 'walk_02', 'walk_03', 'walk_04']),
             (45, ['walk_04', 'walk_03', 'walk_02', 'walk_01']), (50, ['jump'] * 4), (15, ['jump']), (65, ['fall']),
@@ -239,7 +245,22 @@ def main():
     if autoload and not aa:
         # The world data a pack autoloads (e.g. voxels and map hacks) comes with its own duke3d.def.
         out.insert(0, 'include "duke3d.def"')
-    if aa:
+    if game:
+        hud = []
+        metas = sorted((pack_root / 'metadata/assets').glob(f'{game}_*.json'))
+        for index, meta in enumerate(metas):
+            record = json.loads(meta.read_text())
+            md3 = pack_root / record.get('md3', '')
+            if not md3.is_file() or not md3.with_suffix('.png').is_file():
+                continue
+            tile = 30100 + index
+            model(md3, md3.with_suffix('.png'), tile, f'vr_{game}_{index}')
+            for first, last, frame in record.get('hud_tiles', []):
+                hud += [f'{t} {tile} {frame}' for t in range(int(first), int(last) + 1)]
+            holds.append((tile, f"hold_{record.get('hold', {}).get('name', meta.stem)}"))
+            notes.append(f'{game} {meta.stem}: {md3}')
+        (data / 'hud-model-map.txt').write_text('\n'.join(hud) + '\n')
+    elif aa:
         out.insert(0, 'include "duke3d.def"')
         # Family ids and AA HUD tile numbers; v6 ships its own copy.
         inventory = pack_root / 'metadata/aa_inventory.json'
@@ -263,7 +284,7 @@ def main():
         (data / 'hud-model-map.txt').write_text('\n'.join(hud) + '\n')
     else:
         old_pistol = assets / 'pistol-palm-mount/stock/exports/eduke32/duke_assets'
-        for index, name in WEAPONS.items():
+        for index, name in ({} if game else WEAPONS).items():
             v5 = assets / 'v5-vanilla/exports/eduke32'
             candidates = [(v6 / f'vr_{name}.md3', v6 / f'vr_{name}.png', False),
                           (v5 / f'vr_{name}.md3', v5 / f'vr_{name}.png', True)]

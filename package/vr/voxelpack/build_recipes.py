@@ -43,6 +43,9 @@ RECIPES = HERE / 'recipes'
 VOX = ROOT / 'source' / 'voxels'
 META = ROOT / 'metadata' / 'assets'
 SETS = ('base', 'vacation', 'aa')
+# Other games (their own art and tile numbers): recipes/<game>/, built into exports/eduke32/games/<game>/ and
+# loaded through a game overlay of the pack. Their data: EDUKE32_GAME_<GAME> = the install folder.
+GAMES = ('awol', 'dt', 'amc', 'fury')
 
 
 ORIGINAL = not (VOX / 'weapons' / '21_PISTOL.kvx').is_file()   # no Voxel Duke source: the redistributable pack
@@ -64,6 +67,10 @@ def game(set_):
     """(tiles, palette) of the game data named by EDUKE32_GAME_DATA (a folder with DUKE3D.GRP and the add-on GRPs,
     or the GRP itself), for recipes that trace their pickup sprite and for the real palette; (None, None) without
     it. The data is read at build time only; nothing of it is in the repository."""
+    if set_ in GAMES:
+        if set_ not in _GAME:
+            _GAME[set_] = game_art(set_)
+        return _GAME[set_]
     src = os.environ.get('EDUKE32_GAME_DATA')
     if not src or set_ == 'aa':
         return None, None
@@ -72,6 +79,47 @@ def game(set_):
         import spritecolour
         _GAME[key] = spritecolour.tiles_and_palette(dict(grp=src, **({'addon': 'vacation'} if key == 'vacation' else {})))
     return _GAME[key]
+
+
+class _Tiles:
+    """tile -> index image, read on demand from an aaart.Art."""
+    def __init__(self, art):
+        self.art, self.cache = art, {}
+
+    def __contains__(self, tile):
+        return self[tile] is not None
+
+    def __getitem__(self, tile):
+        if tile not in self.cache:
+            self.cache[tile] = self.art.tile(tile)
+        return self.cache[tile]
+
+
+def game_art(name):
+    """(tiles, palette) of another game's install (EDUKE32_GAME_<NAME>): its loose tiles*.art and PALETTE.DAT, or
+    those inside its main .grp when that is a zip (A.W.O.L.), extracted once into the pack's .gamecache."""
+    src = os.environ.get(f'EDUKE32_GAME_{name.upper()}')
+    if not src:
+        return None, None
+    import aaart
+    import zipfile
+    root = Path(src)
+    if not list(root.glob('tiles[0-9][0-9][0-9].art')) and not list(root.glob('TILES[0-9][0-9][0-9].ART')):
+        cache = Path(os.environ.get('EDUKE32_GAME_CACHE', ROOT / '.gamecache')) / name
+        if not (cache / 'PALETTE.DAT').is_file():
+            cache.mkdir(parents=True, exist_ok=True)
+            for grp in sorted(root.glob('*.grp')) + sorted(root.glob('*.GRP')):
+                if zipfile.is_zipfile(grp):
+                    with zipfile.ZipFile(grp) as z:
+                        for info in z.infolist():
+                            base = Path(info.filename).name
+                            if base.lower().endswith('.art') and base.lower().startswith('tiles') or base.upper() == 'PALETTE.DAT':
+                                (cache / (base.lower() if base.lower().endswith('.art') else 'PALETTE.DAT')).write_bytes(z.read(info))
+        root = cache
+    if not (root / 'PALETTE.DAT').is_file():
+        return None, None
+    art = aaart.Art(root)
+    return _Tiles(art), art.palette
 
 
 def recipes(sets=SETS):
@@ -130,6 +178,10 @@ def contract(set_, name):
         flashes = {'flash': next(iter(con['flash'].values()))} if con['flash'] else {}
         return dict(v6_path=con['path'], flashes=flashes, collapsed=con['collapsed'],
                     motion={f: (A, t) for f, (A, t, err) in con['motion'].items()}, con=con)
+    if set_ in GAMES:                               # another game's weapon: the stock weapon it is held like
+        like = getattr(load(set_, name), 'CONTRACT', 'shotgun')
+        return dict(v6_path=BW.V6 / 'exports/eduke32' / f'vr_{like}.md3', flashes=dict(FLASH.get(like, {})),
+                    collapsed=[], motion=None, con=None)
     return dict(v6_path=BW.V6 / 'exports/eduke32' / f'vr_{name}.md3', flashes=dict(FLASH.get(name, {})),
                 collapsed=list(COLLAPSED.get(name, [])), motion=None, con=None)
 
@@ -164,12 +216,12 @@ def build(set_, name, pal=None, vox_dir=None):
         spec['flash_boxes'] = fb
     extra = effects.for_weapon(set_, name, m, k, marks, con) if hasattr(effects, 'for_weapon') else None
     stem, sub, meta_name = {'base': (f'vr_{name}', '', name), 'vacation': (f'vr_{name}', 'addons/vacation', f'vacation_{name}'),
-                            'aa': (name, 'aa', f'aa_{name}')}[set_]
+                            'aa': (name, 'aa', f'aa_{name}')}.get(set_, (name, f'games/{set_}', f'{set_}_{name}'))
     source = dict(recipe=f'recipes/{set_}/{name}.py', modelled='by hand for EDuke32 VR (original parts + recipe)',
                   uses_voxel_duke=any(r['kind'] == 'voxel_duke' for r in m.record),
                   uses_aa_voxels=any(r['kind'] == 'aa_voxel' for r in m.record),
                   traces_sprites=sorted(m.traced))
-    rec = BW.build(name if set_ != 'vacation' else f'vacation_{name}', spec=spec, k=k, flashes=flashes,
+    rec = BW.build(name if set_ in ('base', 'aa') else f'{set_}_{name}', spec=spec, k=k, flashes=flashes,
                    collapsed=con['collapsed'], flash_colours=opt.get('flash_colours'), extra=extra, source=source,
                    v6_path=con['v6_path'], stem=stem, sub=sub, meta_name=meta_name, body_motion=con['motion'],
                    scale_m=opt.get('length_m'),
@@ -177,7 +229,7 @@ def build(set_, name, pal=None, vox_dir=None):
     rec.update(set=set_, weapon=name, recipe=f'recipes/{set_}/{name}.py', about=(mod.__doc__ or '').strip(),
                parts=m.record, materials={n: m.ramps[n] for n in m.names}, marks=marks,
                voxels=int(k['solid'].sum()), grid=list(k['size']), solve_hold=True,
-               hold=dict(rec.get('hold') or {}, name={'base': name, 'vacation': f'vacation_{name}', 'aa': name}[set_],
+               hold=dict(rec.get('hold') or {}, name={'base': name, 'aa': name}.get(set_, f'{set_}_{name}'),
                          **opt.get('hold', {})))
     if set_ == 'aa':
         import build_aa
@@ -185,6 +237,9 @@ def build(set_, name, pal=None, vox_dir=None):
                    hud_tiles=build_aa.hud_tiles(name, {}))
     if opt.get('hold_note'):                        # why this weapon is not held by its rearmost grip
         rec['hold_note'] = opt['hold_note']
+    if set_ in GAMES:                               # which of the game's HUD tiles show this weapon (-> model frame)
+        rec['game'] = set_
+        rec['hud_tiles'] = opt.get('hud_tiles', [])
     if set_ == 'vacation':
         rec['base_weapon'] = name
     if sub:

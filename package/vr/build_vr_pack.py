@@ -36,11 +36,13 @@ HERE = Path(__file__).resolve().parent
 SPECIAL = {'hand-rig.txt', 'hud-model-map.txt', 'pack-filter.txt', 'pack-autoload.txt'}
 
 
-def run_builder(assets, data, packdir, aa, flags, addon=''):
+def run_builder(assets, data, packdir, aa, flags, addon='', game=''):
     data.mkdir(parents=True)
     command = [sys.executable, str(HERE / 'build_vr_def.py'), str(assets), str(data), f'--pack={packdir}', *flags]
     if addon:
         command.append(f'--addon={addon}')
+    if game:
+        command.append(f'--game={game}')
     if aa:
         command.append('--aa')
     result = subprocess.run(command, capture_output=True, text=True)
@@ -107,6 +109,21 @@ def main():
         links = {entry.name: entry.resolve() for entry in sorted(data.iterdir())
                  if entry.name not in SPECIAL and (entry.is_symlink() or entry.is_file()) and entry.name not in files}
         overlays[addon] = (own, links)
+    # Game overlays (pack.json "game_overlays": {"awol": "data/awol_names.con"}): like an add-on overlay, loaded when
+    # the named file is in the game's data, but with that game's own weapons, hand rig and HUD-tile map instead of Duke's.
+    for gname, sig in sorted(info.get('game_overlays', {}).items()):
+        if not (assets / packdir / 'exports/eduke32/games' / gname).is_dir():
+            continue
+        data = stage / f'game-{gname}'
+        text, log = run_builder(assets, data, packdir, False, flags, game=gname)
+        notes += [line for line in log.splitlines() if 'WARNING' in line]
+        own = {'vrpack.def': f'// EDuke32 VR model pack "{name}" ({gname}); built by build_vr_pack.py\n' + text,
+               'vrpack/hand-rig.txt': (data / 'hand-rig.txt').read_text() if (data / 'hand-rig.txt').is_file() else '',
+               'vrpack/hud-model-map.txt': (data / 'hud-model-map.txt').read_text() if (data / 'hud-model-map.txt').is_file() else ''}
+        links = {entry.name: entry.resolve() for entry in sorted(data.iterdir())
+                 if entry.name not in SPECIAL and (entry.is_symlink() or entry.is_file()) and entry.name not in files}
+        overlays[gname] = (own, links)
+        addons[gname] = sig
     games = info.get('games', ['duke3d', 'aa566'])
     (pack / 'vrpack' / 'pack.txt').write_text(
         f'name={name}\ntitle={info.get("title", name)}\nfilter={texture_filter}\n'

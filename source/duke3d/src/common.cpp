@@ -532,7 +532,7 @@ static void G_LoadVRPackAddons(void)
     for (char *line = strtok(text, "\r\n"); line; line = strtok(NULL, "\r\n"))
     {
         char name[32], signature[64];
-        if (Bstrncmp(line, "addon=", 6) || sscanf(line + 6, "%31[A-Za-z0-9_-] %63[A-Za-z0-9_.-]", name, signature) != 2
+        if (Bstrncmp(line, "addon=", 6) || sscanf(line + 6, "%31[A-Za-z0-9_-] %63[A-Za-z0-9_./-]", name, signature) != 2
             || !testkopen(signature, 0))
             continue;
         char path[BMAX_PATH];

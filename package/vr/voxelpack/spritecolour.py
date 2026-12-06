@@ -35,7 +35,7 @@ def tiles_and_palette(args):
     if args.get('game'):
         import aaart
         art = aaart.Art(args['game'])
-        return {t: (art.tile(t)[0], 0, 0) for t in [int(v) for v in args['tile'].split(',')] if art.tile(t)}, art.palette
+        return {t: (art.tile(t), 0, 0) for t in [int(v) for v in args['tile'].split(',')] if art.tile(t) is not None}, art.palette
     tiles, pal, _ = sv.load_game(args.get('grp'))
     wt = Path(args.get('wt', Path.home() / 'Windows/Steam/steamapps/common/Duke Nukem 3D Twentieth Anniversary World Tour'))
     for f in sorted(wt.glob('TILES*.ART')) if wt.is_dir() else []:
