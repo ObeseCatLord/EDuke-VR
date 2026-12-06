@@ -9,8 +9,23 @@ carries the stock bomb's keypad and lens, and the back is bare boards. All origi
 """
 
 
-def build(m):
+def by_hand(m):
     m.part('voodoo_mask_plank')
     m.part('voodoo_mask_face')
     m.mark('grip', x=(37, 49), y=(-1, 1), z=(0, 16))
     m.option(upright=True)
+
+def traced(m):
+    """Life's a Beach pickup 27 traced (35 x 12): the voodoo mask on its plank, 4 wide."""
+    if not m.trace(27, [dict(x=(0, 34), section='box', half=2)]):
+        return False
+    m.mark('grip', x=(18, 33), y=(-2, 2), z=(0, 11))
+    m.mark('muzzle', x=(0, 2))
+    m.option(upright=True)
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

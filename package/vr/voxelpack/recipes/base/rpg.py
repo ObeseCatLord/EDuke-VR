@@ -9,7 +9,7 @@ launcher kicks back on 4-10.
 """
 
 
-def build(m):
+def by_hand(m):
     m.material('tube', [3, 5, 8, 11, 14, 17, 20])
     c = (0, 0)
     m.cyl('x', c, 7.6, (3, 64), 'tube')
@@ -64,3 +64,28 @@ def build(m):
     m.mark('support', x=(30, 33), y=(10, 19), z=(1, 6))
     m.mark('sight_rear', x=(39, 39), z=(-13, -13))
     m.mark('sight_front', x=(27, 27), z=(-13, -13))
+
+def traced(m):
+    """Pickup 23 traced (77 x 24, Voxel Duke's size). Widths after Voxel Duke: the front tube 13-15, the main
+    tube 19, the tail 11 then 7; its side handle sticks out to the left at x 28-30."""
+    ok = m.trace(23, [
+        dict(x=(0, 33), section='round', half=7, small=2),
+        dict(x=(34, 63), section='round', half=9.5, small=2.5),
+        dict(x=(64, 67), section='round', half=5.5, small=2.5),
+        dict(x=(68, 76), section='round', half=3.5, small=2.5),
+    ])
+    if not ok:
+        return False
+    m.material('handle', [1, 2, 3, 4, 6, 8, 11], sprite=True)
+    m.cyl('y', (29, 17), 1.4, (7, 13), 'handle')                           # the side handle (off hand)
+    m.animate('all', {4: dict(move=(3, 0, 0)), 6: dict(move=(4, 0, 0)), 8: dict(move=(2, 0, 0)), 10: {}})
+    m.mark('grip', x=(68, 76), y=(-3, 3), z=(12, 20))
+    m.mark('muzzle', x=(0, 2))
+    m.mark('support', x=(28, 30), y=(8, 13), z=(16, 18))
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

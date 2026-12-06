@@ -9,7 +9,7 @@ and forward on 14-16.
 """
 
 
-def build(m):
+def by_hand(m):
     m.material('blued', [1, 2, 3, 4, 6, 8, 11])
     # ---- barrel and magazine tube
     m.cyl('x', (0, 3), 2.1, (0, 54), 'blued')
@@ -71,3 +71,31 @@ def build(m):
     m.mark('support', x=(24, 38), y=(-3, 3), z=(9, 14))
     m.mark('sight_rear', x=(66, 68), z=(-1, -1))
     m.mark('sight_front', x=(3, 4), z=(0, 0))
+
+def traced(m):
+    """Pickup 28 traced (88 x 25; the sprite shows the right side, muzzle to the right: flipped). Voxel Duke's
+    shotgun is 4 wide at the barrel and stock end and 6 at the pump."""
+    ok = m.trace(28, [
+        dict(x=(22, 41), z=(9, 22), section='box', half=3, chamfer=1, group='pump'),   # pump and its fore grip
+        dict(x=(0, 50), section='round', half=2.2, small=1.5),                         # barrel under its rib, magazine tube
+        dict(x=(51, 87), section='box', half=2.5, chamfer=1, small=2),                 # receiver, guard, pistol grip
+    ], flip=True)
+    if not ok:
+        return False
+    m.animate('pump', {10: dict(move=(5, 0, 0)), 11: dict(move=(9, 0, 0)), 12: dict(move=(10, 0, 0)),
+                       14: dict(move=(6, 0, 0)), 16: {}})
+    m.animate('all', {4: dict(rot=('y', 7, (80, 0, 16))), 5: dict(rot=('y', 9, (80, 0, 16))),
+                      6: dict(rot=('y', 5, (80, 0, 16))), 7: dict(rot=('y', 2, (80, 0, 16))), 8: {}})
+    m.mark('grip', x=(76, 86), y=(-2, 2), z=(13, 23))
+    m.mark('trigger', x=(70, 72), z=(11, 13))
+    m.mark('muzzle', x=(0, 2), z=(0, 4))
+    m.mark('support', x=(28, 37), z=(10, 20))
+    m.mark('sight_front', x=(0, 1), z=(0, 0))
+    m.mark('sight_rear', x=(60, 68), z=(0, 0))
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

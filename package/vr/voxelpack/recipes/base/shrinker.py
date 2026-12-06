@@ -52,6 +52,29 @@ def body(m, crystal, lamp):
     m.mark('support', x=(38, 48), y=(-3, 3), z=(9, 12))
 
 
-def build(m):
+def by_hand(m):
     body(m, [104, 110, 116, 120, 122, 124, 127], 'yellow')
     m.option(flash_colours=((230, 255, 200), (90, 220, 60)))
+
+def traced(m, tile=25, z0=0):
+    """Pickup 25 traced (99 x 30; Voxel Duke's is the same shape at 91 x 26). 26 wide along the body like Voxel
+    Duke's 24, the tail 13."""
+    ok = m.trace(tile, [
+        dict(x=(0, 90), z=(z0, z0 + 40), section='box', half=13, chamfer=5, small=3),
+        dict(x=(91, 98), z=(z0, z0 + 40), section='box', half=6.5, chamfer=3, small=3),
+        dict(x=(0, 98), section='round', half=5, small=1.5),               # anything above the body (the Expander's dish)
+    ])
+    if not ok:
+        return False
+    m.animate('all', {10: dict(move=(2, 0, 0)), 11: dict(move=(1, 0, 0)), 12: {}})
+    m.mark('grip', x=(71, 85), y=(-3, 3), z=(z0 + 21, z0 + 27))
+    m.mark('muzzle', x=(0, 2), z=(z0, z0 + 29))
+    m.mark('support', x=(41, 52), z=(z0 + 13, z0 + 18))
+    m.option(grip_axis=(0.0, 1.0), flash_colours=((230, 255, 200), (90, 220, 60)))
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

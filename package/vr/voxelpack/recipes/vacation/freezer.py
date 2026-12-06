@@ -10,7 +10,7 @@ Voxel Duke.
 """
 
 
-def build(m):
+def by_hand(m):
     m.part('ice_crusher_housing')
     m.part('ice_crusher_chute')
     m.part('ice_crusher_handle')
@@ -19,3 +19,24 @@ def build(m):
     m.mark('muzzle', x=(0, 2), y=(-5, 5), z=(8, 15))
     m.mark('support', x=(14, 34), z=(15, 18))
     m.option(flash_colours=((235, 250, 255), (120, 190, 255)))
+
+def traced(m):
+    """Life's a Beach pickup 24 traced (65 x 30; the sprite shows the right side, the ice spilling from the
+    muzzle on the right: flipped): the Ice Crusher, a rounded white appliance. A grip is added under its rear
+    for the trigger hand; the off hand goes under the front."""
+    if not m.trace(24, [dict(x=(0, 64), section='box', half=9, chamfer=4, small=2)], flip=True):
+        return False
+    m.material('plastic', [20, 23, 25, 27, 28, 29, 30], sprite=True)
+    for z in range(28, 41):
+        m.box((52 + int((z - 28) * 0.3), 58 + int((z - 28) * 0.3)), (-2, 2), (z, z), 'plastic')
+    m.mark('grip', x=(54, 61), y=(-2, 2), z=(30, 40))
+    m.mark('muzzle', x=(0, 2))
+    m.mark('support', x=(16, 30), z=(26, 29))
+    m.option(flash_colours=((235, 250, 255), (120, 190, 255)))
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

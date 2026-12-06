@@ -341,7 +341,7 @@ class Model:
         t = self.tiles[tile]
         return t[0] if isinstance(t, tuple) else t
 
-    def trace(self, tile, parts, at=(0, 0), scale=1):
+    def trace(self, tile, parts, at=(0, 0), scale=1, flip=False):
         """Build the model's side from its pickup sprite: every sprite pixel becomes the visible surface voxel at
         that place with exactly that palette colour (one pixel = one voxel in the side view: x = column from the
         muzzle, z = row from the top), so the model seen from the sprite's side IS the sprite. Depth comes from
@@ -351,15 +351,21 @@ class Model:
                section='round',          round: each vertical run of pixels is an ellipse across the width, as wide
                                          as `half` (default: as wide as it is high: a tube, a barrel, a grip);
                                          'box': `half` wide with `chamfer` voxels cut off its top and bottom edges
-               half=3.5, chamfer=2,
+               half=3.5, chamfer=2,      half applies to the tallest run of a column; shorter runs in the same
+               small=2,                  column (a grip under a tube, a sight above it) are `small` wide
+               mask=lambda x, z: ...,    only the pixels for which this is true (a slanted split, e.g. a slide)
                y=(-4, 0, 4),             one copy per centre across the width (three barrels side by side)
                group=('a', 'b', 'c'))    moving part of each copy (Model.group)
 
         scale=2 traces at twice the linear resolution (each pixel 2 x 2 voxels, the sections rounder).
+        flip=True: the sprite shows the weapon with its muzzle to the right (its right side); it is mirrored so
+        that x still runs from the muzzle.
         Returns False (and builds nothing) when the build has no game data."""
         img = self.sprite(tile)
         if img is None:
             return False
+        if flip:
+            img = img[:, ::-1]
         if scale > 1:
             img = np.repeat(np.repeat(img, scale, 0), scale, 1)
         H, W = img.shape
@@ -369,6 +375,9 @@ class Model:
             (x0, x1), (z0, z1) = part.get('x', (0, W // scale)), part.get('z', (0, H // scale))
             box = np.zeros((H, W), bool)
             box[z0 * scale:(z1 + 1) * scale, x0 * scale:(x1 + 1) * scale] = True
+            if part.get('mask'):
+                zz, xx = np.indices((H, W)) // scale
+                box &= np.vectorize(part['mask'])(xx, zz).astype(bool)
             owner[box & opaque & (owner < 0)] = k
         owner[opaque & (owner < 0)] = len(parts)                  # anything left: a thin default slab
         parts = list(parts) + [dict(section='box', half=1.5)]
@@ -385,13 +394,19 @@ class Model:
             lum = self.palette[px.astype(int)].astype(float) @ np.array([0.299, 0.587, 0.114])
             darkest = px[np.argsort(lum, kind='stable')][:max(1, len(px) // 8)]
             for col in range(W):
-                for r0, r1 in _runs(mine[:, col]):
+                col_runs = _runs(mine[:, col])
+                tallest = max((b_ - a_ for a_, b_ in col_runs), default=0)
+                for r0, r1 in col_runs:
                     zc, hh = (r0 + r1) / 2, (r1 - r0 + 1) / 2
+                    minor = r1 - r0 < tallest and 'small' in part
                     for row in range(r0, r1 + 1):
-                        if sec == 'round':
+                        if minor:
+                            half = part['small'] * scale
+                            hw = half
+                        elif sec == 'round':
                             half = part.get('half', hh / scale) * scale
                             hw = half * np.sqrt(max(0.0, 1 - ((row - zc) / hh) ** 2))
-                        else:
+                        if not minor and sec != 'round':
                             half = part.get('half', 3) * scale
                             edge = min(row - r0, r1 - row)
                             hw = half - max(0, chamfer - edge)
@@ -430,9 +445,22 @@ class Model:
                             self.rgb[t] = self.palette[src.astype(int)]
                             self.grp[t] = self.groups.index(gname) if gname else self._cur
         self.traced.append(int(tile))
-        self._log('sprite_trace', tile=int(tile), scale=scale, parts=[{k_: v for k_, v in p.items()} for p in parts[:-1]],
+        self._log('sprite_trace', tile=int(tile), scale=scale, flip=flip, parts=[{k_: v for k_, v in p.items() if k_ != 'mask'} for p in parts[:-1]],
                   note='the pickup sprite of the player\'s own game data, traced at build time')
         return True
+
+    def stand_up(self):
+        """Turn the whole model so that its length (x) becomes its height: a traced item that is held upright
+        (a pipe bomb in the fist). The muzzle end (x = 0) becomes the top."""
+        idx = np.argwhere(self.occ)
+        vals = [arr[tuple(idx.T)].copy() for arr in (self.mat, self.fix, self.rgb, self.glowm, self.grp)]
+        self.occ[:] = False
+        p = idx - _ORG
+        q = np.stack([-(p[:, 2] - p[:, 2].min()), p[:, 1], p[:, 0]], 1) + _ORG
+        t = tuple(q.T)
+        self.occ[t] = True
+        for arr, v in zip((self.mat, self.fix, self.rgb, self.glowm, self.grp), vals):
+            arr[t] = v
 
     # ---------------------------------------------------------------- moving parts
     def group(self, name):

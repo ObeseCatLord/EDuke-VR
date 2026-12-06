@@ -7,7 +7,7 @@ The model is hidden once placed (counters 4-15), as in the original set.
 """
 
 
-def build(m):
+def by_hand(m):
     m.box((0, 51), (-1, 1), (0, 19), 'black')
     m.box((0, 51), (-2, -2), (0, 19), 'gunmetal')                          # back plate
     m.box((0, 51), (2, 2), (0, 0), 'gunmetal')                             # frame
@@ -36,3 +36,18 @@ def build(m):
     m.mark('grip', x=(34, 49), y=(-2, 2), z=(1, 18))
     m.mark('muzzle', x=(21, 26), y=(1, 2), z=(7, 10))
     m.option(upright=True)
+
+def traced(m):
+    """Pickup 27 traced (35 x 12, Voxel Duke's size): a flat plate 4 wide."""
+    if not m.trace(27, [dict(x=(0, 34), section='box', half=2)]):
+        return False
+    m.mark('grip', x=(18, 33), y=(-2, 2), z=(0, 11))
+    m.mark('muzzle', x=(0, 2))
+    m.option(upright=True)
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

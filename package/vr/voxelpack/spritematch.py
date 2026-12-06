@@ -47,9 +47,14 @@ def crop(a):
     return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
-def score(sprite, spal, model, mpal, reach=3):
+def score(sprite, spal, model, mpal, reach=3, flip=None):
     """Best over small shifts. -> dict and the aligned (sprite, model) index images on one canvas."""
-    s, m = crop(sprite), crop(model)
+    if flip is None and model.shape[0] > model.shape[1] and sprite.shape[0] < sprite.shape[1]:
+        model = np.rot90(model, -1)[:, ::-1]           # an item stood on end (Model.stand_up): lay it back down
+    if flip is None:                                   # the sprite may show the other side (muzzle to the right)
+        a_, b_ = score(sprite, spal, model, mpal, reach, False), score(sprite, spal, model, mpal, reach, True)
+        return a_ if a_[0]['iou'] >= b_[0]['iou'] else b_
+    s, m = crop(sprite[:, ::-1] if flip else sprite), crop(model)
     H, W = max(s.shape[0], m.shape[0]) + 2 * reach, max(s.shape[1], m.shape[1]) + 2 * reach
     best = None
     for dy in range(0, H - m.shape[0] + 1):

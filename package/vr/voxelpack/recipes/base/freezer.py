@@ -8,7 +8,7 @@ Moving parts (counters = kickback_pic; the weapon loops 1-5 while fire is held):
 """
 
 
-def build(m):
+def by_hand(m):
     m.material('hull', [144, 146, 149, 152, 155, 157, 159])
     m.material('dome', [196, 198, 200, 202, 208, 212, 216])
     c = (0, 2)
@@ -59,3 +59,32 @@ def build(m):
     m.mark('muzzle', x=(-4, -2), y=(-3, 3), z=(-1, 5))
     m.mark('support', x=(24, 28), y=(12, 20), z=(0, 4))
     m.option(flash_colours=((235, 250, 255), (120, 190, 255)))
+
+def traced(m):
+    """Pickup 24 traced (71 x 27, Voxel Duke's size). Widths after Voxel Duke: nozzle 3-9, the front drum 17
+    then 13, the hull swelling to 25, tapering to the 5-wide rear block; its side handle sticks out to the left."""
+    ok = m.trace(24, [
+        dict(x=(0, 3), section='round', half=3),
+        dict(x=(4, 8), section='round', half=8.5, group='drum'),
+        dict(x=(9, 16), section='round', half=6.5, group='drum'),
+        dict(x=(17, 24), section='box', half=10, chamfer=4),
+        dict(x=(25, 54), section='box', half=12.5, chamfer=4, small=3),
+        dict(x=(55, 63), section='box', half=8, chamfer=3, small=3),
+        dict(x=(64, 70), section='box', half=3.5, chamfer=1),
+    ])
+    if not ok:
+        return False
+    m.material('handle', [1, 2, 3, 4, 6, 8, 11], sprite=True)
+    m.cyl('y', (33, 12), 2.0, (12, 17), 'handle')                          # the side handle (off hand)
+    m.animate('drum', {k: dict(rot=('x', 36 * k, (0, 0, 13))) for k in range(1, 6)})
+    m.mark('grip', x=(64, 69), y=(-3, 3), z=(14, 21))
+    m.mark('muzzle', x=(0, 2))
+    m.mark('support', x=(31, 35), y=(13, 17), z=(10, 14))
+    m.option(flash_colours=((235, 250, 255), (120, 190, 255)))
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

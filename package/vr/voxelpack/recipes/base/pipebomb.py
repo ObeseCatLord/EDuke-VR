@@ -6,7 +6,7 @@ The whole model is hidden once thrown (counters 12-19), as in the original set.
 """
 
 
-def build(m):
+def by_hand(m):
     c = (0, 0)
     m.cyl('z', c, 7.4, (-22, 22), 'steel')
     for z0, z1 in ((-22, -19), (19, 22)):
@@ -21,3 +21,18 @@ def build(m):
     m.paint((-8, 8), (-8, 8), (0, 0), 'gunmetal', shade=3)                 # seam
     m.mark('grip', x=(-8, 8), y=(-8, 8), z=(-4, 14))
     m.option(upright=True, scale_axis=2, muzzle='v6')
+
+def traced(m):
+    """Pickup 26 traced (86 x 38): a round pipe (each column a circle), then stood on end, as it is held."""
+    if not m.trace(26, [dict(x=(0, 85), section='round')]):
+        return False
+    m.stand_up()
+    m.mark('grip', x=(-38, 0), y=(-14, 14), z=(30, 66))
+    m.option(upright=True, scale_axis=2, muzzle='v6')
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

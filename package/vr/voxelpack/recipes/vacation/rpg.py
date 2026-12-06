@@ -9,7 +9,7 @@ than the RPG it replaces (0.84 m), as the art shows a stubby bundle. All origina
 """
 
 
-def build(m):
+def by_hand(m):
     m.part('coconut_launcher_canes')
     m.part('coconut_launcher_coconut')
     m.part('coconut_launcher_lashing')
@@ -20,3 +20,25 @@ def build(m):
     m.mark('muzzle', x=(2, 3), y=(-6, 6), z=(-6, 6))
     m.mark('support', x=(20, 25), z=(11, 18))
     m.option(length_m=0.84)
+
+def traced(m):
+    """Life's a Beach pickup 23 traced (76 x 25): the Coconut Launcher, a round bundle of bamboo with two crossed
+    lashings. The sprite shows no handle; a bamboo stub is added under the rear for the trigger hand and a
+    shorter one forward for the off hand."""
+    if not m.trace(23, [dict(x=(0, 75), section='round', half=9, small=2)]):
+        return False
+    m.material('cane', [144, 145, 146, 147, 148, 149, 151], sprite=True)
+    for z in range(22, 35):
+        m.cyl('z', (56 + (z - 22) * 0.25, 0), 2.4, (z, z), 'cane')
+    m.cyl('z', (26, 0), 2.2, (22, 29), 'cane')
+    m.mark('grip', x=(54, 62), y=(-2, 2), z=(24, 34))
+    m.mark('muzzle', x=(0, 2))
+    m.mark('support', x=(24, 28), z=(23, 29))
+    m.option(length_m=0.84)
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

@@ -8,10 +8,31 @@ All original parts (parts/water_pistol_*.vox, drawn by parts/src/water_pistol.py
 """
 
 
-def build(m):
+def by_hand(m):
     m.part('water_pistol_body')
     m.part('water_pistol_grip')
     m.mark('grip', x=(27, 41), y=(-2, 2), z=(12, 24))
     m.mark('trigger', x=(24, 26), z=(13, 15))
     m.mark('muzzle', x=(-3, 2), z=(2, 6))
     m.option(flash_colours=((235, 245, 255), (120, 170, 235)))
+
+def traced(m):
+    """Life's a Beach pickup 21 traced (36 x 20): the water pistol's left side."""
+    ok = m.trace(21, [
+        dict(x=(0, 35), z=(0, 10), section='box', half=3, chamfer=1),      # barrel and tank
+        dict(x=(17, 25), z=(10, 14), section='box', half=1),              # trigger and guard
+        dict(x=(24, 35), z=(10, 19), section='box', half=2.5, chamfer=1),  # grip
+    ])
+    if not ok:
+        return False
+    m.mark('grip', x=(25, 34), y=(-2, 2), z=(11, 19))
+    m.mark('trigger', x=(20, 23), z=(10, 12))
+    m.mark('muzzle', x=(0, 1), z=(1, 8))
+    m.option(flash_colours=((235, 245, 255), (120, 170, 235)))
+    return True
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

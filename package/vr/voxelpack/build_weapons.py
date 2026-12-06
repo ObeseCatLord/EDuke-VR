@@ -124,6 +124,9 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
     Rt = np.stack([axis_vec(spec['fwd']), axis_vec(spec['left']), axis_vec(spec['up'])])
     assert abs(np.linalg.det(Rt) - 1) < 1e-9, (name, 'mapping must be a proper rotation')
     L = MIRROR @ Rt                                  # grid vector -> MD3 direction (unscaled)
+    if spec.get('pitch_deg'):                        # a model drawn tilted (traced from a slanted sprite): level its bore
+        a_ = np.radians(spec['pitch_deg'])
+        L = np.array([[np.cos(a_), 0, np.sin(a_)], [0, 1, 0], [-np.sin(a_), 0, np.cos(a_)]]) @ L
     # scale: voxel extent along the reference MD3 axis = v6 extent
     sa = spec.get('scale_axis', 0)
     pts = np.argwhere(solid).astype(float)

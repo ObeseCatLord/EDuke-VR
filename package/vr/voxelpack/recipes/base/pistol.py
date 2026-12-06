@@ -11,7 +11,7 @@ Moving parts (counters = kickback_pic, see v6-original/metadata/animation_mappin
 """
 
 
-def build(m):
+def by_hand(m):
     # ---- frame (body): rails, dust cover, trigger guard, grip
     m.box((4, 44), (-3, 3), (8, 10), 'black')
     m.box((4, 13), (-3, 3), (11, 12), 'black')                      # the square dust cover under the barrel
@@ -61,3 +61,36 @@ def build(m):
     m.mark('muzzle', x=(0, 2), z=(2, 6))
     m.mark('sight_rear', x=(41, 43), z=(-1, -1))
     m.mark('sight_front', x=(1, 2), z=(-1, -1))
+
+def traced(m):
+    """Pickup 21 traced (36 x 20; the sprite is drawn tilted, muzzle low: `pitch_deg` levels the bore in the
+    hand). Voxel Duke's pistol is 6 wide; the grip is a little narrower than the slide."""
+    top = lambda x: 4.6 - x * 0.125                      # the slide's top edge in the sprite
+    ok = m.trace(21, [
+        dict(x=(0, 35), z=(0, 9), section='box', half=3, chamfer=1, group='slide',
+             mask=lambda x, z: z <= top(x) + 3.6),       # the slide: the upper band, parallel to the top edge
+        dict(x=(0, 35), z=(0, 10), section='box', half=3, chamfer=0),      # frame under it
+        dict(x=(18, 26), z=(10, 13), section='box', half=1),              # trigger guard and trigger
+        dict(x=(24, 35), z=(10, 19), section='box', half=2.5, chamfer=1),  # grip
+    ])
+    if not ok:
+        return False
+    m.animate('slide', {1: dict(move=(3, 0, 0)), 2: dict(move=(5, 0, 0)), 3: dict(move=(2, 0, 0)), 4: {},
+                        6: dict(move=(5, 0, 0)), 22: dict(move=(2, 0, 0)), 24: {}})
+    m.animate('all', {2: dict(rot=('y', 5, (30, 0, 14))), 3: dict(rot=('y', 2, (30, 0, 14))), 4: {}})
+    m.mark('grip', x=(26, 35), y=(-2, 2), z=(11, 19))
+    m.mark('trigger', x=(22, 24), z=(10, 12))
+    m.mark('muzzle', x=(0, 1), z=(4, 8))
+    m.mark('sight_front', x=(1, 3), z=(2, 5))
+    m.mark('sight_rear', x=(31, 34), z=(0, 1))
+    m.option(pitch_deg=PITCH)
+    return True
+
+
+PITCH = -7.1          # the sprite's tilt (its top edge falls 4.5 pixels over 36)
+
+
+def build(m):
+    """The pickup sprite traced when the build has game data; the hand-modelled shape otherwise."""
+    if not traced(m):
+        by_hand(m)

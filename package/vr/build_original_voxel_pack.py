@@ -56,6 +56,7 @@ def main():
     parser.add_argument('--game-data', type=Path, help='a folder with DUKE3D.GRP (and the add-on GRPs): recipes then TRACE their '
                         'pickup sprites, so the models match the sprites exactly; the built pack then holds sprite-derived '
                         'art of that game data (pack.json "sprite_traced")')
+    parser.add_argument('--sets', default='base,vacation,aa', help='recipe sets to build (default: all)')
     parser.add_argument('--jobs', type=int, default=max(1, min(12, (os.cpu_count() or 4) - 2)))
     parser.add_argument('--update', default='', help='comma-separated recipes (set/name) to rebuild in place')
     parser.add_argument('--no-holds', action='store_true', help='skip solving the hand poses (models keep the previous or v6 holds)')
@@ -92,7 +93,7 @@ def main():
             'source': 'Voxel models made for EDuke32 VR, built by build_original_voxel_pack.py from the recipes in '
                       'package/vr/voxelpack (no Voxel Duke data)'
                       + ('; some Alien Armageddon weapons use pieces of Alien Armageddon 5.66\'s own voxels' if aa else '')}
-    sets = 'base,vacation,aa'
+    sets = args.sets
     if update:
         out = run('build_recipes.py', ['names=' + ','.join(update)], stage, env, 'modelling ' + ', '.join(update))
     else:
