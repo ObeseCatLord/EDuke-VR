@@ -46,32 +46,37 @@ panel (only the chaingun has both), and a hands-on check in a headset.
 
 | Weapon | Pickup | Status | Score | Notes |
 | --- | --- | --- | --- | --- |
-| Water Pistol | 21 | traced, unchecked | 1.00 / 1.00 | the earlier hand-modelled recipe is the fallback |
-| Super Soak'em | 28 (flipped) | traced, unchecked | 1.00 / 1.00 | round tank on top; fallback as above |
-| Triple Poison Shooter | (HUD design, by the user's rule) | draft | - | thick round bundle: three large reeds inside a ring of small ones, lashings; sheet with a front view pending |
-| Coconut Launcher | 23 | traced, unchecked | 0.93 / 1.00 | the sprite shows no handle: bamboo stubs added for both hands (the 0.07) |
+| Water Pistol | 21 | traced, seen in the lab | 1.00 / 1.00 | the earlier hand-modelled recipe is the fallback |
+| Super Soak'em | 28 (flipped) | traced, seen in the lab | 1.00 / 1.00 | round tank on top; fallback as above |
+| Triple Poison Shooter | (HUD design, by the user's rule) | draft, seen in the lab | - | thick round bundle: three large reeds inside a ring of small ones, lashings; sheet with a front view made; its rear end shows the dark packing between the reeds and needs closing |
+| Coconut Launcher | 23 | traced, seen in the lab (looks too fat in the hand: 18 voxels across at the RPG's length) | 0.93 / 1.00 | the sprite shows no handle: bamboo stubs added for both hands (the 0.07) |
 | Pineapple | 26 | traced, unchecked | (0.68 as scored standing and flipped; the trace is exact) | stood on end, leaves up |
 | Voodoo Ring (shrinker / expander) | 25 / 32 | draft (inherited recipe: a worn item) | - | not traced |
-| Conchanator | 29 | traced, unchecked | 0.97 / 1.00 | a handle stub added |
+| Conchanator | 29 | traced, seen in the lab | 0.97 / 1.00 | a handle stub added |
 | Voodoo Trip Bomb | 27 | traced, unchecked | 1.00 / 1.00 | |
-| Ice Crusher | 24 (flipped) | traced, unchecked | 0.94 / 1.00 | a grip added under the rear |
+| Ice Crusher | 24 (flipped) | traced, seen in the lab (large in the hand) | 0.94 / 1.00 | a grip added under the rear |
 | sandal foot | none | todo | - | |
 
 ### Other games
 
 | Game | State |
 | --- | --- |
-| A.W.O.L. (`recipes/awol/`) | Beretta, MP5, SPAS-12, M4, AK-47, RPG-7 and the knife are traced from the loadout icons (tiles 5600-5606, the game's side views), with the rear and front sights marked on one line parallel to the bore (0.0 degrees off). They build; the pack carries them as a game overlay (weapons on the HUD-mapped tiles, a HUD-tile map naming the model frame) and the launcher keeps the model set for A.W.O.L. **Not yet shown in the game**: holds not solved in the set, no lab run, no aim-down-sights capture, no moving parts (every HUD frame shows the model at rest), the player's own hand colour not done. |
+| A.W.O.L. (`recipes/awol/`) | **traced, shown in the game**: Beretta, MP5, SPAS-12, M4, AK-47, RPG-7 and the knife, traced from the loadout icons (tiles 5600-5606, the game's side views); rear and front sights marked on one line parallel to the bore (0.0 degrees off, `validate.py`); holds solved (trigger hand on the pistol grip; the RPG-7's forward trigger grip and the knife are noted exceptions). The pack carries them as a game overlay (weapons on the HUD-mapped tiles, a HUD-tile map naming the model frame, found by `data/awol_names.con`), and the launcher keeps the model set for A.W.O.L. Lab captures: Beretta, M4 (also down the sights with Aim_Down_Sights held), AK-47, SPAS-12, knife, and the 2D mode. Still to do: the MP5 and RPG-7 were not selected in the lab; moving parts (every HUD frame shows the model at rest; the HUD tile ranges per frame are known, the frame names are not mapped yet); the knife's hold comes from above; the player's own skin tone on the hands; top / underside references. |
 | Alien Armageddon (`recipes/aa/`) | 58 inherited hand-modelled recipes (14 with pieces of AA's own voxels): drafts under the old rules, **not traced**. Character hands build (`build_hands.py chars=all`). |
 | Demon Throne, AMC Squad | todo: no recipes. |
 | Ion Fury | unblocked: installed at `~/.local/share/Steam/steamapps/common/Ion Fury` (`fury.grp`, a zip). The port's profile (`package/vr/games/fury/vrgame.txt`) names resolve in its scripts and the launcher detects `fury.grp`; not launched in the lab; no recipes. Comes last. |
 
 ### Checks
 
-Seen in the lab with this set (captures in `work/shots/`, not committed): every base weapon held with voxel
-hands on its rear grip; counter-keyed frames advancing through fire, reload and the shotgun's pump; the 2D
-sprite mode (`vr_models 0`) and back; a weapon whose model is missing drawn as the game's 2D weapon; the mirror
-and another player in multiplayer as the game's sprites with the body-less set.
+Run in the lab with this set (captures in `work/shots/`, sheets in `work/sheets/`, not committed):
+
+- every base weapon held with voxel hands on its rear grip (`pack-all`), the Life's a Beach overlay (`pack-all` with `vacation.grp`);
+- counter-keyed frames advancing through fire, the pistol's reload and the shotgun's pump; pistol and shotgun seen along their sights (`voxel-slice`);
+- the 2D sprite mode (`vr_models 0`) and back; a weapon whose model is missing drawn as the game's 2D weapon while the others keep their models (`missing-model`);
+- the mirror (`mirror`) and another player in multiplayer (`mp-other-player`) as the game's sprites with this body-less set;
+- gates: `smoke_xr_aa_weapons.py` passes (with its default original set: the engine changes do not disturb AA's models); the multiplayer weapon and gadget wheel scene (`mp-wheels`, dedicated server, this set) passes; `validate.py` passes for all 40 models of the set (sights, holds); `make_release.py --voxel-prebuilt` assembles the tree with `vrpacks/voxel-original.zip` (7.3 MB) through its gates.
+
+Not run: a full `make_release.py` build of the set from nothing (most of an hour of hold solving), the GitHub release and bundle tools, the AMC build of the engine, `eduke32-net`.
 
 ### Episode 4 enemy experiment
 
