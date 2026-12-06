@@ -154,7 +154,8 @@ def model(set_, name, pal=None):
         pal = game_pal                                # the game's own palette, so traced sprite colours are exact
     m = Model(pal if pal is not None else palette(), None if ORIGINAL else VOX, aa_root)
     m.tiles = tiles
-    mod.build(m)
+    if not (set_ == 'aa' and auto_trace_aa(m, name, aa_root)):
+        mod.build(m)
     if 'grip' not in m.marks:
         raise ValueError(f'{set_}/{name}: the recipe sets no grip mark')
     return m, mod
@@ -169,6 +170,62 @@ def save_shaded_vox(m, path):
     idx = np.where(g >= 0, np.maximum(g, 1), 0).astype(np.uint8)[:, :, ::-1]
     vox.write_vox(path, idx, k['palette'])
     return idx.shape
+
+
+def auto_trace_aa(m, name, aa_root):
+    """An Alien Armageddon family traced from its own pickup sprite with a generic depth (until its recipe gets
+    hand-set parts): the side view is the sprite; the body a chamfered box about an eighth as wide as the
+    sprite is high, thinner where a column has a second run (a grip, a magazine). The sprite is turned so that
+    the part hanging lowest (the grip) is toward the rear; the trigger hand takes it. False when the family has
+    no pickup sprite or the build has no AA art (the hand-modelled recipe is used then)."""
+    if aa_root is None or not os.environ.get('EDUKE32_AA_TRACE', '1') == '1':
+        return False
+    import aaart
+    import build_aa
+    if 'aa' not in _GAME:
+        art = aaart.Art(aa_root)
+        _GAME['aa'] = (art, _Tiles(art))
+    art, tiles = _GAME['aa']
+    tile = build_aa.pickup_tile(art, build_aa.FAMILIES.get(name, {}))
+    img = tiles[tile] if tile else None
+    if img is None or (img != 255).sum() < 40 or max(img.shape) > 250:
+        return False
+    op = img != 255
+    ys, xs = np.nonzero(op)
+    img = img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    op = img != 255
+    H, W = op.shape
+    if W < H:                                         # an upright item (a bomb, a doll): no gun logic
+        return False
+    low = np.where(op.any(0), H - 1 - op[::-1].argmax(0), -1)        # lowest opaque row per column
+    body = np.median(low[low >= 0])
+    hang = low > body + max(2, 0.15 * H)
+    cols = np.nonzero(hang)[0]
+    flip = bool(len(cols) and cols.mean() < W / 2)
+    if flip:
+        img, low, hang = img[:, ::-1], low[::-1], hang[::-1]
+        cols = np.nonzero(hang)[0]
+    m.palette = art.palette
+    m.tiles = {tile: img}
+    half = float(np.clip(H * 0.13, 1.5, 9.0))
+    m.trace(tile, [dict(section='box', half=half, chamfer=max(1, int(half * 0.4)), small=max(1.5, half * 0.6))])
+    if len(cols):                                     # the rearmost hanging part is the grip
+        runs_, start = [], cols[0]
+        for a_, b_ in zip(cols[:-1], cols[1:]):
+            if b_ != a_ + 1:
+                runs_.append((start, a_))
+                start = b_
+        runs_.append((start, cols[-1]))
+        g0, g1 = runs_[-1]
+        m.mark('grip', x=(int(g0), int(g1)), z=(int(body), int(low[g0:g1 + 1].max())))
+        if len(runs_) > 1:
+            s0, s1 = runs_[0]
+            m.mark('support', x=(int(s0), int(s1)), z=(int(body), int(low[s0:s1 + 1].max())))
+    else:
+        m.mark('grip', x=(int(W * 0.72), W - 1), z=(int(H * 0.3), H - 1))
+    m.mark('muzzle', x=(0, 2))
+    m.option(grip_axis=(0.2, 1.0), hold_note='traced with a generic depth and an automatic grip: to be set by hand')
+    return True
 
 
 def contract(set_, name):
