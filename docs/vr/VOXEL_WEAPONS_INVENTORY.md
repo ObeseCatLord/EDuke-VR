@@ -9,19 +9,61 @@ Status values: **done** (validate passes, hold solved, reference sheet + Blender
 capture checked, committed), **draft** (recipe exists, not through the checks), **todo**, **stock** (a plain
 stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
-## Voxel (original) pack: work in progress (branch `voxel-original`)
+## Voxel (original) pack: state (branch `voxel-original`)
 
-The port's own redistributable voxel set (no Voxel Duke, no third-party voxel data; colours from
-`voxelpack/kitpalette.py`). Builder support so far: moving parts (`Model.group` / `animate`, frames keyed on the
-weapon counter), sight marks (`sight_rear` / `sight_front`, checked against the bore), the kit palette.
+The port's own voxel set (`package/vr/build_original_voxel_pack.py`, the default model set). **Nothing is "done"
+under the rules now in force** (`package/vr/voxelpack/MODELLING.md`, "Rules in force"): a model is done when its
+side projection scores at least Voxel Duke's against the pickup sprite (`spritematch.py`), its hold passes
+`validate.py`, and its sheet (references, Voxel Duke, turntable, sprite / model / difference, in-hand capture) has
+been looked at. Statuses: **traced** (pickup traced, scores at or above the baseline), **draft** (hand-modelled
+before the trace rule: builds, loads, animated, but below the baseline; to be redone by tracing), **todo**,
+**blocked**.
 
-| Item | Status |
+Open decision (the user's): a sprite-traced pack carries art derived from the game's sprites. Ship it with
+releases (`make_release.py --game-data DIR --allow-sprite-traced`), build it on the player's machine, or ship
+the hand-modelled fallbacks. Until then releases build the fallbacks.
+
+### Base game (`recipes/base/`), scores = silhouette IoU / colour match against the pickup (Voxel Duke's in brackets)
+
+| Model | Pickup | Status | Score | Moving parts | Notes |
+| --- | --- | --- | --- | --- | --- |
+| chaingun | 22 | **traced** (regular and HD density) | 1.00 / 1.00 (0.96 / 0.94) | three barrels kick on 3, 6, 9 | rear grip + red trigger; off hand on the side handle; hold to re-solve; fallback 0.89 / 0.73 |
+| pistol | 21 | draft | 0.50 / 0.41 (0.68 / 0.38) | slide, magazine, muzzle rise | 46 long, the sprite is 36: redo by tracing; sights marked |
+| shotgun | 28 | draft | 0.48 / 0.48 (0.50 / 0.45) | pump, muzzle rise | 83 long, the sprite is 88; sights marked |
+| RPG | 23 | draft | 0.70 / 0.55 (1.00 / 0.92) | rocket in the muzzle, recoil | |
+| pipe bomb | 26 | draft | 0.17 / 0.17 (0.69 / 0.58) | hidden once thrown | modelled upright; the sprite lies on its side |
+| shrinker | 25 | draft | 0.59 / 0.48 (0.73 / 0.70) | crystal, kick | |
+| expander | 32 | draft | 0.50 / 0.48 (0.79 / 0.75) | crystal, kick | |
+| devastator | 29 | draft | 0.67 / 0.59 (0.96 / 0.99) | two pods kick | |
+| trip bomb | 27 | draft | 0.40 / 0.72 (1.00 / 1.00) | hidden once placed | |
+| freezer | 24 | draft | 0.78 / 0.37 (0.98 / 0.94) | front drum turns | |
+| Incinerator | 5134 | draft (inherited recipe) | 0.59 / 0.24 (no Voxel Duke model) | flame (original shapes) | |
+| detonator | none | draft (inherited recipe) | HUD only | LED | no pickup: follows HUD 2570-2572 |
+| Mighty Foot (`_boot.py`) | none | draft | HUD only | - | HUD 2521 / 2522 |
+| Duke's hands | - | built | - | skinned shells | voxelised from the original set's hand; shell-only rigs now draw (engine fix) |
+| Duke's body | - | none by design | - | - | third person, mirrors and other players are sprites |
+
+### Other sets
+
+| Set | State |
 | --- | --- |
-| Base pistol (`recipes/base/pistol.py`: slide, magazine, muzzle rise) | draft (recipe and MD3 build; hold solve, pack build, turntable and lab capture pending) |
-| Pack builder / release tooling / default pack / per-item sprite fallback / body-less sets use sprites | todo |
-| Every other base weapon, hands, Mighty Foot | todo |
-| Life's a Beach: Triple Poison Shooter redo (wide, dark, many reeds); the other reskins are kept | todo |
-| Parked for the episode 4 enemy voxel experiment (`work/e4-enemies`) | in progress |
+| Life's a Beach (`recipes/vacation/`) | Triple Poison Shooter redone to the handheld design (thick round bundle, three large reeds in a ring of small ones, lashings): draft, hold to re-solve, sheet with front view pending. The other nine reskins are the inherited recipes (no Voxel Duke or AA data in them); all are to be re-checked against their sprites and traced. |
+| Alien Armageddon (`recipes/aa/`) | 58 inherited recipes build (44 original shapes, 14 with pieces of AA's own voxels, built with `--aa`): all draft; character hands build (`build_hands.py chars=all`). Not re-checked against sprites or Voxel Duke. |
+| A.W.O.L., Demon Throne, AMC Squad | todo. Engine groundwork: a HUD map line may name the model frame its HUD tile shows; any game's overlay may bring `vrpack/hud-model-map.txt`. No models, no per-game overlay in the pack, the launcher still starts these games without a model set. |
+| Ion Fury | blocked: no `fury.grp` found on this machine. |
+
+### Checks still to run
+
+Hold check captures (chaingun, shrinker, RPG, shotgun), mirror and multiplayer captures with the body-less set,
+a missing-model fallback capture, `smoke_xr_aa_weapons.py`, a multiplayer weapon / wheel scene, `make_release.py`
+end to end. Seen in the lab so far with this set: every base weapon held with voxel hands, counter-keyed frames
+advancing while firing and reloading, the 2D sprite mode (`vr_models 0`) and back.
+
+### Episode 4 enemy experiment
+
+`package/vr/voxelpack/sprite_voxels.py` (not part of the pack): voxels carved from the sprites' rotations, built
+on the player's machine. Voxel Duke has a model of the Pig Cop Tank only (`voxels/monsters/TANK`), none of the
+Protector Drone or the Alien Queen; a Voxel Duke column for the tank is still to be added to that comparison.
 
 ## Official add-ons
 
@@ -45,9 +87,9 @@ loaded game data (`G_LoadVRPackAddons`, `source/duke3d/src/common.cpp`).
 | # | Stock weapon | Reskin (its pickup quote) | Pickup tile | HUD tiles changed | Other tiles | Plan | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Mighty Foot (`vr_boot`) | sandal on a bare foot | - | 2521, 2522 | - | original: bare foot + leather sandal (Blender: organic) | todo |
-| 1 | pistol | Water Pistol: blue moulded squirt gun | 21 | 2524-2526 idle/fire, 2528-2531 reload (2532 hand unchanged) | ammo 40 (water clip) | original parts: `water_pistol_body`, `water_pistol_grip` | **done** |
-| 2 | shotgun | Super Soak'em: grey pump gun, blue tank on top, hoops, coiled hose, label | 28 | 2613 idle, 2614/2615 splash, 2616-2619 pump | ammo 49 | original parts: `super_soaker_gun`, `super_soaker_tank` | **done** |
-| 3 | chaingun | Triple Poison Shooter: three lashed bamboo blowpipes | 22 | 2536 idle, 2537-2540 barrels + splash (2541-2543 stock flash) | ammo 41 | original parts: `poison_shooter_bundle`, `_lashing`, `_handle` | **done** |
+| 1 | pistol | Water Pistol: blue moulded squirt gun | 21 | 2524-2526 idle/fire, 2528-2531 reload (2532 hand unchanged) | ammo 40 (water clip) | original parts: `water_pistol_body`, `water_pistol_grip` | draft (kept; to re-check against the sprite) |
+| 2 | shotgun | Super Soak'em: grey pump gun, blue tank on top, hoops, coiled hose, label | 28 | 2613 idle, 2614/2615 splash, 2616-2619 pump | ammo 49 | original parts: `super_soaker_gun`, `super_soaker_tank` | draft (kept; to re-check against the sprite) |
+| 3 | chaingun | Triple Poison Shooter: three lashed bamboo blowpipes | 22 | 2536 idle, 2537-2540 barrels + splash (2541-2543 stock flash) | ammo 41 | procedural recipe, handheld design: thick round bundle | draft (redone) |
 | 4 | RPG | Coconut Launcher: bundle of bamboo, rope lashings, leaf | 23 | 2544 (2545/2546 stock fire frames) | ammo 44, coconut 2605-2611 | original parts (shares bamboo parts with the chaingun) | todo |
 | 5 | pipe bomb | Pineapple | 26 | 2573, 2574 (2575 hand unchanged) | ammo 47 | original (Blender: organic) | todo |
 | 6 | shrinker | Voodoo Ring: skull ring worn on the hand, two bone charms, green eye | 25 | 2556, 2557 (2558-2561 stock crystal) | - | original, worn item (`palm=`) | todo |

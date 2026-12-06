@@ -87,3 +87,18 @@ existing size/receiver. New test wrappers initialize controlled positions and
 weapons, then observe native state; they include the caller's owned GAME.CON
 without redistributing it. Late stereo images reuse the existing acquired
 projection/HUD frame. No RazeXR source was copied for this checkpoint.
+
+## "Voxel (original)" model set
+
+Built by `package/vr/build_original_voxel_pack.py` from the recipes in `package/vr/voxelpack/recipes`: this
+project's own code and parts. It never contains Voxel Duke data (`make_release.py` refuses a set that does).
+Two kinds of third-party-derived content can be in a built set, both recorded by the builder and listed by the
+release tooling:
+
+- **Alien Armageddon voxel pieces**: AA weapon recipes that call `m.aa(...)` cut pieces from Alien Armageddon
+  5.66's own voxels when the set is built with `--aa DIR`. The release lists those models in
+  `duke-vr-assets/voxel-original/AA-VOXELS.txt`.
+- **Traced pickup sprites**: a recipe that calls `m.trace(tile, ...)` takes its side from the game's pickup sprite
+  when the set is built with `--game-data DIR` (`pack.json` `sprite_traced` names those models). Such a set is
+  shipped only with `make_release.py --allow-sprite-traced`; without game data the recipes build their
+  hand-modelled fallbacks, which contain no game art.

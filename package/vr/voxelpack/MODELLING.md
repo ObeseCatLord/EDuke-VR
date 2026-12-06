@@ -18,6 +18,40 @@ grip voxels' side faces, length matched to v6. `solve_holds.py` then solves the 
 Sets: `base` (detonator, flamethrower), `vacation` (name = the stock weapon it reskins), `aa` (name = the
 family id in `v6-original/metadata/aa_inventory.json`).
 
+## Rules in force (they override anything older below)
+
+1. **The pickup sprite is the model's side.** Seen from the sprite's own side (the weapon's left, muzzle to the
+   left) the model must look identical to the pickup sprite: outline, parts, proportions, colours. One sprite
+   pixel = one voxel in that view, so the sprite's size is the model's length and height (the game scale follows
+   from that). The method is to **trace** it: `m.trace(tile, parts)` makes every sprite pixel the surface voxel at
+   its place with its exact palette colour, and `parts` gives each part its hand-set cross-section across the
+   width (round for barrels, tubes and grips; chamfered boxes for receivers; copies side by side for barrel
+   clusters). Hand work adds what the sprite cannot show: triggers, the far side, top and underside detail, in
+   the sprite's own colours (ramps sampled with `spritecolour.py`, `m.material(..., sprite=True)`). The sprite is
+   read from the player's / builder's game data at build time (`EDUKE32_GAME_DATA`); the repository never holds
+   it. A recipe keeps a hand-modelled fallback for builds without game data.
+   Exceptions: the Life's a Beach Triple Poison Shooter follows its HUD design; items without a pickup follow
+   their HUD frames.
+2. **It is measured.** `spritematch.py` projects the voxel grid from the sprite's side and reports silhouette
+   IoU, colour match and colour error against the sprite, and the same for Voxel Duke's model. A model is not
+   done below Voxel Duke's score for the same sprite (base game baselines: about IoU 0.96-1.00, colour match
+   0.92-1.00).
+3. **Voxel Duke is a primary reference** wherever it has the item (for the widths of the parts, the top, the
+   underside, front and back): its model goes on every reference sheet beside ours at the same angles
+   (`voxview.py OUT ours.vox THEIRS.kvx`). Look, never copy its voxels. Where it and the sprite disagree, the
+   sprite wins. Generated (Codex) views are a last resort for items with neither.
+4. **Holds.** The trigger hand takes the rearmost real grip (the grip at or behind the trigger; the rear carry
+   handle of a top-handle weapon), index finger on a modelled trigger; the off hand takes the forward grip
+   (`support` mark). `validate.py` fails a model whose grip is forward of its support or whose trigger is out
+   of reach. A weapon really held otherwise says why: `m.option(hold_note='...')`.
+5. **What ships.** No Voxel Duke data, ever. Alien Armageddon models built with pieces of AA's own voxels may
+   ship and are listed (`AA-VOXELS.txt`, `docs/vr/PROVENANCE.md`). A pack with sprite-traced models records
+   them (`pack.json` `sprite_traced`) and `make_release.py` ships it only with `--allow-sprite-traced`.
+6. **A set without a Duke body** leaves the third-person view, mirrors and other players as the game's sprites;
+   a weapon, hand or foot it lacks is the game's sprite too (a standalone pack never borrows another set's).
+7. **Sheet per model** (`modelsheet.py`, `spritematch.py`): game references | Voxel Duke at the same angles |
+   Blender turntable | front view | sprite / model / difference with the scores | in-hand lab captures.
+
 ## The bar
 
 - **Reference**: the weapon's own art in its game: every HUD frame (they show the weapon from behind and

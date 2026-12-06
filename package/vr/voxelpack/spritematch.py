@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""How closely a voxel model matches its pickup sprite, seen the way the sprite shows it. The acceptance check.
+
+python3 -I spritematch.py OUT_DIR [grp=...] [addon=vacation] [vd=VOXEL_DUKE/voxels/weapons] [names=pistol,...]
+                          [recipes=base]        (the pack environment as for build_recipes.py)
+
+A pickup sprite shows the weapon from its left side with the muzzle to the left, one sprite pixel per voxel of a
+Voxel-Duke-scale model. For each weapon the voxel grid itself is projected from that side (the first voxel
+along y, its palette index, no lighting) and compared with the sprite after the best small shift:
+
+  silhouette IoU   overlap of the two outlines / their union
+  colour match     share of the overlapping pixels whose colour is within 40 of 255 per channel of the sprite's
+  colour error     mean absolute difference per channel over the overlap
+
+and the same for Voxel Duke's own model of the weapon when `vd=` names its folder (the baseline: a model is
+done when it scores about as well as Voxel Duke's does). Colours: the recipe model is scored as the pack shows
+it (its skin colours: the palette the pack was built with), the sprite and Voxel Duke through the game's
+palette. Writes OUT_DIR/<name>.png (sprite | model | difference [| Voxel Duke | difference]) and
+OUT_DIR/scores.json. Scratch output: it shows game art.
+"""
+import json
+import sys
+from pathlib import Path
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+# weapon -> (pickup tile, Voxel Duke file)
+PICKUPS = {'pistol': (21, '21_PISTOL'), 'shotgun': (28, '28_SHOTGUN'), 'chaingun': (22, '22_RIPPER'), 'rpg': (23, '23_RPG'),
+           'pipebomb': (26, '26_PIPE'), 'shrinker': (25, '25_SHRINK'), 'devastator': (29, '29_DEVASTATOR'),
+           'tripbomb': (27, '27_TRIPBOMB'), 'freezer': (24, '24_FREEZE'), 'expander': (32, '32_EXPANDER'),
+           'flamethrower': (5134, None)}
+
+
+def side(grid):
+    """Palette index image [z, x] of a KVX-convention grid (x muzzle -> rear, y left, z down) from its left."""
+    occ = grid >= 0
+    first = occ.shape[1] - 1 - occ[:, ::-1].argmax(1)          # the highest y that is solid
+    seen = occ.any(1)
+    idx = np.take_along_axis(grid, first[:, None, :], 1)[:, 0, :]
+    return np.where(seen, idx, 255).T.astype(np.int16)
+
+
+def crop(a):
+    ys, xs = np.nonzero(a != 255)
+    return a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+def score(sprite, spal, model, mpal, reach=3):
+    """Best over small shifts. -> dict and the aligned (sprite, model) index images on one canvas."""
+    s, m = crop(sprite), crop(model)
+    H, W = max(s.shape[0], m.shape[0]) + 2 * reach, max(s.shape[1], m.shape[1]) + 2 * reach
+    best = None
+    for dy in range(0, H - m.shape[0] + 1):
+        for dx in range(0, W - m.shape[1] + 1):
+            for sy in (reach, H - s.shape[0] - reach):
+                for sx in (reach, W - s.shape[1] - reach):
+                    A = np.full((H, W), 255, np.int16)
+                    B = np.full((H, W), 255, np.int16)
+                    A[sy:sy + s.shape[0], sx:sx + s.shape[1]] = s
+                    B[dy:dy + m.shape[0], dx:dx + m.shape[1]] = m
+                    a, b = A != 255, B != 255
+                    iou = (a & b).sum() / max(1, (a | b).sum())
+                    if best is None or iou > best[0]:
+                        best = (iou, A, B)
+    iou, A, B = best
+    both = (A != 255) & (B != 255)
+    d = np.abs(spal[A[both]].astype(int) - mpal[B[both]].astype(int))
+    return dict(iou=round(float(iou), 3), colour_match=round(float((d.max(1) < 40).mean()), 3) if both.any() else 0.0,
+                colour_error=round(float(d.mean()), 1) if both.any() else 0.0,
+                size_sprite=[int(s.shape[1]), int(s.shape[0])], size_model=[int(m.shape[1]), int(m.shape[0])]), A, B
+
+
+def panel(A, pal, k=4):
+    from PIL import Image
+    rgb = np.where((A == 255)[..., None], np.array([58, 62, 78]), pal[np.clip(A, 0, 254)]).astype(np.uint8)
+    return Image.fromarray(rgb).resize((A.shape[1] * k, A.shape[0] * k), Image.NEAREST)
+
+
+def diff_panel(A, B, k=4):
+    from PIL import Image
+    a, b = A != 255, B != 255
+    rgb = np.zeros(A.shape + (3,), np.uint8)
+    rgb[:] = (58, 62, 78)
+    rgb[a & b] = (70, 160, 70)            # both
+    rgb[a & ~b] = (220, 60, 60)           # sprite only: missing from the model
+    rgb[~a & b] = (70, 110, 230)          # model only: extra
+    return Image.fromarray(rgb).resize((A.shape[1] * k, A.shape[0] * k), Image.NEAREST)
+
+
+def sheet(name, sprite, spal, cols, out):
+    """cols = [(label, grid image, palette)]"""
+    from PIL import Image, ImageDraw
+    ims, res = [], {}
+    for label, model, mpal in cols:
+        sc, A, B = score(sprite, spal, model, mpal)
+        res[label] = sc
+        if not ims:
+            ims.append(('pickup sprite', panel(A, spal)))
+        ims.append((f"{label}: IoU {sc['iou']:.2f}, colour match {sc['colour_match']:.2f}, error {sc['colour_error']:.0f}", panel(B, mpal)))
+        ims.append((f'{label}: red = missing, blue = extra', diff_panel(A, B)))
+    W = max(i.width for _, i in ims) + 8
+    S = Image.new('RGB', (W, sum(i.height + 20 for _, i in ims) + 20), (24, 24, 28))
+    d = ImageDraw.Draw(S)
+    d.text((4, 3), name, fill=(255, 255, 255))
+    y = 20
+    for label, im in ims:
+        d.text((4, y + 2), label, fill=(255, 255, 150))
+        S.paste(im, (4, y + 16))
+        y += im.height + 20
+    S.save(out)
+    return res
+
+
+def main():
+    out = Path(sys.argv[1])
+    out.mkdir(parents=True, exist_ok=True)
+    args = dict(a.split('=', 1) for a in sys.argv[2:])
+    import spritecolour
+    from kvx import read_kvx
+    tiles, pal = spritecolour.tiles_and_palette(args)
+    set_ = args.get('recipes', 'base')
+    names = args.get('names', ','.join(PICKUPS)).split(',')
+    scores = {}
+    for name in names:
+        tile, vdfile = PICKUPS[name]
+        if tile not in tiles:
+            continue
+        sprite = tiles[tile][0].astype(np.int16)
+        cols = []
+        try:
+            import build_recipes
+            m, _ = build_recipes.model(set_, name)
+            k, _, _ = m.export()
+            cols.append(('model', side(k['grid']), k['palette']))
+        except (FileNotFoundError, RuntimeError, ValueError) as error:
+            print(name, 'no recipe model:', error)
+        if args.get('vd') and vdfile and (Path(args['vd']) / f'{vdfile}.kvx').is_file():
+            v = read_kvx(Path(args['vd']) / f'{vdfile}.kvx')
+            cols.append(('Voxel Duke', side(v['grid']), v['palette']))
+        if not cols:
+            continue
+        scores[name] = sheet(f'{set_}/{name}: pickup tile {tile}', sprite, pal, cols, out / f'{name}.png')
+        print(name, ' | '.join(f"{k_}: IoU {v_['iou']:.2f} colour {v_['colour_match']:.2f} err {v_['colour_error']:.0f} size {v_['size_model']}"
+                               for k_, v_ in scores[name].items()), 'sprite', next(iter(scores[name].values()))['size_sprite'], flush=True)
+    (out / 'scores.json').write_text(json.dumps(scores, indent=1))
+
+
+if __name__ == '__main__':
+    main()

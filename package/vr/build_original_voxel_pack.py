@@ -53,6 +53,9 @@ def main():
     parser.add_argument('--zip', dest='as_zip', action='store_true')
     parser.add_argument('--release', action='store_true', help='refuse anything not redistributable (passed to build_vr_pack.py)')
     parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 folder: also build the AA weapons that use pieces of its voxels')
+    parser.add_argument('--game-data', type=Path, help='a folder with DUKE3D.GRP (and the add-on GRPs): recipes then TRACE their '
+                        'pickup sprites, so the models match the sprites exactly; the built pack then holds sprite-derived '
+                        'art of that game data (pack.json "sprite_traced")')
     parser.add_argument('--jobs', type=int, default=max(1, min(12, (os.cpu_count() or 4) - 2)))
     parser.add_argument('--update', default='', help='comma-separated recipes (set/name) to rebuild in place')
     parser.add_argument('--no-holds', action='store_true', help='skip solving the hand poses (models keep the previous or v6 holds)')
@@ -73,6 +76,9 @@ def main():
         (stage / sub).mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, EDUKE32_VOXEL_PACK=str(stage), EDUKE32_VR_ASSETS=str(assets), PYTHONDONTWRITEBYTECODE='1')
     env.pop('EDUKE32_VOXEL_HD', None)
+    env.pop('EDUKE32_GAME_DATA', None)
+    if args.game_data:
+        env['EDUKE32_GAME_DATA'] = str(args.game_data.resolve())
     aa = None
     if args.aa:
         sys.path.insert(0, str(SCRIPTS))
@@ -109,6 +115,11 @@ def main():
     addons = {n: sig for n, sig in ADDONS.items() if any((stage / 'exports/eduke32/addons' / n).glob('*.md3'))}
     if addons:
         info['addons'] = addons
+    traced = sorted(p.stem for p in (stage / 'metadata/assets').glob('*.json')
+                    if (json.loads(p.read_text()).get('source') or {}) and isinstance(json.loads(p.read_text()).get('source'), dict)
+                    and json.loads(p.read_text())['source'].get('traces_sprites'))
+    if traced:
+        info['sprite_traced'] = traced           # models whose sides are the game's own pickup sprites
     (stage / 'pack.json').write_text(json.dumps(info, indent=1) + '\n')
     (stage / 'README.txt').write_text('"Voxel (original)" model set of EDuke32 VR, built by package/vr/build_original_voxel_pack.py.\n')
     run('validate.py', [], stage, env, 'checking the result')

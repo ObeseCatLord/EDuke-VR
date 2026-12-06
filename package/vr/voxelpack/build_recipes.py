@@ -57,6 +57,23 @@ def palette():
     return read_kvx(VOX / 'weapons' / '21_PISTOL.kvx')['palette']
 
 
+_GAME = {}
+
+
+def game(set_):
+    """(tiles, palette) of the game data named by EDUKE32_GAME_DATA (a folder with DUKE3D.GRP and the add-on GRPs,
+    or the GRP itself), for recipes that trace their pickup sprite and for the real palette; (None, None) without
+    it. The data is read at build time only; nothing of it is in the repository."""
+    src = os.environ.get('EDUKE32_GAME_DATA')
+    if not src or set_ == 'aa':
+        return None, None
+    key = 'vacation' if set_ == 'vacation' else 'base'
+    if key not in _GAME:
+        import spritecolour
+        _GAME[key] = spritecolour.tiles_and_palette(dict(grp=src, **({'addon': 'vacation'} if key == 'vacation' else {})))
+    return _GAME[key]
+
+
 def recipes(sets=SETS):
     out = []
     for s in sets:
@@ -83,7 +100,11 @@ def model(set_, name, pal=None):
         aa_root = aaart.find_install(os.environ.get('EDUKE32_AA_INSTALL'))
     if ORIGINAL and not os.environ.get('EDUKE32_AA_PARTS'):
         aa_root = None                                # the shipped pack never reads AA's voxels
+    tiles, game_pal = game(set_)
+    if game_pal is not None:
+        pal = game_pal                                # the game's own palette, so traced sprite colours are exact
     m = Model(pal if pal is not None else palette(), None if ORIGINAL else VOX, aa_root)
+    m.tiles = tiles
     mod.build(m)
     if 'grip' not in m.marks:
         raise ValueError(f'{set_}/{name}: the recipe sets no grip mark')
@@ -146,7 +167,8 @@ def build(set_, name, pal=None, vox_dir=None):
                             'aa': (name, 'aa', f'aa_{name}')}[set_]
     source = dict(recipe=f'recipes/{set_}/{name}.py', modelled='by hand for EDuke32 VR (original parts + recipe)',
                   uses_voxel_duke=any(r['kind'] == 'voxel_duke' for r in m.record),
-                  uses_aa_voxels=any(r['kind'] == 'aa_voxel' for r in m.record))
+                  uses_aa_voxels=any(r['kind'] == 'aa_voxel' for r in m.record),
+                  traces_sprites=sorted(m.traced))
     rec = BW.build(name if set_ != 'vacation' else f'vacation_{name}', spec=spec, k=k, flashes=flashes,
                    collapsed=con['collapsed'], flash_colours=opt.get('flash_colours'), extra=extra, source=source,
                    v6_path=con['v6_path'], stem=stem, sub=sub, meta_name=meta_name, body_motion=con['motion'],
@@ -161,6 +183,8 @@ def build(set_, name, pal=None, vox_dir=None):
         import build_aa
         rec.update(kind='recipe', motion_frames=sorted(con['con']['motion']), effect_frames=con['con']['flash'],
                    hud_tiles=build_aa.hud_tiles(name, {}))
+    if opt.get('hold_note'):                        # why this weapon is not held by its rearmost grip
+        rec['hold_note'] = opt['hold_note']
     if set_ == 'vacation':
         rec['base_weapon'] = name
     if sub:

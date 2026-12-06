@@ -288,6 +288,8 @@ class Model:
         self._cur = 0
         self.anim = {}                             # group name (or 'all') -> {counter: transform}
         self.ranked = set()                        # materials shaded by lighting rank (sprite ramps)
+        self.tiles = None                          # the game's tiles (index images), set by the builder when it has game data
+        self.traced = []                           # tiles traced into the model
         self.names = []
         self.ramps = {k: list(v) for k, v in MATERIALS.items()}
         self.marks = {}
@@ -329,6 +331,87 @@ class Model:
         self.mat[t] = self._mid(mat)
         self.fix[t] = -1 if shade is None else int(shade)
         self.grp[t] = self._cur
+
+    # ---------------------------------------------------------------- tracing the weapon's own sprite
+    def sprite(self, tile):
+        """The game's tile as an index image [rows, columns] (255 = transparent), read from the game data the
+        build was given; None without game data (the recipe then models without it)."""
+        if not self.tiles or tile not in self.tiles:
+            return None
+        t = self.tiles[tile]
+        return t[0] if isinstance(t, tuple) else t
+
+    def trace(self, tile, parts, at=(0, 0), scale=1):
+        """Build the model's side from its pickup sprite: every sprite pixel becomes the visible surface voxel at
+        that place with exactly that palette colour (one pixel = one voxel in the side view: x = column from the
+        muzzle, z = row from the top), so the model seen from the sprite's side IS the sprite. Depth comes from
+        `parts`, hand-set cross-sections across the width (y), the first part whose box holds a pixel owns it:
+
+          dict(x=(x0, x1), z=(z0, z1),   the part's box in sprite pixels (either may be left out)
+               section='round',          round: each vertical run of pixels is an ellipse across the width, as wide
+                                         as `half` (default: as wide as it is high: a tube, a barrel, a grip);
+                                         'box': `half` wide with `chamfer` voxels cut off its top and bottom edges
+               half=3.5, chamfer=2,
+               y=(-4, 0, 4),             one copy per centre across the width (three barrels side by side)
+               group=('a', 'b', 'c'))    moving part of each copy (Model.group)
+
+        scale=2 traces at twice the linear resolution (each pixel 2 x 2 voxels, the sections rounder).
+        Returns False (and builds nothing) when the build has no game data."""
+        img = self.sprite(tile)
+        if img is None:
+            return False
+        if scale > 1:
+            img = np.repeat(np.repeat(img, scale, 0), scale, 1)
+        H, W = img.shape
+        owner = np.full((H, W), -1, int)
+        opaque = img != 255
+        for k, part in enumerate(parts):
+            (x0, x1), (z0, z1) = part.get('x', (0, W // scale)), part.get('z', (0, H // scale))
+            box = np.zeros((H, W), bool)
+            box[z0 * scale:(z1 + 1) * scale, x0 * scale:(x1 + 1) * scale] = True
+            owner[box & opaque & (owner < 0)] = k
+        owner[opaque & (owner < 0)] = len(parts)                  # anything left: a thin default slab
+        parts = list(parts) + [dict(section='box', half=1.5)]
+        for k, part in enumerate(parts):
+            mine = owner == k
+            if not mine.any():
+                continue
+            sec, chamfer = part.get('section', 'round'), part.get('chamfer', 0) * scale
+            ys = part.get('y', (0,))
+            ys = (ys,) if np.isscalar(ys) else ys
+            groups = part.get('group')
+            groups = (groups,) * len(ys) if groups is None or isinstance(groups, str) else groups
+            for col in range(W):
+                for r0, r1 in _runs(mine[:, col]):
+                    zc, hh = (r0 + r1) / 2, (r1 - r0 + 1) / 2
+                    for row in range(r0, r1 + 1):
+                        if sec == 'round':
+                            half = part.get('half', hh / scale) * scale
+                            hw = half * np.sqrt(max(0.0, 1 - ((row - zc) / hh) ** 2))
+                        else:
+                            half = part.get('half', 3) * scale
+                            edge = min(row - r0, r1 - row)
+                            hw = half - max(0, chamfer - edge)
+                        hw = max(hw, 0.5)
+                        rgb = self.palette[int(img[row, col])]
+                        for yc, gname in zip(ys, groups):
+                            yc = yc * scale + (scale - 1) * 0.5
+                            ya, yb = int(np.ceil(yc - hw)), int(np.floor(yc + hw))
+                            if yb < ya:
+                                ya = yb = int(round(yc))
+                            if gname and gname not in self.groups:
+                                self.groups.append(gname)
+                            g = np.array([[col + at[0] * scale, y, row + at[1] * scale] for y in range(ya, yb + 1)]) + _ORG
+                            t = tuple(g.T)
+                            self.occ[t] = True
+                            self.mat[t] = -1
+                            self.fix[t] = -1
+                            self.rgb[t] = rgb
+                            self.grp[t] = self.groups.index(gname) if gname else self._cur
+        self.traced.append(int(tile))
+        self._log('sprite_trace', tile=int(tile), scale=scale, parts=[{k_: v for k_, v in p.items()} for p in parts[:-1]],
+                  note='the pickup sprite of the player\'s own game data, traced at build time')
+        return True
 
     # ---------------------------------------------------------------- moving parts
     def group(self, name):

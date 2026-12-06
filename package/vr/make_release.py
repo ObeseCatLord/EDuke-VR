@@ -49,6 +49,9 @@ def main():
     parser.add_argument('--no-source', action='store_true', help='skip the git source archive')
     parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 folder: the voxel set then also gets the AA weapons '
                         'that are built from pieces of AA\'s own voxels')
+    parser.add_argument('--game-data', type=Path, help='build the voxel set with pickup sprites traced from this game data '
+                        '(needs --allow-sprite-traced: the shipped pack then carries art derived from the game\'s sprites)')
+    parser.add_argument('--allow-sprite-traced', action='store_true')
     parser.add_argument('--no-voxel', action='store_true', help='skip building the "Voxel (original)" set (quick tree for tests)')
     args = parser.parse_args()
     out = args.out.resolve()
@@ -143,7 +146,8 @@ def main():
     if not args.no_voxel:
         run = subprocess.run([sys.executable, str(game / 'package/vr/build_original_voxel_pack.py'), '--assets',
                               str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
-                              *(['--aa', str(args.aa)] if args.aa else [])], capture_output=True, text=True)
+                              *(['--aa', str(args.aa)] if args.aa else []),
+                              *(['--game-data', str(args.game_data)] if args.game_data else [])], capture_output=True, text=True)
         if run.returncode:
             sys.exit('make_release: the voxel set did not build:\n' + run.stdout[-2000:] + run.stderr[-2000:])
         voxel = out / 'duke-vr-assets/voxel-original'
@@ -158,6 +162,10 @@ def main():
                 tainted.append(meta.stem)
             if source.get('uses_aa_voxels'):
                 with_aa.append(meta.stem)
+        traced = json.loads((voxel / 'pack.json').read_text()).get('sprite_traced', [])
+        if traced and not args.allow_sprite_traced:
+            sys.exit('make_release: the voxel set holds models traced from the game\'s pickup sprites (' + ', '.join(traced)
+                     + '); pass --allow-sprite-traced to ship them')
         if tainted or (voxel / 'source').exists():
             sys.exit('make_release: the voxel set holds Voxel Duke data: ' + ', '.join(tainted))
         (voxel / 'AA-VOXELS.txt').write_text('Models of this set built with pieces of Alien Armageddon 5.66\'s own voxels:\n'

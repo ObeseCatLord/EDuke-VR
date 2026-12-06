@@ -46,6 +46,17 @@ def check(stem, v6_stem=None):
         res['sights'] = sights
         if sights.get('off_bore_deg', 0) > 0.3:
             E.append(f"sight line {sights['off_bore_deg']} degrees off the bore")
+        # Holds: the trigger hand takes the rearmost real grip, the off hand the forward one; the trigger is
+        # within reach of the grip. A recipe that really is held otherwise says why (option hold_note=...).
+        rec = json.loads(meta.read_text())
+        tg = rec.get('tags_m') or {}
+        if rec.get('recipe') and 'tag_palm_right' in tg and 'tag_support' in tg and not rec.get('hold_note'):
+            palm, sup = np.array(tg['tag_palm_right']), np.array(tg['tag_support'])
+            if palm[0] > sup[0] + 0.01:
+                E.append(f'trigger-hand grip is {palm[0] - sup[0]:.2f} m forward of the off-hand support')
+            trig = rec.get('trigger_author')
+            if trig and np.linalg.norm(np.array(trig) * [1, -1, 1] - palm) > 0.12:
+                E.append(f'trigger {np.linalg.norm(np.array(trig) * [1, -1, 1] - palm):.2f} m from the grip')
     tn = list(m['tags'][0].keys())
     vtn = list(v['tags'][0].keys())
     if tn != vtn:
