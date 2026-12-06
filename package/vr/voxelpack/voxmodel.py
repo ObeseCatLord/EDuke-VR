@@ -381,6 +381,9 @@ class Model:
             ys = (ys,) if np.isscalar(ys) else ys
             groups = part.get('group')
             groups = (groups,) * len(ys) if groups is None or isinstance(groups, str) else groups
+            px = img[mine]
+            lum = self.palette[px.astype(int)].astype(float) @ np.array([0.299, 0.587, 0.114])
+            darkest = px[np.argsort(lum, kind='stable')][:max(1, len(px) // 8)]
             for col in range(W):
                 for r0, r1 in _runs(mine[:, col]):
                     zc, hh = (r0 + r1) / 2, (r1 - r0 + 1) / 2
@@ -393,7 +396,6 @@ class Model:
                             edge = min(row - r0, r1 - row)
                             hw = half - max(0, chamfer - edge)
                         hw = max(hw, 0.5)
-                        rgb = self.palette[int(img[row, col])]
                         for yc, gname in zip(ys, groups):
                             yc = yc * scale + (scale - 1) * 0.5
                             ya, yb = int(np.ceil(yc - hw)), int(np.floor(yc + hw))
@@ -401,12 +403,31 @@ class Model:
                                 ya = yb = int(round(yc))
                             if gname and gname not in self.groups:
                                 self.groups.append(gname)
-                            g = np.array([[col + at[0] * scale, y, row + at[1] * scale] for y in range(ya, yb + 1)]) + _ORG
+                            yy = np.arange(ya, yb + 1)
+                            # Colour. The two side faces are the sprite pixel itself. Across the width the
+                            # sprite's own texture is carried round the section the way Voxel Duke's models
+                            # look: the same rows of the sprite (light crest, darker flanks, dark underneath),
+                            # dropping a row or two toward the edges of a flat top / underside and shifted a
+                            # little along the weapon from line to line, so it reads as the sprite's mottle
+                            # and not as stripes across the gun.
+                            tt = np.abs(yy - yc) / max(half, 1.0)
+                            drop = np.round(tt * min(2 * scale, hh / 2)).astype(int)
+                            src_row = np.clip(np.where(row < zc, row + drop, row - drop), r0, r1)
+                            dx = ((yy * 7 + row * 3) % 5 - 2) * (1 if scale == 1 else 1)
+                            src_col = np.clip(col + dx, 0, W - 1)
+                            src = img[src_row, src_col]
+                            bad = (src == 255) | (owner[src_row, src_col] != k)
+                            src = np.where(bad, img[row, col], src)
+                            if r1 - row < scale and len(yy) > 2:               # the underside: the part's darkest tones
+                                pick = (yy * 5 + col * 3) % len(darkest)
+                                src = np.where((np.arange(len(yy)) > 0) & (np.arange(len(yy)) < len(yy) - 1), darkest[pick], src)
+                            src[0] = src[-1] = img[row, col]                  # the faces the side views show
+                            g = np.stack([np.full(len(yy), col + at[0] * scale), yy, np.full(len(yy), row + at[1] * scale)], 1) + _ORG
                             t = tuple(g.T)
                             self.occ[t] = True
                             self.mat[t] = -1
                             self.fix[t] = -1
-                            self.rgb[t] = rgb
+                            self.rgb[t] = self.palette[src.astype(int)]
                             self.grp[t] = self.groups.index(gname) if gname else self._cur
         self.traced.append(int(tile))
         self._log('sprite_trace', tile=int(tile), scale=scale, parts=[{k_: v for k_, v in p.items()} for p in parts[:-1]],

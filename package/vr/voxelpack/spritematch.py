@@ -113,6 +113,46 @@ def sheet(name, sprite, spal, cols, out):
     return res
 
 
+def faces(grid):
+    """{'top' | 'under' | 'front': index image}: the first voxel seen from above, from below and from the muzzle."""
+    occ = grid >= 0
+    out = {}
+    for name, axis, rev in (('top', 2, False), ('under', 2, True), ('front', 0, False)):
+        g, o = (np.flip(grid, axis), np.flip(occ, axis)) if rev else (grid, occ)
+        first = o.argmax(axis)
+        seen = o.any(axis)
+        idx = np.take_along_axis(g, np.expand_dims(first, axis), axis).squeeze(axis)
+        img = np.where(seen, idx, 255).astype(np.int16)
+        out[name] = img.T if axis == 2 else img[:, :].T      # top / under: [y, x]; front: [z, y]
+    return out
+
+
+def style_sheet(name, ours, opal, theirs, tpal, out, k=4):
+    """Our top / underside / front directly above Voxel Duke's at the same scale, with each face's mean
+    brightness and contrast (standard deviation of brightness): the style check."""
+    from PIL import Image, ImageDraw
+    fo, ft = faces(ours), faces(theirs)
+    rows, res = [], {}
+    for face in ('top', 'under', 'front'):
+        stat = {}
+        for who, f, pal in (('ours', fo[face], opal), ('Voxel Duke', ft[face], tpal)):
+            lum = pal[np.clip(f[f != 255], 0, 254)].astype(float) @ np.array([0.299, 0.587, 0.114])
+            stat[who] = (float(lum.mean()), float(lum.std()))
+            rows.append((f'{face}, {who}: mean brightness {lum.mean():.0f}, contrast {lum.std():.0f}', panel(f, pal, k)))
+        res[face] = {w: [round(v, 1) for v in s_] for w, s_ in stat.items()}
+    W = max(i.width for _, i in rows) + 8
+    S = Image.new('RGB', (W, sum(i.height + 20 for _, i in rows) + 20), (24, 24, 28))
+    d = ImageDraw.Draw(S)
+    d.text((4, 3), f'{name}: style check against Voxel Duke (top, underside, front)', fill=(255, 255, 255))
+    y = 20
+    for label, im in rows:
+        d.text((4, y + 2), label, fill=(255, 255, 150))
+        S.paste(im, (4, y + 16))
+        y += im.height + 20
+    S.save(out)
+    return res
+
+
 def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
@@ -141,6 +181,9 @@ def main():
             cols.append(('Voxel Duke', side(v['grid']), v['palette']))
         if not cols:
             continue
+        if len(cols) == 2 and cols[0][0] == 'model':
+            st = style_sheet(f'{set_}/{name}', k['grid'], k['palette'], v['grid'], v['palette'], out / f'{name}_style.png')
+            print(name, 'style', st, flush=True)
         scores[name] = sheet(f'{set_}/{name}: pickup tile {tile}', sprite, pal, cols, out / f'{name}.png')
         print(name, ' | '.join(f"{k_}: IoU {v_['iou']:.2f} colour {v_['colour_match']:.2f} err {v_['colour_error']:.0f} size {v_['size_model']}"
                                for k_, v_ in scores[name].items()), 'sprite', next(iter(scores[name].values()))['size_sprite'], flush=True)

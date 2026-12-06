@@ -117,7 +117,9 @@ def traced(m):
         dict(x=(0, 18), z=(11, 17), section='round', y=(4, 0, -4), group=('barrel_l', 'barrel_m', 'barrel_r')),  # three thin barrels
         dict(x=(19, 36), section='box', half=6.5, chamfer=2),        # front block
         dict(x=(37, 43), section='box', half=4, chamfer=1),          # the neck between block and receiver
-        dict(x=(44, 62), section='box', half=8, chamfer=3),          # receiver
+        dict(x=(44, 45), section='box', half=6.5, chamfer=3),        # receiver: rounded in plan at both ends
+        dict(x=(46, 60), section='box', half=8, chamfer=3),
+        dict(x=(61, 62), section='box', half=7, chamfer=3),
         dict(x=(63, 66), section='box', half=6, chamfer=3),          # its taper to the rear
         dict(x=(67, 69), section='box', half=4.5, chamfer=2),
         dict(x=(70, 87), section='round', half=3.3),                 # ribbed neck and the rear grip (with the red trigger)
@@ -134,51 +136,13 @@ def traced(m):
     for name, yc in (('barrel_l', 4), ('barrel_m', 0), ('barrel_r', -4)):          # bores, seen from the front
         with m.group(name):
             m.cyl('x', (C(yc), C(14)), 1.0 * S, R(0, 0), 'dark', shade=0)
-    top_and_underside(m)
     if hd:                                                         # HD: detail on the faces the sprite does not show
         for y in range(20, 44, 3):
             m.cyl('y', (C(31), C(15)), 3.1, (y, y), 'recv', hollow=2.4, shade=2)       # knurled handle
-        for x in range(98, 122, 6):                                # ribs across the receiver's top
-            m.box((x, x + 2), (-11, 11), (11, 11), 'recv', shade=5)
-        for x, y in ((90, -13), (90, 13), (128, -13), (128, 13)):
-            m.box((x, x + 1), (y, y + 1), (15, 15), 'block', shade=6)                  # top bolts
-        m.box((46, 80), (-1, 0), (15, 16), 'dark', shade=1)        # seam along the block's top
         for name, yc in (('barrel_l', 4), ('barrel_m', 0), ('barrel_r', -4)):
             with m.group(name):
                 m.cyl('x', (C(yc), C(14)), 2.2, (0, 2), 'dark', shade=0)               # deeper bores
     return True
-
-
-def top_and_underside(m):
-    """The faces the side sprite cannot show, after Voxel Duke's top and underside and the HUD frames, in the
-    pickup's greys (fixed ramp steps): the gaps between the barrels, a recessed square plate on the front block,
-    ribs along the receiver's top, the dark belly with its seams and the slotted rail under the barrels."""
-    L = {'d': ['dark', 1], 'D': ['dark', 3], 'm': ['recv', 4], 'l': ['block', 5], 'h': ['block', 6]}
-    k = S
-
-    def grid(rows):                                # the pattern at this density
-        return [''.join(ch * k for ch in r) for r in rows for _ in range(k)]
-    # top: gaps between the three barrels, broken by the bands
-    m.decal('top', (1 * k, -3 * k), grid(['.dddd.ddddd.ddddd.', '..................', '..................',
-                                          '..................', '.dddd.ddddd.ddddd.', '..................']), L)
-    # top of the front block: a raised frame round a recessed square plate with a centre stud
-    m.decal('top', (22 * k, -5 * k), grid(['.llllllllllll.', 'l............l', 'l..dddddddd..l', 'l..dmmmmmmd..l',
-                                           'l..dmmhhmmd..l', 'l..dmmhhmmd..l', 'l..dmmmmmmd..l', 'l..dddddddd..l',
-                                           'l............l', '.llllllllllll.']), L)
-    # top of the receiver: four ribs along it, a dark groove between each
-    m.decal('top', (45 * k, -6 * k), grid(['hhhhhhhhhhhhhhhhh', 'ddddddddddddddddd', '.................', 'hhhhhhhhhhhhhhhhh',
-                                           'ddddddddddddddddd', '.................', '.................', 'ddddddddddddddddd',
-                                           'hhhhhhhhhhhhhhhhh', '.................', 'ddddddddddddddddd', 'hhhhhhhhhhhhhhhhh']), L)
-    # underside: the belly plate with a centre seam, cross seams and four bolts; slots in the barrel rail
-    m.decal('under', (44 * k, -6 * k), grid(['D...............D', '.................', '....d.......d....', '....d.......d....',
-                                             '....d.......d....', '....d.......d....', 'ddddddddddddddddd', '....d.......d....',
-                                             '....d.......d....', '....d.......d....', '....d.......d....', '.................',
-                                             'D...............D']), L)
-    m.decal('under', (21 * k, -5 * k), grid(['..............', '.llllllllllll.', '.l..........l.', '.l..dddddd..l.', '.l..dddddd..l.',
-                                             '.l..dddddd..l.', '.l..dddddd..l.', '.l..........l.', '.llllllllllll.', '..............']), L)
-    m.decal('under', (2 * k, -5 * k), grid(['................', '.dd.dd.dd.dd.dd.', '................', '................', '................',
-                                            '.dd.dd.dd.dd.dd.', '................', '................', '................',
-                                            '.dd.dd.dd.dd.dd.', '................']), L)
 
 
 def build(m):
