@@ -1,0 +1,3 @@
+origin: -17 -20 2
+materials: steel silver gunmetal black
+Spider mine body: eight-sided chamfered disc 31 across, two round ribbed lugs ahead, a ribbed stem behind, three feet, corner seams.

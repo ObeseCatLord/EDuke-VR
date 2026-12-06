@@ -1,0 +1,3 @@
+origin: 15 -5 1
+materials: blue silver gunmetal steel black green yellow
+Dea pistol: wider receiver with a top rail, green cell in a window in the left shoulder, two round drums at the back with a strap between them, blue hose loops.

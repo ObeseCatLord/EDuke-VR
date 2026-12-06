@@ -1,0 +1,24 @@
+"""Alien Armageddon: the alien blaster (family alien_blaster; HUD 5861-5864, 19955-19956, 20966-20967,
+22272-22273; pickup 5860).
+
+A faceted silver alien pistol, fat like the HUD shows it from behind: an octagonal hull with darker plates and
+panel seams, a tapered nose with two amber emitters, a hump along the front of the top, the dark sloped panel
+between two ridges on the rear deck, amber strips on the flanks, and the black round back cap with the glowing
+yellow crescent that faces the shooter in every HUD frame. Underneath, the pickup's knuckle-bow: a strut
+sweeping back from the belly and the handle behind it, joined by a foot.
+All original parts (parts/alien_blaster_*.vox, drawn by parts/src/alien_blaster.py). AA's pickup voxel
+5860_alienpistol (63 long: 0.0045 m per voxel as it is, 0.0089 at half resolution) fits the pack's density at
+neither scale, so it was redrawn 42 long after it; none of its voxels are used.
+"""
+
+
+def build(m):
+    m.part('alien_blaster_body')
+    m.part('alien_blaster_grip')
+    m.glow((41, 41), (-2, 2), (2, 8))
+    m.glow((0, 0), (0, 0), (5, 8))
+    m.glow((21, 26), (-3, 3), (4, 4))
+    m.mark('grip', x=(33, 41), y=(-2, 2), z=(11, 20))
+    m.mark('trigger', x=(30, 31), z=(10, 12))
+    m.mark('muzzle', x=(0, 1), z=(4, 9))
+    m.option(flash_colours=((255, 240, 170), (250, 170, 40)))

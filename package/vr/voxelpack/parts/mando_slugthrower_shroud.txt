@@ -1,0 +1,3 @@
+origin: 0 -3 3
+materials: gunmetal black steel navy blue silver
+Mando's slugthrower front: octagonal steel shroud with the blue section and two pale bands, muzzle, front sight post, the ribbed rail under it.

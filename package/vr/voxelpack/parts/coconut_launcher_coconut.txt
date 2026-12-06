@@ -1,0 +1,3 @@
+origin: 5 -4 -4
+materials: wood black tan
+Coconut Launcher round: a brown coconut sitting in the mouth, eyes to the front.

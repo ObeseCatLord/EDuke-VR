@@ -1,0 +1,4 @@
+origin: 0 -7 0
+materials: white silver black blue led_green navy
+ramp led_green: 249 249 250 250 251 251 251
+DEA quad launcher barrels: four open steel tubes with flared mouths round a dark core, top rail, window panels, blue trim, green lights, collar frame.

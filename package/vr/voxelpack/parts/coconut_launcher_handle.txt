@@ -1,0 +1,3 @@
+origin: 19 -3 8
+materials: rope bamboodk bamboo
+Coconut Launcher handles: a raked bamboo pistol grip with a trigger peg, and a fore grip, both lashed under the bundle.

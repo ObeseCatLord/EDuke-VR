@@ -1,0 +1,3 @@
+origin: 35 -5 1
+materials: blue lblue navy black steel white
+DEA quad launcher body: blue chrome body tapering into a ribbed tail, hood, two-button plate.

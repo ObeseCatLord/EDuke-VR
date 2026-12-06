@@ -1,0 +1,4 @@
+origin: 0 -9 -7
+materials: gunmetal black silver gold steel firered olive
+ramp firered: 134 136 138 140 142 208 210
+Incinerator burner head: round riveted steel shell with a dark underside, nozzle with a muzzle ring, pilot tube, red valve knobs and the olive collar.

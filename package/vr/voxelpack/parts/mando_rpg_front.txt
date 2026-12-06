@@ -1,0 +1,4 @@
+origin: 0 -4 -2
+materials: gunmetal black steel mando_tan
+ramp mando_tan: 197 200 202 203 204 205 206
+Mando's launcher front: black slotted handguard with a rail, open muzzle, front sight and a tan vertical foregrip.

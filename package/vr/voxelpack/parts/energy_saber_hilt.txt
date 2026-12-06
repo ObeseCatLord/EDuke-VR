@@ -1,0 +1,4 @@
+origin: 97 -3 -6
+materials: silver steel saber_core gunmetal black red rubber
+ramp saber_core: 216 217 218 219 220 221 222
+Energy saber hilt: chrome tube with black rubber strips, a wider black switch housing with a control box, a grooved neck, an emitter throat with two claws, a pommel.

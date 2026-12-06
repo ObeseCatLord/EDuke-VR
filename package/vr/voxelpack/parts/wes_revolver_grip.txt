@@ -1,0 +1,3 @@
+origin: 33 -2 14
+materials: wood silver
+Wes revolver: raked dark walnut grip, 5 wide, with a silver butt cap across the heel.

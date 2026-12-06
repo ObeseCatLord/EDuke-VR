@@ -1,0 +1,3 @@
+origin: 0 -4 1
+materials: tan olive black yellow gunmetal silver steel
+Smart Launcher front: tan-capped launch box with an open mouth, framed fore housing with vents, vertical foregrip, slim steel tube.

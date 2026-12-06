@@ -1,0 +1,19 @@
+"""Alien Armageddon Wes's rocket launcher (HUD 19697-19702, pickup 19696; AA voxel 19696_wes_rl as the measure).
+
+A dark grey shoulder launcher: the bright steel warhead of the loaded rocket in the open muzzle collar, a
+panelled jacket with the carry rail on two posts, the boxy sight with its dark red lens on the left (HUD
+19697), the framed ribbed foregrip the HUD hand holds, a raked trigger grip, the ribbed block with a light
+plate, the lower bar with the rear post, and the rear collar with an open exhaust. All original parts
+(parts/wes_rpg_*.vox, drawn by parts/src/wes_rpg.py); nothing pasted from AA's voxel or Voxel Duke.
+"""
+
+
+def build(m):
+    m.part('wes_rpg_tube')
+    m.part('wes_rpg_sight')
+    m.part('wes_rpg_grips')
+    m.mark('grip', x=(50, 58), y=(-2, 2), z=(12, 21))
+    m.mark('trigger', x=(47, 48), z=(12, 14))
+    m.mark('muzzle', x=(0, 2), z=(3, 11))
+    m.mark('support', x=(26, 31), z=(11, 20))
+    m.option(flash_colours=((255, 240, 200), (255, 140, 40)))

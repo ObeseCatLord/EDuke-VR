@@ -1,0 +1,5 @@
+origin: 0 -1 -5
+materials: saber_edge saber_core
+ramp saber_edge: 203 204 213 214 215 216 217
+ramp saber_core: 216 217 218 219 220 221 222
+Energy saber blade: a broad flat blade of light 105 long, one voxel thick at its orange rims and three in its pale flat, tapering to a slanted point, with white-hot streaks.

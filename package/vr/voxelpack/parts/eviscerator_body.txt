@@ -1,0 +1,6 @@
+origin: 23 -6 -1
+materials: black ev_copper gunmetal ev_olive ev_vent
+ramp ev_copper: 44 46 48 50 52 54 57
+ramp ev_olive: 96 97 98 99 100 102 104
+ramp ev_vent: 146 148 150 152 154 156 158
+Eviscerator body: round black body with olive rings, a smaller drum on top at the back, angular grey flank housings with copper bevels, lower receiver and the slung lump.

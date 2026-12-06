@@ -1,0 +1,3 @@
+origin: 0 -6 0
+materials: gunmetal black steel silver white
+Combat shotgun: barrel and magazine tube, 7-wide bullpup body with the fat silver tube in its top, ribbed pump, raked pistol grip with guard, ribbed drum magazine, butt.

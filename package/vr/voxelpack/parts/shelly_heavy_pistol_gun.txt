@@ -1,0 +1,4 @@
+origin: 0 -3 0
+materials: steel black blacksteel green navy rubber red
+ramp blacksteel: 1 2 3 4 5 7 9
+Shelly heavy pistol: black Desert Eagle with the long ribbed steel barrel, green front bead, red rear dots, blued flank, steel dust cover and guard, black rubber grip.

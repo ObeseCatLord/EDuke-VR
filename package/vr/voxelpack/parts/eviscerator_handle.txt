@@ -1,0 +1,5 @@
+origin: 46 -2 3
+materials: ev_olive black ev_green
+ramp ev_olive: 96 97 98 99 100 102 104
+ramp ev_green: 105 110 115 119 122 124 126
+Eviscerator loop handle: olive loop behind the body, rear bar raked back to its foot as the 5-wide grip, hooked heel, trigger inside the loop.

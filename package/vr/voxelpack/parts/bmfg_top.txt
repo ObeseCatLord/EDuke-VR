@@ -1,0 +1,4 @@
+origin: 42 -3 0
+materials: gunmetal black readout steel white
+ramp readout: 199 200 201 202 203 204 220
+BMFG top: scope with a dark eyepiece, target display with orange rings, charge meter with orange bars.

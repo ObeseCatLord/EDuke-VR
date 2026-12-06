@@ -1,0 +1,20 @@
+"""Alien Armageddon Mando's drum launcher (HUD 21206-21211, pickup 21205; AA voxel mando_rpg as the measure).
+
+A black slotted handguard with a rail, the front sight and an open muzzle, a tan vertical foregrip, the big
+steel drum with orange rims that fills the left of the HUD frames (chamber mouths on its front face, the blue
+wedge on top), a steel receiver with the dark port on its top left and a rear sight block, tan strips, and
+the tan raked pistol grip and skeleton stock. All original parts (parts/mando_rpg_*.vox, drawn by
+parts/src/mando_rpg.py); nothing pasted from AA's voxel or Voxel Duke.
+"""
+
+
+def build(m):
+    m.part('mando_rpg_drum')
+    m.part('mando_rpg_front')
+    m.part('mando_rpg_receiver')
+    m.part('mando_rpg_stock')
+    m.mark('grip', x=(45, 53), y=(-2, 2), z=(11, 21))
+    m.mark('trigger', x=(41, 42), z=(11, 13))
+    m.mark('muzzle', x=(0, 2), z=(4, 10))
+    m.mark('support', x=(6, 10), z=(14, 23))
+    m.option(flash_colours=((255, 255, 255), (255, 200, 120)))

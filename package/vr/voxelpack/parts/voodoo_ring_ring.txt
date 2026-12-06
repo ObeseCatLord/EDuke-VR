@@ -1,0 +1,3 @@
+origin: -9 -5 -6
+materials: white silver black gunmetal steel green
+Voodoo ring: chunky dark metal band round the finger (axis y), square riveted bezel on the front with a white skull; the eye socket that lights up is drawn in green (the recipes repaint it).

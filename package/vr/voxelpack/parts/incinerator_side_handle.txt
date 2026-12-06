@@ -1,0 +1,3 @@
+origin: 24 6 -1
+materials: steel rubber black orange yellow
+Incinerator side handle for the off hand: steel socket, ribbed rubber bar, orange and yellow end cap.

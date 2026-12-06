@@ -1,0 +1,4 @@
+origin: 16 -3 9
+materials: orange chr_hot navy black
+ramp chr_hot: 208 209 209 210 210 211 212
+Chronolator lower frame: sloped fore-end, the slung bar with a hot stripe, black ribbed raked magazine, trigger guard and trigger.

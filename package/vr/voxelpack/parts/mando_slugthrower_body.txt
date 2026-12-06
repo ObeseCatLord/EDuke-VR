@@ -1,0 +1,3 @@
+origin: 19 -4 3
+materials: steel gunmetal black blue
+Mando's slugthrower receiver: top rail, round pivot knobs, blue side panels, magazine housing, trigger guard ring, grip.

@@ -1,0 +1,3 @@
+origin: 1 1 -17
+materials: steel black red silver
+Detonator antenna: base nut, lower tube, thin upper rod, capped red tip.

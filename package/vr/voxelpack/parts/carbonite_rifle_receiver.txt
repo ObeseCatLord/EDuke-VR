@@ -1,0 +1,5 @@
+origin: -1 -7 -2
+materials: white black gunmetal silver steel carb_glow red darkred carb_ring
+ramp carb_glow: 138 141 143 208 209 210 212
+ramp carb_ring: 209 210 211 212 213 214 215
+Carbonite rifle receiver: a tall pale front frame with a visor and a round emitter, a plated receiver with engraved slits and glowing vent panels, a grey ribbed top housing, a red hood with a lit ring sight.

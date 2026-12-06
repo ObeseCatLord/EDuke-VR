@@ -1,0 +1,3 @@
+origin: 3 -2 -7
+materials: gunmetal green black
+Combat shotgun sights: slotted rail on three posts, rear sight block with a green dot, ring front sight and the green-finned block.

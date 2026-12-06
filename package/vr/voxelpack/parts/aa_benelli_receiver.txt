@@ -1,0 +1,3 @@
+origin: 58 -3 -1
+materials: gunmetal steel silver black white
+Benelli receiver: chromed, rounded top, rib, ejection port, bright side panel, three slots, trigger guard.

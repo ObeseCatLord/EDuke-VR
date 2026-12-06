@@ -1,0 +1,3 @@
+origin: 0 -14 -14
+materials: gunmetal olive silver steel warmgrey blue lblue white
+Rolly turret: a keg 42 long and 29 across, two grooved blunt cones, tan collars, a chevron band round the middle (blue-white on top), olive lenses in the end caps.

@@ -1,0 +1,4 @@
+origin: -8 -8 -8
+materials: ib_pewter
+ramp ib_pewter: 3 5 8 11 14 17 21
+Ice bomb ball, 17 across: pewter chased with five paisley scrolls (a boss in each eye, a wound groove, a beaded border, a cut line round it).

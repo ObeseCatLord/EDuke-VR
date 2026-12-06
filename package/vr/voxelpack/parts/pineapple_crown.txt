@@ -1,0 +1,3 @@
+origin: -9 -10 -26
+materials: olive
+Pineapple crown: three rings of stiff grey-green blades with pale tips: drooping outer leaves, a spreading middle ring and upright hearts.

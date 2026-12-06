@@ -1,0 +1,3 @@
+origin: 35 -3 10
+materials: olive steel leaf black
+Smart Launcher grips: thumbhole trigger grip with its slanted front leg and foot, trigger, small rear grip.

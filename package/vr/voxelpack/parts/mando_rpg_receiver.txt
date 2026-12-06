@@ -1,0 +1,4 @@
+origin: 18 -4 0
+materials: silver steel black gunmetal mando_tan
+ramp mando_tan: 197 200 202 203 204 205 206
+Mando's launcher receiver: steel body with a dark port, rear sight, tan strips, trigger guard.

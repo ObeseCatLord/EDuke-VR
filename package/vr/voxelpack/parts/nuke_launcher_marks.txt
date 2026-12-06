@@ -1,0 +1,4 @@
+origin: 48 -7 4
+materials: black darkred led_red steel yellow silver
+ramp led_red: 246 246 247 247 248 248 248
+Nuke launcher markings: red light panels, yellow radiation disc and grey plate on the left, grey disc on the right.

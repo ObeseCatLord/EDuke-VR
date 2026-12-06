@@ -1,0 +1,3 @@
+origin: 40 -2 8
+materials: black steel rubber
+Blade launcher grip: raked 5-wide pistol grip, trigger guard and trigger.

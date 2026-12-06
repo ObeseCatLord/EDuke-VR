@@ -1,0 +1,4 @@
+origin: 46 -2 -13
+materials: firered black rubber gunmetal
+ramp firered: 134 136 138 140 142 208 210
+Incinerator rear spade grip: red upper arm (fin) and pointed tail, raked ribbed rubber post, trigger and thumb button.

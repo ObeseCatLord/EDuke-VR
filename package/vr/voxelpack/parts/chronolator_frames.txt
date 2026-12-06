@@ -1,0 +1,3 @@
+origin: 3 -7 -2
+materials: orange
+Chronolator frames: four square orange frames 15 across standing round the cage, leaning back at the top, bevel shaded.

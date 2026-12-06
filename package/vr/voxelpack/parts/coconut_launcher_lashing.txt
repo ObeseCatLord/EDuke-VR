@@ -1,0 +1,3 @@
+origin: 12 -12 -13
+materials: rope
+Coconut Launcher lashings: two crossed rope lashings with knots, loose ends and a top strand.

@@ -1,0 +1,4 @@
+origin: -9 -9 0
+materials: bamboo wood pine
+ramp pine: 192 193 194 195 196 197 198
+Pineapple body: a barrel-shaped fruit (lathe about z, 17 across, 30 high) whose rind is cut by spiral grooves into diamonds, each with a raised golden eye.

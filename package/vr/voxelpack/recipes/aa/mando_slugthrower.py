@@ -1,0 +1,25 @@
+"""Alien Armageddon Mando's slugthrower (HUD 20692-20697, pickup 20690).
+
+A chunky blue-and-steel repeater: an octagonal steel shroud whose rear half is blue with two pale bands, a
+dark ribbed rail under it, round pivot knobs on the flanks, a railed receiver with blue side panels, the big
+reflex sight of the HUD frames (steel housing, thin arched hood round an open window), a trigger in a ring
+guard with its lit blue dot, a ribbed grip and a thumbhole stock with a steel cheek piece.
+All original parts (parts/mando_slugthrower_*.vox, drawn by parts/src/mando_slugthrower.py) at Voxel Duke
+density: AA's own pickup voxel (mando_chaingun) is twice as fine and loses its shapes when halved, so it was
+only looked at for the proportions. Nothing from AA's voxels or Voxel Duke is in the model.
+"""
+
+
+def build(m):
+    m.part('mando_slugthrower_shroud')
+    m.part('mando_slugthrower_body')
+    m.part('mando_slugthrower_sight')
+    m.part('mando_slugthrower_stock')
+    m.material('lit', [92, 95, 65, 67, 69, 71, 73])
+    m.box((38, 38), (0, 0), (15, 16), 'lit', shade=5)                 # the trigger: AA's lit blue dot
+    m.glow_material('lit')
+    m.mark('grip', x=(41, 47), y=(-2, 2), z=(15, 22))
+    m.mark('trigger', x=(38, 38), z=(15, 16))
+    m.mark('muzzle', x=(0, 1), y=(-2, 2), z=(6, 10))
+    m.mark('support', x=(5, 17), y=(-3, 3), z=(11, 14))
+    m.option(flash_colours=((255, 250, 220), (250, 190, 70)))

@@ -1,0 +1,3 @@
+origin: 27 -2 3
+materials: darkred black gunmetal red rubber
+Executioner stock: top beam, cell block with three lit cells, strut, butt and the hose.

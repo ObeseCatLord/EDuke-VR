@@ -1,0 +1,3 @@
+origin: 34 -9 -7
+materials: black gunmetal steel silver white orange warmgrey
+Blade launcher engine: dark swollen housing with steel ribs, a round dial, flank vents and a cocking lever.

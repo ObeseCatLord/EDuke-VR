@@ -1,0 +1,4 @@
+origin: 0 -2 0
+materials: gunmetal steel black polymer white
+ramp polymer: 1 2 3 4 6 8 10
+Glock machine pistol: boxy dark slide with white U rear sight and front dot, ejection port, polymer frame, squared guard, stippled raked grip, long magazine.

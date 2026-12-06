@@ -1,0 +1,3 @@
+origin: 2 -10 -5
+materials: white rubber black steel silver lblue
+Ice Crusher housing: a white appliance, a low front deck and a tall rear part with a sloped top, rounded edges, four black vent slots, rubber feet; on both flanks the ice window (cubes behind recessed glass, chrome frame), nameplate lettering with rivets, a black bracket handle, three black buttons with labels, a panel line.

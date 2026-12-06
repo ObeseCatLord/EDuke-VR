@@ -1,0 +1,3 @@
+origin: 0 -7 6
+materials: silver steel darkred black olive green cream gunmetal
+Shelly's RPG tube: camouflaged green tube with steel bands, open flared bell at the muzzle with the rocket nose, open rear collar, belly.

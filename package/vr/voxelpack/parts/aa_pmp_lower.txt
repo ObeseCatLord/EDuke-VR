@@ -1,0 +1,3 @@
+origin: 5 -3 7
+materials: gunmetal black silver
+PMP lower: dark body, round tube, ribbed pale pump, skeleton pistol-grip stock, trigger guard.

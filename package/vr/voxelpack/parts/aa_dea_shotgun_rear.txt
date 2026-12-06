@@ -1,0 +1,3 @@
+origin: 47 -4 2
+materials: black gunmetal silver navy toyblue steel
+D.E.A. shotgun rear: fat ribbed tube, silver end cap, pistol grip, trigger guard, blue skeleton stock.

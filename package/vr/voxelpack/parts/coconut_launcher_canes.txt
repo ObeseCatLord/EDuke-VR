@@ -1,0 +1,3 @@
+origin: 0 -10 -11
+materials: bamboo black bamboodk
+Coconut Launcher bundle: nine bamboo canes with nodes and staggered ends round one wide launch tube, open at the mouth and the rear.

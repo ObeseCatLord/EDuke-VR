@@ -1,0 +1,3 @@
+origin: 0 -3 0
+materials: silver steel black
+Wes revolver: silver slab barrel, bore tube over a wider underlug with vent slots, serrated top rib, front sight, keel.

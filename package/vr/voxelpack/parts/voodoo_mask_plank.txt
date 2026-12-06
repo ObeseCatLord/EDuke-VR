@@ -1,0 +1,4 @@
+origin: 0 -1 0
+materials: plank
+ramp plank: 41 43 45 47 49 51 53
+Voodoo trip bomb plank: seven rough boards of uneven length side by side (50 long, 17 high, 3 thick), lit upper edges, dark gaps, grain streaks, sawn ends.

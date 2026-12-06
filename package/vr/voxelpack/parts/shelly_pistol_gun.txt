@@ -1,0 +1,3 @@
+origin: 0 -3 0
+materials: steel silver black gunmetal rubber white
+Shelly pistol: chrome Desert Eagle, triangular ribbed barrel, wider slide with serrations and safety, black frame with the deep dust cover, fat black rubber grip.

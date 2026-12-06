@@ -1,0 +1,3 @@
+origin: 49 -2 0
+materials: black gunmetal
+WSTE-M8 black sawn-off pistol-grip stock.

@@ -1,0 +1,3 @@
+origin: 14 -5 -4
+materials: gunmetal steel wood gold black silver red
+Circular saw engine: arm, chamfered block with bolts, yellow flank bands, brown drive cog, two exhaust tubes, red lamps, carrying handle.

@@ -1,0 +1,4 @@
+origin: 0 -7 0
+materials: white steel black pale annihilator_hull gunmetal darkred orange silver green
+ramp annihilator_hull: 199 210 212 214 216 218 220
+Annihilator hull: chamfered orange-yellow box, pale collar, dark band and three white muzzle tips, top-deck vents, bracket and ports, flank rails, banded orange drum low on the left front.

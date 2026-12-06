@@ -1,0 +1,3 @@
+origin: 15 -2 10
+materials: gunmetal black rubber
+Dea pistol: frame, trigger guard, trigger and a dark raked 5-wide grip.

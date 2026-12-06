@@ -1,0 +1,5 @@
+origin: 0 -1 -18
+materials: claw_ice claw_glint
+ramp claw_ice: 90 93 95 65 68 71 74
+ramp claw_glint: 72 74 76 77 78 79 31
+Dea claw shard: a jagged blade of blue energy 80 long, stepped outline with shoulders and notches, faceted section (one voxel at the rims, three inside), pale facets, white glints, dark veins.

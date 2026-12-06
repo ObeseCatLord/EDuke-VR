@@ -1,0 +1,4 @@
+origin: -8 -8 -8
+materials: ib_pewter
+ramp ib_pewter: 3 5 8 11 14 17 21
+Ice bomb ball, 17 across, a second engraving so the three balls do not repeat.

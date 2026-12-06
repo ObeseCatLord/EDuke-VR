@@ -1,0 +1,4 @@
+origin: 7 -8 -1
+materials: warmgrey black gunmetal steel goop_lamp
+ramp goop_lamp: 92 65 68 71 74 77 79
+Goop gun housing: octagonal rear housing with stepped octagonal back plates, a flat top rail, blue light bars and lamps on the flanks.

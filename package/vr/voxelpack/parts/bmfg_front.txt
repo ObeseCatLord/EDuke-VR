@@ -1,0 +1,4 @@
+origin: 0 -6 9
+materials: gunmetal black steel plasma silver blue
+ramp plasma: 90 92 93 94 95 66 69
+BMFG front: flanged emitter, lit rod and glowing blue cylinder with steel rings and three claws, shroud, dark rail and fin.

@@ -1,0 +1,3 @@
+origin: 0 -9 0
+materials: steel black gunmetal silver green
+Commando gun housing: stepped round nose, eight-sided shell, raised stepped deck, recessed button panel, cell window, dial and knob.

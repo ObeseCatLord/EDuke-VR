@@ -1,0 +1,4 @@
+origin: -7 -7 3
+materials: cb_iron black
+ramp cb_iron: 1 2 3 4 6 8 11
+Cluster bomb body, upright: cast-iron tube 11 across, flanged domed head with a lit lip and rivets, ringed foot with a rounded cap, casting seams, a groove, pitted highlights.

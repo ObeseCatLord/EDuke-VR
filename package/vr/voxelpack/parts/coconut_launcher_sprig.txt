@@ -1,0 +1,3 @@
+origin: 33 2 -19
+materials: leaf
+Coconut Launcher leaf sprig: a looping green stem and two leaves on the top.

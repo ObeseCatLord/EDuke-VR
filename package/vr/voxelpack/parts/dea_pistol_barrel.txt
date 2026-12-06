@@ -1,0 +1,3 @@
+origin: 0 -2 1
+materials: steel black green gunmetal silver white
+Dea pistol: square heavy barrel with five cooling slots across the top, front sight bead, flank grooves, chin.

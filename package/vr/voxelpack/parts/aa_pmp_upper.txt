@@ -1,0 +1,3 @@
+origin: 0 -4 -3
+materials: white black silver steel toyblue gunmetal lblue navy red
+PMP upper: white muzzle block, blue slotted band, riveted grey shroud with a front sight, humped blue rear housing with a red mark, black butt tube.

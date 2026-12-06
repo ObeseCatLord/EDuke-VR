@@ -1,0 +1,59 @@
+"""Alien Armageddon Dea's laser minigun (HUD 21934-21939, pickup 21932).
+
+A fat blue, orange and yellow rotary laser: a ribbed steel barrel cluster with lit emitters, a dark blue
+top cover edged in yellow over orange side panels, a big blue drum slung under the front, a dark receiver
+with a raked grip, and an orange stock.
+The body is AA's own pickup voxel (dea_chaingun) at half resolution (2x2x2 blocks -> one voxel: AA's voxel
+is twice as fine as Voxel Duke's). What the downsample broke is redrawn with kit primitives in this recipe:
+the round barrel cluster with its rings, grooves and emitters, the round drum with its bright band and end
+caps, the grip with trigger and guard, the yellow edge lines of the cover. Nothing from Voxel Duke, no part
+files.
+"""
+
+CY = -0.5                                             # the gun is 12 voxels wide: y -6 .. 5
+
+
+def build(m):
+    m.material('lit', [92, 95, 65, 67, 69, 71, 73])
+    m.aa('dea_chaingun', at=(0, -6, 0), downsample=2)
+    # barrel cluster: a round steel bundle with dark grooves between the barrels, bright rings, lit emitters
+    m.box((0, 16), (-6, 5), (5, 12), None)
+    m.cyl('x', (CY, 8.5), 4.1, (0, 16), 'steel')
+    for z in (6, 8, 9, 11):
+        m.paint((1, 16), (-5, 4), (z, z), 'gunmetal', shade=1, only='steel')
+    for x in (1, 6, 11, 16):
+        m.cyl('x', (CY, 8.5), 4.1, (x, x), 'silver', shade=5)
+    m.cyl('x', (CY, 8.5), 4.1, (0, 0), 'gunmetal', shade=2)
+    for y, z in ((-3, 8), (2, 8), (-1, 6), (0, 6), (-1, 11), (0, 11), (-3, 9), (2, 9)):
+        m.box((0, 0), (y, y), (z, z), 'lit', shade=6)
+    m.box((0, 0), (-1, 0), (8, 9), 'black', shade=0)
+    m.glow_material('lit')
+    for y in (-4, 3):                                                  # the cover's yellow edge lines
+        m.paint((5, 22), (y, y), (4, 4), 'yellow', shade=5)
+    # the drum under the front: round, blue, darker end caps, two pale hoops, a dark port in its face
+    m.box((17, 34), (-6, 5), (14, 24), None)
+    m.cyl('x', (CY, 18.5), 5.6, (17, 34), 'blue')
+    for x in (17, 34):
+        m.cyl('x', (CY, 18.5), 5.6, (x, x), 'navy')
+    for x in (21, 30):
+        m.cyl('x', (CY, 18.5), 5.6, (x, x), 'lblue', shade=5)
+    m.cyl('x', (CY, 18.5), 2.1, (17, 17), 'black', shade=0)
+    for side in (-6, 5):                                               # the pressed panel on each flank
+        m.paint((23, 28), (side, side), (17, 20), 'navy', shade=3)
+        m.paint((24, 27), (side, side), (18, 19), 'blue', shade=5)
+    # grip, trigger and guard
+    m.box((40, 54), (-6, 5), (16, 24), None)
+    m.box((40, 46), (-1, 0), (15, 19), 'black')
+    m.box((41, 45), (-1, 0), (15, 18), None)
+    m.box((44, 44), (-1, 0), (15, 17), 'orange', shade=4)
+    for z in range(14, 25):
+        x0 = 46 + int((z - 14) * 0.35)
+        m.box((x0, x0 + 5), (-2, 1), (z, z), 'black')
+    for z in (17, 19, 21, 23):
+        m.paint((46, 56), (-2, -2), (z, z), 'gunmetal', shade=3)
+        m.paint((46, 56), (1, 1), (z, z), 'gunmetal', shade=3)
+    m.mark('grip', x=(46, 54), y=(-2, 1), z=(15, 24))
+    m.mark('trigger', x=(44, 44), z=(15, 17))
+    m.mark('support', x=(19, 32), y=(-6, 5), z=(20, 24))
+    m.option(flash_colours=((235, 245, 255), (90, 150, 255)))
+    m.mark('muzzle', x=(0, 2), y=(-5, 4), z=(4, 13))

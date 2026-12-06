@@ -1,0 +1,4 @@
+origin: 10 -4 -3
+materials: black gunmetal silver juicer_glow navy rubber steel
+ramp juicer_glow: 92 65 68 71 74 77 79
+Juicer frame: saddle for can and tube, a small dark pistol frame with chrome strakes and lit blue strips, a raked rubber grip, trigger guard and trigger.

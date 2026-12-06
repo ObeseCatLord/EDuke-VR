@@ -1,0 +1,4 @@
+origin: 0 -4 0
+materials: black casing steel rubber silver yellow
+ramp casing: 1 2 3 5 7 9 12
+Detonator body: dark transmitter, a larger head over a 7-wide handle with finger grooves, rubber side pads, steel band and butt cap with a lanyard eye, hazard label, battery door, grille.

@@ -1,0 +1,3 @@
+origin: 18 -3 12
+materials: navy blue lblue white
+DEA quad launcher grip: dark raked grip with a foot, trigger, blue strut and skid.

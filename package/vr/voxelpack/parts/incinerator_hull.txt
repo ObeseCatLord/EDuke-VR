@@ -1,0 +1,4 @@
+origin: 22 -7 -10
+materials: firered black yellow steel silver gunmetal
+ramp firered: 134 136 138 140 142 208 210
+Incinerator fuel hull: red deck over a round belly, sunken equipment bay with a hazard-striped rim and a valve block, filler ports, stencil marks, keel strip.

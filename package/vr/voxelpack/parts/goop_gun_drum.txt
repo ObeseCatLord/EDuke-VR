@@ -1,0 +1,6 @@
+origin: 0 -11 1
+materials: steel black goop_lamp gunmetal silver goop_blue goop_cell orange
+ramp goop_lamp: 92 65 68 71 74 77 79
+ramp goop_blue: 86 88 90 92 94 95 66
+ramp goop_cell: 66 70 73 76 78 79 31
+Goop gun drum: a round cage (two rings, top, bottom and flank bars) around a blue glass cell with lit goop, a flange with a chrome lip and a short nozzle, a belly tank, a chrome collar.

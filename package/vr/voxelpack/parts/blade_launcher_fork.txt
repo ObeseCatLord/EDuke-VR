@@ -1,0 +1,3 @@
+origin: 0 -15 -2
+materials: warmgrey silver gunmetal black steel orange
+Blade launcher fork: two round steel prongs closing in toward the engine, dark slotted top rails, collars, the yoke and the carrier arm with an orange lamp.

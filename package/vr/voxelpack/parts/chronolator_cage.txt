@@ -1,0 +1,3 @@
+origin: 0 -5 1
+materials: lblue blue steel black navy gunmetal
+Chronolator barrel: a shaft of dark drums in an open blue cage 9 wide (light top rails and cross bars, windowed side walls, muzzle plate with the bore, a raised pale plate on each flank).

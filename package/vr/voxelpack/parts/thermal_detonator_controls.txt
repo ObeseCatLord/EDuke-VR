@@ -1,0 +1,3 @@
+origin: -4 -10 -13
+materials: lblue navy blue steel black
+Thermal detonator controls: blue lamp windows in the belt (both flanks and the back), the blue arming button on top, the black thumb slot with its slider stud.

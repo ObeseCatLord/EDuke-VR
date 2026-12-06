@@ -1,0 +1,3 @@
+origin: 2 -1 -3
+materials: silver black white steel gunmetal lblue wood olive
+Juicer pump tube: chrome tube with a collar, a frosted bulb and nozzle in front, a brown knob with a lit ring toward the player, a hanging lever.

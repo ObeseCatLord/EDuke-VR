@@ -1,0 +1,3 @@
+origin: 14 -8 -2
+materials: steel gunmetal silver black
+Commando gun strap round the rear, carrying loop, mounting block, handle, guard bar, trigger.

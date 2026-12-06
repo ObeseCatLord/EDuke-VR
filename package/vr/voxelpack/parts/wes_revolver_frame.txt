@@ -1,0 +1,3 @@
+origin: 19 -4 0
+materials: silver steel black orange
+Wes revolver: fluted 9-wide cylinder with cartridge rims, top strap with black rear sight, recoil shield, hammer, lower frame, trigger guard and trigger.

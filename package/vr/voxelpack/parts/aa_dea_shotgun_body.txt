@@ -1,0 +1,3 @@
+origin: 0 -8 -3
+materials: white black gunmetal steel silver
+D.E.A. shotgun body: central block with rail, sight posts and silver vent grille, two armoured side pods, white muzzle plate, lower rail, angled fore grip.

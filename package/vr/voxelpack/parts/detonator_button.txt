@@ -1,0 +1,3 @@
+origin: 1 -3 -4
+materials: black darkred steel red
+Detonator top: red domed push button on a steel collar and the LED in its bezel.

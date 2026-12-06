@@ -1,0 +1,3 @@
+origin: 43 -4 6
+materials: gunmetal black silver warmgrey rubber steel
+Carbonite rifle stock: ribbed stock tube on a dark beam, a tall butt with a rubber pad, a strut to the grip heel (thumbhole), a raked rubber grip, trigger and guard bar.

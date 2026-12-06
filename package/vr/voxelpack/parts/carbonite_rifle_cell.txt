@@ -1,0 +1,4 @@
+origin: 7 -5 14
+materials: steel gunmetal black silver carb_glow
+ramp carb_glow: 138 141 143 208 209 210 212
+Carbonite rifle centre block: cell housing with a slanted striped cell on both flanks, a skid, a diagonal strut to the front frame, a ribbed fore grip.

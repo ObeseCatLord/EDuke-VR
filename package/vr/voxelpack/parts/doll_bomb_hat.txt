@@ -1,0 +1,3 @@
+origin: 9 -10 -5
+materials: orange green black olive
+Doll bomb hat: a beanie leaning back, orange with black and green stripes, a brim band and a ribbed tuft.

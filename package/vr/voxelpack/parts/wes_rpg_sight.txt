@@ -1,0 +1,3 @@
+origin: 31 4 3
+materials: black navy gunmetal darkred red
+Wes's launcher sight: black box on the left with a dark red lens at the rear.

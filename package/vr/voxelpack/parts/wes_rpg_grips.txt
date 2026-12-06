@@ -1,0 +1,3 @@
+origin: 18 -3 11
+materials: black gunmetal steel
+Wes's launcher grips: framed ribbed foregrip, raked trigger grip with guard and trigger, ribbed block with a light plate, lower bar and rear post.

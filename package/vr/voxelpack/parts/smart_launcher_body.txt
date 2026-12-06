@@ -1,0 +1,3 @@
+origin: 25 -5 -1
+materials: olive silver gunmetal white steel tan yellow black
+Smart Launcher body: olive tube and lower body, stepped grey breech with a sight rail, rear collar and open exhaust, warning marks.

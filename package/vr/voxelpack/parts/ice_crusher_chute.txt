@@ -1,0 +1,3 @@
+origin: 0 -5 8
+materials: silver lblue white black
+Ice Crusher chute: a chrome spout in the front face, dark inside, crushed ice on its floor.

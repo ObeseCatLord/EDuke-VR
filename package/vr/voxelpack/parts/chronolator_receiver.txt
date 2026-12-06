@@ -1,0 +1,4 @@
+origin: 56 -5 -1
+materials: lblue blue orange black chr_hot
+ramp chr_hot: 208 209 209 210 210 211 212
+Chronolator upper receiver: orange box with a faceted ribbed roof, the blue rail along each flank, black slot, hot markings, butt plate with a lamp.

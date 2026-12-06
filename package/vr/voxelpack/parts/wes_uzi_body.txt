@@ -1,0 +1,3 @@
+origin: 0 -3 -2
+materials: black gunmetal steel
+Wes' Uzi receiver: stamped box with ribbed flanks, top cover with cocking knob, eared sights, barrel and nut, folded steel stock.

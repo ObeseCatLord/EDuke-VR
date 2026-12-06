@@ -1,0 +1,4 @@
+origin: 0 -8 -8
+materials: mandoblue black navy
+ramp mandoblue: 224 87 89 91 93 95 65
+Mando wrist blaster: blue armoured forearm sleeve widening to the elbow, black ribbed cuff, three plate ridges, hollow elbow end, round boss on the outer flank.

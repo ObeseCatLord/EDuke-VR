@@ -1,0 +1,27 @@
+"""Alien Armageddon: Mando's WSTE-M8 scattergun (HUD 20681-20686, pickup 20680).
+
+A short twin-barrel gun: two pale perforated barrels side by side with a glowing orange strip between them, a
+block of cooling fins and an orange tab, a rounded grey receiver with an orange vent plate on its left side,
+a bolt knob, a pale blue switch on top, a lever loop, and a black sawn-off pistol-grip stock, which is the
+handle. All original parts (parts/aa_wstem8_*.vox, drawn by parts/src/aa_wstem8.py); AA's pickup voxel
+mando_secondgun (a 12-voxel slab) was used as reference only; nothing from Voxel Duke.
+"""
+
+VENT = ['ooooo',
+        'okoko',
+        'okoko',
+        'okoko',
+        'ooooo']
+
+
+def build(m):
+    m.part('aa_wstem8_barrels')
+    m.part('aa_wstem8_stock')
+    m.part('aa_wstem8_receiver')
+    m.decal('left', (38, 2), VENT, {'o': ['orange', 4], 'k': ['black', 1]})
+    m.glow((2, 28), (0, 0), (0, 1))
+    m.mark('grip', x=(52, 62), y=(-2, 2), z=(1, 15))
+    m.mark('trigger', x=(43, 44), z=(10, 11))
+    m.mark('muzzle', x=(0, 2), z=(0, 6))
+    m.mark('support', x=(8, 26), z=(4, 8))
+    m.option(flash_colours=((255, 240, 200), (255, 150, 40)))

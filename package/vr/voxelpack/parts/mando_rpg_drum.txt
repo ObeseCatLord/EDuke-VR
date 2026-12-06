@@ -1,0 +1,3 @@
+origin: 19 -9 5
+materials: orange steel black lblue silver gunmetal
+Mando's launcher drum: big steel drum with orange rims, chamber mouths, a seam and side panels.

@@ -1,0 +1,3 @@
+origin: 21 -2 10
+materials: gunmetal steel black
+Wes' Uzi grip: frame with trigger guard and trigger, black grip panels, grip safety, the magazine out of its foot.

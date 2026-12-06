@@ -1,0 +1,4 @@
+origin: 50 -11 -11
+materials: gunmetal black silver claw_glint steel rubber
+ramp claw_glint: 72 74 76 77 78 79 31
+Dea claw mount: a ribbed rubber cross bar for the fist (punch grip), a black stirrup (a cheek on each side, a bridge over the back of the hand) and the keel the shard stands in, with rivets and two emitter slits.

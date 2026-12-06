@@ -1,0 +1,3 @@
+origin: -9 -14 -15
+materials: steel flesh gunmetal warmgrey green darkred black
+Conchanator: a conch shell, the flared mouth with its pink lining to the front, ten winding ribs and shoulder knobs on the body whorl, a curled canal tip, the ribbed whorls of the spire winding back to a point, one long spine underneath to hold it by, brown weathering and green flecks.

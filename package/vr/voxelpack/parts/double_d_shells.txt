@@ -1,0 +1,3 @@
+origin: 15 3 -1
+materials: tan silver black steel gunmetal wood
+Double D side saddle: a bracket and three grenade shells (tan nose, pale case, brass-ringed base).

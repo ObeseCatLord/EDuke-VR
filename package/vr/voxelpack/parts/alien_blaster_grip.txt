@@ -1,0 +1,3 @@
+origin: 19 -2 9
+materials: steel silver black gunmetal
+Alien blaster: knuckle-bow strut and the 5-wide handle behind it joined by a foot, trigger stud in the opening.

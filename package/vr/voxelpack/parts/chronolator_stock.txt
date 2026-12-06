@@ -1,0 +1,4 @@
+origin: 65 -2 11
+materials: orange chr_hot
+ramp chr_hot: 208 209 209 210 210 211 212
+Chronolator grip and skeleton stock: raked 5-wide grip, heel bar and the strut up to the butt.

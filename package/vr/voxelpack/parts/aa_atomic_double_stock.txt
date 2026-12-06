@@ -1,0 +1,3 @@
+origin: 54 -2 0
+materials: wood steel
+Double-barrel sawn-off wooden pistol-grip stock with a tape binding.

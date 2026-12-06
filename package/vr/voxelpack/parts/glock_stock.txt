@@ -1,0 +1,4 @@
+origin: 30 -10 8
+materials: gunmetal polymer
+ramp polymer: 1 2 3 4 6 8 10
+Glock wire shoulder stock: clamp on the grip heel, rod, open rectangular wire frame and butt pad, carried out on the right, beside the forearm.

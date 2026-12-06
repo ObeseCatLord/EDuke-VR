@@ -1,0 +1,4 @@
+origin: 15 2 -2
+materials: silver carved wood black cream
+ramp carved: 43 46 49 52 55 58 61
+Voodoo trip bomb mask: a carved wooden face in relief on the plank's left side (+y): bald domed forehead with wrinkles, brow ridge, sunk black eye sockets with pale eyes, long nose, hollow cheeks, a grimace of teeth, and grey hair strands down both sides.

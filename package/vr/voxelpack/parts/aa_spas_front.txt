@@ -1,0 +1,3 @@
+origin: 0 -3 -2
+materials: gunmetal black steel warmgrey
+SPAS-12 front: round barrel over the magazine tube, clamp, blade sight, slotted heat shield and the ribbed pump.

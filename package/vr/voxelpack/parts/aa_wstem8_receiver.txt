@@ -1,0 +1,3 @@
+origin: 29 -5 -1
+materials: steel gunmetal orange silver lblue white
+WSTE-M8 receiver: cooling fins, orange tab, rounded grey body, pale switch, bolt knob, lever loop and trigger.

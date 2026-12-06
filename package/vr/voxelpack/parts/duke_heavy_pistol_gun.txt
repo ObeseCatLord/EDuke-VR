@@ -1,0 +1,3 @@
+origin: 0 -2 0
+materials: white black silver red steel gunmetal yellow wood green
+Duke heavy pistol: long silver slide with a black sight deck, green rear dots, red front bead, radiation badges, steel frame, wooden grip panels, black magazine base.

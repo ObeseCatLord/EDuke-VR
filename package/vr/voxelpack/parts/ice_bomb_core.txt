@@ -1,0 +1,4 @@
+origin: -3 -3 -3
+materials: ib_pewter
+ramp ib_pewter: 3 5 8 11 14 17 21
+Ice bomb core: a small dark knot where the three balls meet.

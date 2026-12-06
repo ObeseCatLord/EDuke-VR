@@ -1,0 +1,4 @@
+origin: 4 -9 -16
+materials: silver black white orange lblue juicer_blue navy gunmetal steel
+ramp juicer_blue: 86 88 90 92 94 95 66
+Juicer pressure can: black, 14 across, two blue bands, a rolled chrome rim and flat steel lid toward the player, a white neck, blue valve ball and spray head in front.

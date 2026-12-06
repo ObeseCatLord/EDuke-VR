@@ -1,0 +1,3 @@
+origin: 35 -2 13
+materials: steel rubber
+Circular saw rear grip: raked, 5 wide, ribbed, with the trigger blade.

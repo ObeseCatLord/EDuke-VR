@@ -1,0 +1,4 @@
+origin: 0 -6 1
+materials: black gunmetal yellow olive leaf camo_dark steel white
+ramp camo_dark: 99 100 101 102 103 104 106
+Nuke launcher tube: fat camouflaged olive tube, open dark muzzle collar with the warhead nose, pale rear cap, top seam.

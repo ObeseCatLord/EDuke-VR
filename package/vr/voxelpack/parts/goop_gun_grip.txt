@@ -1,0 +1,3 @@
+origin: 44 -2 17
+materials: gunmetal steel rubber
+Goop gun grip: raked five-wide rubber grip with a ribbed strap and butt cap, trigger guard, trigger.

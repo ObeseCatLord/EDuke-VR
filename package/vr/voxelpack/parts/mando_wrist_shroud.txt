@@ -1,0 +1,4 @@
+origin: -7 -8 -15
+materials: mandoblue navy black red steel orange
+ramp mandoblue: 224 87 89 91 93 95 65
+Mando wrist blaster: raised hood plate over the front half with the launcher under it (dark block, red lens, grey mount, copper prongs), closed on the inner side.

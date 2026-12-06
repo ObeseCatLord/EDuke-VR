@@ -1,0 +1,3 @@
+origin: -9 -9 -1
+materials: steel white darkred ember red pale silver gunmetal
+Spider mine lens: beaded ring, low marbled red dome, the two posts toward the stem.

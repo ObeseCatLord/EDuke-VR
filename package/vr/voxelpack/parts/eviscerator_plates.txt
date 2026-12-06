@@ -1,0 +1,7 @@
+origin: 21 -5 -4
+materials: ev_green ev_olive ev_vent ev_copper black
+ramp ev_green: 105 110 115 119 122 124 126
+ramp ev_olive: 96 97 98 99 100 102 104
+ramp ev_vent: 146 148 150 152 154 156 158
+ramp ev_copper: 44 46 48 50 52 54 57
+Eviscerator carapace: the green front plate rising over the body with a copper band, serrated edges and vents under them; the green rear hood with copper skirts.

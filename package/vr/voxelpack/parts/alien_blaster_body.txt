@@ -1,0 +1,3 @@
+origin: 0 -3 0
+materials: silver black amber steel yellow
+Alien blaster: fat faceted silver hull, tapered nose with two amber emitters, top hump, dark rear deck panel, amber side strips, black round back cap with a yellow crescent.

@@ -1,0 +1,3 @@
+origin: 57 -3 -1
+materials: black steel gunmetal silver
+SPAS-12 receiver: 7-wide slab with ejection port, rear sight, stock hinge lug, raked pistol grip, trigger guard.

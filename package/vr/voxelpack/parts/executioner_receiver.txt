@@ -1,0 +1,3 @@
+origin: 25 -3 0
+materials: black gunmetal steel lblue
+Executioner receiver: narrow black body with a top rail, side plates, hose housing, trigger guard and a raked trigger grip.

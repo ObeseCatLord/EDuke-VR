@@ -1,0 +1,3 @@
+origin: 50 -7 8
+materials: black red silver gunmetal green olive
+Shelly's RPG drum: fat bright green section between steel rings, grip, trigger guard, red trigger.

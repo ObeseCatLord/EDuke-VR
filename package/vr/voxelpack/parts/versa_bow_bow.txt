@@ -1,0 +1,3 @@
+origin: 0 -2 0
+materials: gunmetal black darkred rubber white red
+Versa's recurve bow, upright: skeleton riser with arrow shelf, sight window and wrapped grip, flat black limbs with recurved tips, the string with its nocking point.

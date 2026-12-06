@@ -1,0 +1,3 @@
+origin: 20 -2 2
+materials: black gunmetal steel
+BMFG handles: side handle in a black frame on the left, D-handle at the rear with a trigger.

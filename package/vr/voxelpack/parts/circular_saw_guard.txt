@@ -1,0 +1,3 @@
+origin: 15 -11 4
+materials: black gold
+Circular saw guard: yellow / black hazard-striped wall with lips round the rear of the disc.

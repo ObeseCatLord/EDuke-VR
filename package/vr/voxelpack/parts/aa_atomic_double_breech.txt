@@ -1,0 +1,3 @@
+origin: 41 -4 -2
+materials: gunmetal steel silver
+Double-barrel action: rounded steel breech, top plate, hammers, top lever, trigger guard and two triggers.

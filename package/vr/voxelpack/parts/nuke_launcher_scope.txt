@@ -1,0 +1,4 @@
+origin: 10 2 -3
+materials: black led_red steel gunmetal silver green
+ramp led_red: 246 246 247 247 248 248 248
+Nuke launcher scope: steel tube with a notched ring and a green lens on a square bolted bracket.

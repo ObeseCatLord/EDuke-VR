@@ -1,0 +1,3 @@
+origin: 3 -9 -9
+materials: silver orange white gunmetal warmgrey
+Blade launcher saw blade: flat toothed disc 19 across, rusty on one side, on a spindle with a flat knob.

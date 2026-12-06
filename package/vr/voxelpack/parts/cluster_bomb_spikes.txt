@@ -1,0 +1,4 @@
+origin: -12 -12 0
+materials: steel cb_iron
+ramp cb_iron: 1 2 3 4 6 8 11
+Cluster bomb spikes: 21 tapering spikes on the head (two rings of eight, four steep, one on top) and nine on the foot, dark roots and bright points.

@@ -1,0 +1,3 @@
+origin: 73 -3 -4
+materials: black
+Ice Crusher handle: the black knob on the rear face, its arm and a black grip with a knob on top.

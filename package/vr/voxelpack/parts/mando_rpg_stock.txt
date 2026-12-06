@@ -1,0 +1,4 @@
+origin: 44 -2 1
+materials: mando_tan black
+ramp mando_tan: 197 200 202 203 204 205 206
+Mando's launcher stock: tan raked pistol grip with a foot and a tan skeleton stock with a butt pad.

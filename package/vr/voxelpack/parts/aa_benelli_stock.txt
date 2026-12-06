@@ -1,0 +1,3 @@
+origin: 68 -2 0
+materials: black lblue gunmetal rubber
+Benelli black pistol-grip stock with butt pad and the blue mark.

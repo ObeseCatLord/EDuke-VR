@@ -1,0 +1,3 @@
+origin: 20 -7 -8
+materials: steel gunmetal silver red black
+Annihilator top: red rear deck, the long grey right housing with its lifting bar, the darker strapped left rear housing.

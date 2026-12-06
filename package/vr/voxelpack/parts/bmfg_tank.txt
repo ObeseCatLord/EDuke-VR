@@ -1,0 +1,4 @@
+origin: 38 -4 23
+materials: silver steel black plasma gunmetal
+ramp plasma: 90 92 93 94 95 66 69
+BMFG tank: blue capsule with a bright front cap and a dark rear cone, slung on a pylon.

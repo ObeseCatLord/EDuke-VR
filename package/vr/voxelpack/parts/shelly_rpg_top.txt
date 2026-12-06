@@ -1,0 +1,5 @@
+origin: 13 -3 0
+materials: cream yellow steel silver olive led_red black gunmetal led_blue
+ramp led_red: 246 246 247 247 248 248 248
+ramp led_blue: 252 252 253 253 254 254 254
+Shelly's RPG top and left side: grey rail, sight unit with a red lens, black rear box, side tube, radiation label, blue and red indicator lights.

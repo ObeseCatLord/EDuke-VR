@@ -1,0 +1,3 @@
+origin: 25 -3 -6
+materials: steel black gunmetal
+Mando's slugthrower reflex sight: steel housing with a sloped rear and the thin arched hood round an open window.

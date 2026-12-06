@@ -1,0 +1,6 @@
+origin: 0 -3 3
+materials: ev_green ev_vent ev_olive black
+ramp ev_green: 105 110 115 119 122 124 126
+ramp ev_vent: 146 148 150 152 154 156 158
+ramp ev_olive: 96 97 98 99 100 102 104
+Eviscerator barrel: a flat two-tined prong, green blade with a spine and notched edges over a dark rail, black slot between them, the emitter at its mouth, a strut to the body.

@@ -1,0 +1,3 @@
+origin: 0 -4 -3
+materials: gunmetal steel black red silver white
+Double D launcher: pale barrel in a windowed black frame, vented nose with a red hooked sight, stepped receiver and rear block, ribbed fore-end, trigger guard, knurled grey grip.

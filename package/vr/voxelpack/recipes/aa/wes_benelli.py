@@ -1,0 +1,18 @@
+"""Alien Armageddon: Wes's Benelli (HUD 19455-19460 and 19690-19696, pickup 19689).
+
+The vampire hunter's shotgun: a silver stake fixed at the muzzle, a chromed barrel and receiver with a
+ventilated rib running the whole top (the row of slots of the HUD frames), a bright panel and three slots on
+the receiver side, a black grooved pump, and a black pistol-grip stock with a blue mark behind the receiver.
+All original parts (parts/aa_benelli_*.vox, drawn by parts/src/aa_benelli.py); AA's pickup voxel 19689_wes_sg
+(an 8-voxel slab) was used as reference only; nothing from Voxel Duke.
+"""
+
+
+def build(m):
+    m.part('aa_benelli_front')
+    m.part('aa_benelli_receiver')
+    m.part('aa_benelli_stock')
+    m.mark('grip', x=(69, 78), y=(-2, 2), z=(12, 22))
+    m.mark('trigger', x=(65, 66), z=(12, 13))
+    m.mark('muzzle', x=(13, 15), z=(1, 5))
+    m.mark('support', x=(29, 51), z=(6, 11))

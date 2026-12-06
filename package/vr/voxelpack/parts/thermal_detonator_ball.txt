@@ -1,0 +1,3 @@
+origin: -11 -11 -12
+materials: silver steel black white gunmetal
+Thermal detonator shell: chrome ball 23 across, eight segment seams with lit bevels, a recessed black belt with lips, a raised top cap and a dark foot.

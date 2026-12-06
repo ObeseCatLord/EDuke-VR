@@ -1,0 +1,3 @@
+origin: 22 -5 -18
+materials: gunmetal silver black green white yellow orange red
+Incinerator pressure gauge: a round dial on a stalk facing the player, chrome bezel, dark face, green-yellow-red arc and a needle.
