@@ -46,7 +46,7 @@ LINUX_LIBS = ('libopenxr_loader.so.1', 'libopus.so.0', 'libvpx.so.12', 'libFLAC.
               'libjsoncpp.so.27', 'libatomic.so.1')
 WINDOWS_FILES = ('eduke32-vr.exe', 'openxr_loader.dll', 'libopus-0.dll')
 WINDOWS_OPTIONAL_FILES = ('eduke32-vr-amc.exe',)   # AMC Squad's own engine build
-PACKS = ('original', 'original-lowres', 'voxel')
+PACKS = ('voxel-original', 'original', 'original-lowres', 'voxel')
 AA_FILES = ('hand-rig-aa.txt', 'hud-model-map-aa.txt')
 
 # ---------------------------------------------------------------- scripts (Linux)

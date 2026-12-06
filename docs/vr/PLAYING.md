@@ -86,18 +86,41 @@ A VR model pack is an ordinary EDuke32 mod, a folder or a `.zip`:
 Put packs in a `vrpacks/` folder anywhere the game looks for data, e.g. `~/.config/eduke32/vrpacks/`.
 
 The packs are:
-- **Voxel Duke** (`voxel`, the default once it is built): made on your machine from your copy of
-  Voxel Duke Nukem 3D (below).
-- **Original 3D (low-res)** (`original-lowres`, the default until then): the original set with
-  Quake-style 8-bit, low-resolution skins.
+- **Voxel (original)** (`voxel-original`, the default; ships with the port): the port's own voxel
+  set, made from scratch for it (below).
+- **Voxel Duke** (`voxel`): made on your machine from your copy of Voxel Duke Nukem 3D (below).
+- **Original 3D (low-res)** (`original-lowres`): the original set with Quake-style 8-bit,
+  low-resolution skins.
 - **Original 3D** (`original`, from `duke-vr-assets/v7-original`): the redistributable set.
   - Duke and the vanilla weapons are remodelled to the proportions and designs of the original
     sprites and the Voxel Duke voxels.
   - Single solid shells, low poly, clean painted skins.
 - **Personal packs**, never redistributed: Duke Nukem Forever 2001 (`dnf-private`) and Voxel Duke.
 
-With no pack chosen the game loads Voxel Duke if it is installed, else the low-res original set; the
-others are a VR Setup > Models choice away. A chosen pack that is missing falls back the same way.
+With no pack chosen the game loads Voxel (original), else Voxel Duke if it is built, else the low-res
+original set; the others are a VR Setup > Models choice away. A chosen pack that is missing falls back
+the same way.
+
+#### Voxel (original): the set that ships with the port
+
+- **What it is:** chunky voxel weapons, hands and the Mighty Foot modelled from scratch for this port
+  (code recipes in `package/vr/voxelpack/recipes`, see `package/vr/voxelpack/MODELLING.md`), in the
+  kit's own colours. It contains no Voxel Duke data and no game art. Some Alien Armageddon weapons
+  are built with pieces of Alien Armageddon's own voxels; the release lists them
+  (`duke-vr-assets/voxel-original/AA-VOXELS.txt`, `docs/vr/PROVENANCE.md`).
+- **Animated:** held weapons have moving parts that follow the weapon's own animation: slides,
+  pumps, magazines, barrels, drums, the rocket in the RPG's muzzle.
+- **Sights:** a gun's rear and front sight sit on a line parallel to the barrel: raise the weapon to
+  your eye and aim along them.
+- **What it lacks is a sprite:** the set is standalone. A weapon, hand or foot it has no model for is
+  drawn as the game's own floating sprite, never as a model from another set. It has **no Duke
+  body**: the third-person view, mirrors and other players in multiplayer are the normal game
+  sprites (a set with a full body, e.g. Voxel Duke, draws models there).
+- **2D sprites (no models)** (`vr_models 0`) uses nothing from any set.
+- **Coverage per game:** `docs/vr/VOXEL_WEAPONS_INVENTORY.md`.
+- **Building it:** releases carry it ready-made (`vrpacks/voxel-original.zip`). From a checkout:
+  `python3 package/vr/build_original_voxel_pack.py` (Python 3 with numpy, scipy and Pillow; most of
+  the time goes into solving the hand poses; `--update base/pistol` rebuilds one model).
 
 #### Voxel Duke pack (build it yourself)
 
@@ -124,7 +147,7 @@ the builder changes; the game then uses the original models.
 - **Requirements:** Python 3 with numpy, scipy and Pillow. It runs on the CPU only and takes about half an hour, most of it solving the hand poses.
 - **Version check:** the zip is checked against v1.0's checksum. `--any-version` tries another release.
 - **Where it goes:** the pack lands in `duke-vr-assets/voxel-duke/` (its `pack.json` records the builder version), so the launcher lists it. A ready-made copy goes to `~/.local/share/eduke32-vr/vrpacks/voxel` (or `voxel.zip` with `--zip`).
-- **Choosing it:** it is the default once built; otherwise pick **Voxel Duke** in VR Setup > Models, or run `eduke32-vr-play --pack voxel`.
+- **Choosing it:** pick **Voxel Duke** in VR Setup > Models, or run `eduke32-vr-play --pack voxel` (the default set is Voxel (original)).
 - **Sharing:** the built pack is third-party art. Keep it to yourself. Its `pack.json` marks it non-redistributable, so release builds refuse it.
 
 - **Options > VR Setup > Models** lists the installed packs (their titles), plus **2D sprites (no models)** (`vr_models 0`), which applies at once.

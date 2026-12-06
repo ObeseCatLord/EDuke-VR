@@ -47,6 +47,9 @@ def main():
                         help='AMC Squad engine build (optional; without it, REPO/eduke32-xr-amc is used only when --binary is also the default)')
     parser.add_argument('--assets', type=Path, default=REPO.parent / 'duke-vr-assets')
     parser.add_argument('--no-source', action='store_true', help='skip the git source archive')
+    parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 folder: the voxel set then also gets the AA weapons '
+                        'that are built from pieces of AA\'s own voxels')
+    parser.add_argument('--no-voxel', action='store_true', help='skip building the "Voxel (original)" set (quick tree for tests)')
     args = parser.parse_args()
     out = args.out.resolve()
     if out.exists() and any(out.iterdir()):
@@ -60,7 +63,7 @@ def main():
 
     # Engine side.
     (game / 'package/vr').mkdir(parents=True)
-    for name in ('eduke32-vr-play', 'build_vr_def.py', 'build_vr_pack.py', 'build_voxel_pack.py', 'money_wad.py'):
+    for name in ('eduke32-vr-play', 'build_vr_def.py', 'build_vr_pack.py', 'build_voxel_pack.py', 'build_original_voxel_pack.py', 'money_wad.py'):
         shutil.copy2(REPO / 'package/vr' / name, game / 'package/vr' / name)
     # Code only: the Voxel Duke pack is built on the player's machine from their own download.
     shutil.copytree(REPO / 'package/vr/voxelpack', game / 'package/vr/voxelpack', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
@@ -135,6 +138,34 @@ def main():
         if (out / 'duke-vr-assets' / set_name / 'pack.json').is_file():
             subprocess.run([sys.executable, str(game / 'package/vr/build_vr_pack.py'), str(out / 'duke-vr-assets'), set_name,
                             str(game / 'vrpacks'), '--release', '--zip'], check=True, capture_output=True, text=True)
+    # "Voxel (original)": the port's own voxel set and the default one, built here from the recipes in
+    # voxelpack/ against the assembled tree (kit palette, no Voxel Duke data), and shipped ready to use.
+    if not args.no_voxel:
+        run = subprocess.run([sys.executable, str(game / 'package/vr/build_original_voxel_pack.py'), '--assets',
+                              str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
+                              *(['--aa', str(args.aa)] if args.aa else [])], capture_output=True, text=True)
+        if run.returncode:
+            sys.exit('make_release: the voxel set did not build:\n' + run.stdout[-2000:] + run.stderr[-2000:])
+        voxel = out / 'duke-vr-assets/voxel-original'
+        # Gate: nothing in it may come from Voxel Duke (its models are never redistributed). Pieces of Alien
+        # Armageddon's own voxels are allowed, and listed.
+        tainted, with_aa = [], []
+        for meta in sorted((voxel / 'metadata/assets').glob('*.json')):
+            record = json.loads(meta.read_text())
+            source = record.get('source') if isinstance(record.get('source'), dict) else {}
+            kinds = {part.get('kind', '') for part in record.get('parts', []) if isinstance(part, dict)}
+            if source.get('uses_voxel_duke') or any(kind.startswith('voxel_duke') for kind in kinds) or 'PRIVATE' in str(record.get('source')):
+                tainted.append(meta.stem)
+            if source.get('uses_aa_voxels'):
+                with_aa.append(meta.stem)
+        if tainted or (voxel / 'source').exists():
+            sys.exit('make_release: the voxel set holds Voxel Duke data: ' + ', '.join(tainted))
+        (voxel / 'AA-VOXELS.txt').write_text('Models of this set built with pieces of Alien Armageddon 5.66\'s own voxels:\n'
+                                             + ''.join(f'  {name}\n' for name in with_aa) if with_aa else 'None of this set\'s models use Alien Armageddon voxel data.\n')
+        shutil.rmtree(voxel / 'previews', ignore_errors=True)
+        print(f'make_release: voxel set: {len(list((voxel / "exports/eduke32").rglob("*.md3")))} models, '
+              f'{len(with_aa)} with Alien Armageddon voxel pieces, '
+              f'{(game / "vrpacks/voxel-original.zip").stat().st_size / 1e6:.1f} MB zipped')
     print(json.dumps({'out': str(out), 'asset_files': len(copied), 'packs': sorted(p.name for p in (game / 'vrpacks').glob('*.zip')),
                       'binary': (game / 'eduke32-xr').is_file(), 'binary_amc': (game / 'eduke32-xr-amc').is_file(),
                       'source_archive': (game / 'eduke32-vr-source.tar.gz').is_file()}, indent=1))

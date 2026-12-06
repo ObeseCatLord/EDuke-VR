@@ -3,6 +3,11 @@ skin shows as it is, on one sheet. Scratch output (a model's look follows game a
 
   __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json LIBGL_ALWAYS_SOFTWARE=1 \\
   blender -b --gpu-backend opengl -P blender_turntable.py -- MODEL.md3 OUT.png [frame name] [more MODEL.md3 ...]
+                                                              [views=name:x,y,z;name:x,y,z] [tiles=DIR]
+
+views= replaces the standard seven with your own camera directions (the direction FROM the model TO the
+camera, MD3 axes), e.g. the angle of a HUD frame: views=hud:-1,0.45,0.55. tiles=DIR also keeps every view as
+DIR/<model>_<frame>_<view>.png with a transparent background (for modelsheet.py).
 
 MD3 axes: +X muzzle, +Y the weapon's right (the files are stored that way), +Z up; 64 units per metre.
 """
@@ -54,7 +59,14 @@ def main():
     argv = sys.argv[sys.argv.index('--') + 1:]
     models = [a for a in argv if a.endswith('.md3')]
     out = next(a for a in argv if a.endswith('.png'))
-    frame = next((a for a in argv if not a.endswith(('.md3', '.png'))), 'rest')
+    opts = dict(a.split('=', 1) for a in argv if '=' in a)
+    frame = next((a for a in argv if not a.endswith(('.md3', '.png')) and '=' not in a), 'rest')
+    views = VIEWS
+    if opts.get('views'):
+        views = [(v.split(':')[0], tuple(float(c) for c in v.split(':')[1].split(','))) for v in opts['views'].split(';')]
+    keep = Path(opts['tiles']) if opts.get('tiles') else None
+    if keep:
+        keep.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     try:
@@ -66,7 +78,8 @@ def main():
     sh.color_type = 'TEXTURE'
     scene.display.render_aa = 'OFF'
     scene.view_settings.view_transform = 'Standard'
-    scene.render.film_transparent = False
+    scene.render.film_transparent = True
+    scene.render.image_settings.color_mode = 'RGBA'
     world = bpy.data.worlds.new('w')
     scene.world = world
     world.color = (0.045, 0.05, 0.07)
@@ -80,7 +93,7 @@ def main():
         obj, P = load(path, frame)
         c = (P.min(0) + P.max(0)) / 2
         size = float(np.ptp(P, axis=0).max()) * 1.12
-        for label, d in VIEWS:
+        for label, d in views:
             d = np.array(d, float)
             d /= np.linalg.norm(d)
             cam.location = tuple(c + d * size * 3)
@@ -95,12 +108,20 @@ def main():
             tiles.append((scene.render.filepath, f'{Path(path).stem} [{frame}] {label}'))
         obj.hide_render = True
     # contact sheet with Blender's own image API (no Pillow in Blender's Python)
-    n = len(VIEWS)
+    n = len(views)
     rows = len(models)
     sheet = np.zeros((rows * 420, n * 420, 4), np.float32)
     for k, (f, _) in enumerate(tiles):
         im = bpy.data.images.load(f)
         a = np.array(im.pixels[:], np.float32).reshape(420, 420, 4)
+        if keep:
+            name = _.split(' [')[0] + '_' + frame + '_' + _.split('] ')[1].replace(' ', '_').replace('/', '').replace('(', '').replace(')', '')
+            im.filepath_raw = str(keep / (name + '.png'))
+            im.file_format = 'PNG'
+            im.save()
+        bgc = np.array([0.045, 0.05, 0.07, 1.0], np.float32)
+        a = a[..., 3:4] * a + (1 - a[..., 3:4]) * bgc
+        a[..., 3] = 1.0
         r, col = divmod(k, n)
         sheet[(rows - 1 - r) * 420:(rows - r) * 420, col * 420:(col + 1) * 420] = a
         Path(f).unlink()
@@ -110,6 +131,7 @@ def main():
     res.file_format = 'PNG'
     res.save()
     print('turntable', out, [t[1] for t in tiles][:n])
+    print('views', [v[0] for v in views])
 
 
 main()

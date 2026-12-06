@@ -28,6 +28,24 @@ def fire_part(vox_root, rel):
     return occ, p.rgb[tuple(ind)], p.log
 
 
+def fire_part_original(variant):
+    """The pack's own flame: a blocky teardrop of fire, tip toward index 0 (the far end), base at the muzzle;
+    two variants that differ in their licks so the flame flickers. Colours: pale core, orange body, red rim."""
+    n = (26, 13, 13)
+    X, Y, Z = np.indices(n).astype(float)
+    t = (n[0] - 1 - X) / (n[0] - 1)                    # 0 at the muzzle, 1 at the tip
+    r0 = 5.6 * np.sin(np.pi * np.clip(t * 0.9 + 0.1, 0, 1)) ** 0.7 * (1 - 0.35 * t)
+    ang = np.arctan2(Z - 6, Y - 6)
+    lick = 1 + 0.22 * np.sin(3 * ang + 5 * t + variant * 2.1) + 0.12 * np.sin(5 * ang - 9 * t + variant)
+    d = np.hypot(Y - 6, Z - 6 + 1.2 * t * (1 if variant else -1))
+    occ = d <= r0 * lick
+    rgb = np.zeros(n + (3,), np.uint8)
+    rgb[:] = (214, 60, 20)
+    rgb[d <= r0 * lick * 0.72] = (246, 150, 40)
+    rgb[d <= r0 * lick * 0.38] = (255, 236, 150)
+    return occ, rgb, dict(kind='original flame', variant=variant)
+
+
 def flame(v6_path, vox_root, logs):
     info = md3_parts(v6_path)
     frames = info['frames']
@@ -42,7 +60,7 @@ def flame(v6_path, vox_root, logs):
         out = []
         shown = [f for f in range(len(frames)) if big['shown'][f]]
         for variant, rel in enumerate(('effects/2270_FIRE', 'effects/2274_FIRE')):
-            occ, rgb, log = fire_part(vox_root, rel)
+            occ, rgb, log = fire_part(vox_root, rel) if vox_root is not None else fire_part_original(variant)
             logs.append(log)
             n = np.array(occ.shape, float)
             A = np.zeros((3, 4))
@@ -94,10 +112,13 @@ def led(v6_path, centre_grid, colour=((255, 200, 160), (255, 40, 30))):
 def for_weapon(set_, name, m, k, marks, con):
     """The `extra` callback for build_weapons.build, or None."""
     makers = []
-    if (set_, name) == ('base', 'flamethrower') and m.vd_root is not None:
+    if (set_, name) == ('base', 'flamethrower'):
         logs = []
         makers.append(flame(con['v6_path'], m.vd_root, logs))
-        m.record.append(dict(kind='voxel_duke_effect', files=['voxels/effects/2270_FIRE.kvx', 'voxels/effects/2274_FIRE.kvx'],
+        if m.vd_root is None:
+            m.record.append(dict(kind='effect', note='the flame: the pack\'s own two fire shapes alternating, scaled per frame to v6\'s flame'))
+        else:
+          m.record.append(dict(kind='voxel_duke_effect', files=['voxels/effects/2270_FIRE.kvx', 'voxels/effects/2274_FIRE.kvx'],
                              note='the flame: both fire voxels alternating, downsampled 2x, scaled per frame to v6\'s flame',
                              credit='Voxel Duke Nukem 3D by Cheello (the player\'s copy; never redistributed)'))
     if 'led' in marks and not con['flashes']:

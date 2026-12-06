@@ -87,10 +87,12 @@ Update:  {update}
          does not carry stay: your game data, other model sets, settings and saved games.
 
 In VR: Options > VR Setup (model set, snap turn, hand used for weapons, voice chat...).
-Duke's full body, hands and 3D weapons: put your copy of Voxel Duke Nukem 3D (voxel_duke3d.zip,
-https://www.moddb.com/mods/voxel-duke-nukem-3d) next to the play script, in data/ or in Downloads.
-The play script builds them from it once (about half an hour; needs Python 3 with numpy, scipy and
-Pillow). Without it the game uses Duke's original sprites.
+Hands and 3D weapons come with the game: the "Voxel (original)" model set (data/vrpacks), the default.
+What it has no model for is drawn as the game's own sprite, and "2D sprites (no models)" in VR Setup >
+Models turns the models off. Optional, for a voxel world and Duke's full voxel body: put your copy of
+Voxel Duke Nukem 3D (voxel_duke3d.zip, https://www.moddb.com/mods/voxel-duke-nukem-3d) next to the play
+script, in data/ or in Downloads. The play script builds a "Voxel Duke" model set from it once (about
+half an hour; needs Python 3 with numpy, scipy and Pillow); choose it in VR Setup > Models.
 Multiplayer: all players need the same version (the server too) and the same game data.
 
 Licenses: EDuke32 and EDuke VR are under the GNU GPL version 2 (licenses/gpl-2.0.txt). The Build
@@ -161,6 +163,10 @@ def tree(root, version, platform, binary, windir, release, arm64dir=None, amc_bi
         shutil.copytree(release / 'duke-vr-assets' / name, builder / 'duke-vr-assets' / name)
     mpb.copy_mods(data / 'mods')
     mpb.copy_games(data / 'games')
+    # The port's own voxel model set, ready to use (the default set).
+    if (release / 'eduke32-vr/vrpacks/voxel-original.zip').is_file():
+        (data / 'vrpacks').mkdir(parents=True, exist_ok=True)
+        shutil.copy2(release / 'eduke32-vr/vrpacks/voxel-original.zip', data / 'vrpacks/voxel-original.zip')
     (data / 'grp').mkdir(parents=True)
     (data / 'grp/PUT DUKE3D.GRP HERE.txt').write_text('Optional: put your DUKE3D.GRP here (else an installed copy is found).\n')
     mpb.write(out / 'VERSION', version + '\n')

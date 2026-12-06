@@ -1,18 +1,20 @@
-"""Duke's chaingun, the Ripper (weapon 3; HUD 2536 idle, 2537-2540 the barrel block at rest and firing; pickup 22).
+"""Duke's chaingun, the Ripper (weapon 3; pickup 22; HUD 2536 idle, 2537-2540 the barrels firing).
 
-The HUD art shows it from behind and above: three thick round light grey barrel shrouds side by side, each with
-rows of dark vent holes; a pale sloped plate; a dark boxy gunmetal receiver whose flat top carries an olive
-panel; a black handle on the left that Duke holds from above; the pickup adds the side profile: the ammo drum
-under the receiver's front, vent slots, a small stub under the barrels and a ribbed hose with a red band curving
-up at the rear. Original work, procedural shapes only.
+Shape after the pickup sprite and Voxel Duke's model of it (looked at, nothing copied): three thin barrels side
+by side in a slotted cradle; a chamfered front block with a round boss on its left and a small lug on top; a
+short neck; a larger receiver with ribs along the top and vent slots in its flanks, tapering to a ribbed neck;
+and the REAR GRIP, a thick ribbed tube that curves up behind the gun, with the red TRIGGER at the front of its
+top. A side handle sticks out to the left of the front block for the off hand. Original work, procedural shapes
+only. Colours: palette indices sampled from pickup 22 (spritecolour.py).
 
 One model at two densities: the regular one (88 voxels long, 11.6 mm voxels) and, with EDUKE32_VOXEL_HD=1, an
-"HD" one at twice the linear resolution (176 long), modelled with the detail that allows: round vent holes in
-staggered rows, muzzle rims and bores, bolts, panel frames and seams, drum ribs, finer hose ribbing, a knurled
-handle. Shapes are generated at the density (a cylinder is rounder at HD), never upsampled.
+"HD" one at twice the linear resolution with the detail that allows (round barrels with bores and a slotted
+cradle, bolts, seams, finer ribbing, a knurled handle, a shaped trigger). Shapes are generated at the density,
+never upsampled.
 
-Moving parts (counters = kickback_pic; the three shots of a burst are on 3-4, 6-7 and 9-10):
-  barrel_l / barrel_m / barrel_r   each shroud kicks back in turn with its shot
+Hold: the trigger hand takes the rear grip (index finger on the red trigger), the off hand the side handle.
+Moving parts (counters = kickback_pic; the three shots of a burst are on 3-4, 6-7 and 9-10): the barrels kick
+back in turn.
 """
 import os
 
@@ -31,103 +33,96 @@ def C(v):
 
 def build(m):
     hd = S == 2
-    m.material('shroud', [11, 14, 17, 19, 21, 23, 26])       # light grey barrels
-    m.material('plate', [14, 17, 20, 22, 24, 26, 28])        # the pale sloped plate
-    m.material('panel', [99, 100, 101, 102, 103, 105, 107])  # olive
-    # ---- receiver: dark box, bevelled top edges, olive panel in a raised frame
-    m.box(R(44, 72), R(-11, 11), R(1, 14), 'gunmetal')
-    m.box(R(44, 72), R(-10, 10), R(0, 0), 'gunmetal')
-    m.box(R(49, 66), R(-7, 7), R(-1, -1), 'black')                         # panel frame
-    m.box(R(50, 65), R(-6, 6), R(-1, -1), 'panel')
-    if hd:
-        m.box((99, 132), (-14, 15), (-3, -3), 'black')                     # a proper raised bezel
-        m.box((101, 130), (-12, 13), (-3, -3), 'panel')
-        m.paint((101, 130), (-12, 13), (-3, -3), 'panel', shade=5, only='panel')
-        for x in range(104, 130, 6):                                       # display lines
-            m.paint((x, x + 3), (-9, 10), (-3, -3), 'panel', shade=2)
-        m.paint((101, 130), (-12, -12), (-3, -3), 'panel', shade=6)        # lit edge
-        for x, y in ((91, -19), (91, 20), (142, -19), (142, 20)):          # corner bolts on the top deck
-            m.box((x, x + 1), (y, y + 1), (-1, -1), 'steel', shade=5)
-        m.paint((88, 145), (-22, 23), (14, 14), 'black', shade=1)          # seam round the receiver
-        m.paint((118, 118), (-22, 23), (2, 29), 'black', shade=1)          # body split line
-    for x in range(54, 66, 3):                                             # vent slots, both sides
-        m.paint(R(x, x), R(-11, 11), R(5, 10), 'black', shade=0)
-        if hd:
-            m.paint((x * 2 + 2, x * 2 + 2), (-22, 23), (10, 21), 'gunmetal', shade=5)   # slot highlight
-    m.box(R(72, 74), R(-9, 9), R(2, 13), 'gunmetal')                       # rear cap, stepped
-    m.box(R(75, 77), R(-6, 6), R(4, 12), 'black')
-    # ---- ammo drum under the front of the receiver (axis across the gun)
-    m.cyl('y', (C(49), C(14)), 6.2 * S, R(-9, 9), 'steel')
-    m.cyl('y', (C(49), C(14)), 4.0 * S, R(-10, 10), 'gunmetal')            # hub caps
-    if hd:
-        for y in range(-16, 18, 4):                                        # drum ribs
-            m.cyl('y', (C(49), C(14)), 12.9, (y, y), 'gunmetal', hollow=11.5)
-        m.cyl('y', (C(49), C(14)), 3.0, (-22, 23), 'black')
-    # ---- the pale sloped plate between barrels and receiver
-    m.wedge(R(36, 44), R(-13, 13), R(1, 12), 'plate', ('x', 'z', -6 * S, 0))
-    m.box(R(36, 44), R(-13, 13), R(8, 12), 'plate')
-    m.paint(R(36, 44), R(-13, 13), R(12, 12), 'gunmetal', shade=2)
-    if hd:
-        m.paint((72, 89), (-1, 0), (2, 25), 'gunmetal', shade=3)           # centre seam
-        for y in (-22, 23):
-            m.box((80, 81), (y, y), (10, 11), 'steel', shade=6)            # plate bolts
-    # ---- three barrel shrouds side by side, each its own moving part
-    for name, yc in (('barrel_l', 9), ('barrel_m', 0), ('barrel_r', -9)):
+    m.material('barrel', [2, 3, 4, 7, 7, 9, 13], sprite=True)             # pickup 22: barrels
+    m.material('block', [2, 3, 4, 6, 7, 9, 14], sprite=True)              # pickup 22: front block
+    m.material('recv', [2, 3, 4, 4, 5, 7, 9], sprite=True)                # pickup 22: receiver
+    m.material('grip', [2, 3, 4, 5, 7, 9, 12], sprite=True)               # pickup 22: the ribbed rear grip
+    m.material('trig', [128, 131, 133, 133, 136, 136, 138], sprite=True)  # pickup 22: the red trigger
+    m.material('dark', [0, 1, 1, 2, 2, 3, 4], sprite=True)                # slots, bores, the belly
+    ZC = 12                                                  # the barrels' height
+    # ---- three thin barrels in a slotted cradle
+    for name, yc in (('barrel_l', 4), ('barrel_m', 0), ('barrel_r', -4)):
         with m.group(name):
-            c = (C(yc), C(6))
-            m.cyl('x', c, 4.4 * S, R(3, 36), 'shroud')
-            m.cyl('x', c, 4.4 * S, R(1, 2), 'steel')                       # muzzle rim
-            m.cyl('x', c, 2.6 * S, R(0, 2), 'black', shade=0)              # bore
+            m.cyl('x', (C(yc), C(ZC)), 1.6 * S, R(0, 21), 'barrel')
+            m.cyl('x', (C(yc), C(ZC)), 0.7 * S, R(0, 0), 'dark', shade=0)
             if hd:
-                m.cyl('x', c, 9.3, (2, 3), 'silver', hollow=7.4)           # bright rim ring
-                m.cyl('x', c, 9.3, (70, 73), 'gunmetal', hollow=7.0)       # collar where it meets the plate
-                m.cyl('x', c, 3.6, (0, 1), 'steel', hollow=2.2)            # inner barrel lip
-            # vent holes: rows along the top and both flanks
-            for row, (dy, dz) in enumerate(((0, -4.4), (-3.1, -3.1), (3.1, -3.1), (-4.4, 0.5), (4.4, 0.5))):
-                step, first = (5, 6 + (2 if row in (1, 2) else 0))
-                for x in range(first, 35, step):
-                    yy, zz = C(yc) + dy * S, C(6) + dz * S
-                    if hd:                                                 # a round two-voxel hole with a lit lower lip
-                        m.paint((x * 2, x * 2 + 1), (yy - 1, yy + 1), (zz - 1, zz + 1), 'black', shade=0, only='shroud')
-                        m.paint((x * 2 + 2, x * 2 + 2), (yy - 1, yy + 1), (zz - 1, zz + 1), 'shroud', shade=6, only='shroud')
-                    else:
-                        m.paint((x, x), (yy - 0.5, yy + 0.5), (zz - 0.5, zz + 0.5), 'black', shade=0, only='shroud')
-    m.box(R(30, 35), R(-13, 13), R(9, 11), 'gunmetal')                     # clamp under the three shrouds
-    m.box(R(31, 34), R(-2, 2), R(11, 18), 'black')                         # the stub under the barrels (off hand)
+                m.cyl('x', (C(yc), C(ZC)), 3.6, (2, 4), 'block')            # muzzle ring
+                m.cyl('x', (C(yc), C(ZC)), 1.6, (0, 2), 'dark', shade=0)    # a real bore
+                for x in range(10, 40, 8):
+                    m.cyl('x', (C(yc), C(ZC)), 3.5, (x, x), 'barrel', shade=1)
+    m.box(R(3, 20), R(-6, 6), R(ZC + 1, ZC + 2), 'block')                  # cradle under the barrels
+    m.box(R(3, 4), R(-6, 6), R(ZC - 2, ZC + 2), 'block')                   # its front band
+    m.box(R(12, 13), R(-6, 6), R(ZC - 2, ZC + 2), 'block')                 # middle band
+    for x in (6, 9, 15, 18):                                               # slots through the cradle floor
+        m.paint(R(x, x), R(-5, 5), R(ZC + 2, ZC + 2), 'dark', shade=0)
+    # ---- front block: chamfered box, round boss on the left, lug on top
+    m.box(R(21, 40), R(-7, 7), R(7, 17), 'block')
+    m.box(R(22, 39), R(-6, 6), R(6, 18), 'block')
+    m.box(R(23, 38), R(-7, 7), R(8, 16), 'block')
+    m.cyl('y', (C(33), C(13)), 2.6 * S, R(7, 8), 'barrel')                 # the boss
+    m.cyl('y', (C(33), C(13)), 1.2 * S, R(8, 8), 'dark', shade=1)
+    m.box(R(28, 32), R(-2, 2), R(4, 5), 'block')                           # lug
+    m.box(R(29, 31), R(-1, 1), R(3, 3), 'recv')
+    m.paint(R(21, 21), R(-7, 7), R(7, 17), 'dark', shade=2)                # shadow line where the barrels enter
     if hd:
-        for z in range(24, 36, 3):
-            m.paint((62, 69), (-4, 5), (z, z), 'gunmetal', shade=3)        # stub grooves
-        m.box((60, 71), (-27, 28), (17, 17), 'steel', shade=5)             # clamp top strap
-    # ---- the handle on the left: a bar sticking out sideways, held from above
-    m.box(R(62, 68), R(11, 13), R(3, 9), 'gunmetal')                       # its bracket
-    m.cyl('y', (C(65), C(6)), 2.6 * S, R(13, 25), 'black')
-    m.cyl('y', (C(65), C(6)), 3.2 * S, R(25, 26), 'gunmetal')              # end cap
+        for x, z in ((45, 16), (45, 33), (78, 16), (78, 33)):
+            for y in (-15, 15):
+                m.box((x, x + 1), (y, y), (z, z + 1), 'barrel', shade=6)    # corner bolts
+        m.paint((60, 61), (-15, 15), (14, 35), 'dark', shade=1)            # panel seam
+        m.cyl('y', (C(33), C(13)), 3.4, (16, 17), 'block', hollow=2.2)     # boss ring
+    # ---- side handle for the off hand, out of the block's left
+    m.cyl('y', (C(33), C(13)), 1.3 * S, R(8, 22), 'grip')
+    m.cyl('y', (C(33), C(13)), 2.0 * S, R(22, 23), 'block')
     if hd:
-        for y in range(28, 50, 3):
-            m.cyl('y', (C(65), C(6)), 5.6, (y, y), 'gunmetal', hollow=4.4, shade=2)    # knurling rings
-        for x, z in ((125, 7), (136, 7), (125, 18), (136, 18)):
-            m.box((x, x + 1), (27, 27), (z, z + 1), 'steel', shade=6)      # bracket screws
-    # ---- ribbed hose curving up at the rear, red band at its end
-    pts = [(77, 0, 8), (81, 0, 8), (85, 0, 5), (86, 0, 0), (84, 0, -4), (81, 0, -6)]
-    for (a, b) in zip(pts[:-1], pts[1:]):
-        m.line([C(v) for v in a], [C(v) for v in b], 2.2 * S, 'black')
-    n = 14 * S
-    for i in range(n):                                                     # ribs
-        if i % 2:
-            continue
-        t = i / (n - 1) * (len(pts) - 1)
+        for y in range(20, 44, 3):
+            m.cyl('y', (C(33), C(13)), 3.1, (y, y), 'recv', hollow=2.4, shade=2)
+    # ---- neck, then the receiver with top ribs and flank vents, tapering to the rear
+    m.box(R(41, 45), R(-4, 4), R(9, 16), 'recv')
+    m.box(R(46, 68), R(-8, 8), R(6, 18), 'recv')
+    m.box(R(47, 67), R(-7, 7), R(5, 19), 'recv')
+    m.box(R(48, 66), R(-6, 6), R(19, 21), 'dark')                          # belly
+    for x in range(50, 63, 3):                                             # ribs along the top
+        m.box(R(x, x + 1), R(-5, 5), R(3, 4), 'recv')
+    m.box(R(50, 63), R(-2, 2), R(4, 4), 'recv')
+    for x in range(53, 61, 2):                                             # vent slots, both flanks
+        m.paint(R(x, x), R(-8, 8), R(9, 14), 'dark', shade=0)
+    m.wedge(R(69, 74), R(-7, 7), R(6, 18), 'recv', ('x', 'z', 0, 4 * S))
+    m.box(R(69, 74), R(-8, 8), R(15, 18), None)
+    m.box(R(69, 74), R(-5, 5), R(10, 16), 'recv')
+    m.paint(R(69, 70), R(-7, 7), R(8, 12), 'barrel', shade=6)              # the bright facet behind the receiver
+    if hd:
+        m.paint((92, 137), (-17, 17), (24, 24), 'dark', shade=1)           # seam
+        for x, y in ((94, -14), (94, 14), (134, -14), (134, 14)):
+            m.box((x, x + 1), (y, y + 1), (10, 10), 'barrel', shade=6)      # top bolts
+        for x in range(107, 122, 4):
+            m.paint((x + 1, x + 1), (-17, 17), (18, 29), 'recv', shade=6)   # slot highlights
+    # ---- ribbed neck and the rear grip curving up behind the gun
+    pts = [(72, 0, 13.5), (79, 0, 13.5), (84, 0, 12), (86.5, 0, 8), (86, 0, 4), (83.5, 0, 1), (81, 0, -0.5)]
+    for a, b in zip(pts[:-1], pts[1:]):
+        m.line([C(v) for v in a], [C(v) for v in b], 2.5 * S, 'grip')
+    n = 13 * S
+    for i in range(0, n, 2):                                               # the ribs
+        t = i / (n - 1) * (len(pts) - 2)
         k = min(int(t), len(pts) - 2)
         p = [C(pts[k][j] + (pts[k + 1][j] - pts[k][j]) * (t - k)) for j in range(3)]
-        m.ellipsoid(p, (0.9 * S, 2.9 * S, 2.9 * S) if k < 1 else (2.7 * S, 2.9 * S, 2.7 * S), 'gunmetal')
-    m.ellipsoid([C(81), C(0), C(-6)], (1.6 * S, 2.7 * S, 2.7 * S), 'red')
-    m.box(R(78, 80), R(-2, 2), R(-8, -5), 'steel')                         # the coupling the hose ends in
+        m.ellipsoid(p, (3.1 * S, 3.2 * S, 3.1 * S), 'grip', shade=5 if i % 4 == 0 else 1)
+        m.ellipsoid(p, (2.3 * S, 2.4 * S, 2.3 * S), 'grip')
+    m.cyl('x', (C(0), C(-0.5)), 2.6 * S, R(79, 81), 'recv')                # the grip's cap
+    # the trigger: red, at the front of the grip's top, under the index finger
+    m.box(R(77, 78), R(-1, 1), R(0, 2), 'trig')
+    m.box(R(76, 76), R(-1, 1), R(1, 2), 'trig')
+    if hd:
+        m.box((151, 152), (-1, 2), (1, 2), 'trig', shade=6)
+        m.box((153, 157), (-3, 3), (-1, 0), 'recv')                        # trigger housing
+    m.glow_material('trig')
 
     kick = lambda c0: {c0: dict(move=(2 * S, 0, 0)), c0 + 1: dict(move=(1 * S, 0, 0)), c0 + 2: {}}
     m.animate('barrel_l', kick(3))
     m.animate('barrel_m', kick(6))
     m.animate('barrel_r', kick(9))
 
-    m.mark('grip', x=R(63, 67), y=R(14, 24), z=R(4, 8))
-    m.mark('muzzle', x=R(0, 2), y=R(-4, 4), z=R(2, 10))
-    m.mark('support', x=R(31, 34), y=R(-2, 2), z=R(12, 18))
-    m.option(handlebar=True)
+    m.mark('grip', x=R(83, 89), y=R(-3, 3), z=R(0, 10))                    # the upright part of the rear grip
+    m.mark('trigger', x=R(76, 78), z=R(0, 2))
+    m.mark('muzzle', x=R(0, 2), y=R(-6, 6), z=R(ZC - 2, ZC + 2))
+    m.mark('support', x=R(32, 34), y=R(10, 21), z=R(12, 14))
+    m.option(grip_axis=(0.15, 1.0))

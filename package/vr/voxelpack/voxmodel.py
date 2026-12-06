@@ -287,6 +287,7 @@ class Model:
         self.groups = ['body']
         self._cur = 0
         self.anim = {}                             # group name (or 'all') -> {counter: transform}
+        self.ranked = set()                        # materials shaded by lighting rank (sprite ramps)
         self.names = []
         self.ramps = {k: list(v) for k, v in MATERIALS.items()}
         self.marks = {}
@@ -294,9 +295,13 @@ class Model:
         self.options = {}
 
     # ---------------------------------------------------------------- helpers
-    def material(self, name, ramp):
-        """Define / override a material: palette indices dark -> light (3 or more)."""
+    def material(self, name, ramp, sprite=False):
+        """Define / override a material: palette indices dark -> light (3 or more). sprite=True: the ramp was sampled from the weapon's sprite (spritecolour.py: the
+        region's pixels at even brightness percentiles), and the builder spreads the material's surface voxels
+        evenly over its steps by their lighting rank, so the model has the sprite's own brightness distribution
+        (few highlights, mostly mid and dark tones) instead of a top-lit clean ramp."""
         self.ramps[name] = [int(i) for i in ramp]
+        (self.ranked.add if sprite else self.ranked.discard)(name)
 
     def _mid(self, name):
         if name not in self.ramps and name in PART_RAMPS:
@@ -762,14 +767,24 @@ class Model:
         h = (np.indices(occ.shape).transpose(1, 2, 3, 0) * np.array([73856093, 19349663, 83492791])).sum(-1)
         noise = ((h ^ (h >> 13)) % 1000) / 1000.0 - 0.5
         out = np.full(occ.shape, -1, np.int16)
+        inner = ndimage.binary_erosion(occ)
+        soft = ndimage.gaussian_filter(noise, 1.3)
+        soft = soft / max(1e-6, float(np.abs(soft).max()))
         mat, fix = self.mat[sl], self.fix[sl]
         for i, name in enumerate(self.names):
             ramp = np.array(self.ramps[name])
             m = occ & (mat == i)
             if not m.any():
                 continue
-            v = b[m] * (len(ramp) - 1) + noise[m] * (0.55 + NOISY.get(name, 0.0))
-            step = np.clip(np.round(v), 0, len(ramp) - 1).astype(int)
+            if name in self.ranked:                 # even use of the ramp's steps, darkest lighting -> step 0
+                key = b[m] + soft[m] * 0.16 + noise[m] * 0.02   # ties: soft blotches, like a sprite's mottle
+                surf = (occ & ~inner)[m]
+                order = np.sort(key[surf]) if surf.any() else np.sort(key)
+                q = np.searchsorted(order, key, side='right') / max(1, len(order))
+                step = np.clip((q * len(ramp)).astype(int), 0, len(ramp) - 1)
+            else:
+                v = b[m] * (len(ramp) - 1) + noise[m] * (0.55 + NOISY.get(name, 0.0))
+                step = np.clip(np.round(v), 0, len(ramp) - 1).astype(int)
             fx = fix[m]
             step = np.where(fx >= 0, np.clip(fx, 0, len(ramp) - 1), step)
             out[m] = ramp[step]

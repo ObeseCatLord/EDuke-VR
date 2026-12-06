@@ -1,3 +1,0 @@
-origin: 68 -3 6
-materials: bamboodk rope bamboo
-Triple Poison Shooter handle: a raked bamboo stub lashed under the rear, and a trigger peg.

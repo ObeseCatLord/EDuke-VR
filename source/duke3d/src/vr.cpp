@@ -513,6 +513,12 @@ static FILE *openPackFile(char const *name)
 
 static int32_t hudPredictedModel=-1, hudPredictedWeapon=-1, hudObservedModel=-1;
 static bool hudSegmentObserved;
+// HUD-frame-driven animation: a map line may name the model frame its HUD tile shows ("5153 30101 fire_02"),
+// so a held model follows the weapon's own HUD sprite frames (slide, pump, reload...) whatever counter the
+// game's scripts keep. -1 = the counter-keyed frames.
+static std::vector<std::string> hudFrameNames;
+static std::vector<int16_t> hudModelFrame;   // indexed by HUD tile: index into hudFrameNames or -1
+static int hudObservedFrame=-1, hudPredictedFrame=-1;
 static bool loadHudModelMap()
 {
     static bool loaded;
@@ -521,13 +527,28 @@ static bool loadHudModelMap()
         loaded=true;
         auto path=sdlayer_xr_option("EDUKE32_XR_HUD_MODEL_MAP");
         if (!path && aaGame()) path="vrpack/hud-model-map-aa.txt";
+        // Any other game: the map its model overlay brings (a pack's add-on / game overlay).
+        if (!path && testkopen("vrpack/hud-model-map.txt",0)) path="vrpack/hud-model-map.txt";
         if (path)
             if (FILE *file=openPackFile(path))
             {
                 hudModelMap.assign(MAXTILES,-1);
-                int hud, model;
-                while (std::fscanf(file,"%d %d",&hud,&model)==2 && (model=XRTileFromFile(model),true))
-                    if ((unsigned)hud<MAXTILES && (unsigned)model<MAXTILES && hudModelMap[hud]<0) hudModelMap[hud]=model;
+                hudModelFrame.assign(MAXTILES,-1);
+                char line[128];
+                while (std::fgets(line,sizeof(line),file))
+                {
+                    int hud, model; char frame[32]="";
+                    if (std::sscanf(line,"%d %d %31s",&hud,&model,frame)<2) continue;
+                    model=XRTileFromFile(model);
+                    if ((unsigned)hud>=MAXTILES || (unsigned)model>=MAXTILES || hudModelMap[hud]>=0) continue;
+                    hudModelMap[hud]=model;
+                    if (frame[0] && frame[0]!='#')
+                    {
+                        auto found=std::find(hudFrameNames.begin(),hudFrameNames.end(),frame);
+                        hudModelFrame[hud]=int16_t(found-hudFrameNames.begin());
+                        if (found==hudFrameNames.end()) hudFrameNames.emplace_back(frame);
+                    }
+                }
                 std::fclose(file);
             }
     }
@@ -3161,7 +3182,8 @@ static HandRig const *handRig()
         else break;
     }
     std::fclose(file);
-    usable=!rig.segments[0].empty() || !rig.segments[1].empty();
+    // A rig is usable with finger segments or with skinned shells alone (a set that ships only shells).
+    usable=!rig.segments[0].empty() || !rig.segments[1].empty() || rig.shellTile[0]>=0 || rig.shellTile[1]>=0;
     LOG_F(INFO,"OpenXR hand rig: %zu+%zu segments, %zu+%zu poses, %zu holds, shells %zu+%zu vertices, IK body %zu bones %zu vertices.",
           rig.segments[0].size(),rig.segments[1].size(),rig.poses[0].size(),rig.poses[1].size(),rig.holds.size(),
           rig.shell[0].size(),rig.shell[1].size(),rig.ik.bones.size(),rig.ik.vertices.size());
@@ -3366,7 +3388,7 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
     auto const *rig=handRig();
     auto const p=g_player[myconnectindex].ps;
     auto const &input=rawInput.hands[hand];
-    if (!rig || rig->segments[hand].empty() || !G_XRModelsEnabled() || !overlayEnabled() || !recentered || !inputValid()
+    if (!rig || (rig->segments[hand].empty() && rig->shellTile[hand]<0) || !G_XRModelsEnabled() || !overlayEnabled() || !recentered || !inputValid()
         || inputRuntime!=runtime || inputGeneration!=runtime->generation()
         || screenpeek!=myconnectindex || ud.recstat || ud.overhead_on || ud.camerasprite>=0
         || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || p->newowner>=0 || p->over_shoulder_on
@@ -4916,6 +4938,12 @@ bool prepareHandModel(HandModelSample &sample)
         || counter<(sample.presentation.family==XRWeaponFamily::AAPistol ? 6 : 5) ? "fire_%02d" : "reload_%02d",counter);
     else Bstrcpy(name,"rest");
     int frame=md3_getframeindex(sample.context.modelid,name);
+    // A HUD-mapped model whose map names frames follows the HUD sprite frame on screen.
+    if (sample.presentation.family==XRWeaponFamily::HudMapped && (unsigned)hudPredictedFrame<hudFrameNames.size())
+    {
+        int const mapped=md3_getframeindex(sample.context.modelid,hudFrameNames[hudPredictedFrame].c_str());
+        if (mapped>=0) frame=mapped;
+    }
     // Counter-keyed stock sets name the whole native cycle fire_NN and may
     // author only key counters: hold the nearest earlier authored frame.
     if (frame<0 && (sample.presentation.family==XRWeaponFamily::StockHeld
@@ -5194,7 +5222,10 @@ static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade
     if (!receipt.weaponSegment) return false;
     hudSegmentObserved=true;
     if ((unsigned)tile<hudModelMap.size() && hudModelMap[tile]>=0 && hudObservedModel<0)
+    {
         hudObservedModel=hudModelMap[tile];
+        hudObservedFrame=hudModelFrame[tile];
+    }
     if (receipt.presentation.family==XRWeaponFamily::HudMapped && receipt.runtime && weaponReceiptOwned())
     {
         receipt.seen|=1;
@@ -5723,7 +5754,7 @@ bool G_XRBeginWeapon()
     }
     if (loadHudModelMap())
     {
-        hudObservedModel=-1; hudSegmentObserved=false;
+        hudObservedModel=-1; hudObservedFrame=-1; hudSegmentObserved=false;
         polymost_xrWeaponTileConsumer=weaponSegmentTile;
     }
     return true;
@@ -5743,8 +5774,8 @@ void G_XREndWeapon(bool captured)
     {
         // A newly seen mapped tile (or a weapon change) updates the prediction.
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
-        if (hudObservedModel>=0) { hudPredictedModel=hudObservedModel; hudPredictedWeapon=weapon; }
-        else if (weapon!=hudPredictedWeapon) hudPredictedModel=-1;
+        if (hudObservedModel>=0) { hudPredictedModel=hudObservedModel; hudPredictedFrame=hudObservedFrame; hudPredictedWeapon=weapon; }
+        else if (weapon!=hudPredictedWeapon) { hudPredictedModel=-1; hudPredictedFrame=-1; }
         hudSegmentObserved=false;
     }
     if (captured)
