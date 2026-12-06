@@ -56,6 +56,8 @@ def main():
                         'Default: ~/.config/eduke32')
     parser.add_argument('--hand-modelled', action='store_true', help='build the voxel set without game data: the recipes\' '
                         'hand-modelled fallbacks (no sprite-derived art, lower fidelity)')
+    parser.add_argument('--voxel-prebuilt', type=Path, help='a voxel-original asset folder already built by '
+                        'build_original_voxel_pack.py (the hold solving takes most of an hour): packed and gated as it is')
     parser.add_argument('--no-voxel', action='store_true', help='skip building the "Voxel (original)" set (quick tree for tests)')
     args = parser.parse_args()
     out = args.out.resolve()
@@ -148,12 +150,18 @@ def main():
     # "Voxel (original)": the port's own voxel set and the default one, built here from the recipes in
     # voxelpack/ against the assembled tree (kit palette, no Voxel Duke data), and shipped ready to use.
     if not args.no_voxel:
-        if not args.hand_modelled and not any(args.game_data.glob('[Dd][Uu][Kk][Ee]3[Dd].[Gg][Rr][Pp]')):
+        if not args.hand_modelled and not args.voxel_prebuilt and not any(args.game_data.glob('[Dd][Uu][Kk][Ee]3[Dd].[Gg][Rr][Pp]')):
             sys.exit(f'make_release: no DUKE3D.GRP in {args.game_data} (--game-data DIR; the voxel set is traced from it)')
-        run = subprocess.run([sys.executable, str(game / 'package/vr/build_original_voxel_pack.py'), '--assets',
-                              str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
-                              *(['--aa', str(args.aa)] if args.aa else []),
-                              *([] if args.hand_modelled else ['--game-data', str(args.game_data)])], capture_output=True, text=True)
+        if args.voxel_prebuilt:
+            shutil.copytree(args.voxel_prebuilt, out / 'duke-vr-assets/voxel-original',
+                            ignore=shutil.ignore_patterns('previews', '.gamecache', '.*.lock'))
+            run = subprocess.run([sys.executable, str(game / 'package/vr/build_vr_pack.py'), str(out / 'duke-vr-assets'),
+                                  'voxel-original', str(game / 'vrpacks'), '--release', '--zip'], capture_output=True, text=True)
+        else:
+            run = subprocess.run([sys.executable, str(game / 'package/vr/build_original_voxel_pack.py'), '--assets',
+                                  str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
+                                  *(['--aa', str(args.aa)] if args.aa else []),
+                                  *([] if args.hand_modelled else ['--game-data', str(args.game_data)])], capture_output=True, text=True)
         if run.returncode:
             sys.exit('make_release: the voxel set did not build:\n' + run.stdout[-2000:] + run.stderr[-2000:])
         voxel = out / 'duke-vr-assets/voxel-original'

@@ -1,0 +1,264 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-8,
+0
+],
+"left": [
+-0.2,
+1.3,
+-0.35,
+0,
+0,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.4,
+0,
+8,
+0
+]
+}
+},
+{
+"wait": 10
+},
+{
+"console": "xr_setvar wepslot_1 1"
+},
+{
+"console": "xr_setvar mag_beretta 15"
+},
+{
+"wait": 1
+},
+{
+"keys": [
+"2"
+]
+},
+{
+"wait": 5
+},
+{
+"capture": "beretta"
+},
+{
+"console": "xr_setvar wepslot_2 4"
+},
+{
+"console": "xr_setvar mag_m4 30"
+},
+{
+"wait": 1
+},
+{
+"keys": [
+"3"
+]
+},
+{
+"wait": 5
+},
+{
+"capture": "m4"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"right": [
+-0.032,
+1.5,
+-0.42,
+0,
+0,
+0
+]
+}
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"wait": 1.5
+},
+{
+"capture": "m4-ads-0"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"right": [
+-0.032,
+1.53,
+-0.42,
+0,
+0,
+0
+]
+}
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"wait": 1.5
+},
+{
+"capture": "m4-ads-1"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"right": [
+-0.032,
+1.56,
+-0.42,
+0,
+0,
+0
+]
+}
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"wait": 1.5
+},
+{
+"capture": "m4-ads-2"
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-8,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.4,
+0,
+8,
+0
+]
+}
+},
+{
+"console": "xr_setvar wepslot_3 5"
+},
+{
+"console": "xr_setvar mag_ak 30"
+},
+{
+"wait": 1
+},
+{
+"keys": [
+"4"
+]
+},
+{
+"wait": 5
+},
+{
+"capture": "ak47"
+},
+{
+"console": "xr_setvar wepslot_3 3"
+},
+{
+"wait": 1
+},
+{
+"keys": [
+"1"
+]
+},
+{
+"wait": 2
+},
+{
+"keys": [
+"4"
+]
+},
+{
+"wait": 5
+},
+{
+"capture": "spas12"
+},
+{
+"keys": [
+"1"
+]
+},
+{
+"wait": 4
+},
+{
+"capture": "knife"
+},
+{
+"console": "vr_models 0"
+},
+{
+"wait": 2
+},
+{
+"capture": "sprites"
+}
+]
