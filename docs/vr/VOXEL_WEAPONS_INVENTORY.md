@@ -44,10 +44,14 @@ archives (see "Checks" for which of those are done).**
   checked offline with `tryhold.py freezer cur`). Item 5: the freezer reads right (dome, bay strip, hazard marks,
   dark drum), the RPG's top was still near-white in the hand: new trace option `crest_shift` (`b61fc8a`; top 101 ->
   90, HUD 2544's tube top 91, score still 1.00 / 1.00), seen in the lab on the dev pack. `mkscene.py`: the
-  devastator's left camera moved out of the left pod. Then: rebuild from nothing into `work/release-1.0b`
-  (`mkrel.sh`), `final.sh sync`, validate / spritematch, `gates.sh` (clear `work/vx/out/gates.txt` first),
-  `final.sh looks` + `sheets`, refresh `windeps/out` with `build_windows.sh` (it held 30 November exes), then
-  `make_github_release.py`. Weakest left: the Ice Crusher (vent slots read thin from the player's angle).
+  devastator's left camera moved out of the left pod. **Done since:** the release pack rebuilt from nothing at
+  `b61fc8a` (14:26), every gate rerun on it (table under "Checks"), new sheets `work/sheets/1.0/_inhand_base.png`,
+  `_inhand_vacation.png`, `_twohand_base.png`, `_sights_shot.png` (14:49). **STOPPED here for the user's review.**
+  By the coordinator's later instructions: models only (no `source/` edits, no binary rebuilds; lab captures use
+  the existing Linux `eduke32-xr`), no `make_github_release.py` (no archives were made this session), Linux only,
+  nothing may open the real GPU (lab runs only through `software_xr_lab.py`; Blender only as `modelsheet.py` runs it
+  in bwrap). Weakest left: the Ice Crusher (vent slots read thin from the player's angle); the pistol's front post
+  is not distinguishable from the rear notch at the eye in `_sights_shot.png` (the hit's smoke sits over the gap).
 - **Item 4's cause.** `EDUKE32_XR_FINGER_TRACKING` is NOT it: with `--env EDUKE32_XR_TEST_HANDS=1` the log says
   `OpenXR shell hand: hand=1 source=hold`, the weapon hand is posed by the solved hold in the lab too (only the free
   hand is "tracked"). The holds really were open hands: the solver stops each finger where it first touches the
