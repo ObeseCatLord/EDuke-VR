@@ -36,6 +36,15 @@ python3 tools/vr/software_xr_lab.py --deps $PWD/work/software-xr/deps --work-dir
 
 **Next steps, in the order asked for:**
 
+0. **In-game look and RazeXR-PCVR behaviour (asked for before the sheets).** Done: traced tops no longer shift the
+   texture from line to line (it read as pale camouflage in the hand), the shotgun has an explicit grip axis. To
+   check next in `work/shots/all`: the RPG / shrinker / expander tops are still light grey from above (they use
+   the lightest of the sprite's top rows, like Voxel Duke's 97-99 brightness: compare an in-hand capture with the
+   sprite and darken if the user still finds them pale); the devastator is 39 cm across (Voxel Duke's would be
+   47) and is held under the right pod; the freezer. Then reimplement RazeXR-PCVR's behaviour that is missing
+   here (`docs/vr/VOXEL_WEAPONS_ANIMATION.md`): shell casings from a `casing` mark on the model. A second agent
+   works on VR melee / throwing in `../eduke32-vr-melee` (branch `vr-melee`): wrap every lab run in
+   `flock ../xr-lab.lock`, and note any refactor of the held-weapon code in `vr.cpp` here.
 1. **A.W.O.L. sights, properly.** Today: the sprite's own one- or two-voxel sights, bore-parallel, parallel zero;
    automatic aim-down-sights works (`vr_ads`, `ads Look_Down sighting`). To do: (a) model real sights by hand on
    top of the trace in `recipes/awol/*.py` (a rear notch / aperture with a clear gap, a thin front post; mark them

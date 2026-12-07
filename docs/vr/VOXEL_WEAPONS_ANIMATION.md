@@ -2,15 +2,41 @@
 
 ## What Raze XR does (research)
 
-The local `RazeXR` checkout (Team Beef's `RazeXR`, the VR glue only: `VrInputDefault.cpp`, `VrCommon.h`,
-`RazeXR_OpenXR.cpp`, a launcher zip with box art) holds no weapon models and no model definitions. Its store
-listing says the developers "plan to return to RazeXR once the underlying Raze engine has had additional
-support for scripting and 3D weapon models added": Raze XR draws the game's own 2D weapon sprites on the
-controller, so its weapons "animate" simply because the HUD sprite frames change. (The voxel weapons seen with
-it are Voxel Duke's pickup voxels loaded as a mod; they are static.) So there is no part-animation scheme to
-copy; what carries over is the principle: **the held weapon shows what the HUD sprite frame shows**.
+Two different projects carry the name:
 
-This port does that in two ways:
+- **Team Beef's RazeXR** (the Quest build; the local `RazeXR` checkout): VR glue only, no weapon models. Its store
+  listing says the team will return "once the underlying Raze engine has had additional support for scripting and
+  3D weapon models": it draws the 2D HUD sprites on the controller.
+- **RazeXR-PCVR** (GameOrDie007's PC VR fork; reference checkout `../RazeXR-PCVR`, read only): this is the one with
+  voxel weapons, and the one meant here. How it works (`source/core/vr_weapons.cpp`,
+  `wadsrc/static/vrweapons/filter/<game>/engine/*.def`):
+  - `vr_weapons.def` puts one voxel per weapon on a private tile (Duke: knee, pistol, shotgun, chaingun, RPG,
+    hand bomb, shrinker, devastator, trip bomb, freezer, expander ...), scaled per weapon.
+  - `vr_weapon_animations.def` maps **HUD sprite tiles to posed voxel models** (`FrameToVoxel`): when the game
+    draws HUD tile N the held voxel is swapped for the model posed for that frame. For Duke only the **pistol** has
+    it: tiles 2524 / 2525 / 2526 (idle, the two fire frames) -> three posed models. Every other Duke weapon is one
+    static voxel.
+  - `vr_weapon_offsets.def` gives each weapon its placement in the hand (forward / right / up, yaw / pitch /
+    roll), a pivot, a **shell casing ejection point and direction** (pistol, shotgun, chaingun) and
+    `two_hand_compatible` (1 for every Duke weapon).
+  - Its Duke models are Voxel Duke's and its animation frames are VRaze's (Domyoji), used there by permission and
+    assembled on the user's machine. **Nothing of either is copied here**; only the behaviour is reproduced.
+
+| Weapon | RazeXR-PCVR | This port |
+| --- | --- | --- |
+| pistol | 3 posed models for HUD 2524 / 2525 / 2526; casing point | slide, magazine and muzzle rise as moving parts keyed on the weapon counter (fire and the whole reload); **no casing point yet** |
+| shotgun | static; casing point | pump and fore grip run back and forward (10-16), muzzle rise; no casing point yet |
+| chaingun | static; casing point | the three barrels kick in turn; no casing point yet |
+| RPG, shrinker, expander, devastator, freezer, trip bomb, pipe bomb | static | recoil / kick, pods, turning drum, hidden once thrown or placed (see below); rocket and crystals not separate parts yet |
+| two-handed use | `two_hand_compatible` per weapon | every weapon: the off hand's support point per model (`tag_support`), `vr_twohand` |
+| placement | per-weapon offsets and pivot in a def | the hand pose is solved per model from its grip (`solve_holds.py`), the muzzle axis is the shot ray |
+| other games | per-game `filter/<game>` defs | A.W.O.L. through a HUD-tile map that names the model frame per HUD tile (same idea as `FrameToVoxel`) |
+
+Still to do from that comparison: **shell casings ejected from a point on the model** (a `casing` mark -> a
+`tag_casing` the engine moves the spawned SHELL / SHOTGUNSHELL to, with the ejection direction), and HUD-tile-keyed
+frames for the Duke weapons whose counters alone do not tell the HUD frame.
+
+This port shows what the HUD sprite frame shows in two ways:
 
 - **Counter-keyed frames** (Duke and its add-ons): the model's MD3 frames are named after the weapon counter
   (`kickback_pic`): `rest`, `fire_NN`. The game shows the frame of the current counter, or the nearest earlier one
