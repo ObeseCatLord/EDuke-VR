@@ -204,7 +204,7 @@ def reach_thumb(ang, root, tris, palm, axis, obstacles):
     ch = ['thumb_metacarpal', 'thumb_proximal', 'thumb_distal']
     samples = {j: H.seg_samples(j) * slim for j in ch}
     best = None
-    for cost, a in cands[:2500]:
+    for cost, a in cands[:700]:          # cost-sorted: the best fits come first (was 2500, minutes per hold when none is hit-free)
         if cost > 0.035:
             break
         W = H.fk(a, root)
@@ -257,7 +257,7 @@ def thumb_wrap(ang, root, gc, a, R, fist, obstacles):
     slim = np.array([0.8, 0.8, 1.0])
     samples = {j: H.seg_samples(j) * slim for j in ch}
     best = None
-    for cost, a_ in cands[:3000]:
+    for cost, a_ in cands[:700]:
         if cost > 0.04:
             break
         W = H.fk(a_, root)
@@ -415,13 +415,15 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
         # the thumb over the curled index and middle fingers
         got = None
         if hold_cfg.get('thumb', 'wrap') == 'wrap':
-            got = thumb_wrap(ang, root, gc, a, R, fist, obs + [fobs])
+            near = np.linalg.norm(tris.mean(1) - root[:3, 3], axis=1) < 0.16     # only what the thumb can reach
+            got = thumb_wrap(ang, root, gc, a, R, fist, [H.Obstacle(tris[near], margin=0.0015), fobs])
         if got is not None:
             ang, tc, th = got
             return ang, root, dict(front=front, palm_joint_forward=d_pj, fist=True, thumb='wrap', thumb_cost_m=tc, thumb_contacts=th, **info)
         ang = thumb_over(ang, root, ('index', 'middle') if trigger is None else ('middle', 'ring'))
         return ang, root, dict(front=front, palm_joint_forward=d_pj, fist=True, thumb='over', thumb_cost_m=0.0, thumb_contacts=0, **info)
-    got = reach_thumb(ang, root, tris, palm, a, obs + [fobs])
+    near = np.linalg.norm(tris.mean(1) - root[:3, 3], axis=1) < 0.16     # only what the thumb can reach
+    got = reach_thumb(ang, root, tris, palm, a, [H.Obstacle(tris[near], margin=0.0015), fobs])
     if got is not None:
         ang, info['thumb_cost_m'], info['thumb_contacts'] = got
     else:

@@ -34,7 +34,7 @@ def traced(m):
     m.mark('flash_l', x=(0, 3), y=(2, 12))
     m.mark('support', x=(20, 24), z=(37, 43))
     m.option(support_hold=dict(kind='peg'))      # how the off hand closes on it (solve_supports.py)
-    m.option(length_m=0.34)
+    m.option(length_m=0.34, hold=dict(fist={}))   # a closed fist round the rear grip, the thumb round its far side
     return True
 
 

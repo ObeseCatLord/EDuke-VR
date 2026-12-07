@@ -5,16 +5,17 @@ Modelled on the HANDHELD art, not the pickup (the user's rule for this weapon): 
 Three large reeds, the blowpipes, lie side by side in the core and stick out in front as the three mouths of HUD
 2537; twelve smaller reeds are packed round them, each a round tube of its own with node rings and an open
 round end, the gaps between them in shade; the cross-section is a full oval. A thick pale rope is wound twice
-round the bundle at a slant with a knot on top and thin cord loops bind it further forward. There is no handle:
-as in HUD 2536 the hand grips the bundle itself, from below at the rear. Colours: the HUD's yellows (palette
-indices sampled from HUD 2536, spritecolour.py), a darker tone only between the reeds. Original work,
-procedural shapes only.
+round the bundle at a slant with a knot on top and thin cord loops bind it further forward. Held as the chaingun
+it reskins, at the chaingun's size: the trigger hand on a cane grip rising from the top of the rear (as the
+chaingun's rear grip and HUD 2536's hand on top), the off hand on a cane side handle out of the left. Colours: the HUD's dark bamboo browns (palette indices sampled from HUD 2536,
+spritecolour.py), a darker tone between the reeds. Original work, procedural shapes only.
 
 Moving parts (counters = kickback_pic, shots on 3, 6, 9 as for the chaingun): each blowpipe jerks back in turn.
 """
 import math
 
-A, B = 11.0, 6.2            # the ring of small reeds: semi-axes of the oval their centres lie on (y, z)
+A, B = 9.0, 6.2             # the ring of small reeds: semi-axes of the oval their centres lie on (y, z); 9 (was 11)
+                            # brings the bundle to the base chaingun's girth (26 x 19 voxels without the handles)
 ZC = 1.0                    # the bundle's axis height
 RING = 12
 
@@ -30,9 +31,11 @@ def oval(n):
 
 
 def build(m):
-    m.material('reed', [145, 146, 147, 148, 149, 150, 152])     # the HUD's bamboo yellows
-    m.material('gap', [97, 98, 99, 100, 144, 144, 145])         # the shade between reeds
-    m.material('rope', [172, 176, 180, 183, 186, 189, 191])     # thick pale hemp
+    # Ramps sampled from HUD 2536 (spritecolour.py tile=2536 addon=vacation): the handheld art's dark bamboo browns
+    # and olive-yellows (its reeds: mostly 192-194 and 144-146, mean brightness about 57), not the pickup's lighter yellows
+    m.material('reed', [99, 192, 193, 194, 144, 145, 146])     # one step darker: lit tops take the light end
+    m.material('gap', [97, 162, 163, 99, 167, 192, 193])         # the shade between reeds
+    m.material('rope', [167, 172, 176, 180, 183, 186, 189])     # hemp: HUD 2536's rope is mostly mid browns with pale highlights
     m.material('cord', [100, 102, 104, 106, 108, 110, 112])
     # ---- the shade between the reeds: a core a little smaller than the bundle, closed at both ends
     m.cyl('x', (0, ZC), A + 0.5, (16, 82), 'gap', squash=(B + 0.5) / (A + 0.5))
@@ -49,15 +52,15 @@ def build(m):
             m.cyl('x', c, 3.0, (x, x), 'reed', shade=6)
             m.cyl('x', c, 2.7, (x + 1, x + 1), 'reed', shade=1)
     # ---- the three large blowpipes in the core; their mouths stick out in front
-    for name, yc in (('pipe_l', 6.4), ('pipe_m', 0), ('pipe_r', -6.4)):
+    for name, yc in (('pipe_l', 5.6), ('pipe_m', 0), ('pipe_r', -5.6)):
         with m.group(name):
-            m.cyl('x', (yc, ZC), 3.3, (0, 86), 'reed')
-            m.cyl('x', (yc, ZC), 3.3, (0, 0), 'reed', shade=6)              # the mouth's rim
+            m.cyl('x', (yc, ZC), 3.0, (0, 86), 'reed')
+            m.cyl('x', (yc, ZC), 3.0, (0, 0), 'reed', shade=6)              # the mouth's rim
             m.cyl('x', (yc, ZC), 2.0, (0, 2), 'gap', shade=0)               # its bore
             m.cyl('x', (yc, ZC), 2.0, (86, 86), 'gap', shade=4)
             for x in (7, 20):
-                m.cyl('x', (yc, ZC), 3.6, (x, x), 'reed', shade=6)          # nodes
-                m.cyl('x', (yc, ZC), 3.3, (x + 1, x + 1), 'reed', shade=1)
+                m.cyl('x', (yc, ZC), 3.3, (x, x), 'reed', shade=6)          # nodes
+                m.cyl('x', (yc, ZC), 3.0, (x + 1, x + 1), 'reed', shade=1)
     # ---- lashings follow the bundle's outline
     def wrap(x0, slant, thick, mat, grow=3.4, shade=None):
         a, b = A + grow, B + grow
@@ -84,18 +87,23 @@ def build(m):
     m.animate('pipe_l', kick(3))
     m.animate('pipe_m', kick(6))
     m.animate('pipe_r', kick(9))
-    zb = int(ZC + B + 3)
-    # A short cane peg under the rear, raked back a little: the HUD draws no handle, and none shows in the hand
-    # (the fist closes round it), but a fist under the bundle is how the forearm can lie behind the weapon; a
-    # hand laid over or under the bare bundle has to come at it from the side.
-    for z in range(zb - 2, zb + 19):
-        m.cyl('z', (72 + (z - zb) * 0.22, 0), 3.0, (z, z), 'gap' if z in (zb + 8, zb + 18) else 'reed')
-    m.mark('grip', x=(70, 79), y=(-3, 3), z=(zb + 1, zb + 18))
+    zt = int(ZC - B - 2)        # just inside the bundle's top
+    # The rear grip, as the chaingun's: a cane handle rising from the top of the bundle's rear, its top a little
+    # forward (the base chaingun's grip axis), so the fist holds it on top of the bundle as HUD 2536 shows the hand
+    # (on top at the rear) and the bundle hangs below the hand, out of the face. 12 voxels (14 cm), 4 cm thick.
+    for z in range(zt - 12, zt + 3):
+        m.cyl('z', (78 - (zt - z) * 0.35, 0), 1.8, (z, z), 'gap' if z in (zt - 12, zt - 6) else 'reed')
+    m.cyl('z', (78 - 12 * 0.35, 0), 2.1, (zt - 12, zt - 12), 'reed', shade=5)      # the cut cane end on top
+    m.mark('grip', x=(73, 79), y=(-2, 2), z=(zt - 11, zt - 1))
+    # The off hand's side handle, out of the bundle's left like the chaingun's (a cane with a node and a cut end)
+    for y in range(int(A + 2), int(A + 13)):
+        m.cyl('y', (40, ZC), 1.7, (y, y), 'gap' if y in (int(A + 7), int(A + 12)) else 'reed')
     m.mark('muzzle', x=(0, 3), y=(-3, 3), z=(-2, 4))
-    m.mark('support', x=(36, 48), y=(-6, 6), z=(zb - 3, zb))
-    m.option(support_hold=dict(kind='cradle'))      # how the off hand closes on it (solve_supports.py)
-    # 88 voxels long, 31 across: at the chaingun's own length (1.02 m) the bundle was 36 cm thick and filled the
-    # view. HUD 2536 shows a bundle a little thicker than the forearm: 0.42 m long makes it 15 cm across.
-    m.option(length_m=0.42, flash_colours=((235, 245, 255), (120, 170, 235)), grip_axis=(0.22, 1.0),
-             hold=dict(fist=dict(r=0.015, half=0.015, top=0.05, clear=0.06)),
-             hold_note='a fist round a cane peg under the bundle\'s rear; the peg is hidden in the hand')
+    m.mark('support', x=(38, 42), y=(int(A + 5), int(A + 11)), z=(ZC - 1, ZC + 1))
+    m.option(support_hold=dict(kind='bar'))      # how the off hand closes on it (solve_supports.py)
+    # The chaingun's scale (the user's review of 2026-12-07: the reskin of the chaingun is about its size; the
+    # earlier "too big" came from a hold that put the bundle in front of the face, not from its size): 88 voxels,
+    # 1.02 m as the chaingun, a bundle about the chaingun's girth with its two handles.
+    m.option(flash_colours=((235, 245, 255), (120, 170, 235)), grip_axis=(0.35, 1.0),
+             hold=dict(fist=dict(r=0.019, half=0.019, clear=0.06)),
+             hold_note='a fist round the cane grip rising from the bundle\'s rear (as the chaingun\'s rear grip); the off hand on the left side handle')
