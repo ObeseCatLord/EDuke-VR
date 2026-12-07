@@ -125,9 +125,11 @@ else computed from the same formula with the game's timing (`front` 0.60 m: no h
 | AMC Squad | katana | 8 / 15 | 0.20 | 25.8 | 5.03 | 2.27 | 0.30 |
 | AMC Squad | magic axe, vorpal sword | 18 / 25 | 0.87 | 11.8 | 4.15 | 1.87 | 0.50 |
 
-With a held model, `front` is the model's own length and `full` rises with it (a 1 m sword: about
-6.8 m/s light, 5.3 m/s heavy). The table's numbers are for the no-model case; the lab runs below list
-the measured ones.
+With a held model, `front` is the model's own length and `full` changes with it (a 1 m sword: about
+6.8 m/s light, 5.3 m/s heavy). The table's numbers are for the no-model case. Measured in the lab: Alien
+Armageddon's fists and blade both measure `front` 0.23 m (the hand model only: the pack has no blade model),
+so full 3.49 m/s (fists) and 3.37 m/s (blade); Fury, A.W.O.L., Demon Throne and AMC had no held melee model
+(0.60 m, the table's values).
 
 ## Throws
 
@@ -190,8 +192,12 @@ Results on 2026-12-07 (llvmpipe lab, heavily loaded host):
   throw, a pistol hitscan; client and server logs clean.
 - `mp-melee-fury.json` (dedicated server + bot): baton swings decided on the server with scaled damage
   (10 -> 4 for 3 m/s, 10 -> 12 for 7 m/s), the alt-fire discharge on the trigger, the bowling bomb thrown by hand.
-  Two runs passed; one under heavy load lost two of three swings to the readiness filter (the server saw the
-  client's shot sample older than 0.25 s and blocked Fire until release), the same filter every VR shot uses.
+  Four runs: the first picked the bot beside the player as the target (fixed: team mates are no target); one
+  under heavy load lost two of three swings to the readiness filter (the server saw the client's shot sample
+  older than 0.25 s and blocked Fire until release, the filter every VR shot uses); the last two passed, the
+  last with one slow swing landing two strikes on the server (Fury chains a strike while Fire is seen held; the
+  client held it about 3 tics, the server saw it longer under load).
+- `fury-tap.json` with `--cvar vr_melee=0` (Button): a trigger tap fires the baton as before (`swing=0`).
 - `fury-melee.json`: three swings hit with scaled damage and bonks.
 - `aa-melee.json`: fists 11 -> 3 (slow) and 10 -> 13 (hard), the blade's SABERPROJ windows 8-13 -> 10-13 each
   with bonks, a raise into a guard presses Use (parry).
@@ -204,7 +210,16 @@ Results on 2026-12-07 (llvmpipe lab, heavily loaded host):
   holds alt fire (`barbshield` 6), the spear is thrown by hand. No hit was seen: the trooper the scene spawns in
   Demon Throne's start hub did not show up as a target (also not in the capture).
 
+Not implemented (requirements still open):
+
+- Demon Throne's thrown hammer is the game's own (alt fire held on the trigger during the wind-up), not a
+  release throw; AMC's thrown daggers and throwing stars leave the hand along its aim, not a release throw.
+- AMC's loadout melee on Quick_Kick (knife, shovel, ice axe, frying pan) is still a button.
+- AMC's melee projectiles get the swing's damage scale but not the swept volume, and no bonk.
+- A quick raise of the weapon hand into a guard can also count as a swing and attack.
+
 Not tested: a real headset (feel of the thresholds, the spring, the guard zone and the haptics), a Demon
 Throne hit on an enemy, every weapon variant of every game (Fury's chained third strike, DT's hammer and axe,
-AA's Wes/Deanova, AMC's ~20 character weapons), A.W.O.L.'s stealth takedown (still Use), AMC's Quick_Kick
-loadout melee (a button) and its thrown daggers/stars (they leave the hand along its aim, not a release).
+AA's Wes/Deanova, AMC's ~20 character weapons), A.W.O.L.'s stealth takedown (still Use), the Duke add-on
+GRPs (DC, Nuclear Winter, Life's a Beach: they have no melee beyond the stock foot, read from their CONs, not
+run), Windows and ARM builds.
