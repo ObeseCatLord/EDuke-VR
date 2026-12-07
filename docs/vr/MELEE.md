@@ -218,41 +218,43 @@ one pose to another at a given tip speed; `xr_press NAME SECONDS` holds a game f
 NAME` arms a hand throw, server `net_spawn P TILE DIST freeze` spawns an inert target and
 `net_spriteinfo last` prints its health/pending damage (`htextra`).
 
-Results on 2026-12-07 (llvmpipe lab, heavily loaded host):
+Results on 2026-12-07 (llvmpipe lab, loaded host). Final runs on the last build:
 
 - `mp-melee-duke.json` (dedicated server + bot), Swing and `--cvar vr_melee=0` (Button): quick kick and selected
-  kick hit the frozen trooper on the server (`htextra` 14 / 28, 12 / 29: the game's own 10-17), the pipe bomb
-  throw, a pistol hitscan; client and server logs clean.
+  kick hit the frozen trooper on the server (the game's own 10-17 each), the pipe bomb throw, a pistol hitscan;
+  client and server logs clean. Also on a trial merge of voxel-original.
 - `mp-melee-fury.json` (dedicated server + bot): baton swings decided on the server with scaled damage
-  (10 -> 4 for 3 m/s, 10 -> 12 for 7 m/s), the alt-fire discharge on the trigger, the bowling bomb thrown by hand.
-  Four runs: the first picked the bot beside the player as the target (fixed: team mates are no target); one
-  under heavy load lost two of three swings to the readiness filter (the server saw the client's shot sample
-  older than 0.25 s and blocked Fire until release, the filter every VR shot uses); the last two passed, the
-  last with one slow swing landing two strikes on the server (Fury chains a strike while Fire is seen held; the
-  client held it about 3 tics, the server saw it longer under load).
+  (10 -> 4 for 3 m/s, 10 -> 12 for 7 m/s), one strike per swing (`VR melee press` once per swing on the server),
+  the alt-fire discharge on the trigger, the bowling bomb thrown by hand. With
+  `--env EDUKE32_XR_TEST_SWING_STALL=0.5` (the client freezes 0.5 s just after every swing's press went out):
+  still exactly one strike per swing, from the hand, with its damage scale (the game's latched swing).
+  History: the first run picked the bot beside the player as the target (fixed: team mates are no target);
+  under load, swings were lost to the stale-sample filter and one slow swing landed two strikes (the server held
+  the client's last Fire through a client stall and Fury chained a strike): both fixed by the game-side press and
+  latch.
 - `fury-tap.json` with `--cvar vr_melee=0` (Button): a trigger tap fires the baton as before (`swing=0`).
-- `fury-melee.json`: three swings hit with scaled damage and bonks.
-- `aa-melee.json`: fists 11 -> 3 (slow) and 10 -> 13 (hard), the blade's SABERPROJ windows 8-13 -> 10-13 each
-  with bonks, a raise into a guard presses Use (parry).
-- `awol-melee.json`: knife 10 -> 2 and 7 -> 8 with bonks, the throwing knife and an armed grenade leave the
-  hand along the release (`VR projectile throw`).
-- `amc-melee.json` (AMC binary, Megabase): fists 34 -> 37 / 30 -> 33 (AMC hits twice per cycle), a raise holds
-  the block. AMC's melee are short-lived projectiles: they leave from the hand along its aim (or AMC's autoaim)
-  rather than through the swept volume, and they do not bonk.
-- `dt-melee.json`: the knight's sword swung from the left hand fires SWORDPROJ from that hand, the shield raise
-  holds alt fire (`barbshield` 6), the spear is thrown by hand. No hit was seen: the trooper the scene spawns in
-  Demon Throne's start hub did not show up as a target (also not in the capture).
+- `fury-melee.json`: swings hit with scaled damage and bonks.
+- `aa-melee.json`: fists 11 -> 3 (slow) and 14 -> 18 (hard), the blade's SABERPROJ windows each scaled with
+  bonks, a raise of the blade into the guard is a guard and not a swing (`raise into the guard`), and presses Use
+  (AA's parry).
+- `awol-melee.json`: knife swings scaled with bonks, the throwing knife and an armed grenade leave the hand along
+  the release (`VR projectile throw`).
+- `amc-melee.json` (AMC binary, Megabase): fists aimed through the swept volume at the trooper (30 -> 33 and the
+  frame-15 punch 37 -> 41), their projectiles bonk; a raise of the fists is a guard (block held), not a punch; with
+  `GOT_KNIFE 1` a left-hand swing presses Quick_Kick in the game and AMC's six-projectile knife sweep leaves the
+  off hand (15 -> 19 each), the ones the arc had reached aimed at the trooper, bonking the off hand; Merlijn's
+  dagger (CHAR 2) thrown by hand (`VR projectile throw` tile 18067).
+- `dt-melee.json`: the knight's sword swung from the left hand hits with scaled damage (24 -> 5 slow, 26 -> 31
+  hard, several SWORDPROJ per swing) and bonks; the shield raise holds alt fire (`barbshield` 6); the hammer
+  thrown by the left trigger leaves the hand (`VR actor throw` tile 2632, angle and pitch from the release); the
+  spear is thrown by hand. The actor hit is the start hub's Axon (enemy-flagged, health 1500, standing in front
+  of the player; the game's own swords hit him too). A skeleton knight spawned in the hub (in front of the player,
+  seen in the capture) was hit neither by the swing nor by the game's own sword ray from the hand: it does not
+  block hitscans in that state, so no hostile monster was hit in the lab.
 
-Not implemented (requirements still open):
-
-- Demon Throne's thrown hammer is the game's own (alt fire held on the trigger during the wind-up), not a
-  release throw; AMC's thrown daggers and throwing stars leave the hand along its aim, not a release throw.
-- AMC's loadout melee on Quick_Kick (knife, shovel, ice axe, frying pan) is still a button.
-- AMC's melee projectiles get the swing's damage scale but not the swept volume, and no bonk.
-- A quick raise of the weapon hand into a guard can also count as a swing and attack.
-
-Not tested: a real headset (feel of the thresholds, the spring, the guard zone and the haptics), a Demon
-Throne hit on an enemy, every weapon variant of every game (Fury's chained third strike, DT's hammer and axe,
+Not tested: a real headset (feel of the thresholds, the spring, the guard zone, the raise-versus-uppercut call and
+the haptics), a Demon Throne hit on a hostile monster (only Axon), Kagura's star fan (only Merlijn's dagger),
+AMC's shovel/axe/pan lengths, every weapon variant of every game (Fury's chained third strike, DT's hammer and axe,
 AA's Wes/Deanova, AMC's ~20 character weapons), A.W.O.L.'s stealth takedown (still Use), the Duke add-on
 GRPs (DC, Nuclear Winter, Life's a Beach: they have no melee beyond the stock foot, read from their CONs, not
 run), Windows and ARM builds.
