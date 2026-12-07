@@ -7832,6 +7832,11 @@ int app_main(int argc, char const* const* argv)
     VM_OnEvent(EVENT_INITCOMPLETE);
     Net_CompleteStartup();
 
+#ifdef USE_OPENXR
+    if (g_vrModelViewSpec[0])   // model viewer: render, then exit (tools/vr/modelview.py)
+        app_exit(G_XRModelView(g_vrModelViewSpec));
+#endif
+
 #ifndef NETCODE_DISABLE
     if (g_cmdlineConnect[0])   // -connect: now that the game has loaded
     {

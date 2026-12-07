@@ -25,6 +25,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "screens.h"
 #include "renderlayer.h"
 #include "cmdline.h"
+#include "vr.h"
 
 int32_t g_commandSetup = 0;
 int32_t g_noSetup = 0;
@@ -314,6 +315,18 @@ void G_CheckCommandLine(int32_t argc, char const * const * argv)
                     i++;
                     continue;
                 }
+#ifdef USE_OPENXR
+                if (!Bstrcasecmp(c+1, "vrmodelview"))
+                {
+                    if (argc > i+1)
+                    {
+                        Bstrncpyz(g_vrModelViewSpec, argv[i+1], sizeof(g_vrModelViewSpec));
+                        i++;
+                    }
+                    i++;
+                    continue;
+                }
+#endif
                 if (!Bstrcasecmp(c+1, "nosetup"))
                 {
                     g_noSetup = 1;
