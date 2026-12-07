@@ -44,6 +44,14 @@ family id in `v6-original/metadata/aa_inventory.json`).
    handle of a top-handle weapon), index finger on a modelled trigger; the off hand takes the forward grip
    (`support` mark). `validate.py` fails a model whose grip is forward of its support or whose trigger is out
    of reach. A weapon really held otherwise says why: `m.option(hold_note='...')`.
+   **A closed hand comes first** (the user's review of 2026-12-07): the grip is inside a closed fist and the weapon
+   points forward along the forearm. The hand may run a little into the model if that makes the grip convincing;
+   what must not happen is a hand buried in the body, the gun poking out through the back of the hand, or an open
+   hand with the weapon lying on it. The plain solver stops every finger where it first touches the model, so a
+   palm laid against a fat body or a short stub never closes: such weapons take `hold=dict(fist={...})` (below),
+   and a weapon whose sprite has no handle the hand can close on gets one that does not change the side view (a
+   side handle sticking out across the width, as the Freezethrower's HUD frames show) or, failing that, a short
+   peg under the rear that the fist hides.
 5. **What ships.** No Voxel Duke data, ever. Alien Armageddon models built with pieces of AA's own voxels may
    ship and are listed (`AA-VOXELS.txt`, `docs/vr/PROVENANCE.md`). A pack with sprite-traced models records
    them (`pack.json` `sprite_traced`, `SPRITE-TRACED.txt`); releases ship the traced set by the user's decision
@@ -101,6 +109,13 @@ HUD frames (read-out windows, vents, ports, ribs); new parts go between the side
 Round sections: the voxels a row leaves uncovered from above take the sprite's rows a little further in, not its
 dark outline rows (a lit crest, as on Voxel Duke's tubes); `under='mirror'` on a part gives an item that is seen
 all round (pipe bomb, pineapple, conch) the same shading below as above instead of a dark underside.
+
+`m.lay_flat()` turns a trace so the sprite faces up (a flat item seen from above: the voodoo ring's pickup).
+A round part with `crest='round'` is lit along its crest only and takes the sprite's middle rows toward its sides
+(the RPG: its sprite's pale highlight band otherwise covers the whole top). `m.decal(..., keep_side=True)` paints a
+top / underside without touching the voxels the side view shows. A part given a `z` range splits a column: the
+Freezethrower's machinery is a narrow strip (`z=(0, 12), half=5`) over the wide hull, so the plan has yellow
+shoulders either side of the bay as Voxel Duke's has.
 
 Sights: `m.iron_sights(front=dict(x=, top=), rear=dict(x=, top=), depth=, channel=, zero_m=)` cuts a front post
 (the top rows narrowed to the centre line), a rear notch between two posts and, with `channel`, a groove along the
@@ -191,7 +206,19 @@ Marks drive the fit to the hand:
 - `handlebar=True`: the grip is a horizontal side handle held palm-down; `upright=True`: a thrown / placed
   item held like a can (pipe bomb); `palm=(x, y, z)`: worn items (the hand sits at that point).
 - `hold={...}` tunes the solver (`poses.py`): `wrap_deg`, `wrist_pitch_deg`, `slide_up` (m along the grip),
-  `knuckle_gap`, `roll_deg`, `dorsal=[x, y, z]`.
+  `knuckle_gap`, `roll_deg`, `dorsal=[x, y, z]`, and two modes:
+  - `fist={}` or `fist=dict(r=0.019, half=0.017, top=None, clear=None)`: the fingers close round a nominal handle
+    (a box on the grip axis through the palm point, `r` half its depth, `half` half its width, in metres) instead
+    of the model's triangles, and the thumb closes over them: a closed fist whatever the handle's shape. `top` /
+    `clear` keep the weapon above / away from the grip as an obstacle. No trigger finger is sought. With
+    `handlebar=True` (a side handle) add `wrap_deg=10`: the default wraps try 35 degrees first and tip the forearm up.
+  - `worn=dict(segment='middle_proximal', at=0.5)`: nothing is held; the hand is the open relaxed pose and that
+    finger segment sits at the `palm` point (a ring's band). Use with `handlebar=True, dorsal=[0, 0, 1]` for the
+    back of the hand up, which also serves the left hand when the model is symmetric about y = 0.
+
+Looking at a hold without the lab: `preview.py holds=NAME` renders the pack's stored pose with the skinned hand
+shell exactly as the engine poses it (checked against lab captures: the weapon hand in the lab is `source=hold`,
+`--env EDUKE32_XR_TEST_HANDS=1` logs it; only the free hand follows the lab's static tracked joints).
 
 ## Part files: MagicaVoxel (`parts/<name>.vox`)
 
