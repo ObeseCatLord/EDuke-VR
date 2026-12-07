@@ -283,6 +283,23 @@ at the eye with `vr_ads 0`, and 1 again with the left trigger (`awol-ads2` scene
 
 ### Checks
 
+**Final pass of the review list, 2026-12-07 (third session; recipes at `b61fc8a`, the existing Linux `eduke32-xr` of
+09:16's source; no engine change).** Release pack = `make_release.py work/release-1.0b/make_release --awol <missing>`
+from nothing (finished 14:26; 34 models, 9.0 MB, no A.W.O.L. / AA entries in the zip), synced to `work/voxrel-assets`.
+All lab runs through `software_xr_lab.py` (GPU denied, llvmpipe) under `flock ../xr-lab.lock`.
+
+| Gate | Pack | Result |
+| --- | --- | --- |
+| `spritematch.py` | recipes | every traced model at / above Voxel Duke (base IoU 1.00 except pipe bomb 0.94 vs 0.69; RPG 1.00 / 1.00 with the darker top) |
+| `validate.py` | release | 35 records, 0 errors (only the MD3-spec size notes) |
+| `pack-all` (+ wheels), `pack-all` with `vacation.grp`, World Tour `incinerator` | release | passed |
+| `sights` (`EDUKE32_XR_TEST_ADS=1`) | release | passed: pistol meets the shot 15.4 m ahead, bore 0.000 degrees from the shot |
+| `sights-shot` 1280 x 800 | release | passed; shotgun: the hit's smoke on the bead; pistol: over the rear notch's gap (the post is inside the notch from the eye) |
+| `voxel-slice`, `casings`, `devastator-pods`, `missing-model`, `mirror`, `mp-other-player` | release | passed |
+| `mp-wheels` (server, 2 bots) | release | passed; server log (`work/shots/g-mpwheels/server/game.log`, now kept by `dev.sh`): 3 clients joined, only the usual .voc format and stock CON warnings |
+| `mp-casings` (server, 1 bot) | release | passed, all six waits true (the `mark` option fixed the held-model waits) |
+| `smoke_xr_aa_weapons.py` | dev | passed |
+
 **Base + expansions pass, 2026-12-07** (binary = this commit; captures in `work/shots/`, sheets in `work/sheets/1.0/`,
 none committed). "Release pack" = the set `make_release.py` built from nothing in that run (34 models, 8.9 MB
 zipped, base + Life's a Beach, no A.W.O.L. and no Alien Armageddon); "dev pack" = the working set with the same
