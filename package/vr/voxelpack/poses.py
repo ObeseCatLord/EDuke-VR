@@ -269,17 +269,24 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     front = float((rel[band] @ fwd).max()) if band.any() else 0.02
     # hold={'fist': {...}}: a short or stubby handle under / behind a body. The fingers close round a nominal
     # handle (a box on the grip axis: `r` half its depth, `half` half its width) instead of the model's own
-    # triangles near the grip; the rest of the weapon (above `top` along the grip, or further than `clear`
-    # from it) still stops them. The handle ends up inside a closed fist whatever its exact shape.
+    # triangles, so the handle ends up inside a closed fist whatever its exact shape (the fingers may run a
+    # little into the model round it: a convincing closed grip matters more than no contact at all). With `top`
+    # (metres along the grip from the palm point) and / or `clear` (metres from the grip line) the weapon beyond
+    # those still stops the fingers. No trigger finger is sought: the index closes with the others.
     fist = hold_cfg.get('fist')
     if fist is not None and fist is not False:
-        fist = dict(dict(r=0.019, half=0.017, top=0.04, clear=0.07), **(fist if isinstance(fist, dict) else {}))
+        fist = dict(dict(r=0.019, half=0.017, top=None, clear=None), **(fist if isinstance(fist, dict) else {}))
+        trigger = None
         front = fist['r']
         gc = palm - R[:, 1] * fist['half']                                     # the nominal handle's centre line
         cen = tris.mean(1) - gc
         al = cen @ a
         radial = np.linalg.norm(cen - np.outer(al, a), axis=1)
-        far = (al > fist['top']) | (radial > fist['clear'])
+        far = np.zeros(len(tris), bool)
+        if fist['top'] is not None:
+            far |= al > fist['top']
+        if fist['clear'] is not None:
+            far |= radial > fist['clear']
         handle = H.box_tris(gc - a * 0.02, (0.14, 2 * fist['half'], 2 * fist['r']), R)
         tris = np.concatenate([tris[far], handle])
         rel = np.einsum('kb,tbc->tkc', bw, handle).reshape(-1, 3) - palm

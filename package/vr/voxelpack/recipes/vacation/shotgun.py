@@ -32,6 +32,7 @@ def traced(m):
     m.assign('pump', (0, 19), (-9, 9), (10, 24))
     m.animate('pump', {10: dict(move=(-2, 0, 0)), 11: dict(move=(-4, 0, 0)), 12: dict(move=(-4, 0, 0)), 14: dict(move=(-2, 0, 0)), 16: {}})
     m.mark('grip', x=(50, 58), y=(-2, 2), z=(15, 24))
+    m.option(hold=dict(fist={}))           # a closed fist round the grip
     m.mark('trigger', x=(46, 49), z=(14, 16))
     m.mark('muzzle', x=(0, 2), z=(8, 14))
     m.mark('support', x=(4, 18), z=(12, 15))

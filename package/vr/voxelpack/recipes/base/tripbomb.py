@@ -42,6 +42,7 @@ def traced(m):
     if not m.trace(27, [dict(x=(0, 34), section='box', half=2)]):
         return False
     m.mark('grip', x=(18, 33), y=(-2, 2), z=(0, 11))
+    m.option(hold=dict(fist=dict(r=0.012, half=0.012)))    # the fist holds the plate by its rear half
     m.mark('muzzle', x=(0, 2))
     m.option(upright=True)
     return True

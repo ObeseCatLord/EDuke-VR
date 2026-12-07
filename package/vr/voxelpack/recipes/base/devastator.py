@@ -105,6 +105,7 @@ def traced(m):
         m.cyl('y', (x, 12), 3.2, (-11, 11), 'body')
     _pods(m)
     m.mark('grip', x=(48, 52), y=(-18, -14), z=(17, 23))
+    m.option(hold=dict(fist={}))           # a closed fist round the guard's rear post under the pod
     m.mark('trigger', x=(46, 46), y=(-16, -16), z=(17, 20))
     m.mark('muzzle', x=(0, 3), y=(-21, -11))
     m.mark('flash_r', x=(0, 3), y=(-21, -11))

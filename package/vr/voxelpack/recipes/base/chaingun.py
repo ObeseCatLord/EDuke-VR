@@ -154,6 +154,7 @@ def build(m):
     m.animate('barrel_r', kick(9))
 
     m.mark('grip', x=R(78, 88), y=R(-3, 3), z=R(0, 12))                    # the upright part of the rear grip
+    m.option(hold=dict(fist={}))           # a closed fist round the rear grip
     m.mark('trigger', x=R(74, 77), z=R(2, 5))
     m.mark('muzzle', x=R(0, 2), y=R(-6, 6), z=R(12, 16))
     m.mark('support', x=R(30, 32), y=R(10, 21), z=R(14, 16))

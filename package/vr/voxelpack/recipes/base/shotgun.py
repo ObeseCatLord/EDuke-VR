@@ -88,6 +88,7 @@ def traced(m):
     m.animate('all', {4: dict(rot=('y', 7, (80, 0, 16))), 5: dict(rot=('y', 9, (80, 0, 16))),
                       6: dict(rot=('y', 5, (80, 0, 16))), 7: dict(rot=('y', 2, (80, 0, 16))), 8: {}})
     m.mark('grip', x=(76, 86), y=(-2, 2), z=(13, 23))
+    m.option(hold=dict(fist={}))           # a closed fist round the pistol grip
     m.mark('trigger', x=(70, 72), z=(11, 13))
     m.mark('muzzle', x=(0, 2), z=(0, 4))
     m.mark('support', x=(28, 37), z=(10, 20))
