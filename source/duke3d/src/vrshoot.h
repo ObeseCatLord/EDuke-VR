@@ -29,6 +29,22 @@ constexpr uint8_t VRMeleeScaleOne=200, VRMeleeScaleMax=250;
 constexpr int VRMeleeVolumeStep=8;
 // Optional native movement-update extension, independent of OpenXR/graphics.
 // Direction uses physical world X/Y/Z-down axes; offset uses native Build units.
+// Akimbo (one gun in each hand, docs/vr/AKIMBO.md): the off hand's own aim, and the rule the game uses to tell
+// which of the weapon's shots is the LEFT gun's (the server has no vrgame.txt: the client names the rule, the game
+// state picks the gun per shot). A left-gun shot leaves from the physical left hand, the others from the right.
+struct VRAkimboInput
+{
+    uint8_t rules=0;      // VRAkimbo* rules (0: one gun, the weapon hand only)
+    uint8_t flags=0;      // VRAkimboOffValid, VRAkimboOffLeft
+    int16_t var=-1, value=0;   // rule Var: the left gun fires while gamevar var == value
+    int16_t offset[3] {}, direction[3] {};   // the off hand's muzzle and aim, like VRShotInput::offset / direction
+};
+// Rules: Burst: odd shots of a native burst (ShotsPerBurst 2: AMC's and AA's dual pistols); Script: the weapon's own
+// projectile shot by the game's script (CON shoot: Ion Fury's second SMG, Demon Throne's left revolver, AMC's left
+// uzi); Var: while a gamevar has a value.
+constexpr uint8_t VRAkimboBurst=1, VRAkimboScript=2, VRAkimboVar=8, VRAkimboRules=VRAkimboBurst|VRAkimboScript|VRAkimboVar;
+// Flags: the off hand's pose is valid; the off hand is the physical left one (else right: left-handed aiming).
+constexpr uint8_t VRAkimboOffValid=1, VRAkimboOffLeft=2, VRAkimboFlags=3;
 struct VRShotInput
 {
     int16_t offset[3] {}, direction[3] {};
@@ -36,6 +52,7 @@ struct VRShotInput
     uint16_t use=0;     // off hand pointing yaw for Open/use: 1 + Build angle (0..2047), 0 = body angle
     uint8_t flags=0;
     VRMeleeInput melee;
+    VRAkimboInput akimbo;
 };
 constexpr uint8_t VRShotEnabled=1, VRShotValid=2;
 // Immersive pipebombs ride spare flag bits of the same 20-byte sample:
@@ -43,7 +60,7 @@ constexpr uint8_t VRShotEnabled=1, VRShotValid=2;
 // throwing mode, bit 7 off-hand detonate request.
 constexpr uint8_t VRShotThrowShift=2, VRShotThrowMask=0x3c, VRShotPhysical=0x40, VRShotDetonate=0x80;
 constexpr float VRShotThrowStep=.75f; // metres/second per speed unit
-constexpr size_t VRShotWireSize=22+29;
+constexpr size_t VRShotWireSize=22+29+18;   // wire version 4: base, melee, akimbo
 constexpr uint8_t VRShotFeatureRPG=1, VRShotFeatureHitscan=2, VRShotFeatureFreezeShrink=4;
 constexpr uint8_t VRShotFeatureHandBomb=8, VRShotFeatureTripmine=16;
 constexpr uint8_t VRShotFeatureMelee=32;
@@ -81,7 +98,22 @@ void G_VRMeleeHit(int player, int spriteNum, int wall, vec3_t const &position);
 bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input);
 void G_VREncodeShot(VRShotInput const &input, uint8_t *bytes);
 void G_VRSetShotInput(int player, VRShotInput const &input);
+// The sample a shot uses: during an akimbo left-gun shot its offset/direction are the off hand's (G_VRAkimboScope).
 VRShotInput G_VRGetShotInput(int player);
+// The sample as received / sent (both hands), for the network and presentation.
+VRShotInput G_VRGetShotSample(int player);
+// ---- Akimbo ----
+// Set by P_FireWeapon around its native A_Shoot calls (burst index 0..n-1); -1 (the default) is a script's shot.
+extern int g_vrNativeBurst;
+// Around one A_Shoot: picks the hand of an akimbo weapon's shot from the synced rule and the game state.
+struct G_VRAkimboScope
+{
+    G_VRAkimboScope(int player, int tile);
+    ~G_VRAkimboScope();
+    int player=-1; bool left=false;
+};
+// Akimbo is on for this player's weapon (a rule was sent and the off hand's pose is valid).
+bool G_VRAkimboActive(int player);
 void G_VRResetShot(int player, bool preserveMode=false);
 void G_VRResetShots();
 bool G_VRShotEnabled(int player);

@@ -6113,7 +6113,7 @@ void Net_SendClientUpdate(void)
 
     Net_FillPlayerUpdate(&update.player, myconnectindex);
 
-    auto shot=G_VRGetShotInput(myconnectindex);
+    auto shot=G_VRGetShotSample(myconnectindex);
     if ((shot.flags & VRShotEnabled) && !G_VRShotReady(myconnectindex))
     { shot={}; shot.flags=VRShotEnabled; }
     {

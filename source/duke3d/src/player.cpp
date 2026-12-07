@@ -2189,6 +2189,8 @@ int A_ShootWithZvel(int const spriteNum, picnum32_t const projecTile, int const 
 #endif // !EDUKE32_STANDALONE
     }
 
+    // Akimbo: an off-hand gun's shot leaves from that hand (the game's own state says which gun fires).
+    G_VRAkimboScope const akimbo(playerNum, projecTile);
 #ifdef EDUKE32_STANDALONE
     return A_CheckSpriteTileFlags(projecTile, SFLAG_PROJECTILE) ? A_ShootCustom(spriteNum, projecTile, shootAng, &startPos) : -1;
 #else
@@ -2525,7 +2527,9 @@ static void P_FireWeapon(int playerNum)
     ud.returnvar[0] = 0;
     if (VM_OnEventWithReturn(EVENT_PREWEAPONSHOOT, pPlayer->i, playerNum, 0) == 0)
     {
+        g_vrNativeBurst = 0;   // akimbo: the native weapon's shot (burst index), not a script's
         auto const retVal = A_Shoot(pPlayer->i, PWEAPON(playerNum, pPlayer->curr_weapon, Shoots));
+        g_vrNativeBurst = -1;
         ud.returnvar[0] = 0;
         VM_OnEventWithReturn(EVENT_POSTWEAPONSHOOT, pPlayer->i, playerNum, retVal);
     }
@@ -2551,7 +2555,9 @@ static void P_FireWeapon(int playerNum)
             ud.returnvar[0] = burstFire;
             if (VM_OnEventWithReturn(EVENT_PREWEAPONSHOOT, pPlayer->i, playerNum, 0) == 0)
             {
+                g_vrNativeBurst = burstFire;
                 auto const retVal = A_Shoot(pPlayer->i, PWEAPON(playerNum, pPlayer->curr_weapon, Shoots));
+                g_vrNativeBurst = -1;
                 ud.returnvar[0] = burstFire;
                 VM_OnEventWithReturn(EVENT_POSTWEAPONSHOOT, pPlayer->i, playerNum, retVal);
             }
@@ -5040,7 +5046,9 @@ static void P_ProcessWeapon(int playerNum)
                 int const currentShot = ud.returnvar[0] = PWEAPON(playerNum, pPlayer->curr_weapon, ShotsPerBurst) - (actor[pPlayer->i].t_data[7] >> 1);
                 if (VM_OnEventWithReturn(EVENT_PREWEAPONSHOOT, pPlayer->i, playerNum, 0) == 0)
                 {
+                    g_vrNativeBurst = currentShot;
                     auto const retVal = A_Shoot(pPlayer->i, PWEAPON(playerNum, pPlayer->curr_weapon, Shoots));
+                    g_vrNativeBurst = -1;
                     ud.returnvar[0] = currentShot;
                     VM_OnEventWithReturn(EVENT_POSTWEAPONSHOOT, pPlayer->i, playerNum, retVal);
                 }

@@ -42,6 +42,7 @@
 // VR settings (cvars; vr.h).
 int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
+int32_t vr_akimbo=1;  // 1 Both hands (a weapon with a gun in each hand: each gun in its own hand, docs/vr/AKIMBO.md), 0 the weapon hand
 int32_t vr_melee=1;   // 1 Swing (immersive melee and throws), 0 Button (the trigger, as before)
 
 // Engine-private depth-clear latch for Polymost room passes.
@@ -242,6 +243,16 @@ static bool profileWheel();
 //                                    Without melee lines: slot 0 (KNEE) is a kick.
 //   gadget ... throw                 the gadget is a grenade: picking it arms a throw; the weapon hand's trigger then
 //                                    (hold, swing, release) presses its FUNCTION and the projectile leaves the hand.
+//   akimbo SLOT RULE... [option...]  weapon slot SLOT (curr_weapon) is a gun in each hand (VR Setup > Akimbo guns, vr_akimbo
+//                                    1, docs/vr/AKIMBO.md): the off hand holds the second gun and each gun's shots leave
+//                                    from its own hand. RULE says which shots are the LEFT gun's (several may be given):
+//                                    burst (the odd shots of a native ShotsPerBurst burst), script (the weapon's own
+//                                    projectile shot by the game's script, CON shoot), var VAR V (while gamevar VAR is V). Options: when/not/above/below VAR V,
+//                                    bits VAR MASK (VAR & MASK == MASK), clear VAR MASK (VAR & MASK == 0), array NAME INDEX
+//                                    MASK (gamearray element & MASK == MASK): all must hold, the first line that holds is
+//                                    used; pair TILE... (last on the line: HUD tiles that show both guns in one image: cut
+//                                    between the guns in sprite mode). Each hand's trigger presses Fire while akimbo is on.
+//                                    Duke's Devastator is ONE weapon with two pods held in both hands: never akimbo.
 // Read on first use, after the game's scripts are compiled (their defines name the tiles).
 struct VRGameProfile
 {
@@ -264,6 +275,14 @@ struct VRGameProfile
         int userdata=0;   // userdata MASK: the weapon's Shoots is a custom projectile with these PROJ_USERDATA bits
         int throwActor=-1, throwHold=-1;   // throwactor TILE [hold FUNC]: the trigger throws the weapon as that actor
     };
+    struct Akimbo
+    {
+        int weapon=-1; uint8_t rules=0; int var=-1, value=0;
+        struct Cond { int var, value, mode, index; };   // mode 0 is, 1 not, 2 above, 3 below, 4 bits, 5 clear, 6 array bits (var = array)
+        std::vector<Cond> conds;
+        std::vector<int> pairTiles;
+    };
+    std::vector<Akimbo> akimbo;
     std::vector<Melee> melee;   // select: inven_icon set before the press   // var >= 0: the carried amount is that gamevar; action: always there, presses `function`
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
            BindLeftPrimary, BindLeftSecondary, BindRightStickUp, BindCount };
@@ -559,6 +578,50 @@ static VRGameProfile const &gameProfile()
             if (good && profile.melee.size()<64) profile.melee.push_back(entry);
             else LOG_F(WARNING,"vrgame.txt: melee line ignored.");
         }
+        else if (!Bstrcasecmp(word,"akimbo"))
+        {
+            VRGameProfile::Akimbo entry;
+            entry.weapon=profileValue(next());
+            bool good=(unsigned)entry.weapon<MAX_WEAPONS;
+            auto gamevar=[&](int &out) { char const *var=next(); out=var ? hash_find(&h_gamevars,var) : -1;
+                                        if (out<0) { LOG_F(WARNING,"vrgame.txt: akimbo: unknown gamevar %s.",var ? var : ""); good=false; } };
+            while (char const *option=next())
+            {
+                if (!Bstrcasecmp(option,"burst")) entry.rules|=VRAkimboBurst;
+                else if (!Bstrcasecmp(option,"script")) entry.rules|=VRAkimboScript;
+                else if (!Bstrcasecmp(option,"var")) { entry.rules|=VRAkimboVar; gamevar(entry.var); entry.value=profileValue(next()); }
+                else if (!Bstrcasecmp(option,"pair"))
+                {
+                    // pair TILE... (last on the line): HUD tiles showing both guns in one image
+                    while (char const *tile=next())
+                    {
+                        int const t=profileValue(tile);
+                        if ((unsigned)t<MAXTILES) entry.pairTiles.push_back(t);
+                        else { LOG_F(WARNING,"vrgame.txt: akimbo pair: unknown tile %s.",tile); good=false; }
+                    }
+                }
+                else
+                {
+                    static char const *const modes[]={"when","not","above","below","bits","clear","array"};
+                    int mode=-1;
+                    for (int m=0;m<7;++m) if (!Bstrcasecmp(option,modes[m])) mode=m;
+                    if (mode<0) { LOG_F(WARNING,"vrgame.txt: akimbo: unknown option %s.",option); good=false; continue; }
+                    VRGameProfile::Akimbo::Cond c{-1,0,mode,0};
+                    if (mode==6)
+                    {
+                        char const *name=next();
+                        c.var=name ? hash_find(&h_arrays,name) : -1;
+                        if (c.var<0) { LOG_F(WARNING,"vrgame.txt: akimbo: unknown gamearray %s.",name ? name : ""); good=false; }
+                        c.index=profileValue(next());
+                    }
+                    else gamevar(c.var);
+                    c.value=profileValue(next());
+                    entry.conds.push_back(c);
+                }
+            }
+            if (good && entry.rules && profile.akimbo.size()<64) profile.akimbo.push_back(entry);
+            else LOG_F(WARNING,"vrgame.txt: akimbo line ignored.");
+        }
         else if (!Bstrcasecmp(word,"ads"))
         {
             // ads FUNCTION: the game function (stock name) that aims down the sights while held. With vr_ads 1
@@ -582,7 +645,8 @@ static VRGameProfile const &gameProfile()
         }
     }
     std::fclose(file);
-    LOG_F(INFO,"VR game profile: %d weapons, %d gadgets, %d melee.",int(profile.weapons.size()),int(profile.gadgets.size()),int(profile.melee.size()));
+    LOG_F(INFO,"VR game profile: %d weapons, %d gadgets, %d melee, %d akimbo.",int(profile.weapons.size()),int(profile.gadgets.size()),
+          int(profile.melee.size()),int(profile.akimbo.size()));
     if (!profile.crosshairTiles.empty())
     {
         LOG_F(INFO,"VR game profile: %d crosshair tile(s) drawn at the aim point.",int(profile.crosshairTiles.size()));
@@ -718,6 +782,7 @@ void G_XRRegisterCvars()
         { "vr_ads", "VR aim down sights: 1 = automatic (a game with an aim-down-sights mode enters it when an eye comes to the weapon's sights), 0 = only with its button", (void *)&vr_ads, CVAR_BOOL, 0, 1 },
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
         { "vr_melee", "VR melee: 1 = swing (swing melee weapons, throw grenades and knives by hand, raise a weapon or shield to block), 0 = button (the trigger attacks, as before)", (void *)&vr_melee, CVAR_BOOL, 0, 1 },
+        { "vr_akimbo", "VR akimbo guns: 1 = both hands (a weapon with a gun in each hand holds the second gun in the off hand; each gun aims and shoots from its own hand), 0 = the weapon hand only", (void *)&vr_akimbo, CVAR_BOOL, 0, 1 },
         { "vr_lefttrigger", "VR left trigger: 0 = mighty foot (alt fire on the right stick click), 1 = alt fire (kick on the right stick click)", (void *)&vr_lefttrigger, CVAR_BOOL, 0, 1 },
         { "vr_foveation", "VR foveated rendering: 0 = auto (eye-tracked on a Steam Frame, else off), 1 = off (default), 2 = fixed, 3 = eye-tracked (fixed without an eye tracker)", (void *)&vr_foveation, CVAR_INT, 0, 3 },
         { "vr_foveation_method", "VR foveation method: 0 = inset views (each eye wide at low resolution plus a full-detail inset, 4-view multiview), 1 = masked (2x2-pixel quads culled in the periphery and filled in)", (void *)&vr_foveation_method, CVAR_INT, 0, 1 },
@@ -871,6 +936,7 @@ void G_XRWorldModelToggle(int spriteNum, int picnum)
 
 namespace
 {
+static VRGameProfile::Akimbo const *akimboActive();
 static int32_t hudMappedModelTile()
 {
     if (!G_XRModelsEnabled() || !loadHudModelMap()) return -1;
@@ -1003,6 +1069,7 @@ static struct
     float matrix[2][16]; vec3_t eye[2]; bool valid=false;
     Camera body{};
     WeaponVisual weapon{};
+    WeaponVisual offWeapon{};   // akimbo: the off hand's gun (docs/vr/AKIMBO.md)
     std::string diagnosticCrosshairPrefix;
 } crosshairViews;
 static eduke_xr::ActionInput rawInput;
@@ -1081,6 +1148,55 @@ static bool aimPoseUsable()
     int const hand=aimHand();
     return hand!=-2 && inputValid() && rawInput.headValid && validPose(rawInput.headPose)
         && (hand<0 || (rawInput.hands[hand].aimValid && validPose(rawInput.hands[hand].aimPose)));
+}
+
+// ---- Akimbo (docs/vr/AKIMBO.md): a weapon with a gun in each hand holds the second gun in the off hand. ----
+static VRGameProfile::Akimbo const *akimboEntry()
+{
+    auto const p=g_player[myconnectindex].ps;
+    if (!p || (unsigned)p->curr_weapon>=MAX_WEAPONS || (unsigned)p->i>=MAXSPRITES) return nullptr;
+    auto const &profile=gameProfile();
+    for (auto const &entry:profile.akimbo)
+    {
+        if (entry.weapon!=p->curr_weapon) continue;
+        bool holds=true;
+        for (auto const &c:entry.conds)
+        {
+            if (c.mode==6)
+            {
+                auto const &array=aGameArrays[c.var];
+                int const v=(unsigned)c.index<(unsigned)array.size ? int(Gv_GetArrayValue(c.var,c.index)) : 0;
+                holds=holds && (v & c.value)==c.value;
+                continue;
+            }
+            int const v=Gv_GetVar(c.var,p->i,myconnectindex);
+            switch (c.mode)
+            {
+                case 0: holds=holds && v==c.value; break;
+                case 1: holds=holds && v!=c.value; break;
+                case 2: holds=holds && v>c.value; break;
+                case 3: holds=holds && v<c.value; break;
+                case 4: holds=holds && (v & c.value)==c.value; break;
+                default: holds=holds && !(v & c.value); break;
+            }
+        }
+        if (holds) return &entry;
+    }
+    return nullptr;
+}
+// The held weapon is akimbo and the off hand holds its second gun (vr_akimbo 1, a tracked weapon hand).
+static VRGameProfile::Akimbo const *akimboActive()
+{
+    if (!vr_akimbo || aimHand()<0 || !handShotsRequested()) return nullptr;
+    auto const p=g_player[myconnectindex].ps;
+    if (!p || p->dead_flag || (unsigned)p->i>=MAXSPRITES || sprite[p->i].extra<=0) return nullptr;
+    return akimboEntry();
+}
+static int akimboOffHand() { return aimHand()>=0 ? 1-aimHand() : -1; }
+static bool akimboOffPoseValid()
+{
+    int const off=akimboOffHand();
+    return off>=0 && inputValid() && rawInput.hands[off].aimValid && validPose(rawInput.hands[off].aimPose);
 }
 
 // Two-handed aim (updateTwoHand): the off hand grips the weapon.
@@ -1447,6 +1563,7 @@ static VRGameProfile::Melee const *meleeOffEntry()
 {
     auto const p=g_player[myconnectindex].ps;
     if (!p || (unsigned)p->i>=MAXSPRITES) return nullptr;
+    if (akimboActive()) return nullptr;   // the off hand holds the second gun
     for (auto const &entry:gameProfile().melee)
     {
         if (entry.weapon!=VRGameProfile::MeleeOffHandSlot || entry.kind!=VRGameProfile::MeleeSwing) continue;
@@ -2187,7 +2304,7 @@ static bool twoHandWeapon(int hand, int &tile, vec3f_t &palm, vec3f_t &support)
 {
     auto const p=g_player[myconnectindex].ps;
     int const weapon=p->curr_weapon;
-    if (!vr_twohand || !G_XRModelsEnabled() || weapon==KNEE_WEAPON || weapon==HANDBOMB_WEAPON || weapon==TRIPBOMB_WEAPON
+    if (!vr_twohand || !G_XRModelsEnabled() || akimboActive() || weapon==KNEE_WEAPON || weapon==HANDBOMB_WEAPON || weapon==TRIPBOMB_WEAPON
         || weapon==HANDREMOTE_WEAPON || p->dead_flag || sprite[p->i].extra<=0 || (p->gm & MODE_MENU) || p->holster_weapon)
         return false;
     tile=weaponModelTile(effectiveWeaponFamily());
@@ -2585,7 +2702,11 @@ static void publishInput()
     // A profile's `bind CONTROL GAMEFUNC` (-1: none) replaces that control's function below.
     auto const &binds=gameProfile().binds;
     button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
-    if (binds[VRGameProfile::BindLeftTrigger]>=0) button(!cursorOn && (down[0]&ButtonSelect),binds[VRGameProfile::BindLeftTrigger]);
+    // Akimbo (docs/vr/AKIMBO.md): each hand's trigger fires (the game fires the pair its own way).
+    bool const akimboTriggers=!cursorOn && akimboActive();
+    if (akimboTriggers) button(down[0]&ButtonSelect,gamefunc_Fire);
+    uint32_t const leftTrigger=akimboTriggers ? 0u : (down[0]&ButtonSelect);
+    if (binds[VRGameProfile::BindLeftTrigger]>=0) button(!cursorOn && leftTrigger,binds[VRGameProfile::BindLeftTrigger]);
     // Automatic aim-down-sights (vr_ads 1): held while an eye is at the held weapon's sights (updateAutoAds).
     if (vr_ads && gameProfile().adsFunction>=0 && !cursorOn)
     {
@@ -2606,7 +2727,7 @@ static void publishInput()
             if (tap<-1000) tap=-1000;
         }
     }
-    else button(!cursorOn && (down[0]&ButtonSelect),vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick);
+    else button(!cursorOn && leftTrigger,vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick);
     if (binds[VRGameProfile::BindRightStickClick]>=0) button(!cursorOn && (down[1]&ButtonStickClick),binds[VRGameProfile::BindRightStickClick]);
     else button(!cursorOn && (down[1]&ButtonStickClick),vr_lefttrigger ? gamefunc_Quick_Kick : gamefunc_Alt_Fire);
     button(down[0]&ButtonGrip,binds[VRGameProfile::BindLeftGrip]>=0 ? binds[VRGameProfile::BindLeftGrip] : gamefunc_Open);
@@ -3388,13 +3509,15 @@ bool weaponMuzzle(XRWeaponFamily family, int hand, int &model, vec3f_t &muzzle, 
     return std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z);
 }
 
+static bool resolveWeaponVisual(WeaponVisual &visual, Camera const &body, bool weaponHand);
+static void prepareOffWeaponVisual(Camera const &body, eduke_xr::Runtime *runtime);
 // One current-frame visual, owned by the existing world/HUD presentation.
 // This never polls input or writes the native shot stream. Simulation remains
 // 30 Hz; local hands and the aiming preview follow acquired XR frame poses.
 void prepareWeaponVisual(Camera const &body, eduke_xr::Runtime *runtime)
 {
     auto &visual=crosshairViews.weapon;
-    visual={}; crosshairViews.body=body;
+    visual={}; crosshairViews.offWeapon={}; crosshairViews.body=body;
     visual.family=handShotsRequested() && aimHand()>=0 ? mountedWeaponFamily() : XRWeaponFamily::Unsupported;
     visual.selected=visual.family!=XRWeaponFamily::Unsupported;
     if (!visual.selected) { heldReject("prepareWeaponVisual#1"); return; }
@@ -3402,10 +3525,17 @@ void prepareWeaponVisual(Camera const &body, eduke_xr::Runtime *runtime)
     if (!overlayEnabled() || !handShotsRequested() || !localAimCamera() || !aimPoseUsable() || !recentered
         || inputRuntime!=runtime || inputGeneration!=runtime->generation() || shotReferenceInvalidated || !shotLookAllowed
         || !G_VRShotValid(myconnectindex)) { heldReject("prepareWeaponVisual#2"); return; }
+    resolveWeaponVisual(visual,body,true);
+    prepareOffWeaponVisual(body,runtime);
+}
+
+// The muzzle pose of a held gun (the weapon hand's, or the off hand's akimbo gun), resolved against walls like a shot.
+static bool resolveWeaponVisual(WeaponVisual &visual, Camera const &body, bool weaponHand)
+{
     vec3f_t muzzle{}, palm{}; XrVector3f position;
-    if (!weaponMuzzle(visual.family,visual.hand,visual.model,muzzle,palm,position)) { heldReject("prepareWeaponVisual#3"); return; }
+    if (!weaponMuzzle(visual.family,visual.hand,visual.model,muzzle,palm,position)) { heldReject("prepareWeaponVisual#3"); return false; }
     visual.pose=rawInput.hands[visual.hand].aimPose;
-    if (meleeSwingWeapon() && xrMelee.simValid)
+    if (weaponHand && meleeSwingWeapon() && xrMelee.simValid)
     {
         // Inertia and the bonk: the swung weapon turns about the grip toward its lagging (or stopped) tip.
         auto const q=quatBetween(xrMelee.axis,xrMelee.simAxis);
@@ -3432,7 +3562,7 @@ void prepareWeaponVisual(Camera const &body, eduke_xr::Runtime *runtime)
         // limit itself. Validate against the actual native anchor explicitly.
         double const offset=requested[axis]-anchor[axis];
         if (!std::isfinite(requested[axis]) || requested[axis]<INT32_MIN || requested[axis]>INT32_MAX
-            || !std::isfinite(offset) || std::fabs(offset)>=32767.) { heldReject("prepareWeaponVisual#4"); return; }
+            || !std::isfinite(offset) || std::fabs(offset)>=32767.) { heldReject("prepareWeaponVisual#4"); return false; }
         visual.ray.offset[axis]=int16_t(offset);
         auto const v=toBuild(rotate(orientation,axes[axis]));
         visual.basis[axis]={v.x/64.f,v.y/64.f,v.z/64.f};
@@ -3442,11 +3572,11 @@ void prepareWeaponVisual(Camera const &body, eduke_xr::Runtime *runtime)
     for (unsigned axis=0;axis<3;++axis)
         visual.ray.direction[axis]=int16_t(std::lround(std::max(-1.f,std::min(1.f,forward[axis]))*32767.f));
     visual.ray.flags=VRShotEnabled|VRShotValid;
-    if (!G_VRValidateShot(visual.ray)) { heldReject("prepareWeaponVisual#5"); return; }
+    if (!G_VRValidateShot(visual.ray)) { heldReject("prepareWeaponVisual#5"); return false; }
     vec3_t const desired={int32_t(requested[0]),int32_t(requested[1]),int32_t(requested[2])};
-    if (!G_VRResolveShot(myconnectindex,visual.root,visual.sector,visual.clamped,&desired)) { heldReject("prepareWeaponVisual#6"); return; }
+    if (!G_VRResolveShot(myconnectindex,visual.root,visual.sector,visual.clamped,&desired)) { heldReject("prepareWeaponVisual#6"); return false; }
     int64_t const correction[]={int64_t(visual.root.x)-desired.x,int64_t(visual.root.y)-desired.y,int64_t(visual.root.z)-desired.z};
-    for (auto value:correction) if (value<INT32_MIN || value>INT32_MAX) { heldReject("prepareWeaponVisual#7"); return; }
+    for (auto value:correction) if (value<INT32_MIN || value>INT32_MAX) { heldReject("prepareWeaponVisual#7"); return false; }
     visual.correction={int32_t(correction[0]),int32_t(correction[1]),int32_t(correction[2])};
     // Include Build rounding when converting the resolved muzzle back to LOCAL,
     // so the native ART card and mesh consume exactly the same visual root.
@@ -3456,6 +3586,19 @@ void prepareWeaponVisual(Camera const &body, eduke_xr::Runtime *runtime)
     auto const local=rotate({-tracking.x,-tracking.y,-tracking.z,tracking.w},relative);
     visual.pose.position={origin.x+local.x,origin.y+local.y,origin.z+local.z};
     visual.valid=true;
+    return true;
+}
+
+// Akimbo: the off hand's gun, the same model as the weapon hand's (one gun of the pair).
+static void prepareOffWeaponVisual(Camera const &body, eduke_xr::Runtime *runtime)
+{
+    auto &off=crosshairViews.offWeapon;
+    off={};
+    auto const &main=crosshairViews.weapon;
+    if (!main.selected || !akimboActive() || !akimboOffPoseValid() || inputRuntime!=runtime) return;
+    off.family=main.family; off.selected=true; off.player=myconnectindex; off.hand=akimboOffHand();
+    if (!rawInput.hands[off.hand].gripValid || !validPose(rawInput.hands[off.hand].gripPose)) return;
+    resolveWeaponVisual(off,body,false);
 }
 
 bool weaponVisualOwned()
@@ -4494,7 +4637,29 @@ static unsigned prepareWheel(Wheel const &w, std::vector<HandSegmentSample> &out
 
 // Aiming laser (vr_laser): the vr_laser MD3 (1 m along +X) stretched from the shot origin (the held
 // model's muzzle, else the resolved hand origin) to where the native aim ray hits.
-static bool prepareLaser(HandSegmentSample &sample, Camera const &body, eduke_xr::Runtime *runtime)
+// Akimbo: the off hand's gun's ray from the synced sample (its muzzle when it has a model, else the controller),
+// resolved against walls like its shots.
+static bool akimboOffRay(vec3_t &start, int16_t &sector, bool &clamped, vec3_t &ray)
+{
+    auto const &visual=crosshairViews.offWeapon;
+    if (visual.selected && visual.valid)
+    {
+        start=visual.root; sector=visual.sector; clamped=visual.clamped;
+        ray={visual.ray.direction[0],visual.ray.direction[1],visual.ray.direction[2]*16};
+        return true;
+    }
+    if (!akimboActive()) return false;
+    auto const shot=G_VRGetShotSample(myconnectindex);
+    auto const &a=shot.akimbo;
+    if (!(a.flags & VRAkimboOffValid)) return false;
+    auto const p=g_player[myconnectindex].ps;
+    vec3_t const desired={p->pos.x+a.offset[0],p->pos.y+a.offset[1],p->pos.z+p->pyoff+a.offset[2]};
+    if (!G_VRResolveShot(myconnectindex,start,sector,clamped,&desired)) return false;
+    ray={a.direction[0],a.direction[1],a.direction[2]*16};
+    return true;
+}
+
+static bool prepareLaser(HandSegmentSample &sample, Camera const &body, eduke_xr::Runtime *runtime, bool offHand=false)
 {
     auto const p=g_player[myconnectindex].ps;
     int const modelid=md_tilehasmodel(VRLaserTile,0);
@@ -4505,7 +4670,11 @@ static bool prepareLaser(HandSegmentSample &sample, Camera const &body, eduke_xr
         || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || unsigned(body.sector)>=unsigned(numsectors)) return false;
     vec3_t start; int16_t sector; bool clamped=false; vec3_t ray;
     auto const &visual=crosshairViews.weapon;
-    if (visual.selected && visual.valid)
+    if (offHand)
+    {
+        if (!akimboOffRay(start,sector,clamped,ray)) return false;
+    }
+    else if (visual.selected && visual.valid)
     {
         start=visual.root; sector=visual.sector;
         ray={visual.ray.direction[0],visual.ray.direction[1],visual.ray.direction[2]*16};
@@ -4537,7 +4706,7 @@ static bool prepareLaser(HandSegmentSample &sample, Camera const &body, eduke_xr
     side={side.x/sl,side.y/sl,side.z/sl};
     XrVector3f const up={f.y*side.z-f.z*side.y,f.z*side.x-f.x*side.z,f.x*side.y-f.y*side.x};
     auto const build=[](XrVector3f m, float k) { return XrVector3f{m.x*UnitsPerMetre*k,m.y*UnitsPerMetre*k,m.z*ZUnitsPerMetre*k}; };
-    sample.context.instance=120;
+    sample.context.instance=offHand ? 125 : 120;
     sample.context.modelid=modelid;
     sample.context.skinnum=tile2model[Ptile2tile(VRLaserTile,0)].skinnum;
     sample.context.shade=-32;
@@ -5703,8 +5872,10 @@ struct NativeOracleTarget
     }
 };
 
-bool prepareHandModel(HandModelSample &sample)
+bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crosshairViews.weapon)
 {
+    bool const offHand=&visual==&crosshairViews.offWeapon;
+    if (offHand && (!visual.selected || !visual.valid)) return false;   // akimbo: only on the off hand's resolved muzzle
     auto weapon=sdlayer_xr_option("EDUKE32_XR_WEAPON");
     if (!G_XRModelsEnabled() || !weapon || Bstrcmp(weapon,"1") || !overlayEnabled()
         || !usemodels || aimHand()<0 || !localAimCamera() || !aimPoseUsable() || !handShotsRequested()
@@ -5725,10 +5896,9 @@ bool prepareHandModel(HandModelSample &sample)
 
     bool clamped;
     sample.shot=G_VRGetShotInput(myconnectindex);
-    auto const &visual=crosshairViews.weapon;
     if (visual.selected)
     {
-        if (!visual.valid || visual.hand!=aimHand() || visual.family!=sample.presentation.family) { heldReject("prepareHandModel#3"); return false; }
+        if (!visual.valid || visual.hand!=(offHand ? akimboOffHand() : aimHand()) || visual.family!=sample.presentation.family) { heldReject("prepareHandModel#3"); return false; }
         sample.shot=visual.ray; sample.root=visual.root; sample.sector=visual.sector;
     }
     else if (!G_VRResolveShot(myconnectindex,sample.root,sample.sector,clamped)) { heldReject("prepareHandModel#4"); return false; }
@@ -5766,7 +5936,8 @@ bool prepareHandModel(HandModelSample &sample)
     if (frame<0 && counter==0 && sample.presentation.family==XRWeaponFamily::StockPistol) frame=0; // Legacy stock idle only.
     if (frame<0) { heldReject("prepareHandModel#5"); return false; } // Positive counters never silently substitute rest.
     sample.context.cframe=sample.context.nframe=frame;
-    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+    if (offHand) sample.context.instance=123;   // its own interpolation state
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD") && !offHand)
     {
         static int lastWeapon=-1, lastFrame=-1;
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
@@ -6231,6 +6402,40 @@ void G_XRUpdateShotInput()
                 input.head[i]=int16_t(std::lround(std::max(-1.f,std::min(1.f,head[i]))*32767.f));
             }
             input.flags|=VRShotValid;
+            // Akimbo: the off hand's gun aims and shoots from that hand; the game's rule picks the gun per shot.
+            if (auto const akimbo=akimboActive())
+            {
+                auto &a=input.akimbo;
+                a.rules=akimbo->rules;
+                if (akimbo->rules & VRAkimboVar) { a.var=int16_t(akimbo->var); a.value=int16_t(akimbo->value); }
+                int const off=akimboOffHand();
+                if (off==0) a.flags|=VRAkimboOffLeft;
+                if (akimboOffPoseValid())
+                {
+                    auto const &offPose=rawInput.hands[off].aimPose;
+                    XrVector3f offPosition=offPose.position;
+                    if (family!=XRWeaponFamily::Unsupported && rawInput.hands[off].gripValid && validPose(rawInput.hands[off].gripPose))
+                    {
+                        vec3f_t muzzle{}, palm{}; int offModel=-1;
+                        if (!weaponMuzzle(family,off,offModel,muzzle,palm,offPosition)) offPosition=offPose.position;
+                    }
+                    auto const l=rotate(tracking,{offPosition.x-origin.x,offPosition.y-origin.y,offPosition.z-origin.z});
+                    auto const f=rotate(multiply(tracking,offPose.orientation),{0,0,-1});
+                    float o[3]={(-l.z*co-l.x*si)*UnitsPerMetre,(-l.z*si+l.x*co)*UnitsPerMetre,-l.y*ZUnitsPerMetre};
+                    float const d[3]={-f.z*co-f.x*si,-f.z*si+f.x*co,-f.y};
+                    double const length=std::sqrt(double(o[0])*o[0]+double(o[1])*o[1]+double(o[2])/16.*o[2]/16.), limit=VRShotMaxReach*.98;
+                    float const k=std::isfinite(length) && length>limit ? float(limit/length) : 1.f;
+                    bool finite=std::isfinite(length);
+                    for (int i=0;i<3;++i)
+                    {
+                        finite=finite && std::isfinite(d[i]);
+                        a.offset[i]=finite ? int16_t(std::lround(std::max(-32000.f,std::min(32000.f,o[i]*k)))) : 0;
+                        a.direction[i]=finite ? int16_t(std::lround(std::max(-1.f,std::min(1.f,d[i]))*32767.f)) : 0;
+                    }
+                    if (finite) a.flags|=VRAkimboOffValid;
+                    else for (int i=0;i<3;++i) a.offset[i]=a.direction[i]=0;
+                }
+            }
             // Open/use (left grip) searches where the left hand points.
             if (rawInput.hands[0].aimValid && validPose(rawInput.hands[0].aimPose))
             {
@@ -6319,6 +6524,8 @@ void G_XRUpdateShotInput()
                 }
                 xrThrow.pending=false;
             }
+            // An off-hand sample the checks refuse never costs the weapon hand its shot.
+            if ((input.akimbo.rules || input.akimbo.flags) && !G_VRValidateShot(input)) input.akimbo={};
             if (!bounded || !G_VRValidateShot(input))
             {
                 char why[96];
@@ -6592,6 +6799,9 @@ void G_XRBeginScreenPresentation() { beginMenuPresentation(true); }
 static SpriteBounds weaponCardBounds;
 static void weaponCardSprite(float x0,float y0,float x1,float y1) { weaponCardBounds.add(x0,y0,x1,y1); }
 
+static bool akimboCardsBegin();
+static void akimboCardsEnd(bool captured);
+static bool akimboCardsArmed;
 bool G_XRBeginWeapon()
 {
     auto const enabled=sdlayer_xr_option("EDUKE32_XR_WEAPON");
@@ -6617,6 +6827,7 @@ bool G_XRBeginWeapon()
     handModelReceipt.hideNative=nativeWeaponHidden();
     weaponCardBounds=SpriteBounds{};
     polymost_xrSpriteBounds=weaponCardSprite;
+    akimboCardsBegin();
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
     {
         static int reported=-1;
@@ -6661,6 +6872,8 @@ void G_XREndWeapon(bool captured)
                 videoNextPage();
             }
         }
+    // Akimbo without a model: a card in each hand (akimboCardsEnd).
+    if (akimboCardsArmed) { akimboCardsEnd(captured); return; }
     // Native callbacks may cancel the owner (auxiliary rendering/custom blend).
     if (!captured || !menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()) return;
     auto const hand=aimHand();
@@ -6964,6 +7177,167 @@ struct ProfileCrosshairSprite
 };
 static std::vector<ProfileCrosshairSprite> profileCrosshairPending;
 static bool profileCrosshairArmed, profileCrosshairReplaying;
+
+// ---- Akimbo cards (docs/vr/AKIMBO.md): a weapon with a gun in each hand and no 3D model shows its own HUD
+// sprites as two cards, one per hand. Every sprite of the weapon segment is held back, measured (where it would
+// land on the screen), and drawn again into the card of its side: left of the screen centre the left hand's,
+// else the right's. A sprite that shows both guns in one image (profile `pair`, or one straddling the centre
+// whose tile has an empty column band between two halves) is cut between them and each part goes to its side.
+struct AkimboCardSprite { ProfileCrosshairSprite s; float x0, x1; int side; int32_t split; };   // side 0 left, 1 right, 2 cut at split
+static std::vector<AkimboCardSprite> akimboCardSprites;
+static bool akimboCardsReplaying;
+static bool (*akimboCardsChained)(int32_t,int32_t,int32_t,int16_t,int32_t,int8_t,char,int32_t,uint8_t,uint8_t,int32_t,int32_t,int32_t,int32_t,int32_t);
+static bool akimboCardFilter(int32_t sx,int32_t sy,int32_t z,int16_t a,int32_t picnum,int8_t shade,char pal,int32_t stat,
+                             uint8_t alpha,uint8_t blend,int32_t cx1,int32_t cy1,int32_t cx2,int32_t cy2,int32_t uniqid)
+{
+    if (akimboCardsChained && akimboCardsChained(sx,sy,z,a,picnum,shade,pal,stat,alpha,blend,cx1,cy1,cx2,cy2,uniqid)) return true;
+    if (!akimboCardsArmed || akimboCardsReplaying || akimboCardSprites.size()>=128) return false;
+    akimboCardSprites.push_back({{sx,sy,z,a,picnum,shade,pal,stat,alpha,blend,cx1,cy1,cx2,cy2,uniqid,
+                                  viewingrange,yxaspect,rotatesprite_yxaspect,rotatesprite_y_offset,rotatesprite_letterbox,
+                                  g_rotatespriteNoWidescreen},0.f,0.f,1,0});
+    return true;
+}
+// Where between its two guns a tile showing both is cut: the middle of the widest run of empty columns in its
+// middle 60%, else the emptiest column there; as a fraction of its width. -1: no usable cut (one gun).
+static float akimboPairCut(int tile, bool force)
+{
+    static std::unordered_map<int,float> cache;
+    auto const found=cache.find(tile*2+force);
+    if (found!=cache.end()) return found->second;
+    float cut=-1.f;
+    int const w=tilesiz[tile].x, h=tilesiz[tile].y;
+    if (w>8 && h>0)
+    {
+        if (!waloff[tile]) tileLoad(tile);
+        auto const *pixels=reinterpret_cast<uint8_t const *>(waloff[tile]);
+        if (pixels)
+        {
+            std::vector<int> count(w);
+            int total=0;
+            for (int x=0;x<w;++x) { for (int y=0;y<h;++y) count[x]+=pixels[x*h+y]!=255; total+=count[x]; }
+            int const lo=w/5, hi=w-w/5;
+            int bestStart=-1, bestLength=0;
+            for (int x=lo;x<hi;)
+            {
+                if (count[x]) { ++x; continue; }
+                int e=x; while (e<hi && !count[e]) ++e;
+                if (e-x>bestLength) { bestLength=e-x; bestStart=x; }
+                x=e;
+            }
+            // Both sides must hold a gun's worth of pixels.
+            auto const sideOk=[&](int at) { int left=0; for (int x=0;x<at;++x) left+=count[x]; return left>total/5 && total-left>total/5; };
+            if (bestLength>=2 && sideOk(bestStart+bestLength/2)) cut=(bestStart+bestLength*.5f)/w;
+            else if (force)
+            {
+                int best=lo; for (int x=lo;x<hi;++x) if (count[x]<count[best]) best=x;
+                if (sideOk(best)) cut=(best+.5f)/w;
+            }
+        }
+    }
+    cache[tile*2+force]=cut;
+    return cut;
+}
+static void akimboCardReplay(AkimboCardSprite const &c, int32_t cx1, int32_t cx2)
+{
+    auto const &s=c.s;
+    renderSetAspect(s.viewingRange,s.yxAspect);
+    rotatesprite_yxaspect=s.rsYxAspect; rotatesprite_y_offset=s.rsYOffset; rotatesprite_letterbox=s.rsLetterbox;
+    g_rotatespriteNoWidescreen=s.noWidescreen;
+    polymost_dorotatesprite(s.sx,s.sy,s.z,s.a,s.picnum,s.shade,s.pal,s.stat,s.alpha,s.blend,cx1,s.cy1,cx2,s.cy2,s.uniqid);
+}
+static SpriteBounds akimboMeasured;
+static void akimboMeasure(float x0,float y0,float x1,float y1) { akimboMeasured.add(x0,y0,x1,y1); }
+static bool akimboCardsBegin()
+{
+    akimboCardSprites.clear();
+    akimboCardsArmed=akimboActive() && !heldModelShown;
+    if (!akimboCardsArmed) return false;
+    akimboCardsChained=polymost_xrRotateSpriteFilter==akimboCardFilter ? nullptr : polymost_xrRotateSpriteFilter;
+    polymost_xrRotateSpriteFilter=akimboCardFilter;
+    return true;
+}
+static void akimboCardsEnd(bool captured)
+{
+    akimboCardsArmed=false;
+    polymost_xrRotateSpriteFilter=akimboCardsChained; akimboCardsChained=nullptr;
+    auto sprites=std::move(akimboCardSprites);
+    akimboCardSprites.clear();
+    if (!captured || !menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()) return;
+    int const vr=viewingrange, asp=yxaspect, rsAsp=rotatesprite_yxaspect, rsOff=rotatesprite_y_offset,
+              rsLetter=rotatesprite_letterbox, noWide=g_rotatespriteNoWidescreen;
+    akimboCardsReplaying=true;
+    auto const entry=akimboActive();
+    float const centre=xdim*.5f;
+    bool const log=sdlayer_getenv_cached("EDUKE32_XR_TEST_AKIMBO")!=nullptr;
+    static int logged;
+    // Where each sprite lands, and its side.
+    for (auto &c:sprites)
+    {
+        akimboMeasured=SpriteBounds{};
+        polymost_xrSpriteBounds=akimboMeasure; polymost_xrBoundsOnly=true;
+        akimboCardReplay(c,c.s.cx1,c.s.cx2);
+        polymost_xrBoundsOnly=false; polymost_xrSpriteBounds=nullptr;
+        if (akimboMeasured.empty()) { c.side=-1; continue; }
+        c.x0=akimboMeasured.x0; c.x1=akimboMeasured.x1;
+        bool const listed=entry && std::find(entry->pairTiles.begin(),entry->pairTiles.end(),c.s.picnum)!=entry->pairTiles.end();
+        bool const straddles=c.x0<centre-xdim*.08f && c.x1>centre+xdim*.08f;
+        float const cut=(unsigned)c.s.picnum<MAXTILES && (listed || straddles) ? akimboPairCut(c.s.picnum,listed) : -1.f;
+        if (cut>=0.f)
+        {
+            // Drawn mirrored: an x-flip, or a y-flip turned half way round.
+            bool const turned=std::abs(((c.s.a&2047)+1024)%2048-1024)>512;
+            bool const mirrored=bool(c.s.stat & 4)!=turned;
+            float const f=mirrored ? 1.f-cut : cut;
+            c.split=int32_t(std::lround(c.x0+f*(c.x1-c.x0)));
+            c.side=2;
+        }
+        else c.side=(c.x0+c.x1)*.5f<centre ? 0 : 1;
+        if (log && logged<600 && worldFrames%30==0)
+        {
+            ++logged;
+            LOG_F(INFO,"VR akimbo card sprite: tile=%d x=%.0f..%.0f side=%d split=%d.",int(c.s.picnum),c.x0,c.x1,c.side,c.side==2 ? c.split : -1);
+        }
+    }
+    for (int side=0;side<2;++side)
+    {
+        weaponCardBounds=SpriteBounds{};
+        polymost_xrSpriteBounds=weaponCardSprite;
+        for (auto const &c:sprites)
+        {
+            if (c.side==side) akimboCardReplay(c,c.s.cx1,c.s.cx2);
+            else if (c.side==2)
+            {
+                int32_t const cx1=side ? std::max(c.s.cx1,c.split) : c.s.cx1, cx2=side ? c.s.cx2 : std::min(c.s.cx2,c.split-1);
+                if (cx1<=cx2) akimboCardReplay(c,cx1,cx2);
+            }
+        }
+        polymost_xrSpriteBounds=nullptr;
+        // The card of this side in that hand, like the one-gun card (its bottom edge at the controller).
+        auto const &input=rawInput.hands[side];
+        XrPosef pose=input.aimPose;
+        bool visible=input.aimValid && validPose(pose) && !weaponCardBounds.empty();
+        float rect[4]={0,0,1,1};
+        float halfWidth=.01f, halfHeight=.01f;
+        if (visible)
+        {
+            weaponCardBounds.uv(rect);
+            float const metresPerPixel=.6f/ydim;
+            halfWidth=std::max(.01f,(rect[2]-rect[0])*xdim*metresPerPixel*.5f);
+            halfHeight=std::max(.01f,(rect[3]-rect[1])*ydim*metresPerPixel*.5f);
+            auto const offset=rotate(pose.orientation,{0.f,halfHeight-.03f,-.04f});
+            pose.position.x+=offset.x; pose.position.y+=offset.y; pose.position.z+=offset.z;
+        }
+        if (log && worldFrames%30==0)
+            LOG_F(INFO,"VR akimbo card: side=%d visible=%d rect=%.3f,%.3f,%.3f,%.3f pos=%.3f,%.3f,%.3f.",side,int(visible),rect[0],rect[1],rect[2],rect[3],
+                  pose.position.x,pose.position.y,pose.position.z);
+        std::string error;
+        if (!menuRuntime->flushMenuOverlay(pose,halfWidth,halfHeight,visible,error,nullptr,nullptr,rect))
+        { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); break; }
+    }
+    akimboCardsReplaying=false;
+    renderSetAspect(vr,asp);
+    rotatesprite_yxaspect=rsAsp; rotatesprite_y_offset=rsOff; rotatesprite_letterbox=rsLetter; g_rotatespriteNoWidescreen=noWide;
+}
 static bool profileCrosshairAnchorValid;
 static vec2f_t profileCrosshairAnchor;
 static uint64_t profileCrosshairRecorded, profileCrosshairReplayed, profileCrosshairLost;
@@ -7085,6 +7459,7 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
         && !(p->gm & MODE_MENU) && rawInput.headValid && validPose(rawInput.headPose)
         && (aimHand()==-2 || aimPoseUsable())
         && unsigned(p->i)<MAXSPRITES && sprite[p->i].extra>0;
+    bool const baseVisible=visible;
     int64_t const anchorZ=int64_t(p->pos.z)+p->pyoff;
     visible=visible && anchorZ>=INT32_MIN && anchorZ<=INT32_MAX;
     vec3_t start={p->pos.x,p->pos.y,int32_t(std::max<int64_t>(INT32_MIN,std::min<int64_t>(INT32_MAX,anchorZ)))};
@@ -7156,7 +7531,8 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
     visible=visible && hit.sect>=0;
     float matrices[2][16]={};
     XrPosef unused{}; unused.orientation.w=1;
-    if (visible)
+    // The crosshair's two eye matrices on the surface the ray hit.
+    auto const place=[&](hitdata_t const &hit, vec3_t const &start, vec3_t const &ray, float (&matrices)[2][16], bool log)
     {
         // Pull four native XY-equivalent units toward the ray origin to avoid
         // z fighting at the actual surface. The centre is shared by both eyes.
@@ -7237,7 +7613,7 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
                 for (int row=0;row<4;++row)
                     for (int k=0;k<4;++k) matrices[eye][column*4+row]+=m[k*4+row]*columns[column][k];
         }
-        if (crosshairCapturePrefix())
+        if (log && crosshairCapturePrefix())
         {
             LOG_F(INFO,"OpenXR world crosshair: start=%d,%d,%d hit=%d,%d,%d sector=%d wall=%d sprite=%d point=%.6f,%.6f,%.6f.",
                   start.x,start.y,start.z,hit.x,hit.y,hit.z,hit.sect,hit.wall,hit.sprite,point.x,point.y,point.z);
@@ -7247,9 +7623,39 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
                       matrices[eye][0],matrices[eye][1],matrices[eye][2],matrices[eye][3],matrices[eye][4],matrices[eye][5],matrices[eye][6],matrices[eye][7],
                       matrices[eye][8],matrices[eye][9],matrices[eye][10],matrices[eye][11],matrices[eye][12],matrices[eye][13],matrices[eye][14],matrices[eye][15]);
         }
+        };
+    if (visible) place(hit,start,ray,matrices,true);
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_AKIMBO") && worldFrames%10==0)
+        LOG_F(INFO,"VR akimbo crosshair main: visible=%d start=%d,%d,%d hit=%d,%d,%d player=%d,%d ang=%d.",int(visible),start.x,start.y,start.z,
+              hit.x,hit.y,hit.z,p->pos.x,p->pos.y,fix16_to_int(p->q16ang));
+    // Akimbo: the off hand's gun has its own crosshair where it points (docs/vr/AKIMBO.md).
+    bool offVisible=false;
+    float offMatrices[2][16]={};
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_AKIMBO") && worldFrames%10==0)
+    {
+        auto const shot=G_VRGetShotSample(myconnectindex);
+        LOG_F(INFO,"VR akimbo crosshair state: base=%d active=%d offSelected=%d offValid=%d rules=%d flags=%d.",int(baseVisible),akimboActive()!=nullptr,
+              int(crosshairViews.offWeapon.selected),int(crosshairViews.offWeapon.valid),int(shot.akimbo.rules),int(shot.akimbo.flags));
+    }
+    if (baseVisible && akimboActive())
+    {
+        vec3_t offStart; int16_t offSector=-1; bool offClamped=false; vec3_t offRay;
+        if (akimboOffRay(offStart,offSector,offClamped,offRay) && unsigned(offSector)<unsigned(numsectors))
+        {
+            hitdata_t offHit{}; offHit.sect=-1;
+            auto &owner=sprite[p->i]; auto const cstat=owner.cstat;
+            owner.cstat &= ~(CSTAT_SPRITE_BLOCK|CSTAT_SPRITE_BLOCK_HITSCAN);
+            hitscan(&offStart,offSector,offRay.x,offRay.y,offRay.z,&offHit,CLIPMASK1);
+            owner.cstat=cstat;
+            if (offHit.sect>=0) { place(offHit,offStart,offRay,offMatrices,false); offVisible=true; }
+            if (crosshairCapturePrefix() || (sdlayer_getenv_cached("EDUKE32_XR_TEST_AKIMBO") && worldFrames%10==0))
+                LOG_F(INFO,"OpenXR akimbo crosshair: start=%d,%d,%d hit=%d,%d,%d sector=%d.",offStart.x,offStart.y,offStart.z,offHit.x,offHit.y,offHit.z,offHit.sect);
+        }
     }
     char const *prefix=crosshairCapturePrefix();
     std::string error;
+    if (offVisible && !menuRuntime->flushMenuOverlay(unused,1,1,true,error,nullptr,&offMatrices[0][0],nullptr,true))
+    { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); return; }
     if (!menuRuntime->flushMenuOverlay(unused,1,1,visible,error,prefix,&matrices[0][0]))
     { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); }
     else if (prefix)
@@ -8876,6 +9282,10 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         bool const weaponModel=exactWeapon || (good && !fixtureTest && !wheel.open && prepareHandModelFallback(handModel,body,runtime));
         heldModelShown=weaponModel;
         if (weaponModel) models[modelCount++]=&handModel;
+        // Akimbo: the off hand's gun (the same single-gun model), drawn while the weapon hand's is.
+        HandModelSample offModel;
+        bool const offWeaponModel=exactWeapon && prepareHandModel(offModel,crosshairViews.offWeapon);
+        if (offWeaponModel) models[modelCount++]=&offModel;
         // RazeXR-style fallback: a weapon without a 3D model shows its native 2D sprite (which
         // carries Duke's own hand) on the controller, so that hand's 3D model stays hidden.
         auto const cardOption=sdlayer_xr_option("EDUKE32_XR_WEAPON");
@@ -8889,12 +9299,13 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         unsigned detonatorHand=2;
         for (unsigned hand=0;hand<2 && good && !fixtureTest;++hand)
         {
-            if (cardHand && int(hand)==aimHand()) continue;
+            if (cardHand && (int(hand)==aimHand() || (akimboActive() && int(hand)==akimboOffHand()))) continue;   // akimbo: a card in each hand
             bool const holding=weaponModel && int(hand)==aimHand();
+            bool const offHolding=offWeaponModel && int(hand)==akimboOffHand();
             // Two-handed: the off hand is drawn on the weapon's support, not at its controller.
             bool const supporting=weaponModel && twoHand.engaged && aimHand()>=0 && int(hand)==1-aimHand();
-            HandModelSample const *held=holding || supporting ? &handModel : hand==detonatorHand ? &detonator : nullptr;
-            int const heldTile=holding || supporting ? weaponModelTile(handModel.presentation.family)
+            HandModelSample const *held=holding || supporting ? &handModel : offHolding ? &offModel : hand==detonatorHand ? &detonator : nullptr;
+            int const heldTile=holding || supporting || offHolding ? weaponModelTile(handModel.presentation.family)
                 : hand==detonatorHand ? XRHeldModelTileBase+HANDREMOTE_WEAPON : -1;
             size_t const before=segments.size();
             if (prepareHandSegments(segments,hand,body,runtime,held,heldTile,supporting))
@@ -8908,6 +9319,8 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         if (good && !fixtureTest && prepareTipWad(tipWad,body)) segments.push_back(tipWad);
         HandSegmentSample laser, boot;
         if (good && !fixtureTest && prepareLaser(laser,body,runtime)) segments.push_back(laser);
+        HandSegmentSample offLaser;
+        if (good && !fixtureTest && !wheel.open && prepareLaser(offLaser,body,runtime,true)) segments.push_back(offLaser);
         if (good && !fixtureTest && !fullBodyFrame && prepareKickBoot(boot,body,runtime)) segments.push_back(boot);
         for (auto &segment:segments)
             if (modelCount<MaxWorldModels-1) models[modelCount++]=&segment;

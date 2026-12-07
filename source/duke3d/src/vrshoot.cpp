@@ -12,8 +12,17 @@ struct ShotState
     // The swing as the game last saw it, kept for `latch` of the game's own tics from its arrival
     // (G_VRMeleePressInput): a client that stalls or stops sending it early still gets its hit frame.
     VRMeleeInput swing; int swingTics=0; int swingSequence=-1;
+    bool offShot=false;   // inside an akimbo shot that leaves from the off hand (G_VRAkimboScope)
 };
 ShotState shots[MAXPLAYERS];
+// The sample a shot of this player uses: the off hand's pose replaces the weapon hand's during an off-hand akimbo shot.
+VRShotInput effectiveInput(int player)
+{
+    auto input=shots[player].input;
+    if (shots[player].offShot)
+        for (int i=0;i<3;++i) { input.offset[i]=input.akimbo.offset[i]; input.direction[i]=input.akimbo.direction[i]; }
+    return input;
+}
 constexpr int MaxReach=VRShotMaxReach;
 constexpr uint32_t MaxAge=30; // .25s on the existing120Hz native clock.
 // A frame hitch delays samples without invalidating tracking; only a long gap
@@ -30,7 +39,8 @@ bool G_VRValidateShot(VRShotInput const &input)
     {
         for (int i=0;i<3;++i) if (input.offset[i] || input.direction[i] || input.head[i]) return false;
         // Without a hand pose only the Swing-mode flag itself may be sent.
-        return input.use==0 && !(input.melee.flags & ~VRMeleeMode) && input.melee.actor==-1 && input.melee.input==255 && !input.melee.latch;
+        return input.use==0 && !(input.melee.flags & ~VRMeleeMode) && input.melee.actor==-1 && input.melee.input==255 && !input.melee.latch
+            && !input.akimbo.rules && !input.akimbo.flags;
     }
     auto const unit=[](int16_t const *v) {
         int64_t length=0;
@@ -52,6 +62,15 @@ bool G_VRValidateShot(VRShotInput const &input)
         if ((mx*mx+my*my)*256+mz*mz > int64_t(MaxReach)*MaxReach*256 || !unit(m.to)) return false;
         if ((m.flags & VRMeleeSwing) && !unit(m.from)) return false;
     }
+    auto const &a=input.akimbo;
+    if ((a.rules & ~VRAkimboRules) || (a.flags & ~VRAkimboFlags)) return false;
+    if ((a.rules & VRAkimboVar) ? (a.var<0 || a.var>=MAXGAMEVARS) : (a.var!=-1 || a.value)) return false;
+    if (a.flags & VRAkimboOffValid)
+    {
+        int64_t const ax=a.offset[0], ay=a.offset[1], az=a.offset[2];
+        if ((ax*ax+ay*ay)*256+az*az > int64_t(MaxReach)*MaxReach*256 || !unit(a.direction)) return false;
+    }
+    else for (int i=0;i<3;++i) if (a.offset[i] || a.direction[i]) return false;
     return unit(input.direction);
 }
 
@@ -69,6 +88,13 @@ template <typename Visit> void visitMelee(VRMeleeInput &m, Visit &&visit)
     visit.u8(m.input);
     visit.u8(m.latch);
 }
+// Akimbo block after the melee block: rules, flags, var, value, offset, direction (int16 little endian).
+template <typename Visit> void visitAkimbo(VRAkimboInput &a, Visit &&visit)
+{
+    visit.u8(a.rules); visit.u8(a.flags); visit.s16(a.var); visit.s16(a.value);
+    for (auto &v:a.offset) visit.s16(v);
+    for (auto &v:a.direction) visit.s16(v);
+}
 struct ShotWriter
 {
     uint8_t *at;
@@ -85,7 +111,7 @@ struct ShotReader
 
 bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input)
 {
-    if (size!=VRShotWireSize || bytes[0]!=3) return false;
+    if (size!=VRShotWireSize || bytes[0]!=4) return false;
     VRShotInput decoded; decoded.flags=bytes[1];
     for (int i=0;i<9;++i)
     {
@@ -95,13 +121,14 @@ bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input)
     }
     decoded.use=uint16_t(bytes[20])|(uint16_t(bytes[21])<<8);
     visitMelee(decoded.melee,ShotReader{bytes+22});
+    visitAkimbo(decoded.akimbo,ShotReader{bytes+22+29});
     if (!G_VRValidateShot(decoded)) return false;
     input=decoded; return true;
 }
 
 void G_VREncodeShot(VRShotInput const &input, uint8_t *bytes)
 {
-    bytes[0]=3; bytes[1]=input.flags;
+    bytes[0]=4; bytes[1]=input.flags;
     bytes[20]=uint8_t(input.use); bytes[21]=uint8_t(input.use>>8);
     for (int i=0;i<9;++i)
     {
@@ -110,6 +137,8 @@ void G_VREncodeShot(VRShotInput const &input, uint8_t *bytes)
     }
     auto melee=input.melee;
     visitMelee(melee,ShotWriter{bytes+22});
+    auto akimbo=input.akimbo;
+    visitAkimbo(akimbo,ShotWriter{bytes+22+29});
 }
 
 void G_VRSetShotInput(int player, VRShotInput const &input)
@@ -127,7 +156,40 @@ int G_VRUseAngle(int player, int fallback)
     if (!(state.input.flags & VRShotValid) || !state.input.use || uint32_t(uint32_t(totalclock)-state.at)>MaxAge) return fallback;
     return (state.input.use-1)&2047;
 }
-VRShotInput G_VRGetShotInput(int player) { return unsigned(player)<MAXPLAYERS ? shots[player].input : VRShotInput{}; }
+VRShotInput G_VRGetShotInput(int player) { return unsigned(player)<MAXPLAYERS ? effectiveInput(player) : VRShotInput{}; }
+VRShotInput G_VRGetShotSample(int player) { return unsigned(player)<MAXPLAYERS ? shots[player].input : VRShotInput{}; }
+
+int g_vrNativeBurst=-1;
+bool G_VRAkimboActive(int player)
+{
+    if (unsigned(player)>=MAXPLAYERS || !G_VRShotValid(player)) return false;
+    auto const &a=shots[player].input.akimbo;
+    return a.rules && (a.flags & VRAkimboOffValid);
+}
+G_VRAkimboScope::G_VRAkimboScope(int playerNum, int tile)
+{
+#ifndef EDUKE32_STANDALONE
+    if (!G_VRAkimboActive(playerNum) || !g_player[playerNum].ps) return;
+    auto const p=g_player[playerNum].ps;
+    if ((unsigned)p->curr_weapon>=MAX_WEAPONS || tile!=PWEAPON(playerNum,p->curr_weapon,Shoots)) return;
+    auto const &a=shots[playerNum].input.akimbo;
+    bool const native=g_vrNativeBurst>=0;
+    bool isLeft=false;
+    if ((a.rules & VRAkimboBurst) && native && (g_vrNativeBurst & 1)) isLeft=true;
+    if ((a.rules & VRAkimboScript) && !native) isLeft=true;
+    if ((a.rules & VRAkimboVar) && unsigned(p->i)<MAXSPRITES && Gv_GetVar(a.var,p->i,playerNum)==a.value) isLeft=true;
+    player=playerNum; left=isLeft;
+    // The left gun is in the off hand when the off hand is the left one (right-handed aiming), else in the weapon hand.
+    shots[playerNum].offShot=isLeft==bool(a.flags & VRAkimboOffLeft);
+    if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+        LOG_F(INFO,"VR akimbo shot: player=%d tile=%d gun=%s hand=%s burst=%d rules=%d.",playerNum,tile,isLeft ? "left" : "right",
+              shots[playerNum].offShot ? "off" : "weapon",g_vrNativeBurst,int(a.rules));
+#else
+    UNREFERENCED_PARAMETER(playerNum); UNREFERENCED_PARAMETER(tile);
+#endif
+}
+G_VRAkimboScope::~G_VRAkimboScope() { if (player>=0) shots[player].offShot=false; }
+
 void G_VRResetShot(int player, bool preserveMode)
 {
     if (unsigned(player)>=MAXPLAYERS) return;
@@ -256,7 +318,7 @@ bool G_VRResolveShot(int player, vec3_t &position, int16_t &sect, bool &clamped,
     if (!G_VRShotValid(player)) return false;
     auto const p=g_player[player].ps;
     if (unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || p->newowner>=0 || p->over_shoulder_on || ud.recstat) return false;
-    auto const input=shots[player].input;
+    auto const input=effectiveInput(player);
     int64_t const anchorZ=int64_t(p->pos.z)+p->pyoff;
     if (anchorZ<INT32_MIN || anchorZ>INT32_MAX) return false;
     vec3_t const anchor={p->pos.x,p->pos.y,int32_t(anchorZ)};

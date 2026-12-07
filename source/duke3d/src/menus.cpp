@@ -1639,6 +1639,12 @@ static char const *MEOSN_VR_MELEE[] = { "Button", "Swing" };
 static MenuOptionSet_t MEOS_VR_MELEE = MAKE_MENUOPTIONSET( MEOSN_VR_MELEE, NULL, 0x3 );
 static MenuOption_t MEO_VR_MELEE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_MELEE, &vr_melee );
 static MenuEntry_t ME_VR_MELEE = MAKE_MENUENTRY( "Melee", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MELEE, Option );
+// vr_akimbo: Both hands = a weapon with a gun in each hand holds the second gun in the off hand, each gun aims and
+// shoots from its own hand (docs/vr/AKIMBO.md); Weapon hand = both guns' shots from the weapon hand, as before.
+static char const *MEOSN_VR_AKIMBO[] = { "Weapon hand", "Both hands" };
+static MenuOptionSet_t MEOS_VR_AKIMBO = MAKE_MENUOPTIONSET( MEOSN_VR_AKIMBO, NULL, 0x3 );
+static MenuOption_t MEO_VR_AKIMBO = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_AKIMBO, &vr_akimbo );
+static MenuEntry_t ME_VR_AKIMBO = MAKE_MENUENTRY( "Akimbo guns", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_AKIMBO, Option );
 static MenuOption_t MEO_VR_MONKE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_monke );
 static MenuEntry_t ME_VR_MONKE = MAKE_MENUENTRY( "Monke movement", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MONKE, Option );
 // Foveated rendering (vr_foveation): "Auto" names what it picks on this headset (see Menu_PopulateVRSetup).
@@ -1675,6 +1681,7 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_TWOHAND,
     &ME_VR_ADS,
     &ME_VR_MELEE,
+    &ME_VR_AKIMBO,
     &ME_VR_MONKE,
     &ME_VR_FOVEATION,
     &ME_VR_FOVEATIONLEVEL,

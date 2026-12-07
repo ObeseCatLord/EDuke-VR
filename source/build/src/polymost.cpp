@@ -11743,6 +11743,7 @@ void polymost_dorotatespritemodel(int32_t sx, int32_t sy, int32_t z, int16_t a, 
 bool (*polymost_xrWeaponTileConsumer)(int32_t,int32_t,int32_t,int32_t,int32_t,int32_t,int32_t,int32_t)=nullptr;
 polymost_xrbillboard_t polymost_xrBillboard;
 void (*polymost_xrSpriteBounds)(float,float,float,float)=nullptr;
+bool polymost_xrBoundsOnly;
 bool (*polymost_xrRotateSpriteFilter)(int32_t,int32_t,int32_t,int16_t,int32_t,int8_t,char,int32_t,uint8_t,uint8_t,
                                       int32_t,int32_t,int32_t,int32_t,int32_t)=nullptr;
 #endif
@@ -11764,6 +11765,7 @@ void polymost_dorotatesprite(int32_t sx, int32_t sy, int32_t z, int16_t a, picnu
     if (usemodels && tile2model[picnum].hudmem[(dastat&4)>>2])
     {
 #ifdef USE_OPENXR
+        if (polymost_xrBoundsOnly) return;
         if (sdlayer_xr_overlayTargetBound()) sdlayer_xr_cancelMenuPresentation();
 #endif
         polymost_dorotatespritemodel(sx, sy, z, a, picnum, dashade, dapalnum, dastat, daalpha, dablend, uniqid);
@@ -11967,6 +11969,8 @@ void polymost_dorotatesprite(int32_t sx, int32_t sy, int32_t z, int16_t a, picnu
         }
         polymost_xrSpriteBounds(x0,y0,x1,y1);
     }
+    // Measuring only (VR akimbo cards: where a HUD sprite lands, before it is drawn into its hand's card).
+    if (polymost_xrBoundsOnly) n = 0;
 #endif
     if (n >= 3)
     {
