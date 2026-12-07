@@ -40,6 +40,16 @@
 "wait": 2
 },
 {
+"console": "xr_select 2"
+},
+{
+"until": "held model: weapon=2",
+"timeout": 20
+},
+{
+"wait": 1
+},
+{
 "console": "xr_select 1"
 },
 {
@@ -201,7 +211,7 @@
 }
 },
 {
-"until": "weapon=2 .*counter=11",
+"until": "weapon=2 .*counter=1[0-6]",
 "timeout": 15
 },
 {

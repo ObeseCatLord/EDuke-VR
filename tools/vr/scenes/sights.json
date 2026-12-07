@@ -40,9 +40,6 @@
 "wait": 2
 },
 {
-"console": "vr_laser 0"
-},
-{
 "console": "xr_select 2"
 },
 {
@@ -51,6 +48,9 @@
 },
 {
 "wait": 1
+},
+{
+"console": "vr_laser 0"
 },
 {
 "console": "xr_select 1"
@@ -63,13 +63,10 @@
 "wait": 1.5
 },
 {
-"console": "vr_laser 0"
-},
-{
 "pose": {
 "right": [
--0.032,
-1.52,
+-0.013,
+1.4676,
 -0.3,
 0,
 0,
@@ -78,16 +75,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "pistol-sight-0"
+"capture": "pistol-sight-above2"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.53,
+-0.013,
+1.4776,
 -0.3,
 0,
 0,
@@ -96,16 +93,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "pistol-sight-1"
+"capture": "pistol-sight-above1"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.54,
+-0.013,
+1.4836,
 -0.3,
 0,
 0,
@@ -114,16 +111,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "pistol-sight-2"
+"capture": "pistol-sight-above04"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.55,
+-0.013,
+1.4876,
 -0.3,
 0,
 0,
@@ -132,16 +129,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "pistol-sight-3"
+"capture": "pistol-sight-on"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.56,
+-0.013,
+1.4936,
 -0.3,
 0,
 0,
@@ -150,10 +147,28 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "pistol-sight-4"
+"capture": "pistol-sight-below06"
+},
+{
+"pose": {
+"right": [
+-0.051,
+1.4876,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-sight-on-otherside"
 },
 {
 "console": "vr_laser 1"
@@ -161,8 +176,8 @@
 {
 "pose": {
 "right": [
--0.032,
-1.52,
+-0.013,
+1.4836,
 -0.3,
 0,
 0,
@@ -171,16 +186,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "pistol-laser-0"
+"capture": "pistol-laser-above04"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.53,
+-0.013,
+1.4876,
 -0.3,
 0,
 0,
@@ -189,64 +204,10 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "pistol-laser-1"
-},
-{
-"pose": {
-"right": [
--0.032,
-1.54,
--0.3,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1.2
-},
-{
-"capture": "pistol-laser-2"
-},
-{
-"pose": {
-"right": [
--0.032,
-1.55,
--0.3,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1.2
-},
-{
-"capture": "pistol-laser-3"
-},
-{
-"pose": {
-"right": [
--0.032,
-1.56,
--0.3,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1.2
-},
-{
-"capture": "pistol-laser-4"
+"capture": "pistol-laser-on"
 },
 {
 "pose": {
@@ -274,13 +235,10 @@
 "wait": 1.5
 },
 {
-"console": "vr_laser 0"
-},
-{
 "pose": {
 "right": [
--0.032,
-1.47,
+-0.008,
+1.4048,
 -0.45,
 0,
 0,
@@ -289,16 +247,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "shotgun-sight-0"
+"capture": "shotgun-sight-above2"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.49,
+-0.008,
+1.4148,
 -0.45,
 0,
 0,
@@ -307,16 +265,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "shotgun-sight-1"
+"capture": "shotgun-sight-above1"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.51,
+-0.008,
+1.4208,
 -0.45,
 0,
 0,
@@ -325,16 +283,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "shotgun-sight-2"
+"capture": "shotgun-sight-above04"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.53,
+-0.008,
+1.4248,
 -0.45,
 0,
 0,
@@ -343,16 +301,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "shotgun-sight-3"
+"capture": "shotgun-sight-on"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.55,
+-0.008,
+1.4308,
 -0.45,
 0,
 0,
@@ -361,10 +319,28 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "shotgun-sight-4"
+"capture": "shotgun-sight-below06"
+},
+{
+"pose": {
+"right": [
+-0.056,
+1.4248,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-sight-on-otherside"
 },
 {
 "console": "vr_laser 1"
@@ -372,8 +348,8 @@
 {
 "pose": {
 "right": [
--0.032,
-1.47,
+-0.008,
+1.4208,
 -0.45,
 0,
 0,
@@ -382,16 +358,16 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "shotgun-laser-0"
+"capture": "shotgun-laser-above04"
 },
 {
 "pose": {
 "right": [
--0.032,
-1.49,
+-0.008,
+1.4248,
 -0.45,
 0,
 0,
@@ -400,64 +376,10 @@
 }
 },
 {
-"wait": 1.2
+"wait": 2.6
 },
 {
-"capture": "shotgun-laser-1"
-},
-{
-"pose": {
-"right": [
--0.032,
-1.51,
--0.45,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1.2
-},
-{
-"capture": "shotgun-laser-2"
-},
-{
-"pose": {
-"right": [
--0.032,
-1.53,
--0.45,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1.2
-},
-{
-"capture": "shotgun-laser-3"
-},
-{
-"pose": {
-"right": [
--0.032,
-1.55,
--0.45,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1.2
-},
-{
-"capture": "shotgun-laser-4"
+"capture": "shotgun-laser-on"
 },
 {
 "pose": {

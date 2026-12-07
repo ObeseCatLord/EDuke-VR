@@ -186,8 +186,16 @@ Codex top / bottom references exist for the chaingun only; no other model has th
 | awol awol_m4 | 6.7 cm | 40.0 cm | 0.0 deg | 5.3 mm | parallel to the bore: shots land 6.7 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
 | awol awol_mp5 | 5.8 cm | 37.1 cm | 0.0 deg | 5.5 mm | parallel to the bore: shots land 5.8 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
 | awol awol_spas12 | 2.1 cm | 34.8 cm | 0.0 deg | 6.5 mm | parallel to the bore: shots land 2.1 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
-| duke pistol | 1.6 cm | 22.3 cm | 0.005 deg | 7.3 mm | parallel to the bore: shots land 1.6 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
-| duke shotgun | 1.9 cm | 59.7 cm | 0.0 deg | 9.4 mm | parallel to the bore: shots land 1.9 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
+| duke pistol | 1.7 cm at the muzzle | 23.2 cm | converging: dips 0.066 deg | 7.3 mm | 15 m (the engine's own report in the lab: meets the shot 14.8 m ahead; drawn bore 0.000 deg from the shot direction) | no aim-down-sights mode in Duke: the eye simply looks along the slide |
+| duke shotgun | 2.1 cm at the muzzle | 61.1 cm | converging: dips 0.081 deg | 9.4 mm | 15 m (lab: meets the shot 14.8 m ahead; drawn bore 0.000 deg from the shot direction) | as the pistol |
+
+**Base game (2026-12-07):** the pistol and the shotgun have real sights cut out of the sprite's own top rows
+(`Model.iron_sights`: a front post one voxel thick, a rear notch between two posts, a groove between them), with a
+converging zero (`sight_zero_m=15`: the model is pitched by atan(sight height / 15 m)). Proof in the lab, scene
+`sights.json` with `EDUKE32_XR_TEST_ADS=1`: the engine reports the drawn model's bore against the direction the game
+really shoots in, the sight line against it, where they meet, and the left eye's offset from the sight line for each
+capture. No other base or Life's a Beach weapon has sights (their sprites show none). The A.W.O.L. rows below are
+the state before `dbed73e` (its hand-set sights are committed but not rebuilt or proven yet).
 
 The sights are the traced sprite's own shapes at one voxel per sprite pixel (3.7-6.5 mm), so a notch or a post is
 one or two voxels: readable from behind the gun in the lab captures, but **not yet modelled as real sight
