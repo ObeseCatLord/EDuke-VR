@@ -40,6 +40,9 @@ weapon 1 WEPSPRITE_RPG7    key 4 noammo ammo ammo_rockets MAXAMMO_RPG7 when weps
 #                      HUD. No other VR control reaches it; the weapon wheel replaces X's previous weapon.
 # Everything else keeps the default VR mapping: right trigger Fire, left grip Open (use), A Jump,
 # B Crouch, Y Next_Weapon, stick-down flick Quick_Kick (A.W.O.L. does not use it).
+# Automatic aim-down-sights (VR Setup > Aim down sights: Automatic, vr_ads 1): Aim_Down_Sights (stock Look_Down) is
+# held by the game while an eye is at the held weapon's sights; with Button (vr_ads 0) only the left trigger does it.
+ads Look_Down
 bind right_stickclick Look_Up
 bind left_trigger Look_Down
 bind right_grip Aim_Up

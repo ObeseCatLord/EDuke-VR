@@ -29,6 +29,7 @@ def main():
     parser.add_argument('--timeout', default=580, type=int)
     parser.add_argument('--switches', type=int, default=24)
     parser.add_argument('--pack', default='original-lowres', help='model pack (launcher --pack)')
+    parser.add_argument('--assets', type=Path, help='duke-vr-assets folder for the launcher (e.g. a scratch one with a test pack)')
     parser.add_argument('--wheel', action='store_true', help='after giving weapons, open the weapon and gadget wheels (capture both)')
     parser.add_argument('--crosshair-output', type=Path, help='EDUKE32_XR_CROSSHAIR_OUTPUT prefix (crosshair diagnostic capture)')
     args = parser.parse_args()
@@ -50,7 +51,8 @@ def main():
     if args.crosshair_output:
         env.update(EDUKE32_XR_CROSSHAIR_OUTPUT=str(args.crosshair_output), EDUKE32_XR_CROSSHAIR_FRAME='400')
     launcher = Path(__file__).resolve().parents[2] / 'package/vr/eduke32-vr-play'
-    command = [str(launcher), '--no-voxel-build', '--binary', str(args.binary.resolve()), '--aa', str(args.aa_root.resolve()), '--pack', args.pack, '--',
+    command = [str(launcher), '--no-voxel-build', '--binary', str(args.binary.resolve()), '--aa', str(args.aa_root.resolve()), '--pack', args.pack,
+               *(['--assets', str(args.assets.resolve())] if args.assets else []), '--',
                '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm',
                '-mx', 'aa_controller_observer.con', '-v1', '-l2', '-s1']
     log_path = lab / 'game.log'

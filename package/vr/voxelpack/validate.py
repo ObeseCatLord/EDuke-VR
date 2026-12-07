@@ -59,7 +59,7 @@ def check(stem, v6_stem=None):
                 E.append(f'trigger {np.linalg.norm(np.array(trig) * [1, -1, 1] - palm):.2f} m from the grip')
     tn = list(m['tags'][0].keys())
     vtn = list(v['tags'][0].keys())
-    if tn != vtn:
+    if [t for t in tn if not t.startswith('tag_sight_')] != vtn:      # the contract's tags, then the sight tags
         E.append(f'tags differ: {tn} vs {vtn}')
     res.update(frames=len(fn), tags=tn, surfaces=m['num_surfaces'], v6_surfaces=v['num_surfaces'])
     if stem not in ('vr_duke', 'vr_duke_body') and m['num_surfaces'] != 1:

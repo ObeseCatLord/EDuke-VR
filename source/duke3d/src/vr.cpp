@@ -38,7 +38,7 @@
 #endif
 
 // VR settings (cvars; vr.h).
-int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
+int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
 
 // Engine-private depth-clear latch for Polymost room passes.
@@ -147,6 +147,7 @@ static FILE *openPackFile(char const *name);
 static bool totalConversion() { return !(g_gameType & GAMEFLAG_DUKE); }
 struct VRGameProfile;
 static VRGameProfile const &gameProfile();
+static bool autoAdsActive;   // an eye is at the held weapon's sights (updateAutoAds)
 // The weapon and gadget wheels follow a VR game profile when the game has one (a total conversion,
 // or a Duke mod such as Alien Armageddon with more weapons than slots), else Duke's own weapons.
 static bool profileWheel();
@@ -228,6 +229,7 @@ struct VRGameProfile
     struct Gadget { int item, tile, function, full; int var=-1; bool action=false; char label[20]{}; int select=-1; };   // select: inven_icon set before the press   // var >= 0: the carried amount is that gamevar; action: always there, presses `function`
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
            BindLeftPrimary, BindLeftSecondary, BindRightStickUp, BindCount };
+    int adsFunction=-1;                              // ads GAMEFUNC: the game's aim-down-sights function (held while aiming)
     int binds[BindCount]={-1,-1,-1,-1,-1,-1,-1,-1,-1};   // bind CONTROL GAMEFUNC: -1 keeps the control's default function
     std::vector<Weapon> weapons;
     std::vector<Gadget> gadgets;
@@ -464,6 +466,13 @@ static VRGameProfile const &gameProfile()
             if (functionNum>=0 && profile.gadgets.size()<12) profile.gadgets.push_back(gadget);
             else LOG_F(WARNING,"vrgame.txt: action %s ignored (unknown game function).",function ? function : "");
         }
+        else if (!Bstrcasecmp(word,"ads"))
+        {
+            // ads FUNCTION: the game function (stock name) that aims down the sights while held. With vr_ads 1
+            // it is held automatically while an eye is at the held weapon's sights.
+            profile.adsFunction=stockGameFunction(next());
+            if (profile.adsFunction<0) LOG_F(WARNING,"vrgame.txt: ads ignored (unknown game function).");
+        }
         else if (!Bstrcasecmp(word,"bind"))
         {
             static char const *const controls[VRGameProfile::BindCount]={
@@ -612,6 +621,7 @@ void G_XRRegisterCvars()
         { "vr_monke", "VR monke movement: move by pushing off floors, walls and ceilings with your hands and fling yourself (the stick moves at 20%); in multiplayer only where the server allows it (mp_monke)", (void *)&vr_monke, CVAR_BOOL, 0, 1 },
         { "vr_steamvr_keyboard", "VR with SteamVR: SteamVR's keyboard opens by itself for text fields (names, server, chat, console)", (void *)&vr_steamvr_keyboard, CVAR_BOOL, 0, 1 },
         { "vr_wristmap", "VR minimap on the left forearm (a quick tap of the gadget wheel button toggles it)", (void *)&vr_wristmap, CVAR_BOOL, 0, 1 },
+        { "vr_ads", "VR aim down sights: 1 = automatic (a game with an aim-down-sights mode enters it when an eye comes to the weapon's sights), 0 = only with its button", (void *)&vr_ads, CVAR_BOOL, 0, 1 },
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
         { "vr_lefttrigger", "VR left trigger: 0 = mighty foot (alt fire on the right stick click), 1 = alt fire (kick on the right stick click)", (void *)&vr_lefttrigger, CVAR_BOOL, 0, 1 },
         { "vr_foveation", "VR foveated rendering: 0 = auto (eye-tracked on a Steam Frame, else off), 1 = off (default), 2 = fixed, 3 = eye-tracked (fixed without an eye tracker)", (void *)&vr_foveation, CVAR_INT, 0, 3 },
@@ -1876,6 +1886,8 @@ static void publishInput()
     auto const &binds=gameProfile().binds;
     button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
     if (binds[VRGameProfile::BindLeftTrigger]>=0) button(!cursorOn && (down[0]&ButtonSelect),binds[VRGameProfile::BindLeftTrigger]);
+    // Automatic aim-down-sights (vr_ads 1): held while an eye is at the held weapon's sights (updateAutoAds).
+    if (vr_ads && autoAdsActive && gameProfile().adsFunction>=0) button(!cursorOn,gameProfile().adsFunction);
     else button(!cursorOn && (down[0]&ButtonSelect),vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick);
     if (binds[VRGameProfile::BindRightStickClick]>=0) button(!cursorOn && (down[1]&ButtonStickClick),binds[VRGameProfile::BindRightStickClick]);
     else button(!cursorOn && (down[1]&ButtonStickClick),vr_lefttrigger ? gamefunc_Quick_Kick : gamefunc_Alt_Fire);
@@ -3363,6 +3375,66 @@ static bool skinHandShell(HandSegmentSample &sample, std::vector<vec3f_t> &verti
     updatesector(sample.root.x,sample.root.y,&sample.sector);
     if (sample.sector<0) sample.sector=sector;
     return true;
+}
+
+// Automatic aim-down-sights: is an eye at the held weapon's sights? The sight line runs through the model's
+// tag_sight_rear and tag_sight_front; an eye within 3.5 cm of that line and 3-75 cm behind the rear sight
+// enters, and it leaves beyond 7 cm or once the eye is no longer behind the sight (hysteresis, no flicker).
+static void updateAutoAds(Camera const &body, WorldModelSample const *held)
+{
+    bool const was=autoAdsActive;
+    float best=1e9f, behind=0.f;
+    bool known=false;
+    vec3f_t rear, front;
+    if (vr_ads && gameProfile().adsFunction>=0 && held && rawInput.headValid && validPose(rawInput.headPose)
+        && md3_gettagposition(held->context.modelid,"tag_sight_rear",&rear)
+        && md3_gettagposition(held->context.modelid,"tag_sight_front",&front))
+    {
+        TrackingToBuild const build(body);
+        // Build position of a model point, in metres relative to the body (z is 16 times finer in Build).
+        float unit=0.f;
+        for (unsigned k=0;k<1;++k)
+            unit=std::sqrt(held->basis[0].x*held->basis[0].x+held->basis[0].y*held->basis[0].y
+                           +held->basis[0].z*held->basis[0].z/256.f)*64.f;   // Build units per metre
+        auto const point=[&](vec3f_t const &tag) {
+            float const local[3]={tag.x-held->pivot.x,tag.y-held->pivot.y,tag.z-held->pivot.z};
+            XrVector3f p={float(held->root.x-body.pos.x),float(held->root.y-body.pos.y),float(held->root.z-body.pos.z)};
+            for (unsigned k=0;k<3;++k) { p.x+=held->basis[k].x*local[k]; p.y+=held->basis[k].y*local[k]; p.z+=held->basis[k].z*local[k]; }
+            return XrVector3f{p.x/unit,p.y/unit,p.z/(16.f*unit)};
+        };
+        XrVector3f const r=point(rear), f=point(front);
+        XrVector3f axis={f.x-r.x,f.y-r.y,f.z-r.z};
+        float const length=std::sqrt(dot(axis,axis));
+        if (unit>0.f && length>.01f)
+        {
+            axis={axis.x/length,axis.y/length,axis.z/length};
+            auto const &head=rawInput.headPose;
+            XrVector3f const right=rotate(head.orientation,{1,0,0});
+            for (int eye=-1;eye<=1;eye+=2)
+            {
+                XrVector3f const e={head.position.x+right.x*.032f*eye-origin.x,head.position.y+right.y*.032f*eye-origin.y,
+                                    head.position.z+right.z*.032f*eye-origin.z};
+                auto const d=build.offset(e);
+                XrVector3f const rel={d.x/unit-r.x,d.y/unit-r.y,d.z/(16.f*unit)-r.z};
+                float const along=dot(rel,axis);
+                XrVector3f const off={rel.x-axis.x*along,rel.y-axis.y*along,rel.z-axis.z*along};
+                float const perp=std::sqrt(dot(off,off));
+                if (perp<best) { best=perp; behind=-along; }
+            }
+            known=true;
+        }
+    }
+    if (!known) autoAdsActive=false;
+    else if (!was) autoAdsActive=best<.035f && behind>.03f && behind<.75f;
+    else autoAdsActive=best<.07f && behind>0.f && behind<.9f;
+    if (known && sdlayer_getenv_cached("EDUKE32_XR_TEST_ADS"))
+    {
+        static unsigned frames;
+        if (!(frames++%20)) LOG_F(INFO,"OpenXR ADS probe: eye %.3f m from the sight line, %.3f m behind the rear sight, active=%d.",best,behind,int(autoAdsActive));
+    }
+    if (was!=autoAdsActive && sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+        LOG_F(INFO,"OpenXR auto ADS: %s (eye %.3f m from the sight line, %.3f m behind the rear sight).",
+              autoAdsActive ? "on" : "off",best,behind);
 }
 
 static HandFrame heldModelFrame(WorldModelSample const &model)
@@ -8024,7 +8096,11 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         if (fullBodyFrame && prepareIkBody(ikBody,body,runtime,false)) models[modelCount++]=&ikBody;
         else if (good && !fixtureTest && prepareBodyModel(bodyModel,body,runtime)) models[modelCount++]=&bodyModel;
         if (good && !fixtureTest)
+        {
+            updateAutoAds(body,weaponModel ? &handModel : nullptr);
             publishBodyPose(body,runtime,weaponModel ? &handModel : nullptr,weaponModel ? weaponModelTile(handModel.presentation.family) : -1);
+        }
+        else autoAdsActive=false;
         for (auto &sample:remoteSamples)
             if (modelCount<MaxWorldModels-1) models[modelCount++]=&sample;
         int const gripState=((gripMask&1) ? grips[0].state+1 : 0)+4*((gripMask&2) ? grips[1].state+1 : 0);

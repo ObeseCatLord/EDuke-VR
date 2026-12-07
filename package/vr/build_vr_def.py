@@ -34,6 +34,10 @@ from pathlib import Path
 
 BASE, LEGACY = 'v7-original', 'v6-original'   # the original set, and the older one it replaces part by part
 
+# Alien Armageddon families that are the stock Duke weapons (AA draws them with Duke 3D's own art).
+AA_STOCK = {'duke_pistol': 'pistol', 'duke_defender': 'shotgun', 'duke_ripper': 'chaingun', 'duke_rpg': 'rpg',
+            'pipebomb': 'pipebomb', 'tripmine': 'tripbomb', 'shrinker': 'shrinker', 'expander': 'expander',
+            'devastator': 'devastator', 'freezer': 'freezer', 'detonator': 'detonator'}
 WEAPONS = {1: 'pistol', 2: 'shotgun', 3: 'chaingun', 4: 'rpg', 5: 'pipebomb', 6: 'shrinker', 7: 'devastator',
            8: 'tripbomb', 9: 'freezer', 10: 'detonator', 11: 'expander', 12: 'flamethrower'}
 JOINTS = ['palm', 'wrist', 'thumb_metacarpal', 'thumb_proximal', 'thumb_distal', 'thumb_tip',
@@ -275,12 +279,18 @@ def main():
             paths = family.get('paths') or {}
             old_md3, old_png = assets / 'aa-v1' / paths.get('md3', 'missing'), assets / 'aa-v1' / paths.get('png', 'missing')
             chosen = pick(f'aa {fid}', [(v6 / f'aa/{fid}.md3', v6 / f'aa/{fid}.png', False), (old_md3, old_png, True)])
+            hold = f'hold_{fid}'
+            if not chosen and fid in AA_STOCK:
+                # A stock Duke weapon that AA draws with Duke 3D's own art: the pack's own model of that weapon.
+                stock = AA_STOCK[fid]
+                chosen = pick(f'aa {fid} (stock {stock})', [(v6 / f'vr_{stock}.md3', v6 / f'vr_{stock}.png', False)])
+                hold = f'hold_{stock}'
             if not chosen:
                 continue
             tile = 30100 + index
             model(*chosen, tile, f'vr_aa_{index}')
             hud += [f'{t} {tile}' for t in family.get('reference_tiles', [])]
-            holds.append((tile, f'hold_{fid}'))
+            holds.append((tile, hold))
         (data / 'hud-model-map.txt').write_text('\n'.join(hud) + '\n')
     else:
         old_pistol = assets / 'pistol-palm-mount/stock/exports/eduke32/duke_assets'

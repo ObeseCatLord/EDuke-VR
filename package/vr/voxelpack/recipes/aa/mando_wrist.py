@@ -19,3 +19,4 @@ def build(m):
     m.mark('grip', x=(0, 3), z=(-6, 6))
     m.mark('muzzle', x=(-7, 3), y=(-8, -4), z=(-14, -5))
     m.option(palm=(-7, 0, 0), grip_axis=(0.0, 1.0), length_m=0.31)
+    m.option(hold_note='worn on the hand / forearm, not held by a grip')

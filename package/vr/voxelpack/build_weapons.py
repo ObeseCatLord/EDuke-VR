@@ -320,9 +320,16 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
         frames_nrm.append(nrm)
     tags = {}
     tagv = dict(tag_muzzle=muzzle, tag_palm_left=palm_l, tag_palm_right=palm_r, tag_support=support, tag_grip=palm_r)
-    for tn in v6['tag_order']:
+    tag_order = list(v6['tag_order'])
+    for tn in tag_order:
         tags[tn] = tuple(float(x) for x in tagv[tn])
-    tag_frames = [dict((tn, tuple(np.array(tags[tn]) * 64)) for tn in v6['tag_order']) for _ in frame_names]
+    # Sights: the top centre of the rear and the front sight as tags of their own (after the contract's), for the
+    # game's automatic aim-down-sights (the eye near the line through them) and for scopes.
+    if sight_rec and 'rear' in sight_rec and 'front' in sight_rec:
+        for key_ in ('rear', 'front'):
+            tags[f'tag_sight_{key_}'] = tuple(float(x) for x in sight_rec[key_])
+            tag_order.append(f'tag_sight_{key_}')
+    tag_frames = [dict((tn, tuple(np.array(tags[tn]) * 64)) for tn in tag_order) for _ in frame_names]
     stem = stem or f'vr_{name}'
     out_dir = OUT / sub
     out_dir.mkdir(parents=True, exist_ok=True)
