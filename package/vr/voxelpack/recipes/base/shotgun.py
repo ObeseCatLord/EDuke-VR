@@ -92,6 +92,7 @@ def traced(m):
     m.mark('support', x=(28, 37), z=(10, 20))
     m.mark('sight_front', x=(0, 1), z=(0, 0))
     m.mark('sight_rear', x=(60, 68), z=(0, 0))
+    m.option(grip_axis=(0.35, 1.0))        # the grip box is square: without this the solver tips the gun up out of the hand
     return True
 
 

@@ -441,7 +441,10 @@ class Model:
                                 lum_c = self.palette[img[cand, col].astype(int)].astype(float) @ np.array([0.299, 0.587, 0.114])
                                 lum_c[img[cand, col] == 255] = -1
                                 src_row = np.full(len(yy), cand[int(np.argmax(lum_c))])
-                            dx = ((yy * 7 + row * 3) % 5 - 2) * (1 if scale == 1 else 1)
+                            # No shift along the weapon from line to line: seen from above (the player's view of a held
+                            # gun) a shifted texture reads as pale camouflage blotches; straight across, the sprite's
+                            # own column shading gives clean bands and rings, as on Voxel Duke's tops.
+                            dx = np.zeros(len(yy), int)
                             src_col = np.clip(col + dx, 0, W - 1)
                             src = img[src_row, src_col]
                             bad = (src == 255) | (owner[src_row, src_col] != k)
