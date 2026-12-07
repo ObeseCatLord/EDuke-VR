@@ -357,6 +357,8 @@ class Model:
                mask=lambda x, z: ...,    only the pixels for which this is true (a slanted split, e.g. a slide)
                under='mirror',           no dark underside: the lower half is coloured like the upper (an item seen all round)
                crest='round',            a round part's top: lit along the crest only, the sprite's middle rows toward the sides
+               crest_shift=4,            with crest='round': the lit flank starts this many sprite rows lower (below a
+                                         pale highlight band the sprite draws on the tube), on the whole upper half
                y=(-4, 0, 4),             one copy per centre across the width (three barrels side by side)
                group=('a', 'b', 'c'))    moving part of each copy (Model.group)
 
@@ -443,7 +445,11 @@ class Model:
                                 cand = np.arange(r0, min(r1, r0 + 3 * scale) + 1)
                                 lum_c = self.palette[img[cand, col].astype(int)].astype(float) @ np.array([0.299, 0.587, 0.114])
                                 lum_c[img[cand, col] == 255] = -1
-                                src_row = np.full(len(yy), cand[int(np.argmax(lum_c))])
+                                pick_c = int(np.argmax(lum_c))
+                                if part.get('crest_shift'):            # a tube drawn with a pale highlight: a mid-tone crest
+                                    okc = np.flatnonzero(lum_c >= 0)
+                                    pick_c = int(okc[np.argsort(lum_c[okc])[len(okc) // 2]]) if len(okc) else pick_c
+                                src_row = np.full(len(yy), cand[pick_c])
                             # No shift along the weapon from line to line: seen from above (the player's view of a held
                             # gun) a shifted texture reads as pale camouflage blotches; straight across, the sprite's
                             # own column shading gives clean bands and rings, as on Voxel Duke's tops.
@@ -460,11 +466,11 @@ class Model:
                                 # in instead (the tube's lit upper flank), as Voxel Duke's round tops look.
                                 inset = max(2 * scale, int(round(0.22 * hh)))
                                 inner = (np.arange(len(yy)) > 0) & (np.arange(len(yy)) < len(yy) - 1)
-                                if row - r0 <= 0.3 * hh and row > r0 and part.get('crest') == 'round':
+                                if row > r0 and part.get('crest') == 'round' and (row - r0 <= 0.3 * hh or (part.get('crest_shift') and row < zc)):
                                     # crest='round': only the crest line is the lit upper flank; toward the tube's
                                     # sides the top takes the sprite's rows further round (down to its middle row),
                                     # so a tube whose sprite has a pale highlight is not pale right across from above
-                                    lit = min(row + inset, zc)
+                                    lit = min(row + inset + int(part.get('crest_shift', 0)) * scale, zc)
                                     alt = np.clip(np.round(lit + np.clip(tt * 1.4, 0, 1) * (zc + 0.25 * hh - lit)).astype(int), r0, r1)
                                     okk = inner & (img[alt, col] != 255) & (owner[alt, col] == k)
                                     src = np.where(okk, img[alt, col], src)
