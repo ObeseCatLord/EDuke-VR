@@ -67,6 +67,9 @@ def traced(m):
         dict(x=(0, 3), section='round', half=3),
         dict(x=(4, 8), section='round', half=8.5, group='drum'),
         dict(x=(9, 16), section='round', half=6.5, group='drum'),
+        dict(x=(17, 27), z=(0, 5), section='round', half=4.5),              # the warning dome on its collar: round, in the middle
+        dict(x=(28, 46), z=(0, 12), section='box', half=5, chamfer=1),      # the machinery bay: a narrow strip along the top,
+                                                                           # the hull's yellow shoulders either side (Voxel Duke's plan)
         dict(x=(17, 26), section='round', half=(8.5, 12.5), small=3),      # the hull: oval in plan like Voxel Duke's,
         dict(x=(27, 50), section='round', half=12.5, small=3),             # rounded over the top
         dict(x=(51, 63), section='round', half=(12.5, 4.5), small=3),
@@ -79,6 +82,9 @@ def traced(m):
     # sprite's outline, so the side view is still the sprite.
     m.material('handle', [1, 2, 3, 4, 6, 8, 11], sprite=True)
     m.material('hullcap', [144, 146, 149, 152, 155, 157, 159], sprite=True)
+    # hazard marks across the hull's top behind the bay, as HUD 2548 / 2550 show them from the player's side
+    m.decal('top', (48, -8), [''.join('k' if (u + v) // 2 % 2 == 0 else '.' for u in range(8)) for v in range(17)],
+            {'k': ['black', 1]}, keep_side=True)
     m.cyl('y', (33, 12), 2.0, (12, 22), 'handle')                          # left (off hand)
     m.cyl('y', (33, 12), 2.6, (22, 23), 'hullcap')
     m.cyl('y', (57, 13), 2.0, (-20, -8), 'handle')                         # right rear (trigger hand)
@@ -87,7 +93,8 @@ def traced(m):
     m.mark('grip', x=(55, 59), y=(-19, -11), z=(11, 15))
     m.mark('muzzle', x=(0, 2))
     m.mark('support', x=(31, 35), y=(14, 21), z=(10, 14))
-    m.option(handlebar=True, hold_note='held by its two side handles as in HUD 2550: the trigger hand on the right rear handle')
+    m.option(handlebar=True, hold=dict(fist=dict(r=0.021, half=0.021, top=0.05, clear=0.05), wrap_deg=10),
+             hold_note='held by its two side handles as in HUD 2550: the trigger hand on the right rear handle')
     m.option(flash_colours=((235, 250, 255), (120, 190, 255)))
     return True
 

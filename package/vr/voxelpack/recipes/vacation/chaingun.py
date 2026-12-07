@@ -85,11 +85,16 @@ def build(m):
     m.animate('pipe_m', kick(6))
     m.animate('pipe_r', kick(9))
     zb = int(ZC + B + 3)
-    m.mark('grip', x=(68, 80), y=(-4, 4), z=(zb - 3, zb))                  # the underside of the bundle's rear
+    # A short cane peg under the rear, raked back a little: the HUD draws no handle, and none shows in the hand
+    # (the fist closes round it), but a fist under the bundle is how the forearm can lie behind the weapon; a
+    # hand laid over or under the bare bundle has to come at it from the side.
+    for z in range(zb - 2, zb + 19):
+        m.cyl('z', (72 + (z - zb) * 0.22, 0), 3.0, (z, z), 'gap' if z in (zb + 8, zb + 18) else 'reed')
+    m.mark('grip', x=(70, 79), y=(-3, 3), z=(zb + 1, zb + 18))
     m.mark('muzzle', x=(0, 3), y=(-3, 3), z=(-2, 4))
     m.mark('support', x=(36, 48), y=(-6, 6), z=(zb - 3, zb))
-    # no handle (HUD 2536): the hand lies under the bundle's rear, fingers up round it
     # 88 voxels long, 31 across: at the chaingun's own length (1.02 m) the bundle was 36 cm thick and filled the
     # view. HUD 2536 shows a bundle a little thicker than the forearm: 0.42 m long makes it 15 cm across.
-    m.option(length_m=0.42, flash_colours=((235, 245, 255), (120, 170, 235)), palm=(74, 0, zb + 1),
-             hold_note='held by the bundle itself, as the HUD shows: no trigger grip')
+    m.option(length_m=0.42, flash_colours=((235, 245, 255), (120, 170, 235)), grip_axis=(0.22, 1.0),
+             hold=dict(fist=dict(r=0.015, half=0.015, top=0.05, clear=0.06)),
+             hold_note='a fist round a cane peg under the bundle\'s rear; the peg is hidden in the hand')

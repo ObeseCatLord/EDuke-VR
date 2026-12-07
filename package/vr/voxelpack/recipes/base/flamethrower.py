@@ -45,7 +45,8 @@ def traced(m):
     m.mark('grip', x=(55, 59), y=(-19, -11), z=(20, 24))
     m.mark('muzzle', x=(0, 2))
     m.mark('support', x=(31, 35), y=(14, 21), z=(20, 24))
-    m.option(handlebar=True, hold_note='held by its two side handles like the Freezethrower: the trigger hand on the right rear handle')
+    m.option(handlebar=True, hold=dict(fist=dict(r=0.021, half=0.021, top=0.05, clear=0.05), wrap_deg=10),
+             hold_note='held by its two side handles like the Freezethrower: the trigger hand on the right rear handle')
     return True
 
 

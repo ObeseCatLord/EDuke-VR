@@ -272,10 +272,10 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     # triangles near the grip; the rest of the weapon (above `top` along the grip, or further than `clear`
     # from it) still stops them. The handle ends up inside a closed fist whatever its exact shape.
     fist = hold_cfg.get('fist')
-    if fist:
+    if fist is not None and fist is not False:
         fist = dict(dict(r=0.019, half=0.017, top=0.04, clear=0.07), **(fist if isinstance(fist, dict) else {}))
-        front = fist['r'] * 2
-        gc = palm - R[:, 1] * fist['half'] + fwd * fist['r']                   # the nominal handle's centre line
+        front = fist['r']
+        gc = palm - R[:, 1] * fist['half']                                     # the nominal handle's centre line
         cen = tris.mean(1) - gc
         al = cen @ a
         radial = np.linalg.norm(cen - np.outer(al, a), axis=1)
@@ -345,7 +345,7 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     # thumb: rest the pad on the off side of the frame/grip, high and toward the front, facing the
     # weapon and pointing forward; fall back to wrapping when that region is missing.
     fobs = finger_obstacles(ang, root, ('index', 'middle', 'ring', 'little'))
-    if fist:                              # the thumb closes over the curled fingers
+    if fist is not None and fist is not False:   # the thumb closes over the curled fingers
         ang = thumb_over(ang, root, ('index', 'middle') if trigger is None else ('middle', 'ring'))
         return ang, root, dict(front=front, palm_joint_forward=d_pj, fist=True, thumb_cost_m=0.0, thumb_contacts=0, **info)
     got = reach_thumb(ang, root, tris, palm, a, obs + [fobs])

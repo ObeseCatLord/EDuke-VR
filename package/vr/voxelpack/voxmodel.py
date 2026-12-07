@@ -699,14 +699,16 @@ class Model:
             self.fix[t] = -1 if shade is None else int(shade)
         self._log('stripes', x=_rng(x), y=_rng(y), z=_rng(z), materials=list(mats), width=width, note=note)
 
-    def decal(self, face, at, rows, legend, note=None):
+    def decal(self, face, at, rows, legend, note=None, keep_side=False):
         """Pixel art on the model's surface (a label, a gauge face, panel lines, a logo): rows of chars painted
         onto the OUTERMOST existing voxel seen from `face`:
           'left' / 'right' : side views, rows top to bottom, muzzle at the LEFT of each row; at = (x, z)
           'both'           : the same on both sides
           'top' / 'under'  : rows run from the weapon's left (first row) to its right, muzzle at the left; at = (x, y)
           'back' / 'front' : seen from behind / from the muzzle, first column = the weapon's left; at = (y, z)
-        legend: char -> material or [material, ramp step]; '.' and ' ' leave the voxel as it is."""
+        legend: char -> material or [material, ramp step]; '.' and ' ' leave the voxel as it is.
+        keep_side=True (top / under / back / front of a traced model): a voxel that is also the first or last of
+        its line across the width is left alone, so the side view stays the sprite."""
         faces = ['left', 'right'] if face == 'both' else [face]
         for fc in faces:
             ax, pick_hi = {'left': (1, True), 'right': (1, False), 'top': (2, False), 'under': (2, True),
@@ -727,6 +729,10 @@ class Model:
                         continue
                     g[ax] = int(col.max() if pick_hi else col.min())
                     t = tuple(g)
+                    if keep_side and ax != 1:
+                        line = np.nonzero(self.occ[g[0], :, g[2]])[0]
+                        if g[1] in (line.min(), line.max()):
+                            continue
                     self.mat[t] = self._mid(mname)
                     self.fix[t] = fix
         self._log('decal', face=face, at=list(at), rows=list(rows), legend=legend, note=note)
