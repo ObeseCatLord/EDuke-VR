@@ -412,7 +412,7 @@ bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sect, int &angle, int &
     bool clamped=false;
     if (!G_VRResolveShot(player,position,sect,clamped,&desired)) return false;
     // The swept hit volume: the whole held model (front/back of the grip, radius), at least the game's
-    // own reach in front of the hand, swept from the swing's start axis to its peak axis.
+    // own reach in front of the hand, swept from the swing's start axis to where it ended.
     double const front=std::max<double>(m.front*VRMeleeVolumeStep,range>0 ? range : 1024);
     double const back=m.back*VRMeleeVolumeStep, radius=std::max(16.,double(m.radius*VRMeleeVolumeStep));
     Vec const origin={double(position.x),double(position.y),position.z/16.};

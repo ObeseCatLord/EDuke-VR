@@ -1107,7 +1107,7 @@ struct MeleeState
     float speed=0.f;          // smoothed tip speed, m/s
     // swing
     bool armed=true, swinging=false;
-    double swingStart=0., latchUntil=0., pulseUntil=0., lastPulse=-10.;
+    double swingStart=0., swingEnd=-10., latchUntil=0., pulseUntil=0., lastPulse=-10.;
     int32_t latchClock=0, throwClock=0, pulseClock=0, throwPulseClock=0;   // game time (lockclock) the latch lasts at least until
     int pulseFunction=-1, pulseFrame=0;
     float peak=0.f;
@@ -1428,10 +1428,13 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     }
     else
     {
-        if (xrMelee.speed>xrMelee.peak) { xrMelee.peak=xrMelee.speed; xrMelee.peakAxis=xrMelee.simAxis; }
+        // The sweep runs from the axis at the start to the latest one (the whole arc so far), not only to the
+        // fastest moment: the game's hit frame comes later than the peak.
+        if (xrMelee.speed>xrMelee.peak) xrMelee.peak=xrMelee.speed;
+        xrMelee.peakAxis=xrMelee.simAxis;
         if (xrMelee.speed<end || now-xrMelee.swingStart>.6)
         {
-            xrMelee.swinging=false;
+            xrMelee.swinging=false; xrMelee.swingEnd=now;
             if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
                 LOG_F(INFO,"VR melee swing: end peak=%.2f m/s scale=%.3f.",xrMelee.peak,meleeScale(w,xrMelee.peak)/double(VRMeleeScaleOne));
         }
@@ -1461,13 +1464,20 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
             auto const rel=vsub(g.gripPose.position,head.position);
             float const ahead=dot(rel,forward), up=rel.y;
             float const side=vlength(vsub(XrVector3f{rel.x,0.f,rel.z},vscale(forward,ahead)));
-            guard=ahead>.12f && ahead<.7f && side<.4f && up>-.4f && up<.25f && xrMelee.speed<w.fullSpeed*.6f;
+            // Raised to the chin or higher: a weapon held ready at chest height (about 0.3 m below the eyes)
+            // is no guard. Not while swinging or just after a swing (its follow-through).
+            // A raise (the hand moving mostly upward) is a guard even if it was fast enough to count as a swing.
+            bool const swingHand=guardHand==hand;
+            bool const raising=g.gripVelocityValid && g.gripVelocity.y>.6f*guardSpeed && guardSpeed>.5f;
+            guard=ahead>.12f && ahead<.6f && side<.4f && up>-.2f && up<.3f
+                && (!swingHand || raising || xrMelee.guard || (!xrMelee.swinging && now-xrMelee.swingEnd>.3 && xrMelee.speed<w.fullSpeed*.4f));
         }
         if (guard && !xrMelee.guard)
         {
             xrMelee.guardSince=now; xrMelee.guardEntrySpeed=guardSpeed;
             float best=0.f;
-            for (auto const &sample:xrMelee.vrecent) if (now-sample.time<=.15) best=std::max(best,vlength(sample.velocity));
+            if (guardHand==hand) for (auto const &sample:xrMelee.vrecent) if (now-sample.time<=.15) best=std::max(best,vlength(sample.velocity));
+            best=std::max(best,guardSpeed);
             if (entry->parry>=0 && best>=1.5f) xrMelee.parryPulseUntil=now+.1;
             if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
                 LOG_F(INFO,"VR melee guard: up hand=%d entry=%.2f m/s parry=%d.",guardHand,best,int(entry->parry>=0 && best>=1.5f));

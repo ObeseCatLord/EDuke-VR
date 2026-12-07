@@ -56,7 +56,7 @@ Per display frame (`updateMelee`):
   `0.25 x full` or after 0.6 s. The start presses the weapon's input for at least two game tics and
   until the game's weapon frame moves (at most 10 tics), so a slow frame or a weapon still coming up
   does not lose it.
-- **Latch.** From the start, the swing (grip position, weapon axis at the start and at the peak, peak tip
+- **Latch.** From the start, the swing (grip position, weapon axis at the start and the latest one, peak tip
   speed, damage scale, the hit volume) is sent in every shot sample for `max(0.6 s, (hit + 8) / 30 s)`
   and at least `hit + 10` game tics, long enough for the game's own hit frame however the game times it.
 
@@ -68,9 +68,10 @@ counts like a blade hit; there are no strike marks. Along the weapon axis it is 
 own reach** where the model is shorter: 1024 Build units for KNEE-type melee, the projectile's range
 for a custom melee hitscan (AA's SABERPROJ 1280, DT's PUNCHPROJ 1536 ...). Without a model (sprite
 mode, `vr_models 0`, a missing model) it is a reach-long volume of radius 32 units. The volume is swept
-in 9 steps from the axis at the swing's start to the axis at its peak; the first enemy it touches (in
+in 9 steps from the axis at the swing's start to the axis where it ended (the whole arc, not only up to the
+fastest moment: the game's hit frame comes later); the first enemy it touches (in
 sweep order, then nearest), and that the hand can see, is the target and the game's shot is aimed at it.
-Without one the shot goes along the peak axis. Team mates are never targets in co-op (friendly fire
+Without one the shot goes along the last axis. Team mates are never targets in co-op (friendly fire
 off) and team games. So reach is never shorter than the game's normal melee reach.
 
 ## The bonk
@@ -147,9 +148,11 @@ bomb, mods' grenades) use the native immersive pipe bomb throw in Swing mode.
 ## Guard, block and parry
 
 `melee ... block FUNC [hand other]`: holding the weapon (or the other hand: a shield) raised in front of
-the face or upper chest (0.12-0.7 m ahead of the head, within 0.4 m sideways, from 0.4 m below to 0.25 m
-above it) while it is not swinging holds the game's own block input. `parry FUNC`: reaching the guard
-quickly (the hand moved at 1.5 m/s or more in the last 150 ms) also presses FUNC once, for games with a
+the face (0.12-0.6 m ahead of the head, within 0.4 m sideways, from 0.2 m below to 0.3 m above the eyes:
+a weapon held ready at chest height is no guard) holds the game's own block input. With the weapon hand,
+not during a swing's follow-through (0.3 s), unless the hand is moving mostly upward (a raise). `parry FUNC`: reaching the guard
+quickly (the hand moved at 1.5 m/s or more in the last 150 ms) also presses FUNC once (a quick raise of
+the weapon hand can also count as a swing and attack), for games with a
 timed parry (AA's Use within 1-7 tics of the impact). AMC's own parry window opens when its block starts,
 so a guard raised just before a hit is its perfect parry. Duke, Ion Fury and A.W.O.L. have no block.
 

@@ -19,7 +19,7 @@ struct VRMeleeInput
     uint8_t scale=0;      // swing: damage scale, /VRMeleeScaleOne (0 .. VRMeleeScaleMax)
     uint8_t front=0, back=0, radius=0;   // hit volume from the grip: whole held model, 8 Build units per step
     int16_t origin[3] {}; // grip position, Build offset from the eye anchor (like VRShotInput::offset)
-    int16_t from[3] {}, to[3] {};   // weapon axis at the swing's start and at its peak; a throw: to = direction
+    int16_t from[3] {}, to[3] {};   // weapon axis at the swing's start and where it ended (so far); a throw: to = direction
 };
 constexpr uint8_t VRMeleeMode=1, VRMeleeSwing=2, VRMeleeThrow=4, VRMeleeBlock=8;
 constexpr uint8_t VRMeleeScaleOne=200, VRMeleeScaleMax=250;
