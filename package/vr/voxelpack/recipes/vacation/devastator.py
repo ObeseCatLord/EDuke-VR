@@ -22,7 +22,7 @@ def by_hand(m):
 def traced(m):
     """Life's a Beach pickup 29 traced (83 x 43): the Conchanator, a round conch shell with its mouth to the
     front. The sprite shows no handle; a stub is added under it for the trigger hand."""
-    if not m.trace(29, [dict(x=(0, 82), section='round', small=1.5)]):
+    if not m.trace(29, [dict(x=(0, 82), section='round', small=1.5, under='mirror')]):
         return False
     m.material('shell', [8, 10, 12, 14, 16, 18, 21], sprite=True)
     for z in range(38, 52):

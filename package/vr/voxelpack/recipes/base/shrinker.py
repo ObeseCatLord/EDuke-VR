@@ -56,16 +56,47 @@ def by_hand(m):
     body(m, [104, 110, 116, 120, 122, 124, 127], 'yellow')
     m.option(flash_colours=((230, 255, 200), (90, 220, 60)))
 
-def traced(m, tile=25, z0=0):
+def traced(m, tile=25, z0=0, crystal=(104, 110, 116, 120, 122, 124, 127), lamp='yellow', pulse=range(1, 13), dish_y=0):
     """Pickup 25 traced (99 x 30; Voxel Duke's is the same shape at 91 x 26). 26 wide along the body like Voxel
-    Duke's 24, the tail 13."""
+    Duke's 24, the tail 13. The sprite is the side; what it cannot show is modelled after the HUD frames (the
+    weapon from behind and above) and Voxel Duke's plan: the body is an open cradle, two side rails with lamps
+    joined by three crossbars over a chamber that holds the crystal (a moving part of its own), a dark control
+    panel toward the player, the emitter's mouth at the front, and the rear tubes as two separate loops. All of
+    it is cut and built inside the sprite's outline (carve_inside), so the side view stays the sprite."""
     ok = m.trace(tile, [
         dict(x=(0, 90), z=(z0, z0 + 40), section='box', half=13, chamfer=5, small=3),
         dict(x=(91, 98), z=(z0, z0 + 40), section='box', half=6.5, chamfer=3, small=3),
-        dict(x=(0, 98), section='round', half=5, small=1.5),               # anything above the body (the Expander's dish)
+        dict(x=(0, 98), section='round', half=2 if dish_y else 5, small=1.5, y=(dish_y,)),   # above the body: the Expander's dish
     ])
     if not ok:
         return False
+    z = z0
+    m.material('crystal', list(crystal))
+    # the chamber between the rails, open to the top, with a dark floor (the chamfered top is 8 wide at its
+    # highest row: the chamber takes the middle 13 and the rails keep the outline)
+    m.carve_inside((31, 64), (-6, 6), (z - 1, z + 9))
+    m.paint((31, 64), (-6, 6), (z + 10, z + 10), 'black', shade=1)
+    m.paint((31, 64), (-7, -7), (z + 2, z + 9), 'black', shade=2)          # the rails' inner faces
+    m.paint((31, 64), (7, 7), (z + 2, z + 9), 'black', shade=2)
+    for x in (34, 44, 54):                                                 # lamps on the rails' inner edges, as the HUD shows them
+        for y in (-7, 7):
+            m.paint((x, x + 2), (y, y), (z, z + 1), lamp, shade=6)
+            m.glow((x, x + 2), (y, y), (z, z + 1))
+    with m.group('crystal'):
+        m.ellipsoid((47.5, 0, z + 5.5), (15, 5.2, 3.8), 'crystal')
+    m.glow_material('crystal')
+    for x in (38, 48, 58):                                                 # crossbars over the chamber
+        m.box((x, x + 1), (-6, 6), (z + 1, z + 1), 'steel', shade=5)
+        m.box((x, x + 1), (-6, 6), (z + 2, z + 2), 'steel', shade=2)
+    # the control panel toward the player: a dark window with rows of lit keys
+    m.decal('top', (68, -6), ['kkkkkkkkkkkk'] * 13, {'k': ['black', 1]})
+    m.decal('top', (70, -4), ['gg.gg.yy.', '.........'] * 4 + ['gg.gg.yy.'], {'g': ['green', 5], 'y': ['gold', 6]})
+    # the emitter's mouth
+    m.carve_inside((0, 1), (-9, 9), (z + 9, z + 15))
+    m.paint((2, 2), (-9, 9), (z + 9, z + 15), 'black', shade=0)
+    # the rear tubes: two loops, not a slab
+    m.carve_inside((92, 98), (-1, 1), (z, z + 40))
+    m.animate('crystal', {k: dict(move=(0, 0, -1 if k % 2 else 0)) for k in pulse})
     m.animate('all', {10: dict(move=(2, 0, 0)), 11: dict(move=(1, 0, 0)), 12: {}})
     m.mark('grip', x=(71, 85), y=(-3, 3), z=(z0 + 21, z0 + 27))
     m.mark('muzzle', x=(0, 2), z=(z0, z0 + 29))

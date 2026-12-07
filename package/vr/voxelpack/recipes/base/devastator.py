@@ -82,6 +82,25 @@ def traced(m):
     if not ok:
         return False
     m.material('body', [1, 2, 3, 4, 6, 8, 11], sprite=True)
+    # The top of each pod as the HUD frames show it from behind (2510 / 2511): a dark ribbed coil in a recess at
+    # the front, a hazard mark, the red read-out window in its frame with three amber marks behind it, vent slots
+    # at the rear; and the launch mouth in the pod's front face. Painted on the top faces and cut inside the
+    # outline: the side view stays the sprite.
+    ribs = 'kwkwkwkwkwkwkw'
+    top = [ribs + '..............' + '......' + 'vv.vv.vv',
+           ribs + '..kkkkkkkkkk..' + '......' + '........',
+           ribs + '..kRRRRRRRRk..' + 'a.a.a.' + 'vv.vv.vv',
+           ribs + 'hjkrrrrrrrrk..' + '......' + '........',
+           ribs + 'jhkRRRRRRRRk..' + 'a.a.a.' + 'vv.vv.vv',
+           ribs + '..kkkkkkkkkk..' + '......' + '........',
+           ribs + '..............' + '......' + 'vv.vv.vv']
+    legend = {'k': ['black', 1], 'w': ['wood', 1], 'R': ['red', 4], 'r': ['red', 6], 'a': ['amber', 5],
+              'h': ['yellow', 5], 'j': ['black', 0], 'v': ['black', 2]}
+    for c in (16, -16):
+        m.decal('top', (13, c - 3), top if c > 0 else top[::-1], legend)
+        m.glow((30, 37), (c - 1, c + 1), (0, 6))
+        m.carve_inside((0, 1), (c - 3, c + 3), (5, 11))
+        m.paint((2, 2), (c - 3, c + 3), (5, 11), 'black', shade=0)
     for x in (12, 26, 46):                                                 # round couplings between the pods (Voxel Duke), no flat body
         m.cyl('y', (x, 12), 3.2, (-11, 11), 'body')
     m.box((52, 60), (-11, 11), (9, 15), 'body')                            # the yoke that carries the tail

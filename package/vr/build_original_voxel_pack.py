@@ -105,6 +105,8 @@ def main():
     else:
         out = run('build_recipes.py', [f'sets={sets}'], stage, env, 'modelling the weapons from their recipes')
         run('build_boot.py', [], stage, env, 'modelling the Mighty Foot')
+        if 'vacation' in sets.split(',') and any((stage / 'exports/eduke32/addons/vacation').glob('*.md3')):
+            run('build_boot.py', ['addon=vacation'], stage, env, "modelling Life's a Beach's sandal foot")
         run('build_hands.py', ['chars=all'], stage, env, 'voxelising the hands (Duke and the Alien Armageddon characters)')
     print(''.join(line + '\n' for line in out.splitlines() if 'skipped' in line), end='')
     if not args.no_holds:

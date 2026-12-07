@@ -24,7 +24,7 @@ def by_hand(m):
 
 def traced(m):
     """Pickup 26 traced (86 x 38): a round pipe (each column a circle), then stood on end, as it is held."""
-    if not m.trace(26, [dict(x=(0, 85), section='round')]):
+    if not m.trace(26, [dict(x=(0, 85), section='round', under='mirror')]):
         return False
     m.stand_up()
     m.mark('grip', x=(-38, 0), y=(-14, 14), z=(30, 66))
