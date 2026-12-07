@@ -1179,6 +1179,8 @@ static bool meleeSwingWeapon()
     return vr_melee && xrMelee.kind==VRGameProfile::MeleeSwing;
 }
 static bool meleeOffHand() { return vr_melee && xrMelee.offHand; }
+static int testPressFunction=-1;   // xr_press test hook
+static double testPressUntil;
 static void armMeleeThrow(int function)
 {
     xrMelee.armedGadgetFunction=function; xrMelee.armedUntil=meleeNow()+8.; xrMelee.throwHeld=false;
@@ -1253,7 +1255,7 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     auto const p=g_player[myconnectindex].ps;
     bool const playing=p && (p->gm & MODE_GAME) && !ud.recstat && (unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && inputValid();
     if (!playing) kind=-1;
-    if (p && (p->curr_weapon!=xrMelee.weapon || kind!=xrMelee.kind))
+    if (p && (p->curr_weapon!=xrMelee.weapon || kind!=xrMelee.kind || entry!=xrMelee.geometry.entry))
     {
         xrMelee.weapon=p->curr_weapon; xrMelee.kind=kind; xrMelee.simValid=false; xrMelee.swinging=false; xrMelee.latchUntil=0.; xrMelee.latchClock=int32_t(lockclock);
         xrMelee.offHand=entry && entry->offHand;
@@ -1263,6 +1265,22 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
                   p->curr_weapon,kind,int(xrMelee.geometry.model),xrMelee.geometry.front,xrMelee.geometry.back,xrMelee.geometry.radius,
                   xrMelee.geometry.hitTics,xrMelee.geometry.cycleTics,xrMelee.geometry.heaviness,xrMelee.geometry.omega,
                   xrMelee.geometry.fullSpeed,int(xrMelee.offHand));
+    }
+    else if (kind>=0 && !xrMelee.geometry.model)
+    {
+        // A held model shown only once the game draws the weapon (a HUD-mapped one): measure it when it appears.
+        static double lastLook;
+        if (now-lastLook>.5)
+        {
+            lastLook=now;
+            auto const w=meleeWeapon(entry,kind);
+            if (w.model)
+            {
+                xrMelee.geometry=w;
+                if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+                    LOG_F(INFO,"VR melee weapon model: slot=%d front=%.2f back=%.2f radius=%.2f full=%.2f m/s.",p->curr_weapon,w.front,w.back,w.radius,w.fullSpeed);
+            }
+        }
     }
     if (!vr_melee || cursorOn || !playing) { xrMelee.simValid=false; xrMelee.guard=false; return 0; }
     auto const &w=xrMelee.geometry;
@@ -2479,6 +2497,7 @@ static void publishInput()
         uint64_t strip=0;
         uint64_t const press=updateMelee(down,cursorOn,strip);
         buttons=(buttons&~strip)|press;
+        if (testPressFunction>=0 && meleeNow()<testPressUntil) buttons|=uint64_t(1)<<testPressFunction;
     }
     UserInput menu{false,false,false,dir_None};
     menu.b_advance=(down[0]|down[1])&(menuPointing ? ButtonPrimary : (ButtonSelect|ButtonPrimary));
@@ -7321,6 +7340,24 @@ static void runConsoleRequest()
                     testSpawned.push_back(spawned);
                 }
             }
+            continue;
+        }
+        if (!command.compare(0,9,"xr_press "))
+        {
+            // Test hook: hold game function NAME (stock name) for SECONDS through the VR input (synced in multiplayer).
+            char name[64]={}; float seconds=.2f;
+            if (std::sscanf(command.c_str()+9,"%63s %f",name,&seconds)>=1)
+            {
+                int const function=stockGameFunction(name);
+                if (function>=0) { testPressFunction=function; testPressUntil=meleeNow()+std::max(.05f,std::min(10.f,seconds)); }
+            }
+            continue;
+        }
+        if (!command.compare(0,12,"xr_armthrow "))
+        {
+            // Test hook: arm a hand throw of game function NAME (stock name), as picking a `gadget ... throw` does.
+            int const function=stockGameFunction(command.c_str()+12);
+            if (function>=0) armMeleeThrow(function);
             continue;
         }
         if (command=="xr_kill")

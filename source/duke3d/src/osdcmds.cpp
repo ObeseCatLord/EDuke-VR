@@ -1402,6 +1402,7 @@ static int osdcmd_net_kill(osdcmdptr_t parm)
 }
 
 // Test hook (VR melee tests): an actor of tile T in front of player N, D Build units away, facing them.
+static int g_netLastSpawn = -1;   // net_spriteinfo last
 static int osdcmd_net_spawn(osdcmdptr_t parm)
 {
     if (!parm || parm->numparms < 2)
@@ -1425,6 +1426,10 @@ static int osdcmd_net_spawn(osdcmdptr_t parm)
     if (!spr.xrepeat || !spr.yrepeat) spr.xrepeat = spr.yrepeat = 40;
     changespritesect(spawned, p->cursectnum);
     spr.z = sector[p->cursectnum].floorz;
+    // A 4th argument "freeze": the actor stays inert where it is (off the actor list), a target that never attacks.
+    if (parm->numparms > 3 && !Bstrcasecmp(parm->parms[3], "freeze"))
+        changespritestat(spawned, STAT_DEFAULT);
+    g_netLastSpawn = spawned;
     LOG_F(INFO, "net_spawn: tile=%d sprite=%d at %d,%d,%d extra=%d.", tile, spawned, spr.x, spr.y, spr.z, spr.extra);
     return OSDCMD_OK;
 }
@@ -1434,7 +1439,7 @@ static int osdcmd_net_spriteinfo(osdcmdptr_t parm)
 {
     if (!parm || parm->numparms != 1)
         return OSDCMD_SHOWHELP;
-    int const i = Batoi(parm->parms[0]);
+    int const i = !Bstrcasecmp(parm->parms[0], "last") ? g_netLastSpawn : Batoi(parm->parms[0]);
     if ((unsigned)i >= MAXSPRITES)
         return OSDCMD_OK;
     LOG_F(INFO, "sprite info: sprite=%d picnum=%d statnum=%d extra=%d htextra=%d at %d,%d,%d.", i, sprite[i].picnum, sprite[i].statnum,
@@ -2018,8 +2023,8 @@ int32_t registerosdcommands(void)
     OSD_RegisterFunction("net_endlevel","net_endlevel [episode]: (test) ends the level here as the exit button does (or the episode, as its boss does)", osdcmd_net_endlevel);
     OSD_RegisterFunction("net_testpackets","net_testpackets: (test hook, EDUKE32_TEST_BAD_PACKETS) a client sends a chat line and malformed packets", osdcmd_net_testpackets);
     OSD_RegisterFunction("net_countdown","net_countdown <player>: (server, test) starts the 8 s level-end countdown on that player, as an end sector does", osdcmd_net_countdown);
-    OSD_RegisterFunction("net_spawn","net_spawn <player> <tile> [distance]: (test) an actor in front of that player", osdcmd_net_spawn);
-    OSD_RegisterFunction("net_spriteinfo","net_spriteinfo <sprite>: (test) a sprite's picnum, status list and health", osdcmd_net_spriteinfo);
+    OSD_RegisterFunction("net_spawn","net_spawn <player> <tile> [distance] [freeze]: (test) an actor in front of that player (freeze: inert)", osdcmd_net_spawn);
+    OSD_RegisterFunction("net_spriteinfo","net_spriteinfo <sprite|last>: (test) a sprite (last: the last net_spawn)'s picnum, status list and health", osdcmd_net_spriteinfo);
     OSD_RegisterFunction("net_kill","net_kill <player>: (server) kills that player, as from damage", osdcmd_net_kill);
     OSD_RegisterFunction("net_shrink","net_shrink <player>: (server, test) hits that player with a shrinker shot", osdcmd_net_shrink);
     OSD_RegisterFunction("test_use","test_use: (test hook) presses Use for a moment", osdcmd_test_use);
