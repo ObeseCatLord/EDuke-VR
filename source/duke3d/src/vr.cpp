@@ -251,7 +251,11 @@ static bool profileWheel();
 //                                    bits VAR MASK (VAR & MASK == MASK), clear VAR MASK (VAR & MASK == 0), array NAME INDEX
 //                                    MASK (gamearray element & MASK == MASK): all must hold, the first line that holds is
 //                                    used; pair TILE... (last on the line: HUD tiles that show both guns in one image: cut
-//                                    between the guns in sprite mode). Each hand's trigger presses Fire while akimbo is on.
+//                                    between the guns in sprite mode); sync (the rule is sent to the game even while the
+//                                    conditions fail here: in multiplayer the state may live only on the server, which
+//                                    then still fires each gun from its hand; the off hand shows the gun only while they
+//                                    hold here); trigger FUNC (the left trigger presses FUNC, for a
+//                                    game whose left gun has its own key; default Fire: either trigger fires the pair).
 //                                    Duke's Devastator is ONE weapon with two pods held in both hands: never akimbo.
 // Read on first use, after the game's scripts are compiled (their defines name the tiles).
 struct VRGameProfile
@@ -278,6 +282,8 @@ struct VRGameProfile
     struct Akimbo
     {
         int weapon=-1; uint8_t rules=0; int var=-1, value=0;
+        int trigger=gamefunc_Fire;   // trigger FUNC: what the left trigger presses (a game whose left gun has its own key)
+        bool sync=false;             // sync: the rule is sent even when the conditions fail here (state kept only on a server)
         struct Cond { int var, value, mode, index; };   // mode 0 is, 1 not, 2 above, 3 below, 4 bits, 5 clear, 6 array bits (var = array)
         std::vector<Cond> conds;
         std::vector<int> pairTiles;
@@ -590,6 +596,13 @@ static VRGameProfile const &gameProfile()
                 if (!Bstrcasecmp(option,"burst")) entry.rules|=VRAkimboBurst;
                 else if (!Bstrcasecmp(option,"script")) entry.rules|=VRAkimboScript;
                 else if (!Bstrcasecmp(option,"var")) { entry.rules|=VRAkimboVar; gamevar(entry.var); entry.value=profileValue(next()); }
+                else if (!Bstrcasecmp(option,"sync")) entry.sync=true;
+                else if (!Bstrcasecmp(option,"trigger"))
+                {
+                    char const *name=next();
+                    entry.trigger=stockGameFunction(name);
+                    if (entry.trigger<0) { LOG_F(WARNING,"vrgame.txt: akimbo: unknown game function %s.",name ? name : ""); good=false; }
+                }
                 else if (!Bstrcasecmp(option,"pair"))
                 {
                     // pair TILE... (last on the line): HUD tiles showing both guns in one image
@@ -936,7 +949,7 @@ void G_XRWorldModelToggle(int spriteNum, int picnum)
 
 namespace
 {
-static VRGameProfile::Akimbo const *akimboActive();
+static VRGameProfile::Akimbo const *akimboActive(bool forShots=false);
 static int32_t hudMappedModelTile()
 {
     if (!G_XRModelsEnabled() || !loadHudModelMap()) return -1;
@@ -1151,7 +1164,7 @@ static bool aimPoseUsable()
 }
 
 // ---- Akimbo (docs/vr/AKIMBO.md): a weapon with a gun in each hand holds the second gun in the off hand. ----
-static VRGameProfile::Akimbo const *akimboEntry()
+static VRGameProfile::Akimbo const *akimboEntry(bool forShots=false)
 {
     auto const p=g_player[myconnectindex].ps;
     if (!p || (unsigned)p->curr_weapon>=MAX_WEAPONS || (unsigned)p->i>=MAXSPRITES) return nullptr;
@@ -1180,17 +1193,17 @@ static VRGameProfile::Akimbo const *akimboEntry()
                 default: holds=holds && !(v & c.value); break;
             }
         }
-        if (holds) return &entry;
+        if (holds || (forShots && entry.sync)) return &entry;
     }
     return nullptr;
 }
 // The held weapon is akimbo and the off hand holds its second gun (vr_akimbo 1, a tracked weapon hand).
-static VRGameProfile::Akimbo const *akimboActive()
+static VRGameProfile::Akimbo const *akimboActive(bool forShots)
 {
     if (!vr_akimbo || aimHand()<0 || !handShotsRequested()) return nullptr;
     auto const p=g_player[myconnectindex].ps;
     if (!p || p->dead_flag || (unsigned)p->i>=MAXSPRITES || sprite[p->i].extra<=0) return nullptr;
-    return akimboEntry();
+    return akimboEntry(forShots);
 }
 static int akimboOffHand() { return aimHand()>=0 ? 1-aimHand() : -1; }
 static bool akimboOffPoseValid()
@@ -2703,8 +2716,9 @@ static void publishInput()
     auto const &binds=gameProfile().binds;
     button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
     // Akimbo (docs/vr/AKIMBO.md): each hand's trigger fires (the game fires the pair its own way).
-    bool const akimboTriggers=!cursorOn && akimboActive();
-    if (akimboTriggers) button(down[0]&ButtonSelect,gamefunc_Fire);
+    auto const akimboWeapon=cursorOn ? nullptr : akimboActive();
+    bool const akimboTriggers=akimboWeapon!=nullptr;
+    if (akimboTriggers) button(down[0]&ButtonSelect,akimboWeapon->trigger);
     uint32_t const leftTrigger=akimboTriggers ? 0u : (down[0]&ButtonSelect);
     if (binds[VRGameProfile::BindLeftTrigger]>=0) button(!cursorOn && leftTrigger,binds[VRGameProfile::BindLeftTrigger]);
     // Automatic aim-down-sights (vr_ads 1): held while an eye is at the held weapon's sights (updateAutoAds).
@@ -6403,7 +6417,7 @@ void G_XRUpdateShotInput()
             }
             input.flags|=VRShotValid;
             // Akimbo: the off hand's gun aims and shoots from that hand; the game's rule picks the gun per shot.
-            if (auto const akimbo=akimboActive())
+            if (auto const akimbo=akimboActive(true))
             {
                 auto &a=input.akimbo;
                 a.rules=akimbo->rules;
@@ -8063,6 +8077,26 @@ static void runConsoleRequest()
             std::string values;
             for (int i=0;i<std::min<int>(16,aGameArrays[id].size);++i) values+=std::to_string(Gv_GetArrayValue(id,i))+" ";
             LOG_F(INFO,"VR array %s[%d]: %s",command.c_str()+9,int(aGameArrays[id].size),values.c_str());
+            continue;
+        }
+        if (!command.compare(0,12,"xr_setarray "))
+        {
+            // Test hook: xr_setarray NAME INDEX VALUE (e.g. give an Alien Armageddon upgrade).
+            char name[64]; int index=0, value=0;
+            int const id=std::sscanf(command.c_str()+12,"%63s %d %d",name,&index,&value)==3 ? hash_find(&h_arrays,name) : -1;
+            if (id>=0 && (unsigned)index<(unsigned)aGameArrays[id].size && !(aGameArrays[id].flags & GAMEARRAY_READONLY))
+            {
+                auto &array=aGameArrays[id];
+                int const at=(array.flags & GAMEARRAY_STRIDE2) ? index<<1 : index;
+                switch (array.flags & GAMEARRAY_TYPE_MASK)
+                {
+                    case GAMEARRAY_INT16: case GAMEARRAY_UINT16: ((int16_t *)array.pValues)[at]=int16_t(value); break;
+                    case GAMEARRAY_INT8: case GAMEARRAY_UINT8: ((int8_t *)array.pValues)[at]=int8_t(value); break;
+                    case GAMEARRAY_BITMAP: if (value) bitmap_set((uint8_t *)array.pValues,at); else bitmap_clear((uint8_t *)array.pValues,at); break;
+                    default: array.pValues[at]=value; break;
+                }
+            }
+            LOG_F(INFO,"VR setarray: %s[%d]=%d (%s).",name,index,value,id>=0 ? "set" : "unknown");
             continue;
         }
         if (!command.compare(0,12,"xr_activate "))

@@ -182,8 +182,12 @@ G_VRAkimboScope::G_VRAkimboScope(int playerNum, int tile)
     // The left gun is in the off hand when the off hand is the left one (right-handed aiming), else in the weapon hand.
     shots[playerNum].offShot=isLeft==bool(a.flags & VRAkimboOffLeft);
     if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
-        LOG_F(INFO,"VR akimbo shot: player=%d tile=%d gun=%s hand=%s burst=%d rules=%d.",playerNum,tile,isLeft ? "left" : "right",
-              shots[playerNum].offShot ? "off" : "weapon",g_vrNativeBurst,int(a.rules));
+    {
+        auto const e=effectiveInput(playerNum);
+        LOG_F(INFO,"VR akimbo shot: player=%d tile=%d gun=%s hand=%s burst=%d rules=%d offset=%d,%d,%d direction=%d,%d,%d.",playerNum,tile,
+              isLeft ? "left" : "right",shots[playerNum].offShot ? "off" : "weapon",g_vrNativeBurst,int(a.rules),
+              e.offset[0],e.offset[1],e.offset[2],e.direction[0],e.direction[1],e.direction[2]);
+    }
 #else
     UNREFERENCED_PARAMETER(playerNum); UNREFERENCED_PARAMETER(tile);
 #endif

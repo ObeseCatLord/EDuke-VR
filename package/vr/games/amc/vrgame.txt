@@ -301,3 +301,14 @@ melee 1 swing when CHAR 2 throwkey Look_Left
 melee 1 swing when CHAR 17 throwkey Look_Right block Look_Left
 melee 0 saw when WEAPON0_SHOOTS CHAINSAW_PROJ
 melee any swing userdata 131072 block Look_Left
+
+# Akimbo (VR Setup > Akimbo guns: Both hands, docs/vr/AKIMBO.md). Single player. A second gun picked up doubles it up
+# (its weapon key toggles; CODE/INPUT/INPUT.CON 1815, 2186-2215, 2441), and the second gun is the LEFT one: either the
+# 2nd shot of a 2-shot native burst (pistols, e.g. MICKY.CON 568-600; James's MP7s, JAMES.CON 3076) or the script's own
+# shot of the same projectile on its second counter kickbackpic_2 (Sang's uzis, SANG.CON 240-275; the dual shotguns,
+# MICKY.CON 985-1040); the HUD draws each with its own `_left` state (WEAP_DISP/*.CON).
+akimbo 1 burst script bits gun_firemode 64
+akimbo 3 burst script bits gun_firemode 1024
+# Micky's and Snowfall's dual shotguns: the left one fires on AMC's SECONDARY FIRE (stock Look_Left, BITS_PRESS 64), so the
+# left trigger presses it while they are out.
+akimbo 2 script bits gun_firemode_two 64 trigger Look_Left

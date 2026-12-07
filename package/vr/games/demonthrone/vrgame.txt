@@ -66,3 +66,9 @@ melee 2 swing when character 1 hand off block Alt_Fire hand other throwactor HAM
 melee 3 swing when character 1 hand off block Alt_Fire hand other hit 13 cycle 22
 melee 6 swing when character 1 hand off block Alt_Fire hand other hit 11 cycle 16
 melee 5 charge when character 1
+
+# Akimbo (VR Setup > Akimbo guns: Both hands, docs/vr/AKIMBO.md): the gunslinger's dual revolvers (slot 11, key 7). Fire
+# fires the right revolver as the engine's shot (WEAPON11_SHOOTS REVOLVERBULLET, FireDelay 4) and then the left one as the
+# script's `shoot REVOLVERBULLET` at kickback 8 (WGR2PLAYER.CON 5461-5540); the HUD draws them as two sprites, the left
+# mirrored 65 px left of the right (WGR2HUD.CON 4117-4285). The script's shot leaves from the left (off) hand.
+akimbo 11 script when character 0

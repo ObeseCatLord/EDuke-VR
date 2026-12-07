@@ -21,3 +21,12 @@ gadget 0 I_MEDKIT MedKit MEDKIT_MAXAMOUNT
 # sets press_alt while the key is held; weapons.con 6257-6262, 6413-6453), is on the trigger: hold it.
 # The bowling bombs (slot 5, WorksLike HANDBOMB) are thrown like the pipebomb: hold the trigger, swing, release.
 melee 0 swing trigger Alt_Fire hit 10 cycle 17
+
+# Akimbo (VR Setup > Akimbo guns: Both hands, docs/vr/AKIMBO.md). A second Penetrator picked up (other_smg) is raised and
+# lowered with alt fire (scripts/weapons.con 8048-8075: other_smg_toggle 12 counts down to 1 while it comes up and stays
+# up, -11 counts up to 0 while it goes down). Fire fires both, the second one 4 tics after the first: the first SMG is the
+# engine's own shot (WEAPON3_SHOOTS P_SMG2, FireDelay 1), the second the script's (`shoot P_SMG2` in state fury_smg_shoot,
+# at kickback_other 2 and 4, PROJ_OFFSET -448: the left gun). So the script's P_SMG2 is the left (off) hand's.
+# sync: other_smg / other_smg_toggle are global gamevars the multiplayer port does not send to clients, so in co-op the
+# rule is always sent with the Penetrator out and the server, which has them, fires its second SMG from the left hand.
+akimbo 3 script sync above other_smg_toggle 0

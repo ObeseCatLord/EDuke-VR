@@ -1307,6 +1307,30 @@ static int osdcmd_net_givekeys(osdcmdptr_t parm)
     return OSDCMD_OK;
 }
 
+// Test hook: net_setvar NAME VALUE [PLAYER]: (server) sets a CON gamevar for a player (default: every connected one).
+static int osdcmd_net_setvar(osdcmdptr_t parm)
+{
+    if (parm->numparms < 2 || parm->numparms > 3)
+        return OSDCMD_SHOWHELP;
+    if (!g_netServer)
+    {
+        LOG_F(INFO, "Only the server can set gamevars for players.");
+        return OSDCMD_OK;
+    }
+    int const id = hash_find(&h_gamevars, parm->parms[0]);
+    int const value = Batoi(parm->parms[1]);
+    int const only = parm->numparms == 3 ? Batoi(parm->parms[2]) : -1;
+    for (int TRAVERSE_CONNECT(i))
+    {
+        auto const p = g_player[i].ps;
+        if ((g_networkMode == NET_DEDICATED_SERVER && i == myconnectindex) || (unsigned)p->i >= MAXSPRITES || (only >= 0 && i != only))
+            continue;
+        if (id >= 0) Gv_SetVar(id, value, p->i, i);
+        LOG_F(INFO, "net_setvar: player=%d %s=%d (%s).", i, parm->parms[0], value, id >= 0 ? "set" : "unknown");
+    }
+    return OSDCMD_OK;
+}
+
 static int osdcmd_net_giveall(osdcmdptr_t parm)
 {
     if (parm && parm->numparms != 0)
@@ -2030,6 +2054,7 @@ int32_t registerosdcommands(void)
     OSD_RegisterFunction("test_use","test_use: (test hook) presses Use for a moment", osdcmd_test_use);
     OSD_RegisterFunction("net_state","net_state FILE: (test hook) writes players, sectors, switch walls and lasting sprites to FILE", osdcmd_net_state);
     OSD_RegisterFunction("net_givekeys","net_givekeys: (server) gives every connected player all three keycards", osdcmd_net_givekeys);
+    OSD_RegisterFunction("net_setvar","net_setvar NAME VALUE [PLAYER]: (server, test hook) sets a CON gamevar for the connected players", osdcmd_net_setvar);
     OSD_RegisterFunction("net_giveall","net_giveall: (server) gives every connected player all weapons, ammo and items", osdcmd_net_giveall);
     OSD_RegisterFunction("name","name: change your multiplayer nickname", osdcmd_name);
     OSD_RegisterFunction("password","password: sets multiplayer game password", osdcmd_password);
