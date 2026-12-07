@@ -89,5 +89,7 @@ def build(m):
     m.mark('muzzle', x=(0, 3), y=(-3, 3), z=(-2, 4))
     m.mark('support', x=(36, 48), y=(-6, 6), z=(zb - 3, zb))
     # no handle (HUD 2536): the hand lies under the bundle's rear, fingers up round it
-    m.option(flash_colours=((235, 245, 255), (120, 170, 235)), palm=(74, 0, zb + 1),
+    # 88 voxels long, 31 across: at the chaingun's own length (1.02 m) the bundle was 36 cm thick and filled the
+    # view. HUD 2536 shows a bundle a little thicker than the forearm: 0.42 m long makes it 15 cm across.
+    m.option(length_m=0.42, flash_colours=((235, 245, 255), (120, 170, 235)), palm=(74, 0, zb + 1),
              hold_note='held by the bundle itself, as the HUD shows: no trigger grip')

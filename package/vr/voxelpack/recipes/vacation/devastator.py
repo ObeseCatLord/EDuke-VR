@@ -33,7 +33,7 @@ def traced(m):
     m.mark('flash_r', x=(0, 3), y=(-12, -2))
     m.mark('flash_l', x=(0, 3), y=(2, 12))
     m.mark('support', x=(20, 24), z=(37, 43))
-    m.option(length_m=0.70)
+    m.option(length_m=0.34)
     return True
 
 
