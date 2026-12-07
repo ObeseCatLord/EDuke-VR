@@ -90,7 +90,7 @@ def traced(m):
     # slide's first rows narrowed to their centre line) and a rear notch between two posts; the slide's top edge is
     # the sight line (the sprite is drawn tilted: PITCH levels it). They run back with the slide. Zeroed at 15 m.
     with m.group('slide'):
-        m.iron_sights(front=dict(x=(1, 2), top=4), rear=dict(x=(32, 34), top=0), depth=1, channel=True, zero_m=15)
+        m.iron_sights(front=dict(x=(1, 2), top=4), rear=dict(x=(31, 33), top=0), depth=1, channel=True, zero_m=15)
     # the top of the slide as the HUD shows it from behind (2524): the ejection port on the right, grip serrations
     m.decal('top', (13, -2), ['kkkkk', 'kkkkk'], {'k': ['black', 0]})
     m.decal('top', (26, -2), ['k.k.k', '.....', '.....', '.....', 'k.k.k'], {'k': ['black', 1]})

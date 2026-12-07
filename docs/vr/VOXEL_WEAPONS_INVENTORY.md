@@ -109,23 +109,29 @@ panel (only the chaingun has both), and a hands-on check in a headset.
 
 ### Base game (`recipes/base/`): silhouette IoU / colour match against the pickup (Voxel Duke's in brackets)
 
-| Model | Pickup | Status | Score | Moving parts (counter-keyed frames) | Hold | Notes |
+Scores are `spritematch.py`'s on the recipes as committed (2026-12-07). "Inside the outline" = cut or painted
+between the two side faces (`carve_inside`, `decal('top')`), so the side view is still the sprite.
+
+| Model | Pickup | Status | Score | Moving parts (counter-keyed frames) | Hold | What the sprite cannot show (HUD frames, Voxel Duke's plan, Codex top / bottom) |
 | --- | --- | --- | --- | --- | --- | --- |
-| pistol | 21 (36 x 20) | traced | 1.00 / 1.00 (0.68 / 0.38) | slide back on 1-3 and locked through the reload, muzzle rise | grip, index on the trigger | the sprite is drawn tilted: the model is levelled 7.6 degrees so the front and rear sights lie on a line parallel to the bore (0.005 degrees off); the magazine drops and returns on the reload |
-| shotgun | 28 (88 x 25, right side: flipped) | traced | 1.00 / 1.00 (1.00 / 0.94) | pump back on 10-12, forward on 14-16; muzzle rise 4-7 | pistol grip; off hand on the pump | bead and rib on one level line |
-| chaingun | 22 (88 x 24) | traced (regular and an HD density) | 1.00 / 1.00 (0.96 / 0.94) | three barrels kick on 3, 6, 9 | rear grip, index on the red trigger; off hand on the side handle | style check against Voxel Duke: top 52 / 29 vs 56 / 24 (brightness / contrast), underside 25 / 21 vs 17 / 17 |
-| RPG | 23 (77 x 24) | traced | 1.00 / 1.00 (1.00 / 0.92) | recoil 4-10 | rear grip; off hand on the side handle | no separate rocket in the traced model |
-| pipe bomb | 26 (86 x 38) | traced | 0.94 / 0.69 laid back down (0.69 / 0.58) | hidden once thrown | held upright in the fist | traced round, then stood on end |
-| shrinker | 25 (99 x 30) | traced | 1.00 / 1.00 (0.73 / 0.70) | kick 10-12 | rear under-grip; off hand under the body | no separate crystal in the traced model |
-| expander | 32 (99 x 50) | traced | 1.00 / 1.00 (0.79 / 0.75) | kick 3-5 | as the shrinker | |
-| devastator | 29 (79 x 25) | traced | 0.98 / 1.00 (0.96 / 0.99) | the two pods kick in turn | a grip under each pod (noted exception: side by side) | side view = one pod, two of them joined by a body, as Voxel Duke builds it |
-| trip bomb | 27 (35 x 12) | traced | 1.00 / 1.00 (1.00 / 1.00) | hidden once placed | flat in the hand | |
-| freezer | 24 (71 x 27) | traced | 1.00 / 0.99 (0.98 / 0.94) | the front drum turns 36 degrees a counter | rear block; off hand on the side handle | |
-| Incinerator | 5134 (71 x 35) | traced, unchecked | 1.00 / 0.99 (Voxel Duke has none) | flame (the pack's own shapes) | rear; off hand on the side handle | World Tour only; not selected in the lab yet |
-| detonator | none | draft (inherited hand-modelled recipe) | HUD only | LED | in the fist | no pickup: follows HUD 2570-2572 |
-| Mighty Foot (`_boot.py`) | none | draft (hand-modelled) | HUD only | - | - | follows HUD 2521 / 2522 |
-| Duke's hands | - | built | - | skinned shells, fingers posed per hold | - | voxelised from the original set's hand shell; not traceable from a sprite |
+| pistol | 21 (36 x 20) | traced | 1.00 / 1.00 (0.68 / 0.38) | slide back on 1-3 and locked through the reload; the magazine (the core of the grip) drops on 6-10 and a new one goes in on 14-19: nothing else moves on the reload; muzzle rise on the shot | grip, index on the trigger | real sights cut from the sprite's own top rows (front post, rear notch at the slide's end, a groove between), zeroed at 15 m; ejection port on the right of the top, grip serrations; casings leave the port. The sprite is drawn tilted: levelled 7.6 degrees |
+| shotgun | 28 (88 x 25, right side: flipped) | traced | 1.00 / 1.00 (1.00 / 0.94) | pump back on 10-12, forward on 14-16; muzzle rise 4-7 | pistol grip; off hand on the pump | bead at the muzzle, notch in the receiver, the rib grooved between them, zeroed at 15 m; shells leave the port on the right |
+| chaingun | 22 (88 x 24) | traced (regular and an HD density) | 1.00 / 1.00 (0.96 / 0.94) | three barrels kick on 3, 6, 9 | rear grip, index on the red trigger; off hand on the side handle | top and underside after Voxel Duke's layout and the HUD (the first model with Codex references); cases leave the right flank |
+| RPG | 23 (77 x 24) | traced | 1.00 / 1.00 (1.00 / 0.92) | recoil 4-10 | rear grip; off hand on the side handle | round tube with the sprite's bands carried round it. No separate rocket: neither the pickup nor the HUD frames show one (the front is the launcher's own cone) |
+| pipe bomb | 26 (86 x 38) | traced | 0.94 / 0.69 laid back down (0.69 / 0.58) | hidden once thrown | held upright in the fist | round all the way (`under='mirror'`), the crest lit instead of the sprite's outline row; the sprite draws the pipe slanted, so it stands a little slanted |
+| shrinker | 25 (99 x 30) | traced | 1.00 / 1.00 (0.73 / 0.70) | the crystal (its own part) pulses on 1-12; kick 10-12 | rear under-grip; off hand under the body | an open cradle as in HUD 2556: two rails with lamps, three crossbars, the green crystal in the chamber, a dark control panel with lit keys toward the player, the emitter's mouth, the rear tubes as two loops; all inside the outline |
+| expander | 32 (99 x 50) | traced | 1.00 / 0.99 (0.79 / 0.75) | the crystal pulses on 1-5; kick 3-5 | as the shrinker | the shrinker's cradle with a red-orange crystal and red lamps; the dish is a thin disc on a stalk on the left rail |
+| devastator | 29 (79 x 25) | traced | 1.00 / 0.99 (0.96 / 0.99) | the two pods kick in turn (`fire_NN` / `alt_NN`), each with its own stock | a grip under each pod (noted exception: side by side) | two pods 42 apart on round couplings, each with its own rear stock (Voxel Duke's plan); pod tops after HUD 2510: ribbed coil, hazard mark, the red read-out window, amber marks, vent slots; launch mouths in the front faces |
+| trip bomb | 27 (35 x 12) | traced | 1.00 / 1.00 (1.00 / 1.00) | hidden once placed | flat in the hand | both faces are the sprite (Voxel Duke's far face is blank) |
+| freezer | 24 (71 x 27) | traced | 1.00 / 0.99 (0.98 / 0.94) | the front drum turns 36 degrees a counter | rear block; off hand on the side handle | oval hull in plan, dark underside |
+| Incinerator | 5134 (71 x 35) | traced | 1.00 / 0.99 (Voxel Duke has none) | flame (the pack's own shapes) | rear; off hand on the side handle | World Tour only (weapon 12) |
+| detonator | none | hand-modelled after HUD 2570-2572 (no pickup, no Voxel Duke model) | - | LED | in the fist | a black block with the red button under the thumb; the antenna the first draft had is gone (the HUD shows none) |
+| Mighty Foot (`_boot.py`) | none | hand-modelled after HUD 2521 / 2522, Voxel Duke's `1536_BOOT` as the reference | - | - | - | black lace-up boot under the jeans' hem, tread lugs under the sole and heel |
+| Duke's hands | - | built | - | skinned shells, fingers posed per hold | - | voxelised from the original set's hand shell; not traced from a sprite (a skinned hand has no side sprite) |
 | Duke's body | - | none, by design | - | - | - | third person, mirrors and other players are the game's sprites (checked: mirror and multiplayer captures) |
+
+No sights: chaingun, RPG, pipe bomb, shrinker, expander, devastator, trip bomb, freezer, Incinerator. Their sprites
+show none and none are invented; they aim along the bore (the shot ray is the muzzle axis; `vr_laser` shows it).
 
 **Style check against Voxel Duke** (`spritematch.py`, `<name>_style.png`: mean brightness / contrast of the top,
 underside and front, ours vs Voxel Duke's), after the second pass (tops take the lightest of the sprite's upper
@@ -149,18 +155,18 @@ Codex top / bottom references exist for the chaingun only; no other model has th
 
 ### Life's a Beach (`recipes/vacation/`, add-on overlay)
 
-| Weapon | Pickup | Status | Score | Notes |
-| --- | --- | --- | --- | --- |
-| Water Pistol | 21 | traced, seen in the lab | 1.00 / 1.00 | the earlier hand-modelled recipe is the fallback |
-| Super Soak'em | 28 (flipped) | traced, seen in the lab | 1.00 / 1.00 | round tank on top; fallback as above |
-| Triple Poison Shooter | (HUD design, by the user's rule) | draft, seen in the lab | - | redone again: twelve separate round reeds with node rings and open ends round the three blowpipes, the HUD's yellows, both ends closed with reed ends, no peg: the hand lies on the bundle as in HUD 2536. The sheet is to be regenerated |
-| Coconut Launcher | 23 | traced, seen in the lab (scaled to a 13 cm bundle) | 0.93 / 1.00 | the sprite shows no handle: bamboo stubs added for both hands (the 0.07) |
-| Pineapple | 26 | traced, unchecked | (0.68 as scored standing and flipped; the trace is exact) | stood on end, leaves up |
-| Voodoo Ring (shrinker / expander) | 25 / 32 | draft (inherited recipe: a worn item) | - | not traced |
-| Conchanator | 29 | traced, seen in the lab | 0.97 / 1.00 | a handle stub added |
-| Voodoo Trip Bomb | 27 | traced, unchecked | 1.00 / 1.00 | |
-| Ice Crusher | 24 (flipped) | traced, seen in the lab (scaled to a 17 cm appliance) | 0.94 / 1.00 | a grip added under the rear |
-| sandal foot | none | todo | - | |
+| Weapon | Pickup | Status | Score | Moving parts | Notes |
+| --- | --- | --- | --- | --- | --- |
+| Water Pistol | 21 | traced | 1.00 / 1.00 | the water clip (the core of the grip) drops and a new one goes in on the reload; nothing else moves | a toy: no sights |
+| Super Soak'em | 28 (flipped) | traced | 1.00 / 1.00 | the ribbed pump handle is pulled forward and pushed home with the pump frames | round tank on top; no sights |
+| Triple Poison Shooter | (HUD design, by the user's rule) | hand-modelled after HUD 2536 | - | each blowpipe jerks back in turn (3, 6, 9) | twelve separate round reeds with node rings round the three blowpipes, no peg: the hand lies on the bundle |
+| Coconut Launcher | 23 | traced (scaled to a 13 cm bundle) | 0.93 / 1.00 | - | the sprite shows no handle: bamboo stubs added for both hands (the 0.07) |
+| Pineapple | 26 | traced | 0.68 as scored standing and flipped (the trace is exact) | hidden once thrown | stood on end, leaves up; shaded all round |
+| Voodoo Ring (shrinker / expander) | 25 / 32 | hand-modelled after HUD 2556 / 2554: NOT traced | - | the eye lights | a worn item (`palm=`): skull ring on the middle finger, two bone charms. Tracing pickup 25 (39 x 13: the bezel face and the charms laid flat) is still open: it changes the band the hand is solved through |
+| Conchanator | 29 | traced | 0.97 / 1.00 | - | a handle stub added; shaded all round |
+| Voodoo Trip Bomb | 27 | traced | 1.00 / 1.00 | hidden once placed | |
+| Ice Crusher | 24 (flipped) | traced (scaled to a 17 cm appliance) | 0.94 / 0.98 | - | the black handle of HUD 2548 added under the rear (the 0.06); four vent slots on the top |
+| sandal foot (`_boot.py`) | none | hand-modelled after HUD 2521 / 2522 | - | - | a bare right foot (five toes with nails, skin sampled from the HUD) on a leather sole: toe strap, ankle strap with a buckle, side and heel straps, the bare shin. `build_boot.py addon=vacation` -> `addons/vacation/vr_boot.md3` |
 
 ### Other games
 

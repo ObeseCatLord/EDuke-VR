@@ -97,7 +97,7 @@ def traced(m):
     legend = {'k': ['black', 1], 'w': ['wood', 1], 'R': ['red', 4], 'r': ['red', 6], 'a': ['amber', 5],
               'h': ['yellow', 5], 'j': ['black', 0], 'v': ['black', 2]}
     for c in (16, -16):
-        m.decal('top', (13, c - 3), top if c > 0 else top[::-1], legend)
+        m.decal('top', (13, c - 2), (top if c > 0 else top[::-1])[1:6], legend)    # not the outermost lines: they are the sprite's own top row
         m.glow((30, 37), (c - 1, c + 1), (0, 6))
         m.carve_inside((0, 1), (c - 3, c + 3), (5, 11))
         m.paint((2, 2), (c - 3, c + 3), (5, 11), 'black', shade=0)

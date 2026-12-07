@@ -3416,19 +3416,65 @@ static void updateAutoAds(Camera const &body, WorldModelSample const *held)
     float best=1e9f, behind=0.f;
     bool known=false;
     vec3f_t rear, front;
-    if (held && sdlayer_getenv_cached("EDUKE32_XR_TEST_ADS"))
+    if (held && sdlayer_getenv_cached("EDUKE32_XR_TEST_ADS")
+        && md3_gettagposition(held->context.modelid,"tag_sight_rear",&rear)
+        && md3_gettagposition(held->context.modelid,"tag_sight_front",&front))
     {
-        // Test report, for any game: where the line over a model's sights meets its shot. The shot leaves the
-        // muzzle (the model's pivot) along the model's x axis.
+        // Test reports, for any game: where the line over a model's sights meets its shot (the shot leaves the
+        // muzzle, the model's pivot, along the model's x axis), and how the drawn model's sight line and bore lie
+        // against the direction the game really shoots in (Build world axes, z down, metric).
         static int zeroReported=-1;
-        if (zeroReported!=held->context.modelid && md3_gettagposition(held->context.modelid,"tag_sight_rear",&rear)
-            && md3_gettagposition(held->context.modelid,"tag_sight_front",&front))
+        static uint32_t lastAngle=0;
+        if (zeroReported!=held->context.modelid)
         {
             zeroReported=held->context.modelid;
             float const run=front.x-rear.x, slope=run>1e-3f ? (front.z-rear.z)/run : 0.f;
             float const height=(rear.z+(held->pivot.x-rear.x)*slope-held->pivot.z)/64.f;
             LOG_F(INFO,"OpenXR sights: model=%d sight radius %.3f m, line %.4f m above the bore at the muzzle, dips %.4f degrees, meets the shot %.1f m ahead.",
                   zeroReported,run/64.f,height,-std::atan(slope)*180.f/Pi,slope<-1e-6f ? height/-slope : 0.f);
+        }
+        if (g_frameCounter-lastAngle>=40 && G_VRShotValid(myconnectindex))
+        {
+            lastAngle=g_frameCounter;
+            auto const metric=[&](float const local[3]) {
+                XrVector3f v{0.f,0.f,0.f};
+                for (unsigned k=0;k<3;++k) { v.x+=held->basis[k].x*local[k]; v.y+=held->basis[k].y*local[k]; v.z+=held->basis[k].z*local[k]/16.f; }
+                float const n=std::sqrt(dot(v,v));
+                return n>0.f ? XrVector3f{v.x/n,v.y/n,v.z/n} : v;
+            };
+            float const sightLocal[3]={front.x-rear.x,front.y-rear.y,front.z-rear.z}, boreLocal[3]={1.f,0.f,0.f};
+            XrVector3f const sight=metric(sightLocal), bore=metric(boreLocal);
+            auto const input=G_VRGetShotInput(myconnectindex);
+            XrVector3f shot={float(input.direction[0]),float(input.direction[1]),float(input.direction[2])};
+            float const n=std::sqrt(dot(shot,shot));
+            if (n>0.f)
+            {
+                shot={shot.x/n,shot.y/n,shot.z/n};
+                auto const angle=[&](XrVector3f const &v) { return std::acos(std::max(-1.f,std::min(1.f,dot(v,shot))))*180.f/Pi; };
+                auto const pitch=[&](XrVector3f const &v) { return std::atan2(-v.z,std::sqrt(v.x*v.x+v.y*v.y))*180.f/Pi; };
+                LOG_F(INFO,"OpenXR sights: model=%d drawn sight line %.3f degrees from the shot direction (pitch %.3f against the shot's %.3f), bore %.3f degrees from it.",
+                      held->context.modelid,angle(sight),pitch(sight),pitch(shot),angle(bore));
+                if (rawInput.headValid && validPose(rawInput.headPose))
+                {
+                    // The left eye (the lab's captures) against the sight line: metres along it behind the rear sight, beside it and above it.
+                    TrackingToBuild const build(body);
+                    float const unit=std::sqrt(held->basis[0].x*held->basis[0].x+held->basis[0].y*held->basis[0].y+held->basis[0].z*held->basis[0].z/256.f)*64.f;
+                    float const local[3]={rear.x-held->pivot.x,rear.y-held->pivot.y,rear.z-held->pivot.z};
+                    XrVector3f r={float(held->root.x-body.pos.x),float(held->root.y-body.pos.y),float(held->root.z-body.pos.z)};
+                    for (unsigned k=0;k<3;++k) { r.x+=held->basis[k].x*local[k]; r.y+=held->basis[k].y*local[k]; r.z+=held->basis[k].z*local[k]; }
+                    auto const &head=rawInput.headPose;
+                    XrVector3f const right=rotate(head.orientation,{1,0,0});
+                    auto const d=build.offset({head.position.x-right.x*.032f-origin.x,head.position.y-right.y*.032f-origin.y,head.position.z-right.z*.032f-origin.z});
+                    if (unit>0.f)
+                    {
+                        XrVector3f const rel={(d.x-r.x)/unit,(d.y-r.y)/unit,(d.z-r.z)/(16.f*unit)};
+                        float const along=dot(rel,sight);
+                        XrVector3f const off={rel.x-sight.x*along,rel.y-sight.y*along,rel.z-sight.z*along};
+                        LOG_F(INFO,"OpenXR sights: left eye %.3f m behind the rear sight, %.4f m above the sight line, %.4f m beside it.",
+                              -along,-off.z,std::sqrt(off.x*off.x+off.y*off.y));
+                    }
+                }
+            }
         }
     }
     if (vr_ads && gameProfile().adsFunction>=0 && held && rawInput.headValid && validPose(rawInput.headPose)
