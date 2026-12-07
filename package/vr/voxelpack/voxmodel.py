@@ -956,7 +956,9 @@ class Model:
         front = dict(x=(x0, x1), top=row[, depth=rows]): a post one voxel thick on the centre line, its top on that row;
         rear = dict(x=(x0, x1), top=row): two posts either side of a one-voxel notch `depth` rows deep;
         channel: the centre line is cleared for those rows from the front sight to the back of the weapon (a carry
-        handle's groove, a folded stock), wherever voxels remain on both sides to keep the outline.
+        handle's groove, a folded stock), wherever voxels remain on both sides to keep the outline; channel='line':
+        a groove between the sights down to a row under the line from the notch's bottom to the post's top (a sprite whose slide
+        stands higher than that line would hide the post).
         Put `top` on rows the sprite already has there and nothing is added to the outline: the sights are cut
         out of the sprite's own top rows. Marks sight_front / sight_rear (their tops are the sight line);
         zero_m = the range the line meets the shot."""
@@ -988,7 +990,19 @@ class Model:
                     if not has(x, y, z):
                         m.box((x, x), (y, y), (z, z), colour, shade=2)
                 m.box((x, x), (0, 0), (z, z), None)
-        if channel:
+        if channel == 'line':
+            # a sighting groove: between the sights the centre line is cleared down to the line from the rear
+            # notch's bottom to the front post's top, so a slide drawn higher than that line (a sprite drawn muzzle
+            # low, levelled by pitch_deg) does not hide the post; only where voxels remain on both sides
+            x0, z0 = rx[0], rear['top'] + depth
+            x1, z1 = fx[1], front['top']
+            for x in range(x1 + 1, x0):
+                line = z1 + (z0 - z1) * (x - x1) / (x0 - x1)
+                for z in range(int(np.floor(line)) + 2):        # a row under the line: the post shows whole
+                    sp = span(x, z)
+                    if sp and has(x, 0, z) and sp[0] < 0 < sp[1]:
+                        m.box((x, x), (0, 0), (z, z), None)
+        elif channel:
             rows = range(min(front['top'], rear['top']), rear['top'] + depth)
             for x in range(fx[1] + 1, int(xs_all.max()) + 1):
                 if rx[0] <= x <= rx[1]:
