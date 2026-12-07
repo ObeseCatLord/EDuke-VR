@@ -355,6 +355,7 @@ class Model:
                half=3.5, chamfer=2,      half applies to the tallest run of a column; shorter runs in the same
                small=2,                  column (a grip under a tube, a sight above it) are `small` wide
                mask=lambda x, z: ...,    only the pixels for which this is true (a slanted split, e.g. a slide)
+               under='mirror',           no dark underside: the lower half is coloured like the upper (an item seen all round)
                y=(-4, 0, 4),             one copy per centre across the width (three barrels side by side)
                group=('a', 'b', 'c'))    moving part of each copy (Model.group)
 
@@ -450,7 +451,25 @@ class Model:
                             src = img[src_row, src_col]
                             bad = (src == 255) | (owner[src_row, src_col] != k)
                             src = np.where(bad, img[row, col], src)
-                            if (r1 - row < scale or (sec == 'round' and not minor and row > zc + 0.45 * hh)) and len(yy) > 2:   # the underside: the part's darkest tones
+                            if sec == 'round' and not minor and hh >= 4 * scale and len(yy) > 2:
+                                # A round section seen from above shows, row by row, the voxels the row above does
+                                # not cover. Their outermost pair is the sprite's own pixel (the side view); the
+                                # rest would repeat the sprite's top rows, which are its dark OUTLINE, and the
+                                # crest would be a dark band along the tube. They take the rows a little further
+                                # in instead (the tube's lit upper flank), as Voxel Duke's round tops look.
+                                inset = max(2 * scale, int(round(0.22 * hh)))
+                                inner = (np.arange(len(yy)) > 0) & (np.arange(len(yy)) < len(yy) - 1)
+                                if row - r0 <= 0.3 * hh and row > r0:
+                                    alt_row = int(min(row + inset, zc))
+                                    if img[alt_row, col] != 255 and owner[alt_row, col] == k:
+                                        src = np.where(inner, img[alt_row, col], src)
+                                elif part.get('under') == 'mirror' and r1 - row <= 0.3 * hh:
+                                    alt_row = int(max(row - inset, zc))
+                                    if img[alt_row, col] != 255 and owner[alt_row, col] == k:
+                                        src = np.where(inner, img[alt_row, col], src)
+                            if part.get('under') == 'mirror':
+                                pass                                          # an item with no underside (held upright, seen all round)
+                            elif (r1 - row < scale or (sec == 'round' and not minor and row > zc + 0.45 * hh)) and len(yy) > 2:   # the underside: the part's darkest tones
                                 pick = (yy * 5 + col * 3) % len(darkest)
                                 src = np.where((np.arange(len(yy)) > 0) & (np.arange(len(yy)) < len(yy) - 1), darkest[pick], src)
                             src[0] = src[-1] = img[row, col]                  # the faces the side views show
@@ -873,6 +892,79 @@ class Model:
         g[q[:, 0], q[:, 1], hi[2] - lo[2] - q[:, 2]] = out
         vox.write_vox(path, g, pal)
         return lo, order
+
+    def carve_inside(self, x, y, z, axis='y'):
+        """Carve a box out of the INSIDE of the model without changing its outline seen along `axis` ('y': the
+        side view a traced model owes to its sprite; 'z': the plan): a voxel goes only where the line through it
+        along that axis keeps a voxel on both sides of the box. For chambers, slots, mouths and channels cut into
+        a traced model. Returns the number of voxels removed."""
+        ax = AX[axis] if 'AX' in globals() else {'x': 0, 'y': 1, 'z': 2}[axis]
+        g = self._grid(x, y, z) + _ORG
+        g = g[self.occ[tuple(g.T)]]
+        if not len(g):
+            return 0
+        lo, hi = g[:, ax].min(), g[:, ax].max()
+        o = np.moveaxis(self.occ, ax, 2)
+        other = [i for i in range(3) if i != ax]
+        before, after = o[:, :, :lo].any(2), o[:, :, hi + 1:].any(2)
+        keep = before[g[:, other[0]], g[:, other[1]]] & after[g[:, other[0]], g[:, other[1]]]
+        g = g[keep]
+        self.occ[tuple(g.T)] = False
+        self._log('carve_inside', x=list(_rng(x)), y=list(_rng(y)), z=list(_rng(z)), axis=axis)
+        return len(g)
+
+    # ---------------------------------------------------------------- sights
+    def iron_sights(self, front, rear, depth=2, channel=True, zero_m=None, colour='black'):
+        """Real iron sights on a traced model, cut and built ACROSS the width so the side view stays the sprite:
+        front = dict(x=(x0, x1), top=row[, depth=rows]): a post one voxel thick on the centre line, its top on that row;
+        rear = dict(x=(x0, x1), top=row): two posts either side of a one-voxel notch `depth` rows deep;
+        channel: the centre line is cleared for those rows from the front sight to the back of the weapon (a carry
+        handle's groove, a folded stock), wherever voxels remain on both sides to keep the outline.
+        Put `top` on rows the sprite already has there and nothing is added to the outline: the sights are cut
+        out of the sprite's own top rows. Marks sight_front / sight_rear (their tops are the sight line);
+        zero_m = the range the line meets the shot."""
+        m = self
+        occ = m.occ
+
+        def has(x, y, z):
+            return bool(occ[x + _ORG[0], y + _ORG[1], z + _ORG[2]])
+
+        def span(x, z):
+            ys = np.nonzero(occ[x + _ORG[0], :, z + _ORG[2]])[0] - _ORG[1]
+            return (int(ys.min()), int(ys.max())) if len(ys) else None
+
+        xs_all = np.nonzero(occ.any((1, 2)))[0] - _ORG[0]
+        fx, rx = front['x'], rear['x']
+        # the front post: only the centre line stays; filled up to its top
+        for x in range(fx[0], fx[1] + 1):
+            for z in range(front['top'], front['top'] + front.get('depth', depth)):
+                sp = span(x, z)
+                if sp and sp != (0, 0):
+                    m.box((x, x), (sp[0], -1), (z, z), None)
+                    m.box((x, x), (1, sp[1]), (z, z), None)
+                if not has(x, 0, z):
+                    m.box((x, x), (0, 0), (z, z), colour, shade=5 if z == front['top'] else 2)
+        # the rear sight: posts at y = -1 and 1 (and what the sprite has beyond them), the centre open
+        for x in range(rx[0], rx[1] + 1):
+            for z in range(rear['top'], rear['top'] + depth):
+                for y in (-1, 1):
+                    if not has(x, y, z):
+                        m.box((x, x), (y, y), (z, z), colour, shade=2)
+                m.box((x, x), (0, 0), (z, z), None)
+        if channel:
+            rows = range(min(front['top'], rear['top']), rear['top'] + depth)
+            for x in range(fx[1] + 1, int(xs_all.max()) + 1):
+                if rx[0] <= x <= rx[1]:
+                    continue
+                for z in rows:
+                    sp = span(x, z)
+                    if sp and has(x, 0, z) and (sp[0] < 0 or sp[1] > 0):
+                        wide = 1 if x > rx[1] and sp[0] <= -2 and sp[1] >= 2 else 0     # behind the rear sight: three wide
+                        m.box((x, x), (-wide, wide), (z, z), None)
+        m.mark('sight_front', x=fx, y=(0, 0), z=(front['top'], front['top']))
+        m.mark('sight_rear', x=rx, y=(-1, 1), z=(rear['top'], rear['top']))
+        if zero_m:
+            m.option(sight_zero_m=zero_m)
 
     # ---------------------------------------------------------------- marks
     def mark(self, name, x=None, y=None, z=None):

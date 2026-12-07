@@ -1,0 +1,467 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"left": [
+-0.3,
+1.1,
+-0.2,
+0,
+0,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_weapons"
+},
+{
+"console": "xr_items"
+},
+{
+"wait": 2
+},
+{
+"console": "vr_laser 0"
+},
+{
+"console": "xr_select 1"
+},
+{
+"until": "held model: weapon=1",
+"timeout": 20
+},
+{
+"wait": 1.5
+},
+{
+"console": "vr_laser 0"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.52,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-sight-0"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.53,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-sight-1"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.54,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-sight-2"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.55,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-sight-3"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.56,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-sight-4"
+},
+{
+"console": "vr_laser 1"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.52,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-laser-0"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.53,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-laser-1"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.54,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-laser-2"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.55,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-laser-3"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.56,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "pistol-laser-4"
+},
+{
+"pose": {
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"console": "vr_laser 0"
+},
+{
+"console": "xr_select 2"
+},
+{
+"until": "held model: weapon=2",
+"timeout": 20
+},
+{
+"wait": 1.5
+},
+{
+"console": "vr_laser 0"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.47,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-sight-0"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.49,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-sight-1"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.51,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-sight-2"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.53,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-sight-3"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.55,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-sight-4"
+},
+{
+"console": "vr_laser 1"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.47,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-laser-0"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.49,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-laser-1"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.51,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-laser-2"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.53,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-laser-3"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.55,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "shotgun-laser-4"
+},
+{
+"pose": {
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"console": "vr_laser 0"
+}
+]

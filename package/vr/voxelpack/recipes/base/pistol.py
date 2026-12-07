@@ -86,8 +86,14 @@ def traced(m):
     m.mark('grip', x=(26, 35), y=(-2, 2), z=(11, 19))
     m.mark('trigger', x=(22, 24), z=(10, 12))
     m.mark('muzzle', x=(0, 1), z=(4, 8))
-    m.mark('sight_front', x=(1, 3), z=(2, 5))
-    m.mark('sight_rear', x=(31, 34), z=(0, 1))
+    # Real sights, cut out of the sprite's own top rows so the outline stays the sprite's: a thin front post (the
+    # slide's first rows narrowed to their centre line) and a rear notch between two posts; the slide's top edge is
+    # the sight line (the sprite is drawn tilted: PITCH levels it). They run back with the slide. Zeroed at 15 m.
+    with m.group('slide'):
+        m.iron_sights(front=dict(x=(1, 2), top=4), rear=dict(x=(32, 34), top=0), depth=1, channel=True, zero_m=15)
+    # the top of the slide as the HUD shows it from behind (2524): the ejection port on the right, grip serrations
+    m.decal('top', (13, -2), ['kkkkk', 'kkkkk'], {'k': ['black', 0]})
+    m.decal('top', (26, -2), ['k.k.k', '.....', '.....', '.....', 'k.k.k'], {'k': ['black', 1]})
     m.mark('casing', x=(13, 17), y=(-3, -3), z=(1, 3))             # the ejection port: right side of the slide
     m.option(pitch_deg=PITCH, grip_axis=(0.25, 1.0))        # the grip box is as wide as it is high: say which way it runs
     return True

@@ -30,6 +30,7 @@ META = ROOT / 'metadata' / 'assets'
 AX = {'x': 0, 'y': 1, 'z': 2}
 # Marks of a recipe that become point tags (tag_<name>) for the game: `casing` = the ejection port (shell casings
 # are drawn from it), `scope` / `scope_eye` = a scope's objective and eyepiece (picture-in-picture).
+ZERO_SIGN = 1.0     # pitch_deg that tips the muzzle down
 POINT_MARKS = ('casing', 'scope', 'scope_eye')
 MIRROR = np.diag([1.0, -1.0, 1.0])     # true-handed (fwd, left, up) -> MD3 (fwd, right, up)
 
@@ -113,7 +114,7 @@ def flash_part(muzzle, bore, colours, s_unit):
 
 
 def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=None, extra=None, source=None,
-          v6_path=None, stem=None, sub='', meta_name=None, body_motion=None, scale_m=None, sights=None, points=None):
+          v6_path=None, stem=None, sub='', meta_name=None, body_motion=None, scale_m=None, sights=None, points=None, _zero_pass=0):
     """Mesh one weapon. The defaults build the stock voxel weapon `name`; the expansion and AA builders pass
     their own `spec`, voxel grid `k` (a read_kvx-like dict, e.g. a kitbash), flash frames, `extra` shells
     (a callable receiving the placement and returning [dict(part, show=[frames], hide=xyz m, affine={frame:
@@ -224,6 +225,23 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
             d_ = np.array(pts_s['front']) - np.array(pts_s['rear'])
             sight_rec['off_bore_deg'] = round(float(np.degrees(np.arctan2(np.hypot(d_[1], d_[2]), abs(d_[0])))), 3)
             sight_rec['above_muzzle_m'] = round(float(pts_s['rear'][2] - muzzle[2]), 5)
+            # A converging zero (spec sight_zero_m): shots leave along the model's x axis from the muzzle; the model
+            # is pitched nose-down by atan(sight height / zero range) so the line over the sights meets the shot
+            # at that range. The angle is far below a voxel (0.1 degrees), so it is a turn of the whole model.
+            zero = spec.get('sight_zero_m')
+            if zero:
+                # height of the sight line above the bore where it passes the muzzle
+                h_ = pts_s['rear'][2] + (muzzle[0] - pts_s['rear'][0]) * d_[2] / d_[0] - muzzle[2]
+                want = float(np.degrees(np.arctan2(h_, zero)))
+                have = float(np.degrees(np.arctan2(-d_[2], d_[0])))          # how far the line already dips
+                if _zero_pass < 3 and abs(want - have) > 0.002:
+                    spec2 = dict(spec, pitch_deg=spec.get('pitch_deg', 0.0) + (want - have) * ZERO_SIGN)
+                    return build(name, spec=spec2, k=k, flashes=flashes, collapsed=collapsed, flash_colours=flash_colours,
+                                 extra=extra, source=source, v6_path=v6_path, stem=stem, sub=sub, meta_name=meta_name,
+                                 body_motion=body_motion, scale_m=scale_m, sights=sights, points=points,
+                                 _zero_pass=_zero_pass + 1)
+                sight_rec.update(zero_m=zero, zero_deg=round(want, 4), dip_deg=round(have, 4),
+                                 height_at_muzzle_m=round(float(h_), 5))
     # ---- mesh
     A = np.concatenate([M * 64, (t * 64)[:, None]], 1)
     glow = glow_mask(rgb, solid, spec.get('glow'), grid)

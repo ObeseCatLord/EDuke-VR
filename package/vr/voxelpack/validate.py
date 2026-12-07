@@ -44,7 +44,10 @@ def check(stem, v6_stem=None):
     if meta.is_file():
         sights = json.loads(meta.read_text()).get('sights') or {}
         res['sights'] = sights
-        if sights.get('off_bore_deg', 0) > 0.3:
+        if sights.get('zero_m'):          # a converging zero: the line dips by atan(sight height / zero range)
+            if abs(sights.get('dip_deg', 0) - sights['zero_deg']) > 0.05:
+                E.append(f"sight line dips {sights.get('dip_deg')} degrees, not the {sights['zero_deg']} of its {sights['zero_m']} m zero")
+        elif sights.get('off_bore_deg', 0) > 0.3:
             E.append(f"sight line {sights['off_bore_deg']} degrees off the bore")
         # Holds: the trigger hand takes the rearmost real grip, the off hand the forward one; the trigger is
         # within reach of the grip. A recipe that really is held otherwise says why (option hold_note=...).

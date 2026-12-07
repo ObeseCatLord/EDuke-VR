@@ -235,7 +235,9 @@ def contract(set_, name):
         con = build_aa.contract(name)
         flashes = {'flash': next(iter(con['flash'].values()))} if con['flash'] else {}
         return dict(v6_path=con['path'], flashes=flashes, collapsed=con['collapsed'],
-                    motion={f: (A, t) for f, (A, t, err) in con['motion'].items()}, con=con)
+                    # the contract's whole-weapon motion (recoil, a blade's swing), but never its reload frames: a
+                    # reload must not move the weapon out of the tracked hand, only its magazine / shells
+                    motion={f: (A, t) for f, (A, t, err) in con['motion'].items() if not f.startswith('reload')}, con=con)
     if set_ in GAMES:                               # another game's weapon: the stock weapon it is held like
         like = getattr(load(set_, name), 'CONTRACT', 'shotgun')
         return dict(v6_path=BW.V6 / 'exports/eduke32' / f'vr_{like}.md3', flashes=dict(FLASH.get(like, {})),
@@ -257,7 +259,7 @@ def build(set_, name, pal=None, vox_dir=None):
         if key in marks:
             spec[key] = marks[key]
     spec['support'] = marks.get('support', 'v6')
-    for key in ('handlebar', 'grip_axis', 'upright', 'scale_axis', 'pitch_deg'):
+    for key in ('handlebar', 'grip_axis', 'upright', 'scale_axis', 'pitch_deg', 'sight_zero_m'):
         if key in opt:
             spec[key] = opt[key]
     if opt.get('muzzle') == 'v6':

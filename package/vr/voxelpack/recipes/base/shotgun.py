@@ -91,8 +91,10 @@ def traced(m):
     m.mark('trigger', x=(70, 72), z=(11, 13))
     m.mark('muzzle', x=(0, 2), z=(0, 4))
     m.mark('support', x=(28, 37), z=(10, 20))
-    m.mark('sight_front', x=(0, 1), z=(0, 0))
-    m.mark('sight_rear', x=(60, 68), z=(0, 0))
+    # Real sights, cut out of the sprite's own top row so the outline stays the sprite's: the bead at the muzzle
+    # (the top row narrowed to its centre line), a notch in the receiver's top, and the rib between them grooved
+    # along its centre so the bead shows through the notch. Zeroed at 15 m.
+    m.iron_sights(front=dict(x=(0, 1), top=0), rear=dict(x=(64, 67), top=0), depth=1, channel=True, zero_m=15)
     m.mark('casing', x=(54, 60), y=(-3, -2), z=(3, 6))             # the ejection port: right side of the receiver
     m.option(grip_axis=(0.35, 1.0))        # the grip box is square: without this the solver tips the gun up out of the hand
     return True
