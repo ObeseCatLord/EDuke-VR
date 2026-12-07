@@ -32,6 +32,22 @@ Fix these first, then re-capture, rebuild the release pack from nothing (`--awol
    visibly landing on the post / bead.
 Also: fix `mp-casings`' held-model waits; new in-hand sheets for base and vacation.
 
+State of that list when the session ran out of room (nothing below is rebuilt, solved or seen in the lab):
+
+- Item 1, diagnosed: the ring IS drawn (`held model: weapon=6 ... model=12`), but its built bounds are x -0.113 to
+  -0.053 m, z -0.139 to -0.011 m from the pivot: 5 to 11 cm behind and up to 14 cm below the hand point, i.e. inside
+  the forearm. The worn-item placement (`palm=`, `knuckle_gap` in `recipes/vacation/shrinker.py`) is wrong for
+  this set's hand; fix it together with item 6 (the ring must be rebuilt around the traced pickup anyway).
+- Item 2, partly: `length_m` set to 0.42 m for the Poison Shooter (it was built at the chaingun's 1.02 m: 36 cm
+  thick) and 0.34 m for the Conchanator (was 0.70 m: 36 x 44 cm). Both need `--update` WITH holds, then captures.
+  The Ice Crusher (0.44 m, 13 cm wide) is untouched: it needs the HUD's side detail and a size check.
+- Items 3, 4 (hands through models; guns lying on an open palm): not started. Look at `solve_holds.py` / `poses.py`
+  results per model in `metadata/hold_stats.json`, and at the lab with `--env EDUKE32_XR_FINGER_TRACKING=0` (the
+  lab's tracked-joint hands never close, which may be part of what the captures show: check that first).
+- Items 5, 7 and the rebuild / gates / sheets: not started. For 7 the engine's report gives the eye offset from
+  the sight line (`sights.json`); a wall to shoot at is needed in view (`xr_goto`), and
+  `--env EDUKE32_XR_RESOLUTION=1280x800`.
+
 **Next, when resumed (the user's order):**
 
 1. Whatever the user wants fixed in the base + expansions set first (candidates: trace the voodoo ring from pickup
