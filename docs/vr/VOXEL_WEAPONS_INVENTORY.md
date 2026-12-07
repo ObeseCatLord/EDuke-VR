@@ -258,8 +258,14 @@ Known gaps of the base + expansions set, for the release decision:
 - **Sights**: only the pistol and the shotgun. The other sprites show none.
 - **Pipe bomb**: the sprite draws the pipe slanted, so the traced model stands a little slanted in the fist
   (Voxel Duke's is a straight tube, and scores 0.69 against the sprite).
-- **The 2D crosshair** is not on the sight line in a single eye's capture (it is a 2D mark placed for both eyes);
-  the shot itself follows the bore, as the report shows.
+- **No capture of a shot landing on the front post.** The proof of the zero is the engine's own report (the drawn
+  bore is the shot direction; the sight line meets it 15 m ahead) and captures with the left eye on the sight line:
+  the rear notch and the shotgun's bead read clearly, the pistol's front post is hard to pick out at the lab's
+  640 x 400. A small white mark left of the gun in those captures is not the aim point (it does not move with the
+  gun and is there with the laser off); it was not identified.
+- **Reloads** (checked in the built models, vertex by vertex): on the reload frames the water pistol moves only its
+  clip (24 of 1170 vertices), the pistol only its magazine and its slide (locked back, as the HUD draws it); the
+  pump frames of both shotguns move only the pump. The whole weapon moves only for the recoil of a shot.
 - **Tops**: brightness follows Voxel Duke's (the RPG's top is light grey in the hand, like Voxel Duke's 99).
 
 ### Episode 4 enemy experiment

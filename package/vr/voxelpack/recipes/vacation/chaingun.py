@@ -36,6 +36,7 @@ def build(m):
     m.material('cord', [100, 102, 104, 106, 108, 110, 112])
     # ---- the shade between the reeds: a core a little smaller than the bundle, closed at both ends
     m.cyl('x', (0, ZC), A + 0.5, (16, 82), 'gap', squash=(B + 0.5) / (A + 0.5))
+    m.cyl('x', (0, ZC), A + 0.5, (82, 82), 'reed', shade=1, squash=(B + 0.5) / (A + 0.5))   # the rear end the player looks at: cut cane, in the reeds' own dark tone
     # ---- twelve small reeds round the core: round tubes, staggered ends with an open bore, node rings
     for k, (y, z) in enumerate(oval(RING)):
         a, b = 11 + (k * 5) % 6, 87 - (k * 3) % 5
@@ -43,7 +44,7 @@ def build(m):
         m.cyl('x', c, 2.7, (a, b), 'reed')
         for end in (a, b):                                                 # a rounded open end: rim and bore
             m.cyl('x', c, 2.7, (end, end), 'reed', shade=5)
-            m.cyl('x', c, 1.3, (end, end), 'gap', shade=0)
+            m.cyl('x', c, 1.3, (end, end), 'gap', shade=0 if end == a else 4)   # the rear ends face the player: a shaded hollow, not a black hole
         for x in range(a + 5 + (k * 7) % 8, b - 3, 13):                    # bamboo nodes: a raised ring, a dark line behind it
             m.cyl('x', c, 3.0, (x, x), 'reed', shade=6)
             m.cyl('x', c, 2.7, (x + 1, x + 1), 'reed', shade=1)
@@ -53,7 +54,7 @@ def build(m):
             m.cyl('x', (yc, ZC), 3.3, (0, 86), 'reed')
             m.cyl('x', (yc, ZC), 3.3, (0, 0), 'reed', shade=6)              # the mouth's rim
             m.cyl('x', (yc, ZC), 2.0, (0, 2), 'gap', shade=0)               # its bore
-            m.cyl('x', (yc, ZC), 2.0, (86, 86), 'gap', shade=0)
+            m.cyl('x', (yc, ZC), 2.0, (86, 86), 'gap', shade=4)
             for x in (7, 20):
                 m.cyl('x', (yc, ZC), 3.6, (x, x), 'reed', shade=6)          # nodes
                 m.cyl('x', (yc, ZC), 3.3, (x + 1, x + 1), 'reed', shade=1)
