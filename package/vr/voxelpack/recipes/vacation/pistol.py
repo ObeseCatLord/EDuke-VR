@@ -32,6 +32,7 @@ def traced(m):
                       14: dict(move=(2, 0, 9)), 17: dict(move=(1, 0, 4)), 19: {}})
     m.animate('all', {2: dict(rot=('y', 3, (30, 0, 14))), 3: dict(rot=('y', 1, (30, 0, 14))), 4: {}})   # a squirt's small kick
     m.mark('grip', x=(25, 34), y=(-2, 2), z=(11, 19))
+    m.option(hold=dict(fist={}))           # a closed fist round the grip (it reads as a closed hand from every side)
     m.mark('trigger', x=(20, 23), z=(10, 12))
     m.mark('muzzle', x=(0, 1), z=(1, 8))
     m.option(flash_colours=((235, 245, 255), (120, 170, 235)), grip_axis=(0.25, 1.0))

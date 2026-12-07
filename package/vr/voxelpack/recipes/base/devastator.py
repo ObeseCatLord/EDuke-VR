@@ -111,6 +111,7 @@ def traced(m):
     m.mark('flash_r', x=(0, 3), y=(-21, -11))
     m.mark('flash_l', x=(0, 3), y=(11, 21))
     m.mark('support', x=(48, 52), y=(14, 18), z=(17, 23))
+    m.option(support_hold=dict(kind='peg'))      # how the off hand closes on it (solve_supports.py)
     m.option(hold_note='twin pods: each hand holds the grip under its own pod, side by side')
     return True
 

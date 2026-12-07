@@ -84,6 +84,7 @@ def traced(m):
     m.option(grip_axis=(0.55, 0.83), hold=dict(fist=dict(r=0.02, half=0.02, top=0.03), slide_up=-0.02))
     m.mark('muzzle', x=(0, 2))
     m.mark('support', x=(28, 30), y=(8, 13), z=(16, 18))
+    m.option(support_hold=dict(kind='bar'))      # how the off hand closes on it (solve_supports.py)
     return True
 
 

@@ -36,7 +36,8 @@ def traced(m):
     m.decal('back', (-6, 4), ['g' * 13] + ['g' + '.' * 11 + 'g'] * 9 + ['g' * 13], {'g': ['steel', 3]})   # the rear panel's seam
     m.mark('grip', x=(54, 61), y=(-2, 2), z=(30, 40))
     m.mark('muzzle', x=(0, 2))
-    m.mark('support', x=(16, 30), z=(26, 29))
+    m.mark('support', x=(16, 30), z=(20, 29))
+    m.option(support_hold=dict(kind='cradle'))      # how the off hand closes on it (solve_supports.py)
     m.option(flash_colours=((235, 250, 255), (120, 190, 255)), length_m=0.44)   # a hand-held appliance: 17 cm high
     return True
 

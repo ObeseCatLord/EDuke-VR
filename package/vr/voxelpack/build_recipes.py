@@ -296,6 +296,8 @@ def build(set_, name, pal=None, vox_dir=None):
         import build_aa
         rec.update(kind='recipe', motion_frames=sorted(con['con']['motion']), effect_frames=con['con']['flash'],
                    hud_tiles=build_aa.hud_tiles(name, {}))
+    if 'support' in marks and opt.get('support_hold') is not False:    # the off hand's pose on the support (solve_supports.py)
+        rec['support_hold'] = dict(opt.get('support_hold') or {})
     if opt.get('hold_note'):                        # why this weapon is not held by its rearmost grip
         rec['hold_note'] = opt['hold_note']
     if set_ in GAMES:                               # which of the game's HUD tiles show this weapon (-> model frame)

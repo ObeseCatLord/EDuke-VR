@@ -36,6 +36,7 @@ def traced(m):
     m.mark('trigger', x=(46, 49), z=(14, 16))
     m.mark('muzzle', x=(0, 2), z=(8, 14))
     m.mark('support', x=(4, 18), z=(12, 15))
+    m.option(support_hold=dict(kind='cradle'))      # how the off hand closes on it (solve_supports.py)
     m.option(flash_colours=((235, 245, 255), (120, 170, 235)))
     return True
 

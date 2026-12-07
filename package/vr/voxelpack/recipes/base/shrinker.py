@@ -102,6 +102,7 @@ def traced(m, tile=25, z0=0, crystal=(104, 110, 116, 120, 122, 124, 127), lamp='
     m.option(hold=dict(fist={}))           # a closed fist round the rear under-grip
     m.mark('muzzle', x=(0, 2), z=(z0, z0 + 29))
     m.mark('support', x=(41, 52), z=(z0 + 13, z0 + 18))
+    m.option(support_hold=dict(kind='cradle'))      # how the off hand closes on it (solve_supports.py)
     m.option(grip_axis=(0.0, 1.0), flash_colours=((230, 255, 200), (90, 220, 60)))
     return True
 

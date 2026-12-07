@@ -216,6 +216,12 @@ Marks drive the fit to the hand:
     finger segment sits at the `palm` point (a ring's band). Use with `handlebar=True, dorsal=[0, 0, 1]` for the
     back of the hand up, which also serves the left hand when the model is symmetric about y = 0.
 
+The off hand has its own pose on the `support` mark (`solve_supports.py`, run by the builder after the holds:
+`support_<weapon>` for both hands): a fist on a side handle (`bar`), under a pump or fore-end (`cradle`) or round an
+upright peg (`peg`), chosen from the model's shape there or named with `m.option(support_hold=dict(kind='bar'))`;
+`support_hold=False` leaves the off hand at its controller. The game shows it while the off hand's grip is held
+near the support (two-handed aiming).
+
 Looking at a hold without the lab: `preview.py holds=NAME` renders the pack's stored pose with the skinned hand
 shell exactly as the engine poses it (checked against lab captures: the weapon hand in the lab is `source=hold`,
 `--env EDUKE32_XR_TEST_HANDS=1` logs it; only the free hand follows the lab's static tracked joints).

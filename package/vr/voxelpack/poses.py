@@ -240,6 +240,10 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     tilt = hold_cfg.get('roll_deg', 0.0)
     if tilt:
         R = R @ H.rot('z', tilt)
+    back = hold_cfg.get('wrist_back_deg')
+    if back:             # turn the hand about its back-of-hand axis so that the forearm runs more toward the rear
+        Ra, Rb = R @ H.rot('y', back), R @ H.rot('y', -back)
+        R = Ra if Ra[0, 2] < Rb[0, 2] else Rb
     worn = hold_cfg.get('worn')
     if worn:
         # A worn item (a ring): the hand is open and relaxed, and the middle of the named finger segment sits

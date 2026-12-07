@@ -93,6 +93,7 @@ def build(m):
     m.mark('grip', x=(70, 79), y=(-3, 3), z=(zb + 1, zb + 18))
     m.mark('muzzle', x=(0, 3), y=(-3, 3), z=(-2, 4))
     m.mark('support', x=(36, 48), y=(-6, 6), z=(zb - 3, zb))
+    m.option(support_hold=dict(kind='cradle'))      # how the off hand closes on it (solve_supports.py)
     # 88 voxels long, 31 across: at the chaingun's own length (1.02 m) the bundle was 36 cm thick and filled the
     # view. HUD 2536 shows a bundle a little thicker than the forearm: 0.42 m long makes it 15 cm across.
     m.option(length_m=0.42, flash_colours=((235, 245, 255), (120, 170, 235)), grip_axis=(0.22, 1.0),

@@ -119,6 +119,8 @@ def main():
             run('solve_holds.py', ['names=' + ','.join(base), f'jobs={args.jobs}'], stage, env, f'solving {len(base)} hand poses')
         if aa_names:
             run('solve_holds.py', ['aa=' + ','.join(aa_names), f'jobs={args.jobs}'], stage, env, f'solving {len(aa_names)} Alien Armageddon hand poses')
+        if base:
+            run('solve_supports.py', ['names=' + ','.join(base)], stage, env, 'solving the off hand on the supports')
     if not (stage / 'metadata/hand_poses_flat.json').is_file():      # no holds solved yet: the contract's own
         shutil.copy2(assets / 'v6-original/metadata/hand_poses_flat.json', stage / 'metadata/hand_poses_flat.json')
     addons = {n: sig for n, sig in ADDONS.items() if any((stage / 'exports/eduke32/addons' / n).glob('*.md3'))}

@@ -84,6 +84,7 @@ def traced(m):
                         6: dict(move=(5, 0, 0)), 22: dict(move=(2, 0, 0)), 24: {}})
     m.animate('all', {2: dict(rot=('y', 5, (30, 0, 14))), 3: dict(rot=('y', 2, (30, 0, 14))), 4: {}})
     m.mark('grip', x=(26, 35), y=(-2, 2), z=(11, 19))
+    m.option(hold=dict(fist={}))           # a closed fist round the grip (it reads as a closed hand from every side)
     m.mark('trigger', x=(22, 24), z=(10, 12))
     m.mark('muzzle', x=(0, 1), z=(4, 8))
     # Real sights, cut out of the sprite's own top rows so the outline stays the sprite's: a thin front post (the

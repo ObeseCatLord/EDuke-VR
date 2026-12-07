@@ -92,6 +92,7 @@ def traced(m):
     m.mark('trigger', x=(70, 72), z=(11, 13))
     m.mark('muzzle', x=(0, 2), z=(0, 4))
     m.mark('support', x=(28, 37), z=(10, 20))
+    m.option(support_hold=dict(kind='cradle'))      # how the off hand closes on it (solve_supports.py)
     # Real sights, cut out of the sprite's own top row so the outline stays the sprite's: the bead at the muzzle
     # (the top row narrowed to its centre line), a notch in the receiver's top, and the rib between them grooved
     # along its centre so the bead shows through the notch. Zeroed at 15 m.
