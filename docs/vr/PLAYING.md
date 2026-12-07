@@ -124,6 +124,13 @@ the same way.
   loadout icons, with iron sights on the eye line when you raise the gun); `eduke32-vr-play --game DIR`
   and the release's `play-game` keep the model set for it. The other games (Ion Fury, Demon Throne, AMC
   Squad) still draw their own 2D weapons.
+- **Aim down sights** (games that have such a mode, e.g. A.W.O.L.): **Options > VR Setup > Aim down sights**.
+  - **Automatic** (the default, `vr_ads 1`): the game's aim-down-sights mode switches on by itself when you
+    bring an eye to the held weapon's sights (within 3.5 cm of the line through the rear and front sight,
+    3 to 75 cm behind the rear sight) and off when the weapon moves away (beyond 7 cm), so accuracy, recoil
+    and movement speed follow what you are actually doing. It needs a model with sights (the voxel set's).
+  - **Button** (`vr_ads 0`): only the game's own binding does it (A.W.O.L.: hold the left trigger).
+  - A game's profile names the function with `ads FUNCTION` in its `vrgame.txt`.
 - **Coverage per game:** `docs/vr/VOXEL_WEAPONS_INVENTORY.md`.
 - **Building it:** releases carry it ready-made (`vrpacks/voxel-original.zip`). From a checkout:
   `python3 package/vr/build_original_voxel_pack.py` (Python 3 with numpy, scipy and Pillow; most of

@@ -229,7 +229,8 @@ struct VRGameProfile
     struct Gadget { int item, tile, function, full; int var=-1; bool action=false; char label[20]{}; int select=-1; };   // select: inven_icon set before the press   // var >= 0: the carried amount is that gamevar; action: always there, presses `function`
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
            BindLeftPrimary, BindLeftSecondary, BindRightStickUp, BindCount };
-    int adsFunction=-1;                              // ads GAMEFUNC: the game's aim-down-sights function (held while aiming)
+    int adsFunction=-1;                              // ads GAMEFUNC [VAR]: the game's aim-down-sights function
+    char adsState[32]={};                            // ... and the gamevar that says the mode is on (a game whose function toggles)
     int binds[BindCount]={-1,-1,-1,-1,-1,-1,-1,-1,-1};   // bind CONTROL GAMEFUNC: -1 keeps the control's default function
     std::vector<Weapon> weapons;
     std::vector<Gadget> gadgets;
@@ -471,6 +472,7 @@ static VRGameProfile const &gameProfile()
             // ads FUNCTION: the game function (stock name) that aims down the sights while held. With vr_ads 1
             // it is held automatically while an eye is at the held weapon's sights.
             profile.adsFunction=stockGameFunction(next());
+            if (char const *state=next()) Bstrncpyz(profile.adsState,state,sizeof(profile.adsState));
             if (profile.adsFunction<0) LOG_F(WARNING,"vrgame.txt: ads ignored (unknown game function).");
         }
         else if (!Bstrcasecmp(word,"bind"))
@@ -1887,7 +1889,25 @@ static void publishInput()
     button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
     if (binds[VRGameProfile::BindLeftTrigger]>=0) button(!cursorOn && (down[0]&ButtonSelect),binds[VRGameProfile::BindLeftTrigger]);
     // Automatic aim-down-sights (vr_ads 1): held while an eye is at the held weapon's sights (updateAutoAds).
-    if (vr_ads && autoAdsActive && gameProfile().adsFunction>=0) button(!cursorOn,gameProfile().adsFunction);
+    if (vr_ads && gameProfile().adsFunction>=0 && !cursorOn)
+    {
+        auto const &ads=gameProfile();
+        if (!ads.adsState[0]) button(autoAdsActive,ads.adsFunction);      // a function that aims while held
+        else
+        {
+            // A function that toggles (or that the player may also press): follow the game's own state. When
+            // it differs from what the eye is doing, tap the function: 3 polls down, then a pause for the
+            // game to answer, and again if it still differs.
+            static int tap, wanted=-1;
+            auto const p=g_player[myconnectindex].ps;
+            bool const on=p && (unsigned)p->i<MAXSPRITES && Gv_GetVarByLabel(ads.adsState,0,p->i,myconnectindex)!=0;
+            if (wanted!=int(autoAdsActive)) { wanted=int(autoAdsActive); if (on!=autoAdsActive && tap<=0) tap=18; }
+            else if (tap<=-40 && on!=autoAdsActive && autoAdsActive) tap=18;   // the game dropped it (reload, switch): aim again
+            if (tap>0) { button(tap>15,ads.adsFunction); if (tap==1) tap=-1; }
+            if (tap!=0) --tap;
+            if (tap<-1000) tap=-1000;
+        }
+    }
     else button(!cursorOn && (down[0]&ButtonSelect),vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick);
     if (binds[VRGameProfile::BindRightStickClick]>=0) button(!cursorOn && (down[1]&ButtonStickClick),binds[VRGameProfile::BindRightStickClick]);
     else button(!cursorOn && (down[1]&ButtonStickClick),vr_lefttrigger ? gamefunc_Quick_Kick : gamefunc_Alt_Fire);

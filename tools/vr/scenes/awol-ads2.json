@@ -1,0 +1,229 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"left": [
+-0.25,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.2,
+1.25,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 10
+},
+{
+"console": "xr_setvar wepslot_2 4"
+},
+{
+"console": "xr_setvar mag_m4 30"
+},
+{
+"wait": 1
+},
+{
+"keys": [
+"3"
+]
+},
+{
+"wait": 5
+},
+{
+"console": "xr_var sighting cur_w"
+},
+{
+"capture": "m4-hip"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.36,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_var sighting"
+},
+{
+"capture": "m4-eye-0"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.39,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_var sighting"
+},
+{
+"capture": "m4-eye-1"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.42,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_var sighting"
+},
+{
+"capture": "m4-eye-2"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.45,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_var sighting"
+},
+{
+"capture": "m4-eye-3"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.5,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_var sighting"
+},
+{
+"capture": "m4-eye-4"
+},
+{
+"pose": {
+"right": [
+0.2,
+1.25,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_var sighting"
+},
+{
+"capture": "m4-away"
+},
+{
+"console": "vr_ads 0"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.42,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_var sighting"
+},
+{
+"capture": "m4-eye-button-mode"
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"wait": 2
+},
+{
+"console": "xr_var sighting"
+},
+{
+"capture": "m4-button-ads"
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 0.0
+}
+}
+}
+]

@@ -86,6 +86,26 @@ Codex top / bottom references exist for the chaingun only; no other model has th
 | Demon Throne, AMC Squad | todo: no recipes. |
 | Ion Fury | unblocked: installed at `~/.local/share/Steam/steamapps/common/Ion Fury` (`fury.grp`, a zip). The port's profile (`package/vr/games/fury/vrgame.txt`) names resolve in its scripts and the launcher detects `fury.grp`; not launched in the lab; no recipes. Comes last. |
 
+### Sights (from the built models: `metadata/assets/*.json` `sights`, tags `tag_sight_rear` / `tag_sight_front`)
+
+| Weapon | Sight line above the bore | Sight radius (rear to front) | Off the bore | Voxel size | Zero | Eye relief |
+| --- | --- | --- | --- | --- | --- | --- |
+| awol awol_ak47 | 5.2 cm | 31.9 cm | 0.0 deg | 5.4 mm | parallel to the bore: shots land 5.2 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
+| awol awol_beretta | 1.7 cm | 15.8 cm | 0.0 deg | 3.7 mm | parallel to the bore: shots land 1.7 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
+| awol awol_m4 | 6.7 cm | 40.0 cm | 0.0 deg | 5.3 mm | parallel to the bore: shots land 6.7 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
+| awol awol_mp5 | 5.8 cm | 37.1 cm | 0.0 deg | 5.5 mm | parallel to the bore: shots land 5.8 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
+| awol awol_spas12 | 2.1 cm | 34.8 cm | 0.0 deg | 6.5 mm | parallel to the bore: shots land 2.1 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
+| duke pistol | 1.6 cm | 22.3 cm | 0.005 deg | 7.3 mm | parallel to the bore: shots land 1.6 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
+| duke shotgun | 1.9 cm | 59.7 cm | 0.0 deg | 9.4 mm | parallel to the bore: shots land 1.9 cm under the sight line at every range | automatic aim-down-sights with the eye 3-75 cm behind the rear sight, within 3.5 cm of the line |
+
+The sights are the traced sprite's own shapes at one voxel per sprite pixel (3.7-6.5 mm), so a notch or a post is
+one or two voxels: readable from behind the gun in the lab captures, but **not yet modelled as real sight
+geometry** (a notch with a clear gap, a thin post centred in it, a converging zero). No picture-in-picture scope
+exists: A.W.O.L.'s only optic is the RPG-7's, and scopes need a second magnified render that is not written.
+A.W.O.L.'s aim-down-sights mode follows the eye automatically (`vr_ads`, profile `ads Look_Down sighting`): in
+the lab `sighting` went 0 -> 1 as the eye came within 3.3 cm of the M4's sight line, back to 0 at 8 cm, stayed 0
+at the eye with `vr_ads 0`, and 1 again with the left trigger (`awol-ads2` scene).
+
 ### Checks
 
 Run in the lab with this set (captures in `work/shots/`, sheets in `work/sheets/`, not committed):
@@ -94,7 +114,7 @@ Run in the lab with this set (captures in `work/shots/`, sheets in `work/sheets/
 - counter-keyed frames advancing through fire, the pistol's reload and the shotgun's pump; pistol and shotgun seen along their sights (`voxel-slice`);
 - the 2D sprite mode (`vr_models 0`) and back; a weapon whose model is missing drawn as the game's 2D weapon while the others keep their models (`missing-model`);
 - the mirror (`mirror`) and another player in multiplayer (`mp-other-player`) as the game's sprites with this body-less set;
-- gates: `smoke_xr_aa_weapons.py` passes (with its default original set: the engine changes do not disturb AA's models); the multiplayer weapon and gadget wheel scene (`mp-wheels`, dedicated server, this set) passes; `validate.py` passes for all 40 models of the set (sights, holds); `make_release.py --voxel-prebuilt` assembles the tree with `vrpacks/voxel-original.zip` (7.3 MB) through its gates.
+- gates: `smoke_xr_aa_weapons.py` passes ON THIS SET (12 AA weapon slots drawn as mapped models, fire feedback, captures), and with the original set; the multiplayer weapon and gadget wheel scene (`mp-wheels`, dedicated server, this set) passes; `validate.py` passes for all 40 models of the set (sights, holds); `make_release.py --voxel-prebuilt` assembles the tree with `vrpacks/voxel-original.zip` (7.3 MB) through its gates.
 
 Not run: a full `make_release.py` build of the set from nothing (most of an hour of hold solving), the GitHub release and bundle tools, the AMC build of the engine, `eduke32-net`.
 
