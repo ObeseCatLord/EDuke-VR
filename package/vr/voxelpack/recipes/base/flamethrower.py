@@ -36,11 +36,16 @@ def traced(m):
     ])
     if not ok:
         return False
+    # Held like the Freezethrower it is built on: a fist on each side handle (they stick out inside the outline).
     m.material('handle', [1, 2, 3, 4, 6, 8, 11], sprite=True)
-    m.cyl('y', (33, 22), 2.0, (12, 17), 'handle')
-    m.mark('grip', x=(63, 69), y=(-3, 3), z=(22, 30))
+    m.cyl('y', (33, 22), 2.0, (12, 22), 'handle')                          # left (off hand)
+    m.cyl('y', (33, 22), 2.6, (22, 23), 'handle')
+    m.cyl('y', (57, 22), 2.0, (-20, -7), 'handle')                         # right rear (trigger hand)
+    m.cyl('y', (57, 22), 2.6, (-21, -20), 'handle')
+    m.mark('grip', x=(55, 59), y=(-19, -11), z=(20, 24))
     m.mark('muzzle', x=(0, 2))
-    m.mark('support', x=(31, 35), y=(13, 17), z=(20, 24))
+    m.mark('support', x=(31, 35), y=(14, 21), z=(20, 24))
+    m.option(handlebar=True, hold_note='held by its two side handles like the Freezethrower: the trigger hand on the right rear handle')
     return True
 
 

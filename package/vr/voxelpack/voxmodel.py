@@ -356,6 +356,7 @@ class Model:
                small=2,                  column (a grip under a tube, a sight above it) are `small` wide
                mask=lambda x, z: ...,    only the pixels for which this is true (a slanted split, e.g. a slide)
                under='mirror',           no dark underside: the lower half is coloured like the upper (an item seen all round)
+               crest='round',            a round part's top: lit along the crest only, the sprite's middle rows toward the sides
                y=(-4, 0, 4),             one copy per centre across the width (three barrels side by side)
                group=('a', 'b', 'c'))    moving part of each copy (Model.group)
 
@@ -459,7 +460,15 @@ class Model:
                                 # in instead (the tube's lit upper flank), as Voxel Duke's round tops look.
                                 inset = max(2 * scale, int(round(0.22 * hh)))
                                 inner = (np.arange(len(yy)) > 0) & (np.arange(len(yy)) < len(yy) - 1)
-                                if row - r0 <= 0.3 * hh and row > r0:
+                                if row - r0 <= 0.3 * hh and row > r0 and part.get('crest') == 'round':
+                                    # crest='round': only the crest line is the lit upper flank; toward the tube's
+                                    # sides the top takes the sprite's rows further round (down to its middle row),
+                                    # so a tube whose sprite has a pale highlight is not pale right across from above
+                                    lit = min(row + inset, zc)
+                                    alt = np.clip(np.round(lit + np.clip(tt * 1.4, 0, 1) * (zc + 0.25 * hh - lit)).astype(int), r0, r1)
+                                    okk = inner & (img[alt, col] != 255) & (owner[alt, col] == k)
+                                    src = np.where(okk, img[alt, col], src)
+                                elif row - r0 <= 0.3 * hh and row > r0:
                                     alt_row = int(min(row + inset, zc))
                                     if img[alt_row, col] != 255 and owner[alt_row, col] == k:
                                         src = np.where(inner, img[alt_row, col], src)

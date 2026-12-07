@@ -29,7 +29,11 @@ def traced(m):
     for z in range(28, 41):                                # the handle: black, as the HUD shows it in the fist (2548)
         m.box((52 + int((z - 28) * 0.3), 58 + int((z - 28) * 0.3)), (-2, 2), (z, z), 'black')
     # the top as the HUD frames show it: four black vent slots along the housing
-    m.decal('top', (14, -6), [('k' * 26 if v % 3 == 1 else '.' * 26) for v in range(12)], {'k': ['black', 1]})
+    # (HUD 2548: bold black slashes on the white top, the first thing the player sees of it), each two voxels wide,
+    # and a grey panel line round the raised top panel
+    m.decal('top', (10, -6), ['g' * 36] + [('.' + 'k' * 32 + '...' if v % 3 != 2 else '.' * 36) for v in range(11)] + ['g' * 36],
+            {'k': ['black', 0], 'g': ['steel', 3]})
+    m.decal('back', (-6, 4), ['g' * 13] + ['g' + '.' * 11 + 'g'] * 9 + ['g' * 13], {'g': ['steel', 3]})   # the rear panel's seam
     m.mark('grip', x=(54, 61), y=(-2, 2), z=(30, 40))
     m.mark('muzzle', x=(0, 2))
     m.mark('support', x=(16, 30), z=(26, 29))

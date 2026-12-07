@@ -69,9 +69,9 @@ def traced(m):
     """Pickup 23 traced (77 x 24, Voxel Duke's size). Widths after Voxel Duke: the front tube 13-15, the main
     tube 19, the tail 11 then 7; its side handle sticks out to the left at x 28-30."""
     ok = m.trace(23, [
-        dict(x=(0, 33), section='round', half=7, small=2),
-        dict(x=(34, 63), section='round', half=9.5, small=2.5),
-        dict(x=(64, 67), section='round', half=5.5, small=2.5),
+        dict(x=(0, 33), section='round', half=7, small=2, crest='round'),
+        dict(x=(34, 63), section='round', half=9.5, small=2.5, crest='round'),
+        dict(x=(64, 67), section='round', half=5.5, small=2.5, crest='round'),
         dict(x=(68, 76), section='round', half=1.6, small=1.6),      # the strut the hand closes round: 4 cm
     ])
     if not ok:

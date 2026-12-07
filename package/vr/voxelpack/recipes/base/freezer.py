@@ -74,12 +74,20 @@ def traced(m):
     ])
     if not ok:
         return False
+    # Two side handles, as HUD 2550 shows the weapon held (a fist on each, like a chainsaw): the off hand's on the
+    # left half way along, the trigger hand's on the right at the rear. They stick out sideways inside the
+    # sprite's outline, so the side view is still the sprite.
     m.material('handle', [1, 2, 3, 4, 6, 8, 11], sprite=True)
-    m.cyl('y', (33, 12), 2.0, (12, 17), 'handle')                          # the side handle (off hand)
+    m.material('hullcap', [144, 146, 149, 152, 155, 157, 159], sprite=True)
+    m.cyl('y', (33, 12), 2.0, (12, 22), 'handle')                          # left (off hand)
+    m.cyl('y', (33, 12), 2.6, (22, 23), 'hullcap')
+    m.cyl('y', (57, 13), 2.0, (-20, -8), 'handle')                         # right rear (trigger hand)
+    m.cyl('y', (57, 13), 2.6, (-21, -20), 'hullcap')
     m.animate('drum', {k: dict(rot=('x', 36 * k, (0, 0, 13))) for k in range(1, 6)})
-    m.mark('grip', x=(64, 69), y=(-3, 3), z=(14, 21))
+    m.mark('grip', x=(55, 59), y=(-19, -11), z=(11, 15))
     m.mark('muzzle', x=(0, 2))
-    m.mark('support', x=(31, 35), y=(13, 17), z=(10, 14))
+    m.mark('support', x=(31, 35), y=(14, 21), z=(10, 14))
+    m.option(handlebar=True, hold_note='held by its two side handles as in HUD 2550: the trigger hand on the right rear handle')
     m.option(flash_colours=((235, 250, 255), (120, 190, 255)))
     return True
 

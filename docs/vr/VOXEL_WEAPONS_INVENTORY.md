@@ -32,21 +32,31 @@ Fix these first, then re-capture, rebuild the release pack from nothing (`--awol
    visibly landing on the post / bead.
 Also: fix `mp-casings`' held-model waits; new in-hand sheets for base and vacation.
 
-State of that list when the session ran out of room (nothing below is rebuilt, solved or seen in the lab):
+State of that list (second session, 2026-12-07; keep this current):
 
-- Item 1, diagnosed: the ring IS drawn (`held model: weapon=6 ... model=12`), but its built bounds are x -0.113 to
-  -0.053 m, z -0.139 to -0.011 m from the pivot: 5 to 11 cm behind and up to 14 cm below the hand point, i.e. inside
-  the forearm. The worn-item placement (`palm=`, `knuckle_gap` in `recipes/vacation/shrinker.py`) is wrong for
-  this set's hand; fix it together with item 6 (the ring must be rebuilt around the traced pickup anyway).
-- Item 2, partly: `length_m` set to 0.42 m for the Poison Shooter (it was built at the chaingun's 1.02 m: 36 cm
-  thick) and 0.34 m for the Conchanator (was 0.70 m: 36 x 44 cm). Both need `--update` WITH holds, then captures.
-  The Ice Crusher (0.44 m, 13 cm wide) is untouched: it needs the HUD's side detail and a size check.
-- Items 3, 4 (hands through models; guns lying on an open palm): not started. Look at `solve_holds.py` / `poses.py`
-  results per model in `metadata/hold_stats.json`, and at the lab with `--env EDUKE32_XR_FINGER_TRACKING=0` (the
-  lab's tracked-joint hands never close, which may be part of what the captures show: check that first).
-- Items 5, 7 and the rebuild / gates / sheets: not started. For 7 the engine's report gives the eye offset from
-  the sight line (`sights.json`); a wall to shoot at is needed in view (`xr_goto`), and
-  `--env EDUKE32_XR_RESOLUTION=1280x800`.
+- **Finding on item 4:** `EDUKE32_XR_FINGER_TRACKING` is NOT the cause. With `--env EDUKE32_XR_TEST_HANDS=1` the log says
+  `OpenXR shell hand: hand=1 source=hold`: the weapon hand is posed by the solved hold in the lab too (only the free
+  off hand is "tracked"). The offline hold sheet (`preview.py holds=NAME`, or `work/vx/tryhold.py`) matches the
+  lab, so holds are iterated offline. The pistol's hold is a real grip (the 640 x 400 view from behind hid it);
+  the RPG, freezer, Incinerator, chaingun, devastator and others really were open hands: the solver's fingers stop
+  where they first touch the model, and a palm laid on the side of a fat body never closes.
+- **Tools of this session** live in `work/vx/` (not committed): `dev.sh upd [--no-holds] set/name` (rebuild in
+  `work/vx/assets/voxel-original`, sync to `work/voxdev-assets`), `dev.sh lab NAME SCENE` (flock, captures to
+  `work/shots/NAME`), `mkscene.py` (close looks: first person / right side / top / left at 1280 x 800), `tryhold.py
+  NAME ['{json hold}'] [axis=dx,dz]` (solve one hold with other settings without writing it, render close views),
+  `sheet.py` (contact sheets with crops).
+- **New hold modes** (`poses.py`, both opt-in per recipe, other sets untouched): `hold=dict(fist=dict(r=, half=, top=,
+  clear=))` closes the fingers round a nominal handle instead of the model's own triangles near the grip (a stub or
+  strut ends up inside a closed fist; the thumb closes over the fingers); `hold=dict(worn=dict(segment=, at=))`
+  is the open relaxed hand with that finger segment at the `palm` point (the ring).
+- Items 1 + 6 DONE in the model (lab capture pending): the voodoo ring is traced from pickup 25, laid flat
+  (`Model.lay_flat`), worn on the open hand's middle finger, back of the hand up (as the HUD shows it).
+- Item 4: RPG done (strut narrowed to 4 cm, `fist`). Freezer and Incinerator: a right rear side handle added
+  inside the outline (HUD 2550 shows a fist on a handle each side), `handlebar=True`: building. Pistol: fine as
+  it is. Shotgun: to check (index straight on the trigger, thumb up).
+- Item 3 (chaingun, devastator, LaB trip bomb), item 2 (LaB sizes, Ice Crusher top), item 5 (RPG `crest='round'`
+  written, freezer top), item 7 (`scenes/sights-shot.json` written, not run): in progress.
+- `mp-casings`: its waits fixed with a step option `"mark": true` (smoke_xr_scene.py); not rerun yet.
 
 **Next, when resumed (the user's order):**
 

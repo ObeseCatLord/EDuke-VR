@@ -1,0 +1,233 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"left": [
+-0.3,
+1.1,
+-0.2,
+0,
+0,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_weapons"
+},
+{
+"console": "xr_items"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 3"
+},
+{
+"until": "held model: weapon=3",
+"timeout": 20
+},
+{
+"wait": 1
+},
+{
+"console": "vr_laser 0"
+},
+{
+"pose": {
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"console": "xr_select 1"
+},
+{
+"until": "held model: weapon=1",
+"timeout": 20
+},
+{
+"wait": 1.5
+},
+{
+"pose": {
+"right": [
+-0.013,
+1.4836,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-aim"
+},
+{
+"console": "vr_laser 1"
+},
+{
+"wait": 1.0
+},
+{
+"capture": "pistol-laser"
+},
+{
+"console": "vr_laser 0"
+},
+{
+"wait": 0.6
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+},
+"mark": true
+},
+{
+"until": "OpenXR casing: ",
+"timeout": 20
+},
+{
+"capture": "pistol-shot"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 0.25
+},
+{
+"capture": "pistol-hit"
+},
+{
+"wait": 1.5
+},
+{
+"capture": "pistol-hole"
+},
+{
+"pose": {
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"console": "xr_select 2"
+},
+{
+"until": "held model: weapon=2",
+"timeout": 20
+},
+{
+"wait": 1.5
+},
+{
+"pose": {
+"right": [
+-0.008,
+1.4208,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-aim"
+},
+{
+"console": "vr_laser 1"
+},
+{
+"wait": 1.0
+},
+{
+"capture": "shotgun-laser"
+},
+{
+"console": "vr_laser 0"
+},
+{
+"wait": 0.6
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+},
+"mark": true
+},
+{
+"until": "OpenXR casing: ",
+"timeout": 20
+},
+{
+"capture": "shotgun-shot"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 0.25
+},
+{
+"capture": "shotgun-hit"
+},
+{
+"wait": 1.5
+},
+{
+"capture": "shotgun-hole"
+}
+]
