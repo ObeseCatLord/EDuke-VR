@@ -243,7 +243,7 @@ recipes plus the earlier A.W.O.L. and Alien Armageddon models.
 | `mirror` (`--map` must be an absolute path), `mp-other-player` (server, two bots): the game's sprites with this body-less set | dev | passed |
 | `mp-wheels` (dedicated server, two bots, `EDUKE32_XR_TEST_WHEEL=1`): weapon and gadget wheels | release and dev | passed; the server log has only its usual sound-format lines |
 | `smoke_xr_aa_weapons.py` (Alien Armageddon's start flow, 12 slots) | dev (it has the AA models) | passed |
-| `make_release.py OUT --awol <missing>` from nothing: build (22 minutes, hold solving), gates, tree | - | done: `vrpacks/voxel-original.zip` |
+| `make_release.py OUT --awol <missing>` from nothing: build (22 minutes, hold solving), gates, tree | - | done: `vrpacks/voxel-original.zip`. The kept tree (`work/release-1.0-local/`) is that set with the Poison Shooter's later colour-only fix (`--update vacation/chaingun --no-holds`, then `make_release.py --voxel-prebuilt`). **Without `--awol <missing>` the tool also builds A.W.O.L.'s weapons, whose new sights and scope are unproven: leave them out of 1.0 or prove them first** |
 | `make_github_release.py OUT --version v1.0.0 --windows-dir ... --release OUT` (portable Linux binaries and the MinGW build of this commit) | - | done: Linux 35.7 MB, Windows 39.1 MB archives; nothing uploaded |
 
 Not done: a hands-on check in a headset; `make_personal_bundle.py` (bundles are on hold); the Linux ARM64 archive.
@@ -251,8 +251,9 @@ Not done: a hands-on check in a headset; `make_personal_bundle.py` (bundles are 
 Known gaps of the base + expansions set, for the release decision:
 
 - **Voodoo ring**: still the hand-modelled worn item after the HUD frames, not traced from pickup 25.
-- **Triple Poison Shooter**: hand-modelled after the HUD (the user's rule); seen from behind its end face is a
-  yellow disc with black gaps between the reed ends. It has not been reworked in this pass.
+- **Triple Poison Shooter**: hand-modelled after the HUD (the user's rule), no score. Its rear end, which the player
+  looks at, was a yellow disc with black gaps; it is now cut cane in the reeds' own tones. Still a plain bundle
+  with the hand lying on it: the weakest-looking model of the set in the hand.
 - **Detonator, Mighty Foot, sandal foot, Duke's hands**: no pickup sprite exists, so they are hand-modelled after
   the HUD frames (with Voxel Duke's boot and the Codex views as references) and have no score.
 - **Sights**: only the pistol and the shotgun. The other sprites show none.
