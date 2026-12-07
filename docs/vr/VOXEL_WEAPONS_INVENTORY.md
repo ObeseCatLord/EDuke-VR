@@ -15,7 +15,9 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 there for the user's release decision.** What was done, what passed and what is still short of the bar is in
 "Checks" below (the table and "Known gaps"). The user cuts the release; do not push, tag or upload.
 
-**SECOND REVIEW OF 2026-12-07 (the user's three 1.0 blockers; fourth session, IN PROGRESS, keep this current):**
+**SECOND REVIEW OF 2026-12-07 (the user's three 1.0 blockers; fourth session): all three fixed, release pack rebuilt from
+nothing at `6e887b4` (`work/release-1.0c`, 34 models, 8.9 MB), every gate rerun and passed (table under "Checks"),
+sheets regenerated. STOPPED here for the user's review; nothing pushed, no archives made.**
 
 1. **Wrist cant** (every held gun: the forearm canted ~33 degrees to the left of the bore). Cause: the hold solver's
    default 35-degree wrap turns the whole hand, wrist and forearm about the grip axis. The engine places hold joints
@@ -36,6 +38,18 @@ there for the user's release decision.** What was done, what passed and what is 
    99/192/193/194/144/145/146; HUD bundle mean rgb 72/53/24), rope one step darker. Held like the chaingun: a
    cane grip rising from the top of the rear (the base chaingun's grip axis; HUD 2536 draws the hand on top), the
    bundle 16 cm below the forearm, out of the face; a cane side handle out of the left for the off hand.
+   Reeds ramp 99/192/192/193/194/144/145 (median 43 vs the HUD bundle's 46). Hand-modelled after the HUD, so
+   spritematch against the lighter pickup scores IoU 0.79 (as before; no Voxel Duke model to compare).
+
+Sheets (scratch, `work/sheets/`): `1.0/_inhand_base.png`, `1.0/_inhand_vacation.png`, `1.0/_twohand_base.png`,
+`1.0/_sights_shot.png` (regenerated), new `1.0/_wrist_base.png`, `1.0/_wrist_vacation.png` (top / side / behind /
+player per gun), `1.0/_thumbs.png`, `1.0/_thumbs_close.png`, `1.0b/vacation_chaingun.png` (modelsheet: HUD angle vs
+HUD 2536, front, colour check), `1.0b/_poison_vs_chaingun.png` (one scale beside the base chaingun, both HUD 2536
+and pickup 22). Captures: `work/shots/rb`, `rv` (release pack; `mkscene2.py` views), `fin-*`.
+Short of the bar / open: the off hand's thumb on the Poison Shooter's side handle is inside the fist and hard to
+see in the captures; the pipe bomb's 9 cm can is too thick for the thumb to reach round (it folds over the
+fingers, `thumb='over'` fallback); the LaB pineapple keeps its open grip (a fist clips deep into it); the forearm
+sits 4-5 cm right of the bore line (parallel, straight wrist). A.W.O.L. / AA holds still carry the old wraps.
 
 Tools of this session in `work/vx2/` (not committed): `try.py NAME[:json|:cur]` (solve / show one hold, five
 views, holdaxis numbers), `mkscene2.py` (fp / side / top / left / thumb / back captures, `twohand=W:x,y,z`),
@@ -313,6 +327,22 @@ the lab `sighting` went 0 -> 1 as the eye came within 3.3 cm of the M4's sight l
 at the eye with `vr_ads 0`, and 1 again with the left trigger (`awol-ads2` scene).
 
 ### Checks
+
+**Second review, 2026-12-07 (fourth session; recipes at `6e887b4`, the existing Linux `eduke32-xr`, no engine change).**
+Release pack = `make_release.py work/release-1.0c/make_release --awol <missing>` from nothing (34 models, 8.9 MB; no
+A.W.O.L. / AA entries), synced to `work/voxrel-assets`. Lab runs through `software_xr_lab.py` under the lab lock.
+
+| Gate | Pack | Result |
+| --- | --- | --- |
+| `holdaxis.py` (forearm vs bore, thumb) | release | every trigger hand yaw 0.0, pitch -0.4..0.5, roll 0.0 degrees; thumb past the grip centre 24-44 mm on every fist hold |
+| `spritematch.py` | recipes | base: all at / above Voxel Duke (IoU 1.00 except pipe bomb 0.94 vs 0.69); LaB unchanged except the Poison Shooter (HUD-modelled, 0.79) |
+| `validate.py` | release | 34 models ok, 0 errors |
+| `pack-all` (+ wheels), `pack-all` `vacation.grp`, World Tour `incinerator` | release | passed |
+| `sights`, `sights-shot` 1280 x 800 | release | passed |
+| `voxel-slice`, `casings`, `devastator-pods`, `missing-model`, `mirror` | release | passed |
+| `mp-other-player`, `mp-wheels` (server, 2 bots), `mp-casings` (server, 1 bot) | release | passed; server logs: clients joined, only the usual .voc format and stock CON warnings |
+| `smoke_xr_aa_weapons.py` | dev | passed |
+| two-hand captures (base + LaB chaingun side handle, `EDUKE32_XR_TEST_TWOHAND=1`) | release | `two-hand: engaged=1` |
 
 **Final pass of the review list, 2026-12-07 (third session; recipes at `b61fc8a`, the existing Linux `eduke32-xr` of
 09:16's source; no engine change).** Release pack = `make_release.py work/release-1.0b/make_release --awol <missing>`
