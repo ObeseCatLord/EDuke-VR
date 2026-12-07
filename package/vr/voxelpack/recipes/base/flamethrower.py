@@ -27,6 +27,8 @@ def traced(m):
     """Pickup 5134 traced (71 x 35; World Tour's Incinerator: the Freezethrower's hull in red, a gauge on top).
     Voxel Duke has no model of it: widths as for the freezer."""
     ok = m.trace(5134, [
+        dict(x=(16, 26), z=(0, 11), section='round', half=3.5),             # the gauge on its stalk: round, in the middle
+        dict(x=(30, 49), z=(0, 21), section='box', half=5, chamfer=1),      # the machinery: a narrow strip, the hull's red shoulders either side
         dict(x=(0, 3), section='round', half=3),
         dict(x=(4, 16), section='round', half=7.5, small=2.5),
         dict(x=(17, 24), section='box', half=10, chamfer=4, small=2.5),
