@@ -284,6 +284,7 @@ struct VRGameProfile
         int weapon=-1; uint8_t rules=0; int var=-1, value=0;
         int trigger=gamefunc_Fire;   // trigger FUNC: what the left trigger presses (a game whose left gun has its own key)
         bool sync=false;             // sync: the rule is sent even when the conditions fail here (state kept only on a server)
+        bool triggerSet=false;       // trigger FUNC was given
         struct Cond { int var, value, mode, index; };   // mode 0 is, 1 not, 2 above, 3 below, 4 bits, 5 clear, 6 array bits (var = array)
         std::vector<Cond> conds;
         std::vector<int> pairTiles;
@@ -601,6 +602,7 @@ static VRGameProfile const &gameProfile()
                 {
                     char const *name=next();
                     entry.trigger=stockGameFunction(name);
+                    entry.triggerSet=true;
                     if (entry.trigger<0) { LOG_F(WARNING,"vrgame.txt: akimbo: unknown game function %s.",name ? name : ""); good=false; }
                 }
                 else if (!Bstrcasecmp(option,"pair"))
@@ -2716,7 +2718,10 @@ static void publishInput()
     auto const &binds=gameProfile().binds;
     button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
     // Akimbo (docs/vr/AKIMBO.md): each hand's trigger fires (the game fires the pair its own way).
-    auto const akimboWeapon=cursorOn ? nullptr : akimboActive();
+    // With `Left trigger: Alt fire` (vr_lefttrigger 1) the left trigger keeps alt fire (Ion Fury raises and lowers its
+    // second SMG with it), unless the weapon's line names the left gun's own key (`trigger FUNC`).
+    auto akimboWeapon=cursorOn ? nullptr : akimboActive();
+    if (akimboWeapon && vr_lefttrigger && !akimboWeapon->triggerSet) akimboWeapon=nullptr;
     bool const akimboTriggers=akimboWeapon!=nullptr;
     if (akimboTriggers) button(down[0]&ButtonSelect,akimboWeapon->trigger);
     uint32_t const leftTrigger=akimboTriggers ? 0u : (down[0]&ButtonSelect);
@@ -6865,8 +6870,13 @@ bool G_XRHideHudWeapon()
 
 void G_XREndWeapon(bool captured)
 {
-    handModelReceipt.weaponSegment=false;
     polymost_xrSpriteBounds=nullptr;
+    // Akimbo without a model: a card in each hand. Its replay is what the HUD-tile model map sees this frame (still
+    // inside the weapon segment), so it runs before the map's prediction is updated below (a mapped tile turns the
+    // cards back into models).
+    bool const akimboCards=akimboCardsArmed;
+    if (akimboCards) akimboCardsEnd(captured);
+    handModelReceipt.weaponSegment=false;
     if (!hudModelMap.empty() && hudSegmentObserved)
     {
         // A newly seen mapped tile (or a weapon change) updates the prediction.
@@ -6886,8 +6896,7 @@ void G_XREndWeapon(bool captured)
                 videoNextPage();
             }
         }
-    // Akimbo without a model: a card in each hand (akimboCardsEnd).
-    if (akimboCardsArmed) { akimboCardsEnd(captured); return; }
+    if (akimboCards) return;
     // Native callbacks may cancel the owner (auxiliary rendering/custom blend).
     if (!captured || !menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()) return;
     auto const hand=aimHand();
@@ -7293,9 +7302,13 @@ static void akimboCardsEnd(bool captured)
         polymost_xrBoundsOnly=false; polymost_xrSpriteBounds=nullptr;
         if (akimboMeasured.empty()) { c.side=-1; continue; }
         c.x0=akimboMeasured.x0; c.x1=akimboMeasured.x1;
-        bool const listed=entry && std::find(entry->pairTiles.begin(),entry->pairTiles.end(),c.s.picnum)!=entry->pairTiles.end();
+        // EDUKE32_XR_TEST_AKIMBO_PAIR=TILE: treat that tile as a pair (to exercise the cut on any weapon).
+        static int const testPair=sdlayer_getenv_cached("EDUKE32_XR_TEST_AKIMBO_PAIR") ? std::atoi(sdlayer_getenv_cached("EDUKE32_XR_TEST_AKIMBO_PAIR")) : -1;
+        bool const listed=(entry && std::find(entry->pairTiles.begin(),entry->pairTiles.end(),c.s.picnum)!=entry->pairTiles.end())
+            || c.s.picnum==testPair;
         bool const straddles=c.x0<centre-xdim*.08f && c.x1>centre+xdim*.08f;
-        float const cut=(unsigned)c.s.picnum<MAXTILES && (listed || straddles) ? akimboPairCut(c.s.picnum,listed) : -1.f;
+        float cut=(unsigned)c.s.picnum<MAXTILES && (listed || straddles) ? akimboPairCut(c.s.picnum,listed) : -1.f;
+        if (cut<0.f && c.s.picnum==testPair) cut=.5f;   // the test hook cuts any tile in half
         if (cut>=0.f)
         {
             // Drawn mirrored: an x-flip, or a y-flip turned half way round.

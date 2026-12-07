@@ -177,7 +177,8 @@ G_VRAkimboScope::G_VRAkimboScope(int playerNum, int tile)
     bool isLeft=false;
     if ((a.rules & VRAkimboBurst) && native && (g_vrNativeBurst & 1)) isLeft=true;
     if ((a.rules & VRAkimboScript) && !native) isLeft=true;
-    if ((a.rules & VRAkimboVar) && unsigned(p->i)<MAXSPRITES && Gv_GetVar(a.var,p->i,playerNum)==a.value) isLeft=true;
+    if ((a.rules & VRAkimboVar) && unsigned(a.var)<unsigned(g_gameVarCount) && unsigned(p->i)<MAXSPRITES
+        && Gv_GetVar(a.var,p->i,playerNum)==a.value) isLeft=true;
     player=playerNum; left=isLeft;
     // The left gun is in the off hand when the off hand is the left one (right-handed aiming), else in the weapon hand.
     shots[playerNum].offShot=isLeft==bool(a.flags & VRAkimboOffLeft);
