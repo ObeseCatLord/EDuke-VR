@@ -231,6 +231,7 @@ def weapon_tris(md3_path):
 def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     """Right hand on a true-handed weapon whose RIGHT grip panel (author -Y) carries `palm`."""
     a = np.asarray(axis, float); a = a / np.linalg.norm(a)
+    full_tris = tris
     yH = np.array(hold_cfg.get('dorsal', [0, -1.0, 0]), float)
     yH = yH - np.dot(yH, a) * a; yH /= np.linalg.norm(yH)
     xH = -a
@@ -239,6 +240,17 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     tilt = hold_cfg.get('roll_deg', 0.0)
     if tilt:
         R = R @ H.rot('z', tilt)
+    worn = hold_cfg.get('worn')
+    if worn:
+        # A worn item (a ring): the hand is open and relaxed, and the middle of the named finger segment sits
+        # at the palm point (the middle of the band). Nothing is gripped, so nothing is closed.
+        ang = dict(free_poses()['relaxed'])
+        for k_, v_ in (worn.get('angles') or {}).items():
+            ang[k_] = tuple(v_)
+        seg = worn.get('segment', 'middle_proximal')
+        M = H.fk(ang, H.T(R, palm))[seg]
+        mid = M[:3, 3] + M[:3, :3] @ np.array([0.0, 0.0, -H.seg_length(seg) * worn.get('at', 0.5)])
+        return ang, H.T(R, palm + (palm - mid)), dict(worn=seg, thumb_cost_m=0.0, thumb_contacts=0)
     # Level the wrist: with the knuckle line along a raked grip the whole hand tilts down toward the
     # muzzle. Turn the hand within the grip panel (about its dorsal axis) until the wrist runs back
     # at `wrist_pitch_deg` (default 5 deg down), as in a natural high grip.
@@ -255,6 +267,23 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     band = (along > -0.03) & (along < 0.02) & (side < 0.004) & (side > -0.08)
     fwd = -R[:, 2]
     front = float((rel[band] @ fwd).max()) if band.any() else 0.02
+    # hold={'fist': {...}}: a short or stubby handle under / behind a body. The fingers close round a nominal
+    # handle (a box on the grip axis: `r` half its depth, `half` half its width) instead of the model's own
+    # triangles near the grip; the rest of the weapon (above `top` along the grip, or further than `clear`
+    # from it) still stops them. The handle ends up inside a closed fist whatever its exact shape.
+    fist = hold_cfg.get('fist')
+    if fist:
+        fist = dict(dict(r=0.019, half=0.017, top=0.04, clear=0.07), **(fist if isinstance(fist, dict) else {}))
+        front = fist['r'] * 2
+        gc = palm - R[:, 1] * fist['half'] + fwd * fist['r']                   # the nominal handle's centre line
+        cen = tris.mean(1) - gc
+        al = cen @ a
+        radial = np.linalg.norm(cen - np.outer(al, a), axis=1)
+        far = (al > fist['top']) | (radial > fist['clear'])
+        handle = H.box_tris(gc - a * 0.02, (0.14, 2 * fist['half'], 2 * fist['r']), R)
+        tris = np.concatenate([tris[far], handle])
+        rel = np.einsum('kb,tbc->tkc', bw, handle).reshape(-1, 3) - palm
+        band = np.ones(len(rel), bool)
     kn = -H.BIND['middle_proximal'][2, 3]          # knuckle distance ahead of the palm joint
     d_pj = front + hold_cfg.get('knuckle_gap', 0.006) - kn
     d_pj = float(np.clip(d_pj, -0.03, 0.025))
@@ -297,7 +326,7 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
         for slide in (0.0, 0.008, -0.008, 0.016, -0.016, 0.024, -0.024):
             r_ = H.T(R, pj + a * slide)
             base = H.close_hand({}, r_, obs, fingers=('middle', 'ring', 'little'), thumb=False)
-            got, cost, hits = reach_trigger(base, r_, tris, trigger)
+            got, cost, hits = reach_trigger(base, r_, full_tris, trigger)
             if got is not None and (best is None or (hits, abs(slide), cost) < best[:3]):
                 best = (hits, abs(slide), cost, got, r_, slide)
             if best is not None and best[0] == 0:
@@ -316,6 +345,9 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     # thumb: rest the pad on the off side of the frame/grip, high and toward the front, facing the
     # weapon and pointing forward; fall back to wrapping when that region is missing.
     fobs = finger_obstacles(ang, root, ('index', 'middle', 'ring', 'little'))
+    if fist:                              # the thumb closes over the curled fingers
+        ang = thumb_over(ang, root, ('index', 'middle') if trigger is None else ('middle', 'ring'))
+        return ang, root, dict(front=front, palm_joint_forward=d_pj, fist=True, thumb_cost_m=0.0, thumb_contacts=0, **info)
     got = reach_thumb(ang, root, tris, palm, a, obs + [fobs])
     if got is not None:
         ang, info['thumb_cost_m'], info['thumb_contacts'] = got
@@ -354,6 +386,9 @@ def solve_hold(tris, palm, axis, hold_cfg, trigger=None):
     the thumb, else the best by (trigger seated, thumb seated, contacts). A short grip can leave fingers
     with nothing to wrap (they would stick out straight): then the best wrap is also tried slid along
     the grip (at most three more solves), and any finger still left over is tucked into a curl."""
+    if hold_cfg.get('worn'):
+        ang, root, info = _solve_hold_once(tris, palm, axis, hold_cfg, None)
+        return dict(ang), root, info
     wraps = [hold_cfg['wrap_deg']] if 'wrap_deg' in hold_cfg else [35.0, 20.0, 0.0]
     base_up = hold_cfg.get('slide_up', 0.0)
 

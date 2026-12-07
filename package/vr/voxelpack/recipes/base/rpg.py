@@ -72,14 +72,16 @@ def traced(m):
         dict(x=(0, 33), section='round', half=7, small=2),
         dict(x=(34, 63), section='round', half=9.5, small=2.5),
         dict(x=(64, 67), section='round', half=5.5, small=2.5),
-        dict(x=(68, 76), section='round', half=3.5, small=2.5),
+        dict(x=(68, 76), section='round', half=1.6, small=1.6),      # the strut the hand closes round: 4 cm
     ])
     if not ok:
         return False
     m.material('handle', [1, 2, 3, 4, 6, 8, 11], sprite=True)
     m.cyl('y', (29, 17), 1.4, (7, 13), 'handle')                           # the side handle (off hand)
     m.animate('all', {4: dict(move=(3, 0, 0)), 6: dict(move=(4, 0, 0)), 8: dict(move=(2, 0, 0)), 10: {}})
-    m.mark('grip', x=(68, 76), y=(-3, 3), z=(12, 20))
+    m.mark('grip', x=(68, 76), y=(-1, 1), z=(12, 20))
+    # The grip is the raked strut behind the tube: the fist closes round it, the tube runs on over the hand.
+    m.option(grip_axis=(0.55, 0.83), hold=dict(fist=dict(r=0.02, half=0.02, top=0.03), slide_up=-0.02))
     m.mark('muzzle', x=(0, 2))
     m.mark('support', x=(28, 30), y=(8, 13), z=(16, 18))
     return True

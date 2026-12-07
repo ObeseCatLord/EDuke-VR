@@ -498,6 +498,21 @@ class Model:
         for arr, v in zip((self.mat, self.fix, self.rgb, self.glowm, self.grp), vals):
             arr[t] = v
 
+    def lay_flat(self):
+        """Turn the whole model so that the traced sprite faces up: its rows (z) run across the width (y, the
+        sprite's top row to the weapon's left) and its thickness becomes its height. For a flat item that is
+        seen from above (a ring on the back of the hand); it is then centred on y = 0, its top at z = 0."""
+        idx = np.argwhere(self.occ)
+        vals = [arr[tuple(idx.T)].copy() for arr in (self.mat, self.fix, self.rgb, self.glowm, self.grp)]
+        self.occ[:] = False
+        p = idx - _ORG
+        zc = (p[:, 2].min() + p[:, 2].max()) // 2
+        q = np.stack([p[:, 0], zc - p[:, 2], p[:, 1] - p[:, 1].min()], 1) + _ORG
+        t = tuple(q.T)
+        self.occ[t] = True
+        for arr, v in zip((self.mat, self.fix, self.rgb, self.glowm, self.grp), vals):
+            arr[t] = v
+
     # ---------------------------------------------------------------- moving parts
     def group(self, name):
         """`with m.group('slide'):` everything modelled inside belongs to the moving part `name` (a slide, a
