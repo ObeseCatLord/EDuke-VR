@@ -1259,6 +1259,7 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     {
         xrMelee.weapon=p->curr_weapon; xrMelee.kind=kind; xrMelee.simValid=false; xrMelee.swinging=false; xrMelee.latchUntil=0.; xrMelee.latchClock=int32_t(lockclock);
         xrMelee.offHand=entry && entry->offHand;
+        if (xrMelee.armedGadgetFunction<0) xrMelee.throwHeld=false;
         xrMelee.geometry=meleeWeapon(entry,kind);
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE") && kind>=0)
             LOG_F(INFO,"VR melee weapon: slot=%d kind=%d model=%d front=%.2f back=%.2f radius=%.2f hit=%d cycle=%d heaviness=%.2f omega=%.1f full=%.2f m/s offhand=%d.",
@@ -1304,6 +1305,9 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     auto latchThrow=[&](XrVector3f velocity, float speed) {
         xrMelee.throwLatched=true; xrMelee.throwUntil=now+1.2; xrMelee.throwClock=int32_t(lockclock)+40*TICSPERFRAME; xrMelee.throwVelocity=velocity; xrMelee.throwSpeed=speed;
         xrMelee.throwGrip=rawInput.hands[hand].gripPose.position; ++xrMelee.sequence;
+        // The throwing motion is no swing: end any swing latch and re-arm only once the hand has slowed down.
+        xrMelee.swinging=false; xrMelee.armed=false; xrMelee.pulseFunction=-1;
+        xrMelee.latchUntil=0.; xrMelee.latchClock=int32_t(lockclock);
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
             LOG_F(INFO,"VR melee throw: speed=%.2f m/s velocity=%.2f,%.2f,%.2f sequence=%d.",speed,velocity.x,velocity.y,velocity.z,xrMelee.sequence);
     };
@@ -1428,7 +1432,7 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     if (!xrMelee.swinging)
     {
         if (xrMelee.speed<end) xrMelee.armed=true;
-        if (xrMelee.armed && xrMelee.speed>=start && now-xrMelee.lastPulse>=cooldown)
+        if (xrMelee.armed && !xrMelee.throwHeld && xrMelee.speed>=start && now-xrMelee.lastPulse>=cooldown)
         {
             xrMelee.swinging=true; xrMelee.armed=false; xrMelee.swingStart=now; xrMelee.lastPulse=now;
             xrMelee.peak=xrMelee.speed; xrMelee.fromAxis=xrMelee.simAxis; xrMelee.peakAxis=xrMelee.simAxis;
