@@ -32,31 +32,37 @@ Fix these first, then re-capture, rebuild the release pack from nothing (`--awol
    visibly landing on the post / bead.
 Also: fix `mp-casings`' held-model waits; new in-hand sheets for base and vacation.
 
-State of that list (second session, 2026-12-07; keep this current):
+State of that list (second session, 2026-12-07; keep this current). **All seven items are fixed in the recipes and
+seen in the lab on the working pack; what remains is the final from-nothing build, its gates, the sheets and the
+archives (see "Checks" for which of those are done).**
 
-- **Finding on item 4:** `EDUKE32_XR_FINGER_TRACKING` is NOT the cause. With `--env EDUKE32_XR_TEST_HANDS=1` the log says
-  `OpenXR shell hand: hand=1 source=hold`: the weapon hand is posed by the solved hold in the lab too (only the free
-  off hand is "tracked"). The offline hold sheet (`preview.py holds=NAME`, or `work/vx/tryhold.py`) matches the
-  lab, so holds are iterated offline. The pistol's hold is a real grip (the 640 x 400 view from behind hid it);
-  the RPG, freezer, Incinerator, chaingun, devastator and others really were open hands: the solver's fingers stop
-  where they first touch the model, and a palm laid on the side of a fat body never closes.
+- **Item 4's cause.** `EDUKE32_XR_FINGER_TRACKING` is NOT it: with `--env EDUKE32_XR_TEST_HANDS=1` the log says
+  `OpenXR shell hand: hand=1 source=hold`, the weapon hand is posed by the solved hold in the lab too (only the free
+  hand is "tracked"). The holds really were open hands: the solver stops each finger where it first touches the
+  model, and a palm against a fat body or a stub never closes. The offline hold sheet (`preview.py holds=NAME`,
+  `work/vx/tryhold.py`) matches the lab, so holds are iterated offline.
+- **Fix for items 3 + 4:** hold mode `fist` (`poses.py`, opt-in per recipe): the fingers close round a nominal
+  handle at the grip, the thumb over them. Used by every base and Life's a Beach gun (pistols included). The user
+  then said a little clipping is fine if the grip is convincing. The freezer and the Incinerator got a right rear
+  side handle inside the outline (HUD 2550 shows a fist on a handle each side; `handlebar`); the RPG's strut was
+  narrowed to 4 cm; the Poison Shooter got a cane peg the fist hides.
+- **Off hand:** the voxel set had no support poses at all (the off hand stayed at its controller). New
+  `solve_supports.py` (run by the builder): `support_<weapon>` for both hands, a fist on the side handle / under
+  the pump / round a peg (`support_hold=dict(kind=...)`). Seen in the lab with a two-hand scene made from the tags
+  (`--env EDUKE32_XR_TEST_TWOHAND=1` logs `OpenXR two-hand: engaged`). The Ice Crusher's support mark held no
+  voxels (a NaN `tag_support` in the earlier pack): fixed, and `validate.py` now fails such a tag.
+- **Items 1 + 6:** the voodoo ring is traced from pickup 25, laid flat (`Model.lay_flat`), worn on the open hand's
+  middle finger, back of the hand up (hold mode `worn`). **Item 2:** Poison Shooter 0.42 m, Conchanator 0.34 m,
+  Ice Crusher with the HUD's bold vent slots. **Item 5:** freezer top (dome, bay strip, hazard marks), RPG top
+  (`crest='round'`); the Incinerator's plan likewise. **Item 7:** scene `sights-shot` (1280 x 800, a shot per gun,
+  the smoke of the hit over the front sight). `mp-casings`' waits: step option `"mark": true`.
 - **Tools of this session** live in `work/vx/` (not committed): `dev.sh upd [--no-holds] set/name` (rebuild in
   `work/vx/assets/voxel-original`, sync to `work/voxdev-assets`), `dev.sh lab NAME SCENE` (flock, captures to
-  `work/shots/NAME`), `mkscene.py` (close looks: first person / right side / top / left at 1280 x 800), `tryhold.py
-  NAME ['{json hold}'] [axis=dx,dz]` (solve one hold with other settings without writing it, render close views),
-  `sheet.py` (contact sheets with crops).
-- **New hold modes** (`poses.py`, both opt-in per recipe, other sets untouched): `hold=dict(fist=dict(r=, half=, top=,
-  clear=))` closes the fingers round a nominal handle instead of the model's own triangles near the grip (a stub or
-  strut ends up inside a closed fist; the thumb closes over the fingers); `hold=dict(worn=dict(segment=, at=))`
-  is the open relaxed hand with that finger segment at the `palm` point (the ring).
-- Items 1 + 6 DONE in the model (lab capture pending): the voodoo ring is traced from pickup 25, laid flat
-  (`Model.lay_flat`), worn on the open hand's middle finger, back of the hand up (as the HUD shows it).
-- Item 4: RPG done (strut narrowed to 4 cm, `fist`). Freezer and Incinerator: a right rear side handle added
-  inside the outline (HUD 2550 shows a fist on a handle each side), `handlebar=True`: building. Pistol: fine as
-  it is. Shotgun: to check (index straight on the trigger, thumb up).
-- Item 3 (chaingun, devastator, LaB trip bomb), item 2 (LaB sizes, Ice Crusher top), item 5 (RPG `crest='round'`
-  written, freezer top), item 7 (`scenes/sights-shot.json` written, not run): in progress.
-- `mp-casings`: its waits fixed with a step option `"mark": true` (smoke_xr_scene.py); not rerun yet.
+  `work/shots/NAME`; `ASSETS=` picks the pack), `mkscene.py` (close looks: first person / right / top / left at
+  1280 x 800), `tryhold.py NAME ['{json hold}']` (solve one hold with other settings without writing it),
+  `trysup.py` (hold + support), `sheet.py`, `inhand.py` (the in-hand sheets), `gates.sh` (every lab gate against
+  `work/voxrel-assets`), `mkrel.sh DIR` (make_release from nothing, no A.W.O.L.). Never `pkill -f` / `grep` a
+  pattern that is in your own command line: it kills the shell (put it in a script file).
 
 **Next, when resumed (the user's order):**
 
