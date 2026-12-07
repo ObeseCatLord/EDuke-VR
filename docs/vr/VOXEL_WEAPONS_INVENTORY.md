@@ -116,7 +116,7 @@ Run in the lab with this set (captures in `work/shots/`, sheets in `work/sheets/
 - the mirror (`mirror`) and another player in multiplayer (`mp-other-player`) as the game's sprites with this body-less set;
 - gates: `smoke_xr_aa_weapons.py` passes ON THIS SET (12 AA weapon slots drawn as mapped models, fire feedback, captures), and with the original set; the multiplayer weapon and gadget wheel scene (`mp-wheels`, dedicated server, this set) passes; `validate.py` passes for all 40 models of the set (sights, holds); `make_release.py --voxel-prebuilt` assembles the tree with `vrpacks/voxel-original.zip` (7.3 MB) through its gates.
 
-Not run: a full `make_release.py` build of the set from nothing (most of an hour of hold solving), the GitHub release and bundle tools, the AMC build of the engine, `eduke32-net`.
+Release tools, local only: `make_release.py --voxel-prebuilt` assembles the tree with the full set (98 models with Alien Armageddon's, 12.9 MB zipped) through its gates, and `make_github_release.py` builds the Linux and Windows archives from it with `data/vrpacks/voxel-original.zip` inside and no game data. Not run: a from-nothing `make_release.py` build of the set (about two hours of hold solving with Alien Armageddon), `make_personal_bundle.py`. After the aim-down-sights change the multiplayer wheel scene and the mirror scene pass again; `eduke32-net` and the AMC binary were last built before it.
 
 ### Episode 4 enemy experiment
 
