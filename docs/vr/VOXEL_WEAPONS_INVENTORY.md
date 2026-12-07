@@ -15,31 +15,61 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 there for the user's release decision.** What was done, what passed and what is still short of the bar is in
 "Checks" below (the table and "Known gaps"). The user cuts the release; do not push, tag or upload.
 
-**SECOND REVIEW OF 2026-12-07 (the user's three 1.0 blockers; fourth session): all three fixed, release pack rebuilt from
-nothing at `6e887b4` (`work/release-1.0c`, 34 models, 8.9 MB), every gate rerun and passed (table under "Checks"),
-sheets regenerated. STOPPED here for the user's review; nothing pushed, no archives made.**
+**SECOND REVIEW OF 2026-12-07 (the user's three 1.0 blockers; fourth session): all three fixed in recipes / hold data
+(head `a71da78` and later ledger commits). PAUSED by the coordinator mid-gates (no new lab runs): a fast engine-based
+model viewer is being built on branch `vr-modelview` (`../eduke32-vr-modelview`); resume with it, and run the full
+in-game gate + capture pass only once, at the end.**
+
+State of the builds and gates (keep this current):
+
+- **Release pack `work/release-1.0d`** (from nothing, `make_release.py ... --awol <missing>`, at `a71da78`: 34 models,
+  8.9 MB, no A.W.O.L. / AA), synced to `work/voxrel-assets`. On it, passed: `validate.py` (34 ok, 0 errors),
+  `holdaxis.py` (below), lab `pack-all` (+ wheels), `pack-all` `vacation.grp`, World Tour `incinerator`, `sights`,
+  `sights-shot`, `voxel-slice`, `casings`, `devastator-pods`, `missing-model`, `mirror` (all waits true,
+  `work/vx2/waits.py`). **Not yet run on 1.0d:** `mp-other-player` (stopped mid-run), `mp-wheels`, `mp-casings`,
+  `smoke_xr_aa_weapons.py`, the close looks (`final.sh looks`) and the proof scenes (`mkscene2.py` ->
+  `work/shots/rb`, `rv`, `rw`), hence the sheets.
+- **Release pack `work/release-1.0c`** (at `6e887b4`: the same models, holds without the 15 mm palm sink): every
+  gate passed, mp-* included (server logs: clients joined, only the usual .voc format and stock CON warnings), AA
+  gate passed on the dev pack. The sheets in `work/sheets/1.0/` (`_inhand_base`, `_inhand_vacation`,
+  `_twohand_base`, `_sights_shot`, `_wrist_base`, `_wrist_vacation`, `_thumbs`, `_thumbs_close`) are from 1.0c;
+  `work/sheets/1.0b/vacation_chaingun.png` and `_poison_vs_chaingun.png` show the final Poison Shooter model.
+  `work/sheets/1.0/vacation_chaingun.png` is still the OLD 0.42 m sheet: replace it (modelsheet with `shots=`).
+- **Still to check** (with the viewer, then once in game): the holds after the palm sink (pistol / shotgun looked
+  right offline; the RPG's index and middle fingers end "tucked" after the solver slid up 12 mm: a closed curl,
+  look at it); the pipe bomb fist (r = half = 4 cm) now wraps the thumb; base chaingun thumb from above (the gun
+  body hides it from the left: `mkscene2.py` view `thumbup`); the off hand's thumb on the Poison Shooter's side
+  handle (views `2h-below` / `2h-above`; `holdaxis` reach says closed: thumb 55 mm below the palm surface);
+  hands piercing models on freezer / flamethrower / tripbomb / devastator at wrap 0; the Incinerator's top / side.
 
 1. **Wrist cant** (every held gun: the forearm canted ~33 degrees to the left of the bore). Cause: the hold solver's
    default 35-degree wrap turns the whole hand, wrist and forearm about the grip axis. The engine places hold joints
    as stored (`vr.cpp`: `placeHandJoints(hold->joints, ...)` in the weapon frame, `source=hold`) and the shell's
    forearm is skinned to the wrist joint, which keeps the palm's orientation, so hold data alone fixes it: wraps
    now default to 0 and the wrist is levelled to 0 (`poses.py`); side-handle supports lose their 10-degree wrap.
-   Measured with `holdaxis.py` (wrist joint +z against the bore): every base and Life's a Beach trigger hand yaw
-   0.0, pitch within 0.5, roll 0.0 degrees (was yaw -27 to -35, pitch 5-10). The forearm axis sits 4-5 cm right of
-   the bore line (a straight wrist beside the grip; with the wrap it crossed the bore under the wrist and diverged).
+   Measured with `holdaxis.py` (wrist joint +z against the bore), release 1.0d: every base and Life's a Beach gun
+   held by a rear grip yaw 0.0, pitch -0.4..+0.5, roll 0.0 degrees (was yaw -27 to -35, pitch 5-10); the freezer and
+   Incinerator (side handles, palm down by design) yaw 0.0, pitch 0.0, roll 90, the forearm 18 cm right of the bore.
+   In line: fist holds press the palm 15 mm into the grip (`palm_sink`), so the forearm axis sits 2.0-3.9 cm right of
+   the bore line (pistol 2.8, was 4.3 without the sink; with the old wrap it crossed the bore under the wrist and
+   diverged); the LaB RPG and freezer (non-fist holds, no sink) 4.2-4.3.
    Not touched: the full IK body (`vr_duke_ik`) draws its own forearm from the IK; A.W.O.L. / AA holds were not
    re-solved (they pick up the new defaults on their next solve; AA's take ~95 minutes).
 2. **Thumb**: fist holds closed the thumb over the index finger. New `poses.thumb_wrap`: the thumb closes round
    the nominal handle's far side (web on the back strap, thumb along the far panel, high, pointing forward; under
    the bar on a side handle). `holdaxis.py` "thumb" = how far past the grip's centre plane the thumb tip is
-   (pistol 35 mm, shotgun 30, chaingun 24). Pipe bomb and LaB devastator now fist holds too.
+   (1.0d: pistol 33 mm, shotgun 28, chaingun 22, Poison Shooter 31); "reach" (hand frame, any grip): thumb tip
+   32-51 mm below the palm surface on every fist hold, 55-57 on every off-hand support (a thumb left beside the grip,
+   e.g. the LaB pineapple's open hold, 18). Pipe bomb and LaB devastator now fist holds too; the pineapple keeps
+   its open hold (a fist clips deep into it).
 3. **Triple Poison Shooter**: back to the chaingun's length (1.02 m; bounds 1.02 x 0.41 x 0.36 m vs the chaingun's
    1.02 x 0.37 x 0.28), cross-section slimmed (ring A 11 -> 9), reeds in HUD 2536's dark browns (ramp
    99/192/193/194/144/145/146; HUD bundle mean rgb 72/53/24), rope one step darker. Held like the chaingun: a
    cane grip rising from the top of the rear (the base chaingun's grip axis; HUD 2536 draws the hand on top), the
    bundle 16 cm below the forearm, out of the face; a cane side handle out of the left for the off hand.
-   Reeds ramp 99/192/192/193/194/144/145 (median 43 vs the HUD bundle's 46). Hand-modelled after the HUD, so
-   spritematch against the lighter pickup scores IoU 0.79 (as before; no Voxel Duke model to compare).
+   Reeds ramp 99/192/192/193/194/144/145 (median 43 vs the HUD bundle's 46; skin texels mean rgb 79/56/15 vs the
+   HUD bundle's 73/54/24; the daylit lab map shows it brighter, as every model). Hand-modelled after the HUD, so
+   spritematch against the lighter pickup scores IoU 0.79 (0.81 before the rework; no Voxel Duke model).
 
 Sheets (scratch, `work/sheets/`): `1.0/_inhand_base.png`, `1.0/_inhand_vacation.png`, `1.0/_twohand_base.png`,
 `1.0/_sights_shot.png` (regenerated), new `1.0/_wrist_base.png`, `1.0/_wrist_vacation.png` (top / side / behind /
@@ -49,7 +79,7 @@ and pickup 22). Captures: `work/shots/rb`, `rv` (release pack; `mkscene2.py` vie
 Short of the bar / open: the off hand's thumb on the Poison Shooter's side handle is inside the fist and hard to
 see in the captures; the pipe bomb's 9 cm can is too thick for the thumb to reach round (it folds over the
 fingers, `thumb='over'` fallback); the LaB pineapple keeps its open grip (a fist clips deep into it); the forearm
-sits 4-5 cm right of the bore line (parallel, straight wrist). A.W.O.L. / AA holds still carry the old wraps.
+sits 2-4 cm right of the bore line (parallel, straight wrist; 15 mm palm sink). A.W.O.L. / AA holds still carry the old wraps.
 
 Tools of this session in `work/vx2/` (not committed): `try.py NAME[:json|:cur]` (solve / show one hold, five
 views, holdaxis numbers), `mkscene2.py` (fp / side / top / left / thumb / back captures, `twohand=W:x,y,z`),
@@ -328,7 +358,7 @@ at the eye with `vr_ads 0`, and 1 again with the left trigger (`awol-ads2` scene
 
 ### Checks
 
-**Second review, 2026-12-07 (fourth session; recipes at `6e887b4`, the existing Linux `eduke32-xr`, no engine change).**
+**Second review, 2026-12-07 (fourth session; release 1.0c, recipes at `6e887b4`, before the palm sink; for 1.0d see the handoff note; the existing Linux `eduke32-xr`, no engine change).**
 Release pack = `make_release.py work/release-1.0c/make_release --awol <missing>` from nothing (34 models, 8.9 MB; no
 A.W.O.L. / AA entries), synced to `work/voxrel-assets`. Lab runs through `software_xr_lab.py` under the lab lock.
 
