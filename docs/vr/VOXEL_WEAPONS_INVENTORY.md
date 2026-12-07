@@ -9,18 +9,33 @@ Status values: **done** (validate passes, hold solved, reference sheet + Blender
 capture checked, committed), **draft** (recipe exists, not through the checks), **todo**, **stock** (a plain
 stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
-## Handoff note (state at commit `632166c` + this note; read this first on a restart)
+## Handoff note (state at the commit that carries this note; read this first on a restart)
 
-**Priority set by the user (2026-12-07): the base game and its official expansions first, to a 1.0 release.** That set =
-every stock weapon, the detonator, the Mighty Foot, Duke's hands, World Tour's Incinerator, every Life's a Beach
-reskin with its sandal foot and voodoo ring; Nuclear Winter / Duke it out in D.C. are stock. Each needs: traced and
-score-gated, Voxel Duke's style, sprite colours, Codex top / bottom references, full sheet, the hold, reload =
-magazine only, posed animation and casings, sights lined up, in-hand captures, the multiplayer scenes. When that
-set is complete: STOP and report (sheets, captures, gates, a from-nothing build, `make_release.py` and
-`make_github_release.py` locally). Then A.W.O.L. sights and picture-in-picture scopes (inherited work in progress
-is committed in `dbed73e`: builds, not proven in the lab), then AA, Demon Throne, AMC, Ion Fury.
+**The base game + official expansions set has been taken through its pass (2026-12-07) and the work is STOPPED
+there for the user's release decision.** What was done, what passed and what is still short of the bar is in
+"Checks" below (the table and "Known gaps"). The user cuts the release; do not push, tag or upload.
 
-In progress when this note was written (session of 2026-12-07): see "Base + expansions pass" below the tables.
+**Next, when resumed (the user's order):**
+
+1. Whatever the user wants fixed in the base + expansions set first (candidates: trace the voodoo ring from pickup
+   25; rework the Triple Poison Shooter's end faces; darker tops if they still read pale in the headset).
+2. **A.W.O.L. sights and picture-in-picture scopes.** Committed work in progress (`dbed73e`): hand-set iron sights
+   with a zero per gun (`irons=` in `recipes/awol/*.py`), moving parts keyed on HUD tiles (`G.poses`, `frames=`),
+   the RPG-7's PGO-7 optic with `scope` / `scope_eye` marks, and the engine's scope pass (`updateScope`,
+   `G_XRScopeView`, `G_RenderViewToTile` in `vr.cpp` / `sector.cpp`, profile line `scope 2.7`). It builds and is
+   inert without `tag_scope`; nothing of it has been rebuilt into a pack or seen in the lab. `iron_sights` changed
+   since (the front post now takes `depth` rows, sights belong on rows the sprite has): re-check each A.W.O.L.
+   recipe's `top=` rows against `spritematch`-style outlines, rebuild (`--awol`), then prove each gun with scene
+   `sights.json`'s method (the engine's report gives the eye's offset from the sight line: put the controller
+   where it is zero).
+3. Alien Armageddon to the bar, then Demon Throne, AMC Squad, Ion Fury (see the older steps kept below).
+
+**Lab notes from this pass:** scenes that wait for `held model: weapon=1` must select another weapon first (the
+pistol is already held: no new log line); `--map` needs an absolute path; World Tour needs `-j WT -j <folder with
+maps/*.map links in lower case>`; fire tests fail when a build loads the machine (shot freshness), so run builds
+`nice` or wait; the lab is shared with the melee agent through `flock ../xr-lab.lock`. No held-weapon code in
+`vr.cpp` was refactored: the additions are `updateScope` / `G_XRScopeView` and the sights report inside
+`updateAutoAds` (both next to `updateCasingPort`).
 
 **Working set-up** (scratch paths are examples; the scratch folder of the last session may be gone, rebuild it):
 
@@ -45,7 +60,7 @@ python3 tools/vr/software_xr_lab.py --deps $PWD/work/software-xr/deps --work-dir
 #   (EDUKE32_GAME_DATA, EDUKE32_VR_ASSETS, EDUKE32_VOXEL_PACK set); sheets: modelsheet.py; refs: refsheet.py.
 ```
 
-**Next steps, in the order asked for:**
+**Older next steps (written before the base + expansions priority; items 1-2 are superseded by the note above):**
 
 0. **In-game look and RazeXR-PCVR behaviour (asked for before the sheets).** Done: traced tops no longer shift the
    texture from line to line (it read as pale camouflage in the hand), the shotgun has an explicit grip axis. To
@@ -134,24 +149,24 @@ No sights: chaingun, RPG, pipe bomb, shrinker, expander, devastator, trip bomb, 
 show none and none are invented; they aim along the bore (the shot ray is the muzzle axis; `vr_laser` shows it).
 
 **Style check against Voxel Duke** (`spritematch.py`, `<name>_style.png`: mean brightness / contrast of the top,
-underside and front, ours vs Voxel Duke's), after the second pass (tops take the lightest of the sprite's upper
-rows instead of its dark outline row; round sections are dark underneath; the freezer's hull is oval in plan; the
-devastator's pods stand 42 apart on round couplings):
+underside and front, ours vs Voxel Duke's; recipes as committed on 2026-12-07):
 
 | Model | Top (ours vs VD) | Underside | Front | Verdict |
 | --- | --- | --- | --- | --- |
-| pistol | 74 / 62 vs 95 / 31 | 34 / 23 vs 41 / 16 | 42 / 47 vs 50 / 26 | closer; the top is still streakier than Voxel Duke's |
-| shotgun | 52 / 48 vs 52 / 30 | 24 / 47 vs 44 / 45 | 28 / 29 vs 52 / 30 | top agrees; underside and front darker |
-| chaingun | 65 / 37 vs 56 / 24 | 25 / 21 vs 17 / 17 | 47 / 38 vs 39 / 31 | close |
-| RPG | 97 / 48 vs 99 / 38 | 33 / 27 vs 33 / 22 | 71 / 49 vs 74 / 50 | close |
-| pipe bomb | 30 / 25 vs 60 / 28 | 51 / 34 vs 48 / 23 | 39 / 26 vs 34 / 14 | off: the crest of a round section is the sprite's outline row |
-| shrinker | 98 / 38 vs 97 / 51 | 26 / 26 vs 31 / 19 | 44 / 33 vs 29 / 38 | close |
-| expander | 102 / 41 vs 96 / 47 | 27 / 26 vs 31 / 20 | 58 / 50 vs 63 / 60 | close |
-| devastator | 82 / 37 vs 76 / 36 | 18 / 24 vs 16 / 23 | 54 / 49 vs 53 / 40 | close in numbers; plan now two pods 42 apart, still without Voxel Duke's separate rear stocks |
-| trip bomb | 68 / 28 vs 54 / 32 | 13 / 4 vs 34 / 28 | 43 / 19 vs 47 / 24 | the far face is plain dark; Voxel Duke's is detailed |
-| freezer | 94 / 59 vs 114 / 59 | 39 / 57 vs 8 / 18 | 87 / 61 vs 63 / 47 | plan now oval; the underside is still too light |
+| pistol | 69 / 61 vs 95 / 31 | 34 / 23 vs 41 / 16 | 43 / 48 vs 50 / 26 | top darker and streakier than Voxel Duke's (the slide's dark chamfer lines and the sight groove) |
+| shotgun | 36 / 37 vs 52 / 30 | 24 / 47 vs 44 / 45 | 27 / 28 vs 52 / 30 | top darker (the grooved rib); underside and front darker |
+| chaingun | 69 / 37 vs 56 / 24 | 25 / 20 vs 17 / 17 | 50 / 41 vs 39 / 31 | close |
+| rpg | 102 / 48 vs 99 / 38 | 33 / 26 vs 33 / 22 | 72 / 49 vs 74 / 50 | close |
+| pipebomb | 35 / 24 vs 60 / 28 | 61 / 30 vs 48 / 23 | 51 / 22 vs 34 / 14 | measured standing: its "top" is the end cap; the tube itself now has a lit crest |
+| shrinker | 99 / 56 vs 97 / 51 | 26 / 26 vs 31 / 19 | 43 / 41 vs 29 / 38 | close; the plan is now a cradle with the crystal |
+| devastator | 74 / 43 vs 76 / 36 | 18 / 24 vs 16 / 23 | 50 / 53 vs 53 / 40 | close; own stocks, pod tops detailed |
+| tripbomb | 77 / 31 vs 54 / 32 | 13 / 4 vs 34 / 28 | 48 / 19 vs 47 / 24 | the far face is the sprite again (Voxel Duke's is blank), the edge plain |
+| freezer | 96 / 58 vs 114 / 59 | 39 / 57 vs 8 / 18 | 89 / 62 vs 62 / 47 | top close; the underside keeps the sprite's yellow rim (Voxel Duke's is black) |
+| expander | 94 / 49 vs 96 / 47 | 27 / 26 vs 31 / 20 | 51 / 49 vs 63 / 60 | close |
 
-Codex top / bottom references exist for the chaingun only; no other model has them or the full sheet yet.
+Codex top-down and bottom-up references now exist for every base and Life's a Beach model and both feet (scratch
+only; the prompt pattern is in the session's batch script: the item's parts front to back, its HUD / pickup sheet
+and Voxel Duke's eight views attached). The image tool refused the shotgun's underside (one of 44 views).
 
 ### Life's a Beach (`recipes/vacation/`, add-on overlay)
 
@@ -207,15 +222,45 @@ at the eye with `vr_ads 0`, and 1 again with the left trigger (`awol-ads2` scene
 
 ### Checks
 
-Run in the lab with this set (captures in `work/shots/`, sheets in `work/sheets/`, not committed):
+**Base + expansions pass, 2026-12-07** (binary = this commit; captures in `work/shots/`, sheets in `work/sheets/1.0/`,
+none committed). "Release pack" = the set `make_release.py` built from nothing in that run (34 models, 8.9 MB
+zipped, base + Life's a Beach, no A.W.O.L. and no Alien Armageddon); "dev pack" = the working set with the same
+recipes plus the earlier A.W.O.L. and Alien Armageddon models.
 
-- every base weapon held with voxel hands on its rear grip (`pack-all`), the Life's a Beach overlay (`pack-all` with `vacation.grp`);
-- counter-keyed frames advancing through fire, the pistol's reload and the shotgun's pump; pistol and shotgun seen along their sights (`voxel-slice`);
-- the 2D sprite mode (`vr_models 0`) and back; a weapon whose model is missing drawn as the game's 2D weapon while the others keep their models (`missing-model`);
-- the mirror (`mirror`) and another player in multiplayer (`mp-other-player`) as the game's sprites with this body-less set;
-- gates: `smoke_xr_aa_weapons.py` passes ON THIS SET (12 AA weapon slots drawn as mapped models, fire feedback, captures), and with the original set; the multiplayer weapon and gadget wheel scene (`mp-wheels`, dedicated server, this set) passes; `validate.py` passes for all 40 models of the set (sights, holds); `make_release.py --voxel-prebuilt` assembles the tree with `vrpacks/voxel-original.zip` (7.3 MB) through its gates.
+| Check | Pack | Result |
+| --- | --- | --- |
+| `spritematch.py`, every traced model against its pickup and against Voxel Duke | recipes | all at or above Voxel Duke's score (table above); pistol, shotgun, chaingun, RPG, shrinker, expander, devastator, trip bomb, freezer, Incinerator IoU 1.00 |
+| `validate.py` (holds on the rear grip, trigger reach, sight zero within 0.05 degrees) | release | 36 records, no errors |
+| `pack-all`: every stock weapon in the hand, detonator, kick, both wheels (`--env EDUKE32_XR_TEST_WHEEL=1`) | release | passed; captures looked at |
+| `pack-all` with `vacation.grp` (overlay found by `VACA1.MAP`): every reskin, the sandal foot kick | release | passed; captures looked at |
+| `incinerator` on World Tour (`--args="-j WT -j <folder with lower-case maps/*.map>"`, `--cvar r_precache=0`): held, firing | release | passed (World Tour's CONs ask for `/maps/E1L1.map`; its files are upper case, so the lab needs links) |
+| `sights` (`--env EDUKE32_XR_TEST_ADS=1`): pistol and shotgun with the left eye on the sight line (0.0-0.9 mm off) | release and dev | passed: drawn bore 0.000 degrees from the shot direction, sight line 0.063 / 0.081 degrees, meeting it 15.4 / 14.8 m ahead |
+| `voxel-slice`: hold, fire, the pistol's slide, the shotgun's pump, `vr_models 0` and back | dev | passed |
+| `casings`: pistol, shotgun and chaingun casings from the ejection port | dev | passed |
+| `mp-casings` (dedicated server, a bot) | dev | the three casing checks pass; the scene's own "held model" waits miss lines logged before they start (a scene timing fault, not looked into further) |
+| `devastator-pods`: the pods fire in turn | dev | passed |
+| `missing-model`: a set without `vr_rpg.md3` draws the game's 2D RPG, the others keep their models | dev | passed |
+| `mirror` (`--map` must be an absolute path), `mp-other-player` (server, two bots): the game's sprites with this body-less set | dev | passed |
+| `mp-wheels` (dedicated server, two bots, `EDUKE32_XR_TEST_WHEEL=1`): weapon and gadget wheels | release and dev | passed; the server log has only its usual sound-format lines |
+| `smoke_xr_aa_weapons.py` (Alien Armageddon's start flow, 12 slots) | dev (it has the AA models) | passed |
+| `make_release.py OUT --awol <missing>` from nothing: build (22 minutes, hold solving), gates, tree | - | done: `vrpacks/voxel-original.zip` |
+| `make_github_release.py OUT --version v1.0.0 --windows-dir ... --release OUT` (portable Linux binaries and the MinGW build of this commit) | - | done: Linux 35.7 MB, Windows 39.1 MB archives; nothing uploaded |
 
-Release tools, local only: `make_release.py --voxel-prebuilt` assembles the tree with the full set (98 models with Alien Armageddon's, 12.9 MB zipped) through its gates, and `make_github_release.py` builds the Linux and Windows archives from it with `data/vrpacks/voxel-original.zip` inside and no game data. Not run: a from-nothing `make_release.py` build of the set (about two hours of hold solving with Alien Armageddon), `make_personal_bundle.py`. After the aim-down-sights change the multiplayer wheel scene and the mirror scene pass again; `eduke32-net` and the AMC binary were last built before it.
+Not done: a hands-on check in a headset; `make_personal_bundle.py` (bundles are on hold); the Linux ARM64 archive.
+
+Known gaps of the base + expansions set, for the release decision:
+
+- **Voodoo ring**: still the hand-modelled worn item after the HUD frames, not traced from pickup 25.
+- **Triple Poison Shooter**: hand-modelled after the HUD (the user's rule); seen from behind its end face is a
+  yellow disc with black gaps between the reed ends. It has not been reworked in this pass.
+- **Detonator, Mighty Foot, sandal foot, Duke's hands**: no pickup sprite exists, so they are hand-modelled after
+  the HUD frames (with Voxel Duke's boot and the Codex views as references) and have no score.
+- **Sights**: only the pistol and the shotgun. The other sprites show none.
+- **Pipe bomb**: the sprite draws the pipe slanted, so the traced model stands a little slanted in the fist
+  (Voxel Duke's is a straight tube, and scores 0.69 against the sprite).
+- **The 2D crosshair** is not on the sight line in a single eye's capture (it is a 2D mark placed for both eyes);
+  the shot itself follows the bore, as the report shows.
+- **Tops**: brightness follows Voxel Duke's (the RPG's top is light grey in the hand, like Voxel Duke's 99).
 
 ### Episode 4 enemy experiment
 
@@ -244,18 +289,18 @@ loaded game data (`G_LoadVRPackAddons`, `source/duke3d/src/common.cpp`).
 
 | # | Stock weapon | Reskin (its pickup quote) | Pickup tile | HUD tiles changed | Other tiles | Plan | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Mighty Foot (`vr_boot`) | sandal on a bare foot | - | 2521, 2522 | - | original: bare foot + leather sandal (Blender: organic) | todo |
-| 1 | pistol | Water Pistol: blue moulded squirt gun | 21 | 2524-2526 idle/fire, 2528-2531 reload (2532 hand unchanged) | ammo 40 (water clip) | original parts: `water_pistol_body`, `water_pistol_grip` | draft (kept; to re-check against the sprite) |
-| 2 | shotgun | Super Soak'em: grey pump gun, blue tank on top, hoops, coiled hose, label | 28 | 2613 idle, 2614/2615 splash, 2616-2619 pump | ammo 49 | original parts: `super_soaker_gun`, `super_soaker_tank` | draft (kept; to re-check against the sprite) |
-| 3 | chaingun | Triple Poison Shooter: three lashed bamboo blowpipes | 22 | 2536 idle, 2537-2540 barrels + splash (2541-2543 stock flash) | ammo 41 | procedural recipe, handheld design: thick round bundle | draft (redone) |
-| 4 | RPG | Coconut Launcher: bundle of bamboo, rope lashings, leaf | 23 | 2544 (2545/2546 stock fire frames) | ammo 44, coconut 2605-2611 | original parts (shares bamboo parts with the chaingun) | todo |
-| 5 | pipe bomb | Pineapple | 26 | 2573, 2574 (2575 hand unchanged) | ammo 47 | original (Blender: organic) | todo |
-| 6 | shrinker | Voodoo Ring: skull ring worn on the hand, two bone charms, green eye | 25 | 2556, 2557 (2558-2561 stock crystal) | - | original, worn item (`palm=`) | todo |
-| 7 | devastator | Conchanator: a conch shell | 29 | 2510, 2511 | ammo 42 | original (Blender: organic spiral) | todo |
-| 8 | trip bomb | Voodoo Trip Bomb: carved mask on a plank | 27 | none (2563-2565 hands unchanged) | placed 2566, beam 2567 | original (Blender: face) | todo |
-| 9 | freezer | Ice Crusher "Mr. Ice Maker": white kitchen appliance, vents, glass window, three buttons | 24 | 2548, 2550 | ammo 37 | original parts | todo |
+| 0 | Mighty Foot (`vr_boot`) | sandal on a bare foot | - | 2521, 2522 | - | original: bare foot + leather sandal (Blender: organic) | see the state table above |
+| 1 | pistol | Water Pistol: blue moulded squirt gun | 21 | 2524-2526 idle/fire, 2528-2531 reload (2532 hand unchanged) | ammo 40 (water clip) | original parts: `water_pistol_body`, `water_pistol_grip` | see the state table above |
+| 2 | shotgun | Super Soak'em: grey pump gun, blue tank on top, hoops, coiled hose, label | 28 | 2613 idle, 2614/2615 splash, 2616-2619 pump | ammo 49 | original parts: `super_soaker_gun`, `super_soaker_tank` | see the state table above |
+| 3 | chaingun | Triple Poison Shooter: three lashed bamboo blowpipes | 22 | 2536 idle, 2537-2540 barrels + splash (2541-2543 stock flash) | ammo 41 | procedural recipe, handheld design: thick round bundle | see the state table above |
+| 4 | RPG | Coconut Launcher: bundle of bamboo, rope lashings, leaf | 23 | 2544 (2545/2546 stock fire frames) | ammo 44, coconut 2605-2611 | original parts (shares bamboo parts with the chaingun) | see the state table above |
+| 5 | pipe bomb | Pineapple | 26 | 2573, 2574 (2575 hand unchanged) | ammo 47 | original (Blender: organic) | see the state table above |
+| 6 | shrinker | Voodoo Ring: skull ring worn on the hand, two bone charms, green eye | 25 | 2556, 2557 (2558-2561 stock crystal) | - | original, worn item (`palm=`) | see the state table above |
+| 7 | devastator | Conchanator: a conch shell | 29 | 2510, 2511 | ammo 42 | original (Blender: organic spiral) | see the state table above |
+| 8 | trip bomb | Voodoo Trip Bomb: carved mask on a plank | 27 | none (2563-2565 hands unchanged) | placed 2566, beam 2567 | original (Blender: face) | see the state table above |
+| 9 | freezer | Ice Crusher "Mr. Ice Maker": white kitchen appliance, vents, glass window, three buttons | 24 | 2548, 2550 | ammo 37 | original parts | see the state table above |
 | 10 | detonator | not reskinned (2570-2572 unchanged) | - | - | - | the base detonator | n/a |
-| 11 | expander | Voodoo Ring, red eye | 32 (unchanged stock pickup) | 2554, 2555 | ammo 45 | the shrinker ring with a red eye | todo |
+| 11 | expander | Voodoo Ring, red eye | 32 (unchanged stock pickup) | 2554, 2555 | ammo 45 | the shrinker ring with a red eye | see the state table above |
 
 ### Life's a Beach Duke (`build_duke_skinned.py style=vacation` -> `exports/eduke32/addons/vacation/vr_duke*`)
 
