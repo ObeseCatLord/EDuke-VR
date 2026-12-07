@@ -33,7 +33,7 @@ Reference: Ancient Dungeon VR (`work/melee-analysis/ANCIENT_DUNGEON_MELEE.md`, s
 | Ion Fury | Electrifryer (slot 0) | — | bowling bomb (HANDBOMB) | — (none in the game) |
 | Alien Armageddon 5.66 | fists, vorpal blade / Wes's sword / Deanova's claws (slot 0) | chainsaw (slot 0 while it is on), all kicks | pipe bombs (HANDBOMB) | blade: AA's own facing block; a quick raise into a guard presses Use = AA's projectile parry |
 | Demon Throne 3.03 | knight: fists, necrosword, hammer, axe, Armageddon sword, in the **left (off) hand** | gunslinger kick and buzzsaw | spear (charge: hold the trigger to charge, swing, release), grenades (HANDBOMB) | knight's shield in the right hand: raise it in front of you = alt fire held (BARB_BLOCKER) |
-| AMC Squad 5.2.2 | every weapon that shoots an AMC melee projectile (PROJ_USERDATA 131072): fists, daggers, katanas, swords, axes, morningstar, mop ... | temp chainsaw, kicks, the Quick_Kick loadout melee | grenades (HANDBOMB) | raise the weapon into a guard = AMC's held block (Look_Left); its parry window opens when the guard goes up |
+| AMC Squad 5.2.2 | every weapon that shoots an AMC melee projectile (PROJ_USERDATA 131072): fists, daggers, katanas, swords, axes, morningstar, mop ... | temp chainsaw, kicks, the Quick_Kick loadout melee | grenades (HANDBOMB); thrown daggers and stars are not release throws yet (they leave the hand along its aim) | raise the weapon into a guard = AMC's held block (Look_Left); its parry window opens when the guard goes up |
 | A.W.O.L. 1.3 | knife (key 1) | — | throwing knife (trigger with the knife out), grenades (gadget wheel arms them in the hand) | — (none in the game) |
 
 Exceptions by design: feet/kicks and chainsaws are never swung. Charge and hold actions are on the
@@ -76,8 +76,9 @@ off) and team games. So reach is never shorter than the game's normal melee reac
 
 ## The bonk
 
-When the game's own melee shot hits (`Proj_HandleKnee` / the hitscan's contact, the local game in single
-player and the client's own prediction of its swing in multiplayer), the weapon is held pointing at what it
+When the game's own melee shot hits (`Proj_HandleKnee` / the hitscan's contact) in the local game (single
+player; in multiplayer only when the client's own game also runs the shot, which the lab saw in one Fury run
+and not in another: the server's hit itself is not sent back as a bonk), the weapon is held pointing at what it
 hit for 0.15 s with a little bounce of the tip's velocity, then the spring brings it back to the hand; a
 strong haptic pulse (1.0, 80 ms, AD VR: 70 ms) plays on the weapon hand, and the game's own hit effects
 (sound, smoke, blood) play as always. Reach is not shortened by it: the bonk only moves the drawn weapon.
@@ -182,11 +183,28 @@ one pose to another at a given tip speed; `xr_press NAME SECONDS` holds a game f
 NAME` arms a hand throw, server `net_spawn P TILE DIST freeze` spawns an inert target and
 `net_spriteinfo last` prints its health/pending damage (`htextra`).
 
-- `mp-melee-duke.json` (dedicated server + bot): quick kick and selected kick hit the target on the
-  server, pipe bomb throw, pistol hitscan; run with `--cvar vr_melee=0` too (Button).
-- `mp-melee-fury.json` (dedicated server + bot): three baton swings (slow and hard: damage 10 -> 4 and
-  10 -> 12 on the server), the alt-fire discharge on the trigger, the bowling bomb throw.
-- `fury-melee.json`, `aa-melee.json`, `dt-melee.json`, `awol-melee.json`: single player.
+Results on 2026-12-07 (llvmpipe lab, heavily loaded host):
 
-Not tested: a real headset (feel of the thresholds, the spring, the guard zone and the haptics), AMC
-Squad in the lab, and every weapon variant of every game (see the lab notes in the commit log).
+- `mp-melee-duke.json` (dedicated server + bot), Swing and `--cvar vr_melee=0` (Button): quick kick and selected
+  kick hit the frozen trooper on the server (`htextra` 14 / 28, 12 / 29: the game's own 10-17), the pipe bomb
+  throw, a pistol hitscan; client and server logs clean.
+- `mp-melee-fury.json` (dedicated server + bot): baton swings decided on the server with scaled damage
+  (10 -> 4 for 3 m/s, 10 -> 12 for 7 m/s), the alt-fire discharge on the trigger, the bowling bomb thrown by hand.
+  Two runs passed; one under heavy load lost two of three swings to the readiness filter (the server saw the
+  client's shot sample older than 0.25 s and blocked Fire until release), the same filter every VR shot uses.
+- `fury-melee.json`: three swings hit with scaled damage and bonks.
+- `aa-melee.json`: fists 11 -> 3 (slow) and 10 -> 13 (hard), the blade's SABERPROJ windows 8-13 -> 10-13 each
+  with bonks, a raise into a guard presses Use (parry).
+- `awol-melee.json`: knife 10 -> 2 and 7 -> 8 with bonks, the throwing knife and an armed grenade leave the
+  hand along the release (`VR projectile throw`).
+- `amc-melee.json` (AMC binary, Megabase): fists 34 -> 37 / 30 -> 33 (AMC hits twice per cycle), a raise holds
+  the block. AMC's melee are short-lived projectiles: they leave from the hand along its aim (or AMC's autoaim)
+  rather than through the swept volume, and they do not bonk.
+- `dt-melee.json`: the knight's sword swung from the left hand fires SWORDPROJ from that hand, the shield raise
+  holds alt fire (`barbshield` 6), the spear is thrown by hand. No hit was seen: the trooper the scene spawns in
+  Demon Throne's start hub did not show up as a target (also not in the capture).
+
+Not tested: a real headset (feel of the thresholds, the spring, the guard zone and the haptics), a Demon
+Throne hit on an enemy, every weapon variant of every game (Fury's chained third strike, DT's hammer and axe,
+AA's Wes/Deanova, AMC's ~20 character weapons), A.W.O.L.'s stealth takedown (still Use), AMC's Quick_Kick
+loadout melee (a button) and its thrown daggers/stars (they leave the hand along its aim, not a release).
