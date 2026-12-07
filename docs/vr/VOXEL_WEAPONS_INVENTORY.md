@@ -15,6 +15,33 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 there for the user's release decision.** What was done, what passed and what is still short of the bar is in
 "Checks" below (the table and "Known gaps"). The user cuts the release; do not push, tag or upload.
 
+**SECOND REVIEW OF 2026-12-07 (the user's three 1.0 blockers; fourth session, IN PROGRESS, keep this current):**
+
+1. **Wrist cant** (every held gun: the forearm canted ~33 degrees to the left of the bore). Cause: the hold solver's
+   default 35-degree wrap turns the whole hand, wrist and forearm about the grip axis. The engine places hold joints
+   as stored (`vr.cpp`: `placeHandJoints(hold->joints, ...)` in the weapon frame, `source=hold`) and the shell's
+   forearm is skinned to the wrist joint, which keeps the palm's orientation, so hold data alone fixes it: wraps
+   now default to 0 and the wrist is levelled to 0 (`poses.py`); side-handle supports lose their 10-degree wrap.
+   Measured with `holdaxis.py` (wrist joint +z against the bore): every base and Life's a Beach trigger hand yaw
+   0.0, pitch within 0.5, roll 0.0 degrees (was yaw -27 to -35, pitch 5-10). The forearm axis sits 4-5 cm right of
+   the bore line (a straight wrist beside the grip; with the wrap it crossed the bore under the wrist and diverged).
+   Not touched: the full IK body (`vr_duke_ik`) draws its own forearm from the IK; A.W.O.L. / AA holds were not
+   re-solved (they pick up the new defaults on their next solve; AA's take ~95 minutes).
+2. **Thumb**: fist holds closed the thumb over the index finger. New `poses.thumb_wrap`: the thumb closes round
+   the nominal handle's far side (web on the back strap, thumb along the far panel, high, pointing forward; under
+   the bar on a side handle). `holdaxis.py` "thumb" = how far past the grip's centre plane the thumb tip is
+   (pistol 35 mm, shotgun 30, chaingun 24). Pipe bomb and LaB devastator now fist holds too.
+3. **Triple Poison Shooter**: back to the chaingun's length (1.02 m; bounds 1.02 x 0.41 x 0.36 m vs the chaingun's
+   1.02 x 0.37 x 0.28), cross-section slimmed (ring A 11 -> 9), reeds in HUD 2536's dark browns (ramp
+   99/192/193/194/144/145/146; HUD bundle mean rgb 72/53/24), rope one step darker. Held like the chaingun: a
+   cane grip rising from the top of the rear (the base chaingun's grip axis; HUD 2536 draws the hand on top), the
+   bundle 16 cm below the forearm, out of the face; a cane side handle out of the left for the off hand.
+
+Tools of this session in `work/vx2/` (not committed): `try.py NAME[:json|:cur]` (solve / show one hold, five
+views, holdaxis numbers), `mkscene2.py` (fp / side / top / left / thumb / back captures, `twohand=W:x,y,z`),
+`cmpcg.py` (Poison Shooter vs base chaingun at one scale with both HUD 2536 and pickup 22), `timeholds.py`.
+Never `pkill -f` / `pgrep -f` a pattern that is in your own command line (it matches and kills the shell).
+
 **REVIEW OF 2026-12-07 (coordinator, after looking at `_inhand_base.png` / `_inhand_vacation.png`): NOT 1.0-ready.
 Fix these first, then re-capture, rebuild the release pack from nothing (`--awol <missing folder>`) and rerun every gate:**
 
