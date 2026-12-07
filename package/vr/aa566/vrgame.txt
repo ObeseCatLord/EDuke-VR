@@ -109,3 +109,17 @@ action Alt_Weapon none SUB WEAPON
 # Award banners are left out (AA takes Fire/Use on them anyway and they come during play), and match
 # messages above 100 are messages only (AAPLAYER.CON matchmenucode).
 cursor q16_cursorx q16_cursory when startmode is -1 when vendor_screen when vrmenu when matchmenu between 1 100 when vrscreen_time when epselect is -1 when bonus_screen is GAMEOVERSCREEN
+
+# Immersive melee (VR Setup > Melee: Swing, docs/vr/MELEE.md). Slot 0 is fists, the chainsaw or the blade (Duke's,
+# Bombshell's and Mando's vorpal blade, Wes's sword, Deanova's claws), whichever AA has put there by itself:
+# - the chainsaw (WEAPON0_SHOOTS is SAWPROJ while it is on, AAGAME.CON 1816-1822) stays on the trigger;
+# - the blade (gotsaber charges) is swung: a swing presses Fire, AA's own `startsaber` picks the strike and its
+#   saberpos windows fire SABERPROJ (first window 8-11, AAPLAYER.CON 3482-3490, 9876-9887: hit 9, cycle 16),
+#   leaving from the hand into what the swing passed through. AA blocks melee by itself while you face the
+#   attacker with the blade idle (checksaberblock); a quick raise of the blade into a guard in front of you presses
+#   Use, AA's projectile parry (reflect when Use came 1-7 tics before the impact, AAGAME.CON 29935-29945);
+# - the fists (WEAPON0 FireDelay 7, TotalTime 14: one KNEE at frame 7, power kick charge) are swung the same way.
+# The kicks (quick kick and its slide/roundhouse/spin/jump variants) stay on their buttons.
+melee 0 saw when WEAPON0_SHOOTS SAWPROJ
+melee 0 swing above gotsaber 0 hit 9 cycle 16 parry Open
+melee 0 swing

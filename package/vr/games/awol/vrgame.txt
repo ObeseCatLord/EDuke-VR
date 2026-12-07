@@ -56,7 +56,7 @@ action TurnAround none DROP WEAPON
 # is MedKit, Throw_Grenade is Steroids, Throw_Knife is NightVision (tokens:433-436). The ring is full at
 # MAXITEM_* (awol_customize.con:227-229), 3 of each.
 gadget var:bandage_amount HUD_BANDAGEICON MedKit 3
-gadget var:grenade_amount HUD_GRENADEICON Steroids 3
+gadget var:grenade_amount HUD_GRENADEICON Steroids 3 throw   # throw: armed in the hand (melee section below)
 gadget var:thrknife_amount HUD_KNIFEICON NightVision 3
 
 # The HUD is drawn in EVENT_DISPLAYREST (data/awol_ui.con:951-1042) in a 320x240 virtual screen (the game sets
@@ -83,3 +83,12 @@ wristhud rest 0.3 unless PRISONBREAK_STATUS unless CHOREO_SPEAKER not CHOREO_AVA
 # the weapon hand's card.
 # scale 3: the marks are drawn at a tiny zoom; in a headset they are too small to aim with otherwise.
 crosshair 5627 scale 3
+# Immersive melee and throws (VR Setup > Melee: Swing, docs/vr/MELEE.md).
+# The knife (key 1) is swung: each swing presses Fire once (KNIFE_HIT, a KNEE-like ray, at FireDelay 8-11 of
+# the swing; data/awol_weapons.con 534-542; holding fire loops 19 -> 5: cycle 19), from the hand into what the
+# swing passed through, damage by swing speed. With the knife out the trigger throws a throwing knife: hold it,
+# swing, release - Throw_Knife (stock NightVision) is pressed and the knife the game shoots 15 tics later
+# (data/awol_inventory.con 89-91) leaves from your hand along the release. A grenade picked on the gadget wheel
+# is armed in the hand instead of thrown at once: hold the trigger, swing, release (Throw_Grenade, stock Steroids;
+# the gadget line above says `throw`).
+melee 0 swing hit 10 cycle 19 throwkey NightVision

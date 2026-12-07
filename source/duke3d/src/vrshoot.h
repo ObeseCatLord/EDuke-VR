@@ -7,6 +7,23 @@ constexpr int VRShotMaxReach=768;
 #include <cstdint>
 #include "player.h"
 
+// Immersive melee and throws (vr_melee 1, "Swing"): what the client measured, latched in every update
+// until it expires so a lost packet or a game that fires some ticks later still sees it. The server
+// decides the hit with the game's own shot code; this only says where it leaves from and how hard.
+// Directions are unit*32767 in the same axes as VRShotInput::direction (Build X/Y, Z down, physical).
+struct VRMeleeInput
+{
+    uint8_t flags=0;      // VRMelee* below
+    uint8_t sequence=0;   // a new swing or throw changes it (a throw is used once)
+    uint8_t speed=0;      // swing: peak tip speed; throw: release speed; 0.1 m/s
+    uint8_t scale=0;      // swing: damage scale, /VRMeleeScaleOne (0 .. VRMeleeScaleMax)
+    uint8_t front=0, back=0, radius=0;   // hit volume from the grip: whole held model, 8 Build units per step
+    int16_t origin[3] {}; // grip position, Build offset from the eye anchor (like VRShotInput::offset)
+    int16_t from[3] {}, to[3] {};   // weapon axis at the swing's start and at its peak; a throw: to = direction
+};
+constexpr uint8_t VRMeleeMode=1, VRMeleeSwing=2, VRMeleeThrow=4, VRMeleeBlock=8;
+constexpr uint8_t VRMeleeScaleOne=200, VRMeleeScaleMax=250;
+constexpr int VRMeleeVolumeStep=8;
 // Optional native movement-update extension, independent of OpenXR/graphics.
 // Direction uses physical world X/Y/Z-down axes; offset uses native Build units.
 struct VRShotInput
@@ -15,6 +32,7 @@ struct VRShotInput
     int16_t head[3] {}; // head forward (same axes): the mighty foot kicks where you look
     uint16_t use=0;     // off hand pointing yaw for Open/use: 1 + Build angle (0..2047), 0 = body angle
     uint8_t flags=0;
+    VRMeleeInput melee;
 };
 constexpr uint8_t VRShotEnabled=1, VRShotValid=2;
 // Immersive pipebombs ride spare flag bits of the same 20-byte sample:
@@ -22,12 +40,27 @@ constexpr uint8_t VRShotEnabled=1, VRShotValid=2;
 // throwing mode, bit 7 off-hand detonate request.
 constexpr uint8_t VRShotThrowShift=2, VRShotThrowMask=0x3c, VRShotPhysical=0x40, VRShotDetonate=0x80;
 constexpr float VRShotThrowStep=.75f; // metres/second per speed unit
-constexpr size_t VRShotWireSize=22;
+constexpr size_t VRShotWireSize=22+25;
 constexpr uint8_t VRShotFeatureRPG=1, VRShotFeatureHitscan=2, VRShotFeatureFreezeShrink=4;
 constexpr uint8_t VRShotFeatureHandBomb=8, VRShotFeatureTripmine=16;
 constexpr uint8_t VRShotFeatureMelee=32;
 constexpr uint8_t VRShotFeatureFireball=64;
 bool G_VRValidateShot(VRShotInput const &input);
+// ---- Melee (server and clients alike, from the synced sample) ----
+// The player is in Swing mode (vr_melee 1) and has a latched swing: melee shots leave from the hand.
+bool G_VRMeleeSwing(int player);
+// A melee shot's damage scaled by the latched swing speed (unchanged without a swing).
+int G_VRMeleeDamage(int player, int damage, int tile);
+// Origin and aim of a melee shot from the swinging hand: the swept hit volume (the held model, at least
+// `range` long) picks the target the swing passed through; else along the swing's peak axis. False:
+// no swing, keep the game's own aim.
+bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sector, int &angle, int &zvel, int range);
+// A latched throw not used yet: direction (Build units, unit length 16384 in XY, Z scaled) and speed (m/s).
+bool G_VRMeleeThrow(int player, float direction[3], float &speed);
+void G_VRMeleeUseThrow(int player);
+// The local game's own melee shot hit something (client: bonk and haptics; set by the VR layer).
+extern void (*g_vrMeleeHitHook)(int player, int sprite, int wall, vec3_t const &position);
+void G_VRMeleeHit(int player, int spriteNum, int wall, vec3_t const &position);
 bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input);
 void G_VREncodeShot(VRShotInput const &input, uint8_t *bytes);
 void G_VRSetShotInput(int player, VRShotInput const &input);

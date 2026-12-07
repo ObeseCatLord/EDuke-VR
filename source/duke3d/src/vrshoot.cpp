@@ -6,7 +6,7 @@
 
 namespace
 {
-struct ShotState { VRShotInput input; uint32_t at=0; bool blocked=true; };
+struct ShotState { VRShotInput input; uint32_t at=0; bool blocked=true; int usedThrow=-1; };
 ShotState shots[MAXPLAYERS];
 constexpr int MaxReach=VRShotMaxReach;
 constexpr uint32_t MaxAge=30; // .25s on the existing120Hz native clock.
@@ -23,7 +23,8 @@ bool G_VRValidateShot(VRShotInput const &input)
     if (!(input.flags & VRShotValid))
     {
         for (int i=0;i<3;++i) if (input.offset[i] || input.direction[i] || input.head[i]) return false;
-        return input.use==0;
+        // Without a hand pose only the Swing-mode flag itself may be sent.
+        return input.use==0 && !(input.melee.flags & ~VRMeleeMode);
     }
     auto const unit=[](int16_t const *v) {
         int64_t length=0;
@@ -36,12 +37,45 @@ bool G_VRValidateShot(VRShotInput const &input)
     int64_t const x=input.offset[0], y=input.offset[1], z=input.offset[2];
     // Unequal Build scales, checked without integer truncation or overflow.
     if ((x*x+y*y)*256+z*z > int64_t(MaxReach)*MaxReach*256) return false;
+    auto const &m=input.melee;
+    if (m.flags & ~(VRMeleeMode|VRMeleeSwing|VRMeleeThrow|VRMeleeBlock) || m.scale>VRMeleeScaleMax) return false;
+    if (m.flags & (VRMeleeSwing|VRMeleeThrow))
+    {
+        int64_t const mx=m.origin[0], my=m.origin[1], mz=m.origin[2];
+        if ((mx*mx+my*my)*256+mz*mz > int64_t(MaxReach)*MaxReach*256 || !unit(m.to)) return false;
+        if ((m.flags & VRMeleeSwing) && !unit(m.from)) return false;
+    }
     return unit(input.direction);
+}
+
+namespace
+{
+// Melee block after the 22-byte base sample: 7 bytes, then origin, from, to (int16 little endian).
+template <typename Visit> void visitMelee(VRMeleeInput &m, Visit &&visit)
+{
+    visit.u8(m.flags); visit.u8(m.sequence); visit.u8(m.speed); visit.u8(m.scale);
+    visit.u8(m.front); visit.u8(m.back); visit.u8(m.radius);
+    for (auto &v:m.origin) visit.s16(v);
+    for (auto &v:m.from) visit.s16(v);
+    for (auto &v:m.to) visit.s16(v);
+}
+struct ShotWriter
+{
+    uint8_t *at;
+    void u8(uint8_t v) { *at++=v; }
+    void s16(int16_t v) { *at++=uint8_t(uint16_t(v)); *at++=uint8_t(uint16_t(v)>>8); }
+};
+struct ShotReader
+{
+    uint8_t const *at;
+    void u8(uint8_t &v) { v=*at++; }
+    void s16(int16_t &v) { v=int16_t(uint16_t(at[0]|(at[1]<<8))); at+=2; }
+};
 }
 
 bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input)
 {
-    if (size!=VRShotWireSize || bytes[0]!=2) return false;
+    if (size!=VRShotWireSize || bytes[0]!=3) return false;
     VRShotInput decoded; decoded.flags=bytes[1];
     for (int i=0;i<9;++i)
     {
@@ -50,19 +84,22 @@ bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input)
         (i<3 ? decoded.offset[i] : i<6 ? decoded.direction[i-3] : decoded.head[i-6])=int16_t(value);
     }
     decoded.use=uint16_t(bytes[20])|(uint16_t(bytes[21])<<8);
+    visitMelee(decoded.melee,ShotReader{bytes+22});
     if (!G_VRValidateShot(decoded)) return false;
     input=decoded; return true;
 }
 
 void G_VREncodeShot(VRShotInput const &input, uint8_t *bytes)
 {
-    bytes[0]=2; bytes[1]=input.flags;
+    bytes[0]=3; bytes[1]=input.flags;
     bytes[20]=uint8_t(input.use); bytes[21]=uint8_t(input.use>>8);
     for (int i=0;i<9;++i)
     {
         uint16_t const word=uint16_t(i<3 ? input.offset[i] : i<6 ? input.direction[i-3] : input.head[i-6]);
         bytes[2+i*2]=uint8_t(word); bytes[3+i*2]=uint8_t(word>>8);
     }
+    auto melee=input.melee;
+    visitMelee(melee,ShotWriter{bytes+22});
 }
 
 void G_VRSetShotInput(int player, VRShotInput const &input)
@@ -135,6 +172,8 @@ uint8_t G_VRHandShotFeature(int player, int tile)
         case HANDHOLDINGLASER__: return works==TRIPBOMB_WEAPON ? VRShotFeatureTripmine : 0;
         case FIREBALL__: return WORLDTOUR && works==FLAMETHROWER_WEAPON ? VRShotFeatureFireball : 0;
     }
+    // Swing mode (vr_melee 1): every hand-thrown weapon (a mod's grenade, Ion Fury's bowling bomb) leaves the hand.
+    if (works==HANDBOMB_WEAPON && (shots[player].input.melee.flags & VRMeleeMode)) return VRShotFeatureHandBomb;
 #endif
     return false;
 }
@@ -293,6 +332,154 @@ bool G_VRResolveShot(int player, vec3_t &position, int16_t &sect, bool &clamped,
     }
     if (log) LOG_F(INFO,"VR shot origin: nothing clear near the gun, shot refused.");
     return false;
+}
+
+
+// ---- Immersive melee (see docs/vr/MELEE.md) ----
+
+void (*g_vrMeleeHitHook)(int player, int sprite, int wall, vec3_t const &position);
+void G_VRMeleeHit(int player, int spriteNum, int wall, vec3_t const &position)
+{
+    if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+        LOG_F(INFO,"VR melee contact: player=%d sprite=%d picnum=%d extra=%d wall=%d at=%d,%d,%d.",player,spriteNum,
+              spriteNum>=0 ? int(sprite[spriteNum].picnum) : -1,spriteNum>=0 ? int(sprite[spriteNum].extra) : 0,wall,position.x,position.y,position.z);
+    if (g_vrMeleeHitHook) g_vrMeleeHitHook(player,spriteNum,wall,position);
+}
+
+bool G_VRMeleeSwing(int player)
+{
+    if (!G_VRShotReady(player)) return false;
+    auto const flags=shots[player].input.melee.flags;
+    return (flags & VRMeleeMode) && (flags & VRMeleeSwing);
+}
+
+int G_VRMeleeDamage(int player, int damage, int tile)
+{
+    if (!G_VRMeleeSwing(player)) return damage;
+    auto const &m=shots[player].input.melee;
+    int const scaled=int((int64_t(damage)*std::min<int>(m.scale,VRMeleeScaleMax)+VRMeleeScaleOne/2)/VRMeleeScaleOne);
+    if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+        LOG_F(INFO,"VR melee damage: player=%d tile=%d speed=%.1f scale=%.3f damage=%d->%d sequence=%d.",player,tile,
+              m.speed/10.,m.scale/double(VRMeleeScaleOne),damage,scaled,m.sequence);
+    return scaled;
+}
+
+namespace
+{
+struct Vec { double x, y, z; };   // Build units, Z divided by 16 (isotropic)
+Vec operator-(Vec a, Vec b) { return {a.x-b.x,a.y-b.y,a.z-b.z}; }
+Vec operator+(Vec a, Vec b) { return {a.x+b.x,a.y+b.y,a.z+b.z}; }
+Vec operator*(Vec a, double k) { return {a.x*k,a.y*k,a.z*k}; }
+double dot(Vec a, Vec b) { return a.x*b.x+a.y*b.y+a.z*b.z; }
+// Closest distance between segments p0-p1 and q0-q1 (and the parameter on the first).
+double segmentDistance(Vec p0, Vec p1, Vec q0, Vec q1, double &s, double &t)
+{
+    Vec const d1=p1-p0, d2=q1-q0, r=p0-q0;
+    double const a=dot(d1,d1), e=dot(d2,d2), f=dot(d2,r);
+    if (a<=1e-9 && e<=1e-9) { s=t=0; return std::sqrt(dot(r,r)); }
+    if (a<=1e-9) { s=0; t=std::min(1.,std::max(0.,f/e)); }
+    else
+    {
+        double const c=dot(d1,r);
+        if (e<=1e-9) { t=0; s=std::min(1.,std::max(0.,-c/a)); }
+        else
+        {
+            double const b=dot(d1,d2), denom=a*e-b*b;
+            s=denom>1e-9 ? std::min(1.,std::max(0.,(b*f-c*e)/denom)) : 0.;
+            t=(b*s+f)/e;
+            if (t<0.) { t=0.; s=std::min(1.,std::max(0.,-c/a)); }
+            else if (t>1.) { t=1.; s=std::min(1.,std::max(0.,(b-c)/a)); }
+        }
+    }
+    Vec const d=(p0+d1*s)-(q0+d2*t);
+    return std::sqrt(dot(d,d));
+}
+Vec axis(int16_t const *v)
+{
+    // Physical unit vector (Build X/Y, Z down) to the isotropic space.
+    double const x=v[0]/32767., y=v[1]/32767., z=v[2]/32767.;
+    double const l=std::sqrt(x*x+y*y+z*z);
+    return l>1e-6 ? Vec{x/l,y/l,z/l} : Vec{1,0,0};
+}
+}
+
+bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sect, int &angle, int &zvel, int range)
+{
+    if (!G_VRMeleeSwing(player)) return false;
+    auto const p=g_player[player].ps;
+    auto const &m=shots[player].input.melee;
+    vec3_t const desired={p->pos.x+m.origin[0],p->pos.y+m.origin[1],p->pos.z+p->pyoff+m.origin[2]};
+    bool clamped=false;
+    if (!G_VRResolveShot(player,position,sect,clamped,&desired)) return false;
+    // The swept hit volume: the whole held model (front/back of the grip, radius), at least the game's
+    // own reach in front of the hand, swept from the swing's start axis to its peak axis.
+    double const front=std::max<double>(m.front*VRMeleeVolumeStep,range>0 ? range : 1024);
+    double const back=m.back*VRMeleeVolumeStep, radius=std::max(16.,double(m.radius*VRMeleeVolumeStep));
+    Vec const origin={double(position.x),double(position.y),position.z/16.};
+    Vec const from=axis(m.from), to=axis(m.to);
+    int best=-1; double bestT=2., bestDistance=1e18; Vec bestPoint{};
+    for (int stat=0;stat<MAXSTATUS;++stat)
+    {
+        if (stat!=STAT_ACTOR && stat!=STAT_ZOMBIEACTOR && stat!=STAT_PLAYER && stat!=STAT_STANDABLE && stat!=STAT_DEFAULT) continue;
+        for (int i=headspritestat[stat];i>=0;i=nextspritestat[i])
+        {
+            auto const &spr=sprite[i];
+            if (i==p->i || !(spr.cstat & CSTAT_SPRITE_BLOCK_HITSCAN) || (spr.cstat & CSTAT_SPRITE_INVISIBLE) || spr.extra<=0) continue;
+            if (stat==STAT_DEFAULT || stat==STAT_STANDABLE) { if (!A_CheckEnemySprite(&spr)) continue; }
+            int const height=tilesiz[spr.picnum].y*spr.yrepeat*4;
+            double const bottom=(spr.cstat & CSTAT_SPRITE_YCENTER) ? spr.z+height/2 : spr.z;
+            double const top=bottom-height;
+            Vec const q0={double(spr.x),double(spr.y),top/16.}, q1={double(spr.x),double(spr.y),bottom/16.};
+            double const reach=radius+std::max(32,spr.clipdist<<2);
+            // Quick reject: the sprite is out of every axis's reach.
+            double const dx=spr.x-origin.x, dy=spr.y-origin.y;
+            if (dx*dx+dy*dy>(front+reach)*(front+reach)) continue;
+            for (int k=0;k<=8;++k)
+            {
+                double const t=k/8.;
+                Vec d=from*(1.-t)+to*t;
+                double const l=std::sqrt(dot(d,d));
+                if (l<1e-6) continue;
+                d=d*(1./l);
+                double sa, sb;
+                double const distance=segmentDistance(origin-d*back,origin+d*front,q0,q1,sa,sb);
+                if (distance>reach) continue;
+                Vec const point=q0+(q1-q0)*sb;
+                if (!cansee(position.x,position.y,position.z,sect,spr.x,spr.y,int32_t(point.z*16.),spr.sectnum)) continue;
+                double const along=std::sqrt(dot(point-origin,point-origin));
+                if (t<bestT-1e-6 || (std::fabs(t-bestT)<1e-6 && along<bestDistance))
+                { best=i; bestT=t; bestDistance=along; bestPoint=point; }
+                break;
+            }
+        }
+    }
+    Vec aim;
+    if (best>=0) aim=bestPoint-origin;
+    else aim=to;
+    double const horizontal=std::hypot(aim.x,aim.y);
+    angle=horizontal>1e-6 ? getangle(int32_t(std::lround(aim.x*1024.)),int32_t(std::lround(aim.y*1024.))) : fix16_to_int(p->q16ang);
+    // Hitscan vectors are 16384 across against zvel<<6 in Z units: zvel = 256 * dz(Z units) / horizontal.
+    zvel=int(std::max(-65536.,std::min(65536.,256.*aim.z*16./std::max(horizontal,1e-3))));
+    if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+        LOG_F(INFO,"VR melee aim: player=%d origin=%d,%d,%d target=%d picnum=%d sweep=%.2f distance=%.0f front=%.0f back=%.0f radius=%.0f angle=%d zvel=%d speed=%.1f.",
+              player,position.x,position.y,position.z,best,best>=0 ? int(sprite[best].picnum) : -1,bestT,bestDistance,front,back,radius,angle,zvel,m.speed/10.);
+    return true;
+}
+
+bool G_VRMeleeThrow(int player, float direction[3], float &speed)
+{
+    if (!G_VRShotReady(player)) return false;
+    auto const &state=shots[player];
+    auto const &m=state.input.melee;
+    if (!(m.flags & VRMeleeMode) || !(m.flags & VRMeleeThrow) || state.usedThrow==m.sequence) return false;
+    Vec const d=axis(m.to);
+    direction[0]=float(d.x); direction[1]=float(d.y); direction[2]=float(d.z);
+    speed=m.speed/10.f;
+    return true;
+}
+void G_VRMeleeUseThrow(int player)
+{
+    if (unsigned(player)<MAXPLAYERS) shots[player].usedThrow=shots[player].input.melee.sequence;
 }
 
 namespace

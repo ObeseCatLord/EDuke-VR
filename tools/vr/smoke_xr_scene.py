@@ -8,7 +8,8 @@ step list against the Monado remote (a Valve Index pair), capturing both eyes wh
   [{"pose": {"right": [x, y, z, yaw, pitch, roll], "left": [...], "head": [...]}},
    {"buttons": {"right": {"trackpad_touch": 1}, "left": {"trigger_value": 1.0}}},
    {"console": "xr_weapons"}, {"wait": 2}, {"until": "regex", "timeout": 20},
-   {"capture": "name"}, {"stats": "label"}]
+   {"capture": "name"}, {"stats": "label"},
+   {"swing": {"hand": "right", "from": [x, y, z, yaw, pitch, roll], "to": [...], "time": 0.2, "speed": 6}}]
 
 With --server PORT the level runs on a dedicated co-op server (same binary, flat) that the VR game
 joins; {"server": "net_givekeys"} types a server console command and "until" with
@@ -214,6 +215,36 @@ def main():
                         target = packet.head.center if name == 'head' else getattr(packet, name).pose
                         target.position.x, target.position.y, target.position.z = value[:3]
                         target.orientation = quat(*value[3:6])
+                    remote.send()
+                if 'swing' in step:
+                    # {"swing": {"hand": "right", "from": [x,y,z,yaw,pitch,roll], "to": [...], "time": 0.2,
+                    #  "speed": 6.0}}: moves the controller from one pose to the other in `time` seconds
+                    # (100 updates a second) while it reports a linear velocity along the move: `speed` m/s
+                    # (default: distance / time). The velocity goes back to zero at the end. "release": true lets
+                    # go of the trigger at the end while still moving (a throw), "hold" seconds before stopping.
+                    sw = step['swing']
+                    hand = getattr(packet, sw.get('hand', 'right'))
+                    start, end = sw['from'], sw['to']
+                    duration = float(sw.get('time', .2))
+                    delta = [end[i] - start[i] for i in range(3)]
+                    length = math.sqrt(sum(d * d for d in delta)) or 1.0
+                    speed = float(sw.get('speed', length / duration))
+                    hand.linear_velocity.x, hand.linear_velocity.y, hand.linear_velocity.z = (d / length * speed for d in delta)
+                    count = max(2, int(duration / .01))
+                    for i in range(count + 1):
+                        t = i / count
+                        value = [start[k] + (end[k] - start[k]) * t for k in range(6)]
+                        hand.pose.position.x, hand.pose.position.y, hand.pose.position.z = value[:3]
+                        hand.pose.orientation = quat(*value[3:6])
+                        remote.send()
+                        time.sleep(duration / count)
+                    if sw.get('release'):
+                        # A throw: let go of the trigger at the end of the swing, still moving, and keep the
+                        # velocity for `hold` seconds so a slow lab frame samples it.
+                        hand.trigger_value, hand.trigger_click = 0.0, False
+                        remote.send()
+                        time.sleep(float(sw.get('hold', .6)))
+                    hand.linear_velocity.x = hand.linear_velocity.y = hand.linear_velocity.z = 0.0
                     remote.send()
                 if 'buttons' in step:
                     for side, fields in step['buttons'].items():

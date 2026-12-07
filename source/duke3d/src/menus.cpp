@@ -1634,6 +1634,11 @@ static char const *MEOSN_VR_ADS[] = { "Button", "Automatic" };
 static MenuOptionSet_t MEOS_VR_ADS = MAKE_MENUOPTIONSET( MEOSN_VR_ADS, NULL, 0x3 );
 static MenuOption_t MEO_VR_ADS = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_ADS, &vr_ads );
 static MenuEntry_t ME_VR_ADS = MAKE_MENUENTRY( "Aim down sights", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_ADS, Option );
+// vr_melee: Swing = swing melee weapons, throw by hand, raise a weapon or shield to block; Button = the trigger, as before.
+static char const *MEOSN_VR_MELEE[] = { "Button", "Swing" };
+static MenuOptionSet_t MEOS_VR_MELEE = MAKE_MENUOPTIONSET( MEOSN_VR_MELEE, NULL, 0x3 );
+static MenuOption_t MEO_VR_MELEE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_MELEE, &vr_melee );
+static MenuEntry_t ME_VR_MELEE = MAKE_MENUENTRY( "Melee", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MELEE, Option );
 static MenuOption_t MEO_VR_MONKE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_monke );
 static MenuEntry_t ME_VR_MONKE = MAKE_MENUENTRY( "Monke movement", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MONKE, Option );
 // Foveated rendering (vr_foveation): "Auto" names what it picks on this headset (see Menu_PopulateVRSetup).
@@ -1669,6 +1674,7 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_WRISTMAP,
     &ME_VR_TWOHAND,
     &ME_VR_ADS,
+    &ME_VR_MELEE,
     &ME_VR_MONKE,
     &ME_VR_FOVEATION,
     &ME_VR_FOVEATIONLEVEL,

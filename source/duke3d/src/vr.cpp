@@ -40,6 +40,7 @@
 // VR settings (cvars; vr.h).
 int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
+int32_t vr_melee=1;   // 1 Swing (immersive melee and throws), 0 Button (the trigger, as before)
 
 // Engine-private depth-clear latch for Polymost room passes.
 extern int32_t yax_polymostclearzbuffer;
@@ -219,6 +220,26 @@ static bool profileWheel();
 //                                    cursor (a title, a cutscene card): while any `when` holds they float
 //                                    in front like the menus instead of following the head. Screens named
 //                                    by `wristhud ... unless` and `cursor ... when` float as well.
+//   melee SLOT KIND [option...]      immersive melee (VR Setup > Melee: Swing, vr_melee 1) for weapon slot SLOT
+//                                    (curr_weapon; `any`: every slot, with `userdata MASK`: every weapon whose
+//                                    Shoots is a custom projectile with those PROJ_USERDATA bits, AMC's melee flag). KIND: swing (swing the hand to attack), kick (a foot weapon:
+//                                    the trigger as before), saw (a chainsaw: the trigger as before), charge (the
+//                                    trigger is held as Fire to charge and its release throws from the hand: the
+//                                    projectile the game then shoots leaves along the hand's release velocity).
+//                                    Options: when VAR V / not VAR V / above VAR V / below VAR V (gamevar
+//                                    conditions, all must hold; the first line that holds is used);
+//                                    input FUNC (what a swing presses, default Fire; stock function name);
+//                                    trigger FUNC (the trigger holds FUNC while this weapon is held, e.g. Alt_Fire);
+//                                    hand off (the off hand swings and holds the weapon); hit N / cycle N (game
+//                                    tics to the hit and per swing when the script, not the weapon's FireDelay /
+//                                    TotalTime, times it); length M (metres of the striking weapon without a model);
+//                                    block FUNC [hand other] (a raised guard holds FUNC; `hand other`: the other
+//                                    hand is the shield); parry FUNC (a quick raise into the guard presses FUNC once);
+//                                    throwkey FUNC (the trigger: hold, swing, release presses FUNC, a thrown item the
+//                                    game shoots some tics later, and the shot leaves along the hand's release).
+//                                    Without melee lines: slot 0 (KNEE) is a kick.
+//   gadget ... throw                 the gadget is a grenade: picking it arms a throw; the weapon hand's trigger then
+//                                    (hold, swing, release) presses its FUNCTION and the projectile leaves the hand.
 // Read on first use, after the game's scripts are compiled (their defines name the tiles).
 struct VRGameProfile
 {
@@ -226,7 +247,20 @@ struct VRGameProfile
                     int tileArray, tileIndex, fallbackTile; };   // icon from gamearray tileArray[tileIndex] (-1: static tile)
     struct RestGate { int var, value; int mode; int value2=0; };   // mode 0: var != 0, 1: ==, 2: !=, 3: < value, 4: > value, 5: value..value2
 
-    struct Gadget { int item, tile, function, full; int var=-1; bool action=false; char label[20]{}; int select=-1; };   // select: inven_icon set before the press   // var >= 0: the carried amount is that gamevar; action: always there, presses `function`
+    struct Gadget { int item, tile, function, full; int var=-1; bool action=false; char label[20]{}; int select=-1; bool throwArm=false; };
+    enum MeleeKind { MeleeSwing, MeleeKick, MeleeSaw, MeleeCharge };
+    struct Melee
+    {
+        int weapon=-1, kind=MeleeSwing;
+        struct Cond { int var, value; int mode; };   // 0 is, 1 not, 2 above, 3 below
+        std::vector<Cond> conds;
+        int input=gamefunc_Fire, trigger=-1, block=-1, parry=-1, throwKey=-1;
+        bool offHand=false, blockOther=false;
+        int hitTics=0, cycleTics=0;
+        float length=0.f;
+        int userdata=0;   // userdata MASK: the weapon's Shoots is a custom projectile with these PROJ_USERDATA bits
+    };
+    std::vector<Melee> melee;   // select: inven_icon set before the press   // var >= 0: the carried amount is that gamevar; action: always there, presses `function`
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
            BindLeftPrimary, BindLeftSecondary, BindRightStickUp, BindCount };
     int adsFunction=-1;                              // ads GAMEFUNC [VAR]: the game's aim-down-sights function
@@ -449,7 +483,10 @@ static VRGameProfile const &gameProfile()
             VRGameProfile::Gadget gadget{item,tile,functionNum,full>0 ? full : 100,gadgetVar};
             // [select N]: the game uses its selected inventory item (inven_icon) on this function: select N first.
             for (char const *w=next();w;w=next())
+            {
                 if (!Bstrcasecmp(w,"select")) gadget.select=profileValue(next());
+                else if (!Bstrcasecmp(w,"throw")) gadget.throwArm=true;
+            }
             if (((unsigned)gadget.item<GET_MAX || gadget.var>=0) && gadget.function>=0 && profile.gadgets.size()<12)
                 profile.gadgets.push_back(gadget);
             else LOG_F(WARNING,"vrgame.txt: gadget line ignored (item %s).",itemName ? itemName : "");
@@ -466,6 +503,50 @@ static VRGameProfile const &gameProfile()
             Bstrncpyz(gadget.label,label.c_str(),sizeof(gadget.label));
             if (functionNum>=0 && profile.gadgets.size()<12) profile.gadgets.push_back(gadget);
             else LOG_F(WARNING,"vrgame.txt: action %s ignored (unknown game function).",function ? function : "");
+        }
+        else if (!Bstrcasecmp(word,"melee"))
+        {
+            VRGameProfile::Melee entry;
+            char const *slot=next();
+            entry.weapon=slot && !Bstrcasecmp(slot,"any") ? MAX_WEAPONS : profileValue(slot);
+            char const *kind=next();
+            static char const *const kinds[]={"swing","kick","saw","charge"};
+            entry.kind=-1;
+            for (int k=0;kind && k<4;++k) if (!Bstrcasecmp(kind,kinds[k])) entry.kind=k;
+            bool good=(unsigned)entry.weapon<=MAX_WEAPONS && entry.kind>=0;
+            while (char const *option=next())
+            {
+                auto function=[&](int &out) { char const *name=next(); out=stockGameFunction(name);
+                                              if (out<0) { LOG_F(WARNING,"vrgame.txt: melee: unknown game function %s.",name ? name : ""); good=false; } };
+                if (!Bstrcasecmp(option,"when") || !Bstrcasecmp(option,"not") || !Bstrcasecmp(option,"above") || !Bstrcasecmp(option,"below"))
+                {
+                    char const *var=next();
+                    int const id=var ? hash_find(&h_gamevars,var) : -1;
+                    int const value=profileValue(next());
+                    int const mode=!Bstrcasecmp(option,"when") ? 0 : !Bstrcasecmp(option,"not") ? 1 : !Bstrcasecmp(option,"above") ? 2 : 3;
+                    if (id<0) { LOG_F(WARNING,"vrgame.txt: melee: unknown gamevar %s.",var ? var : ""); good=false; }
+                    else entry.conds.push_back({id,value,mode});
+                }
+                else if (!Bstrcasecmp(option,"input")) function(entry.input);
+                else if (!Bstrcasecmp(option,"trigger")) function(entry.trigger);
+                else if (!Bstrcasecmp(option,"block")) function(entry.block);
+                else if (!Bstrcasecmp(option,"parry")) function(entry.parry);
+                else if (!Bstrcasecmp(option,"throwkey")) function(entry.throwKey);
+                else if (!Bstrcasecmp(option,"hand"))
+                {
+                    char const *which=next();
+                    if (which && !Bstrcasecmp(which,"off")) entry.offHand=true;
+                    else if (which && !Bstrcasecmp(which,"other")) entry.blockOther=true;
+                    else good=false;
+                }
+                else if (!Bstrcasecmp(option,"hit")) entry.hitTics=profileValue(next());
+                else if (!Bstrcasecmp(option,"userdata")) entry.userdata=profileValue(next());
+                else if (!Bstrcasecmp(option,"cycle")) entry.cycleTics=profileValue(next());
+                else if (!Bstrcasecmp(option,"length")) { char const *v=next(); entry.length=v ? float(std::atof(v)) : 0.f; }
+                else { LOG_F(WARNING,"vrgame.txt: melee: unknown option %s.",option); good=false; }
+            }
+            if (good && profile.melee.size()<64) profile.melee.push_back(entry);
+            else LOG_F(WARNING,"vrgame.txt: melee line ignored.");
         }
         else if (!Bstrcasecmp(word,"ads"))
         {
@@ -490,7 +571,7 @@ static VRGameProfile const &gameProfile()
         }
     }
     std::fclose(file);
-    LOG_F(INFO,"VR game profile: %d weapons, %d gadgets.",int(profile.weapons.size()),int(profile.gadgets.size()));
+    LOG_F(INFO,"VR game profile: %d weapons, %d gadgets, %d melee.",int(profile.weapons.size()),int(profile.gadgets.size()),int(profile.melee.size()));
     if (!profile.crosshairTiles.empty())
     {
         LOG_F(INFO,"VR game profile: %d crosshair tile(s) drawn at the aim point.",int(profile.crosshairTiles.size()));
@@ -625,6 +706,7 @@ void G_XRRegisterCvars()
         { "vr_wristmap", "VR minimap on the left forearm (a quick tap of the gadget wheel button toggles it)", (void *)&vr_wristmap, CVAR_BOOL, 0, 1 },
         { "vr_ads", "VR aim down sights: 1 = automatic (a game with an aim-down-sights mode enters it when an eye comes to the weapon's sights), 0 = only with its button", (void *)&vr_ads, CVAR_BOOL, 0, 1 },
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
+        { "vr_melee", "VR melee: 1 = swing (swing melee weapons, throw grenades and knives by hand, raise a weapon or shield to block), 0 = button (the trigger attacks, as before)", (void *)&vr_melee, CVAR_BOOL, 0, 1 },
         { "vr_lefttrigger", "VR left trigger: 0 = mighty foot (alt fire on the right stick click), 1 = alt fire (kick on the right stick click)", (void *)&vr_lefttrigger, CVAR_BOOL, 0, 1 },
         { "vr_foveation", "VR foveated rendering: 0 = auto (eye-tracked on a Steam Frame, else off), 1 = off (default), 2 = fixed, 3 = eye-tracked (fixed without an eye tracker)", (void *)&vr_foveation, CVAR_INT, 0, 3 },
         { "vr_foveation_method", "VR foveation method: 0 = inset views (each eye wide at low resolution plus a full-detail inset, 4-view multiview), 1 = masked (2x2-pixel quads culled in the periphery and filled in)", (void *)&vr_foveation_method, CVAR_INT, 0, 1 },
@@ -955,14 +1037,17 @@ static struct
     unsigned next=0;
 } xrThrow;
 
+static bool meleeOffHand();
 // Opt-in while tracked weapon presentation and the full authority matrix develop.
+// A melee weapon held in the off hand (Demon Throne's knight, profile `melee ... hand off`) makes the
+// off hand the weapon hand while it is out: the held model, the swing and the shot origin follow it.
 static int aimHand()
 {
     auto mode=sdlayer_xr_option("EDUKE32_XR_AIM");
     if (!mode) return -2;
     if (!Bstrcmp(mode,"head")) return -1;
-    if (!Bstrcmp(mode,"left")) return 0;
-    return !Bstrcmp(mode,"right") ? 1 : -2;
+    int const hand=!Bstrcmp(mode,"left") ? 0 : !Bstrcmp(mode,"right") ? 1 : -2;
+    return hand>=0 && meleeOffHand() ? 1-hand : hand;
 }
 
 static bool inputValid()
@@ -985,6 +1070,393 @@ static bool aimPoseUsable()
     int const hand=aimHand();
     return hand!=-2 && inputValid() && rawInput.headValid && validPose(rawInput.headPose)
         && (hand<0 || (rawInput.hands[hand].aimValid && validPose(rawInput.hands[hand].aimPose)));
+}
+
+// ---- Immersive melee (vr_melee 1, VR Setup > Melee: Swing; docs/vr/MELEE.md) ----
+// The game's own melee code stays in charge. A swing of the weapon hand presses the game's own input
+// (Fire, or what the profile names) once; the measured swing travels in the shot sample (latched for a
+// moment, resent every update) and the game's melee shot then leaves from the hand into what the swing's
+// hit volume (the whole held model, at least the game's reach long) passed through, its damage scaled by
+// the swing's speed (vrshoot.cpp G_VRMeleeAim / G_VRMeleeDamage, on the server in multiplayer).
+// Weight comes from the game's own swing timing: the tics to the hit frame (FireDelay or profile `hit`)
+// set how far the weapon lags the hand (a spring), the speed a full-damage swing needs, and the latch.
+namespace
+{
+struct MeleeWeapon
+{
+    VRGameProfile::Melee const *entry=nullptr;
+    int kind=-1;              // VRGameProfile::MeleeKind, -1: not a melee weapon
+    float front=.6f, back=.1f, radius=.08f;   // hit volume from the grip, metres (the held model's bounds)
+    bool model=false;
+    int hitTics=7, cycleTics=14;
+    float heaviness=0.f;      // 0 light (knife) .. 1 heavy (hammer)
+    float omega=30.f;         // spring natural frequency, rad/s
+    float fullSpeed=4.f;      // tip speed of a full-damage swing, m/s
+};
+struct MeleeState
+{
+    int weapon=-1, kind=-1;
+    MeleeWeapon geometry;
+    bool offHand=false;
+    // tip simulation (LOCAL space, metres)
+    bool simValid=false;
+    XrVector3f simTip{}, simVel{}, grip{}, axis{0,0,-1}, simAxis{0,0,-1};
+    double lastTime=0.;
+    struct Sample { double time; float speed; } recent[8]{};
+    unsigned next=0;
+    float speed=0.f;          // smoothed tip speed, m/s
+    // swing
+    bool armed=true, swinging=false;
+    double swingStart=0., latchUntil=0., pulseUntil=0., lastPulse=-10.;
+    int32_t latchClock=0, throwClock=0, pulseClock=0, throwPulseClock=0;   // game time (lockclock) the latch lasts at least until
+    int pulseFunction=-1;
+    float peak=0.f;
+    XrVector3f fromAxis{0,0,-1}, peakAxis{0,0,-1};
+    uint8_t sequence=0;
+    // bonk: the weapon stops at what it hit, then springs back
+    bool bonkPending=false; vec3_t bonkAt{}; double bonkUntil=0.; XrVector3f bonkAxis{0,0,-1};
+    // throws (charge release, throwkey, armed gadget)
+    bool throwHeld=false, throwLatched=false; double throwUntil=0.;
+    XrVector3f throwVelocity{}; float throwSpeed=0.f; XrVector3f throwGrip{};
+    struct VSample { double time; XrVector3f velocity; } vrecent[16]{};
+    unsigned vnext=0;
+    int armedGadgetFunction=-1; double armedUntil=0.;
+    int throwPulseFunction=-1; double throwPulseUntil=0.;
+    // guard
+    bool guard=false; double guardSince=0.; float guardEntrySpeed=0.f; double parryPulseUntil=0.;
+    int blockFunction=-1, parryFunction=-1;
+} xrMelee;
+
+double meleeNow() { return double(timerGetNanoTicks())/double(timerGetNanoTickRate()); }
+XrVector3f vadd(XrVector3f a, XrVector3f b) { return {a.x+b.x,a.y+b.y,a.z+b.z}; }
+XrVector3f vsub(XrVector3f a, XrVector3f b) { return {a.x-b.x,a.y-b.y,a.z-b.z}; }
+XrVector3f vscale(XrVector3f a, float k) { return {a.x*k,a.y*k,a.z*k}; }
+XrVector3f vcross(XrVector3f a, XrVector3f b) { return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x}; }
+float vlength(XrVector3f a) { return std::sqrt(dot(a,a)); }
+XrVector3f vnormal(XrVector3f a, XrVector3f fallback) { float const l=vlength(a); return l>1e-6f ? vscale(a,1.f/l) : fallback; }
+// Shortest rotation taking unit a to unit b.
+XrQuaternionf quatBetween(XrVector3f a, XrVector3f b)
+{
+    float const d=dot(a,b);
+    if (d<-.9999f) return {0,1,0,0};
+    auto const c=vcross(a,b);
+    float const w=1.f+d, l=std::sqrt(c.x*c.x+c.y*c.y+c.z*c.z+w*w);
+    return {c.x/l,c.y/l,c.z/l,w/l};
+}
+}
+
+// The melee entry for the local player's current weapon, or nullptr. Duke without melee lines: slot 0 kicks.
+static VRGameProfile::Melee const *meleeEntry(int &kind)
+{
+    kind=-1;
+    auto const p=g_player[myconnectindex].ps;
+    if (!p || (unsigned)p->curr_weapon>=MAX_WEAPONS || (unsigned)p->i>=MAXSPRITES) return nullptr;
+    auto const &profile=gameProfile();
+    for (auto const &entry:profile.melee)
+    {
+        if (entry.weapon!=p->curr_weapon && entry.weapon!=MAX_WEAPONS) continue;
+        bool holds=true;
+        if (entry.userdata)
+        {
+            int const tile=PWEAPON(myconnectindex,p->curr_weapon,Shoots);
+            holds=(unsigned)tile<MAXTILES && A_CheckSpriteTileFlags(tile,SFLAG_PROJECTILE) && g_tile[tile].proj
+                && (g_tile[tile].proj->userdata & entry.userdata);
+        }
+        for (auto const &c:entry.conds)
+        {
+            int const v=Gv_GetVar(c.var,p->i,myconnectindex);
+            holds=holds && (c.mode==0 ? v==c.value : c.mode==1 ? v!=c.value : c.mode==2 ? v>c.value : v<c.value);
+        }
+        if (holds) { kind=entry.kind; return &entry; }
+    }
+    if (profile.melee.empty() && p->curr_weapon==KNEE_WEAPON) kind=VRGameProfile::MeleeKick;
+    return nullptr;
+}
+
+// Swing mode is on and the held weapon is swung (not a kick or saw).
+static bool meleeSwingWeapon()
+{
+    return vr_melee && xrMelee.kind==VRGameProfile::MeleeSwing;
+}
+static bool meleeOffHand() { return vr_melee && xrMelee.offHand; }
+static void armMeleeThrow(int function)
+{
+    xrMelee.armedGadgetFunction=function; xrMelee.armedUntil=meleeNow()+8.; xrMelee.throwHeld=false;
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE")) LOG_F(INFO,"VR melee throw: armed function %d.",function);
+}
+// Slot 0 is a hand weapon (fists, a blade, a saw) per the profile, not the mighty foot: no 3D boot for it.
+static bool meleeHandSlot() { return xrMelee.kind==VRGameProfile::MeleeSwing || xrMelee.kind==VRGameProfile::MeleeSaw || xrMelee.kind==VRGameProfile::MeleeCharge; }
+
+// The held weapon's geometry and weight (see the comment above).
+static MeleeWeapon meleeWeapon(VRGameProfile::Melee const *entry, int kind)
+{
+    MeleeWeapon w; w.entry=entry; w.kind=kind;
+    auto const p=g_player[myconnectindex].ps;
+    int const weapon=p->curr_weapon;
+    w.hitTics=entry && entry->hitTics>0 ? entry->hitTics : PWEAPON(myconnectindex,weapon,FireDelay);
+    w.cycleTics=entry && entry->cycleTics>0 ? entry->cycleTics : PWEAPON(myconnectindex,weapon,TotalTime);
+    if (w.hitTics<=0 || w.hitTics>60) w.hitTics=7;
+    if (w.cycleTics<w.hitTics || w.cycleTics>120) w.cycleTics=std::max(w.hitTics*2,14);
+    // The held model: front of the grip to its far end, back to its butt, radius across.
+    if (entry && entry->length>0.f) w.front=entry->length;
+    auto const family=mountedWeaponFamily();
+    int const model=family!=XRWeaponFamily::Unsupported && G_XRModelsEnabled() ? md_tilehasmodel(weaponModelTile(family),0) : -1;
+    vec3f_t palm{}, mins{}, maxs{};
+    if (model>=0 && md3_getframebounds(model,0,&mins,&maxs)
+        && (md3_gettagposition(model,"tag_palm_right",&palm) || md3_gettagposition(model,"tag_grip",&palm)))
+    {
+        // Tags are 64 units per metre; frame bounds come in raw vertex units (another 64).
+        float const scale=(maxs.x-mins.x)>256.f ? 1.f/4096.f : 1.f/64.f;
+        float const px=palm.x/64.f, py=palm.y/64.f, pz=palm.z/64.f;
+        w.front=std::max(.05f,maxs.x*scale-px);
+        w.back=std::max(0.f,px-mins.x*scale);
+        w.radius=std::max({.04f,std::fabs(maxs.y*scale-py),std::fabs(mins.y*scale-py),std::fabs(maxs.z*scale-pz),std::fabs(mins.z*scale-pz)});
+        w.radius=std::min(w.radius,.3f);
+        w.model=true;
+    }
+    // Weight from the game's own timing: 5 tics to strike or less is a flick, 20 or more a heavy wind-up.
+    // The weapon's "time to strike": to its (last) hit frame, or half its swing cycle when that is longer.
+    w.heaviness=std::max(0.f,std::min(1.f,(std::max<float>(w.hitTics,w.cycleTics*.5f)-5.f)/15.f));
+    w.omega=30.f+(9.f-30.f)*w.heaviness;
+    w.fullSpeed=(2.6f+4.5f*std::min(w.front,1.2f))*(1.f-.25f*w.heaviness);
+    return w;
+}
+
+// Damage scale of a swing at tip speed v (synced as a byte, used by the server): none at 40% of a full
+// swing, 1.0 at full, up to 1.25 for a swing half again as fast.
+static uint8_t meleeScale(MeleeWeapon const &w, float v)
+{
+    float const f=w.fullSpeed;
+    float scale=v<=f ? std::max(0.f,(v-.4f*f)/(.6f*f)) : 1.f+.25f*std::min(1.f,(v-f)/(.5f*f));
+    return uint8_t(std::lround(std::min(scale*VRMeleeScaleOne,float(VRMeleeScaleMax))));
+}
+
+// The bonk: the local game's melee shot hit something (vrshoot.cpp G_VRMeleeHit).
+static void meleeHitHook(int player, int spriteNum, int wall, vec3_t const &position)
+{
+    static_cast<void>(spriteNum); static_cast<void>(wall);
+    if (player!=myconnectindex) return;
+    xrMelee.bonkPending=true; xrMelee.bonkAt=position;
+}
+
+// Once per display frame (publishInput): follow the weapon hand, detect swings, guards and throws, and
+// press the game's inputs. Returns the buttons to add; `strip` the ones to take away.
+static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &strip)
+{
+    using namespace eduke_xr;
+    strip=0;
+    uint64_t press=0;
+    double const now=meleeNow();
+    g_vrMeleeHitHook=meleeHitHook;
+    int kind=-1;
+    auto const entry=meleeEntry(kind);
+    auto const p=g_player[myconnectindex].ps;
+    bool const playing=p && (p->gm & MODE_GAME) && !ud.recstat && (unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && inputValid();
+    if (!playing) kind=-1;
+    if (p && (p->curr_weapon!=xrMelee.weapon || kind!=xrMelee.kind))
+    {
+        xrMelee.weapon=p->curr_weapon; xrMelee.kind=kind; xrMelee.simValid=false; xrMelee.swinging=false; xrMelee.latchUntil=0.; xrMelee.latchClock=int32_t(lockclock);
+        xrMelee.offHand=entry && entry->offHand;
+        xrMelee.geometry=meleeWeapon(entry,kind);
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE") && kind>=0)
+            LOG_F(INFO,"VR melee weapon: slot=%d kind=%d model=%d front=%.2f back=%.2f radius=%.2f hit=%d cycle=%d heaviness=%.2f omega=%.1f full=%.2f m/s offhand=%d.",
+                  p->curr_weapon,kind,int(xrMelee.geometry.model),xrMelee.geometry.front,xrMelee.geometry.back,xrMelee.geometry.radius,
+                  xrMelee.geometry.hitTics,xrMelee.geometry.cycleTics,xrMelee.geometry.heaviness,xrMelee.geometry.omega,
+                  xrMelee.geometry.fullSpeed,int(xrMelee.offHand));
+    }
+    if (!vr_melee || cursorOn || !playing) { xrMelee.simValid=false; xrMelee.guard=false; return 0; }
+    auto const &w=xrMelee.geometry;
+    int const hand=aimHand();
+    // ---- hand velocity history (throws) ----
+    if (hand>=0 && rawInput.hands[hand].gripVelocityValid)
+        xrMelee.vrecent[xrMelee.vnext++%16]={now,rawInput.hands[hand].gripVelocity};
+    auto releaseVelocity=[&](XrVector3f &velocity) {
+        // AD VR (ThrowingKnifeBase.OnThrow) and the pipebomb: the fastest hand sample of the last 120 ms.
+        float best=0.f;
+        for (auto const &sample:xrMelee.vrecent)
+            if (now-sample.time<=.12) { float const s=vlength(sample.velocity); if (s>best) { best=s; velocity=sample.velocity; } }
+        return best;
+    };
+    auto latchThrow=[&](XrVector3f velocity, float speed) {
+        xrMelee.throwLatched=true; xrMelee.throwUntil=now+1.2; xrMelee.throwClock=int32_t(lockclock)+40*TICSPERFRAME; xrMelee.throwVelocity=velocity; xrMelee.throwSpeed=speed;
+        xrMelee.throwGrip=rawInput.hands[hand].gripPose.position; ++xrMelee.sequence;
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+            LOG_F(INFO,"VR melee throw: speed=%.2f m/s velocity=%.2f,%.2f,%.2f sequence=%d.",speed,velocity.x,velocity.y,velocity.z,xrMelee.sequence);
+    };
+    if (xrMelee.throwLatched && now>xrMelee.throwUntil && int32_t(lockclock)-xrMelee.throwClock>=0) xrMelee.throwLatched=false;
+    bool const trigger=hand>=0 && (rawInput.hands[1].buttons & rawInput.hands[1].activeButtons & ButtonSelect) && (down[1]&ButtonSelect);
+    // ---- an armed gadget throw (a grenade picked on the gadget wheel) ----
+    if (xrMelee.armedGadgetFunction>=0)
+    {
+        strip|=uint64_t(1)<<gamefunc_Fire;
+        if (trigger) xrMelee.throwHeld=true;
+        else if (xrMelee.throwHeld)
+        {
+            xrMelee.throwHeld=false;
+            XrVector3f velocity{};
+            float const speed=releaseVelocity(velocity);
+            if (speed>=1.f)
+            {
+                latchThrow(velocity,speed);
+                xrMelee.throwPulseFunction=xrMelee.armedGadgetFunction; xrMelee.throwPulseUntil=now+.12; xrMelee.throwPulseClock=int32_t(lockclock)+2*TICSPERFRAME;
+            }
+            xrMelee.armedGadgetFunction=-1;
+        }
+        else if (now>xrMelee.armedUntil) xrMelee.armedGadgetFunction=-1;
+    }
+    if (xrMelee.throwPulseFunction>=0)
+    {
+        if (now<xrMelee.throwPulseUntil || int32_t(lockclock)-xrMelee.throwPulseClock<0) press|=uint64_t(1)<<xrMelee.throwPulseFunction;
+        else xrMelee.throwPulseFunction=-1;
+    }
+    if (kind<0 || hand<0 || xrMelee.armedGadgetFunction>=0) { xrMelee.simValid=false; return press; }
+    if (kind==VRGameProfile::MeleeCharge)
+    {
+        // Hold to charge (the trigger stays Fire), release to throw from the hand.
+        if (trigger) xrMelee.throwHeld=true;
+        else if (xrMelee.throwHeld)
+        {
+            xrMelee.throwHeld=false;
+            XrVector3f velocity{};
+            float const speed=releaseVelocity(velocity);
+            if (speed>=1.f) latchThrow(velocity,speed);
+            else
+            {
+                // A release without a throw still lets the game throw (its own direction): no latch.
+                if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE")) LOG_F(INFO,"VR melee throw: release too slow (%.2f m/s).",speed);
+            }
+        }
+        return press;
+    }
+    if (kind!=VRGameProfile::MeleeSwing) { xrMelee.simValid=false; return press; }
+    // ---- a swung weapon: the trigger no longer attacks ----
+    strip|=uint64_t(1)<<gamefunc_Fire;
+    if (entry && entry->trigger>=0 && trigger) press|=uint64_t(1)<<entry->trigger;
+    if (entry && entry->throwKey>=0)
+    {
+        if (trigger) xrMelee.throwHeld=true;
+        else if (xrMelee.throwHeld)
+        {
+            xrMelee.throwHeld=false;
+            XrVector3f velocity{};
+            float const speed=releaseVelocity(velocity);
+            if (speed>=1.f) { latchThrow(velocity,speed); xrMelee.throwPulseFunction=entry->throwKey; xrMelee.throwPulseUntil=now+.12; xrMelee.throwPulseClock=int32_t(lockclock)+2*TICSPERFRAME; }
+        }
+    }
+    auto const &input=rawInput.hands[hand];
+    if (!input.gripValid || !validPose(input.gripPose) || !input.aimValid || !validPose(input.aimPose))
+    { xrMelee.simValid=false; return press; }
+    XrVector3f const grip=input.gripPose.position;
+    XrVector3f const axis=vnormal(rotate(input.aimPose.orientation,{0,0,-1}),{0,0,-1});
+    XrVector3f const tipTarget=vadd(grip,vscale(axis,w.front));
+    float const dt=xrMelee.simValid ? float(std::min(.1,std::max(1e-4,now-xrMelee.lastTime))) : 0.f;
+    // Tip velocity: the runtime's grip velocity plus its rotation about the grip; else finite differences.
+    XrVector3f tipVelocity{};
+    if (input.gripVelocityValid)
+    {
+        tipVelocity=input.gripVelocity;
+        if (input.gripAngularVelocityValid) tipVelocity=vadd(tipVelocity,vcross(input.gripAngularVelocity,vsub(tipTarget,grip)));
+    }
+    else if (xrMelee.simValid && dt>0.f)
+        tipVelocity=vscale(vsub(tipTarget,vadd(xrMelee.grip,vscale(xrMelee.axis,w.front))),1.f/dt);
+    // ---- inertia: the weapon's tip follows the hand on a critically damped spring ----
+    if (!xrMelee.simValid) { xrMelee.simTip=tipTarget; xrMelee.simVel={}; }
+    else
+    {
+        XrVector3f target=tipTarget;
+        if (now<xrMelee.bonkUntil) target=vadd(grip,vscale(xrMelee.bonkAxis,w.front));   // held at what it hit
+        int const steps=std::max(1,int(std::ceil(dt/.004f)));
+        float const h=dt/steps, k=w.omega*w.omega, c=2.f*w.omega;
+        for (int i=0;i<steps;++i)
+        {
+            auto const accel=vsub(vscale(vsub(target,xrMelee.simTip),k),vscale(xrMelee.simVel,c));
+            xrMelee.simVel=vadd(xrMelee.simVel,vscale(accel,h));
+            xrMelee.simTip=vadd(xrMelee.simTip,vscale(xrMelee.simVel,h));
+        }
+        // Rigid: the tip stays the weapon's length from the grip; past 60 degrees it snaps back (AD: 0.3 m).
+        auto lagged=vnormal(vsub(xrMelee.simTip,grip),axis);
+        if (dot(lagged,axis)<.5f) lagged=axis;
+        xrMelee.simTip=vadd(grip,vscale(lagged,w.front));
+    }
+    xrMelee.simAxis=vnormal(vsub(xrMelee.simTip,grip),axis);
+    xrMelee.grip=grip; xrMelee.axis=axis; xrMelee.lastTime=now; xrMelee.simValid=true;
+    // Speed: mean of the last frames within 60 ms (AD VR averages 5 frames).
+    xrMelee.recent[xrMelee.next++%8]={now,vlength(tipVelocity)};
+    {
+        float sum=0.f; int count=0;
+        for (auto const &sample:xrMelee.recent) if (now-sample.time<=.06) { sum+=sample.speed; ++count; }
+        xrMelee.speed=count ? sum/count : 0.f;
+    }
+    // ---- swings ----
+    float const start=.45f*w.fullSpeed, end=.25f*w.fullSpeed;
+    float const cooldown=std::max(.2f,std::min(1.f,.6f*w.cycleTics/30.f));
+    if (!xrMelee.swinging)
+    {
+        if (xrMelee.speed<end) xrMelee.armed=true;
+        if (xrMelee.armed && xrMelee.speed>=start && now-xrMelee.lastPulse>=cooldown)
+        {
+            xrMelee.swinging=true; xrMelee.armed=false; xrMelee.swingStart=now; xrMelee.lastPulse=now;
+            xrMelee.peak=xrMelee.speed; xrMelee.fromAxis=xrMelee.simAxis; xrMelee.peakAxis=xrMelee.simAxis;
+            xrMelee.pulseFunction=entry ? entry->input : gamefunc_Fire; xrMelee.pulseUntil=now+.1;
+            xrMelee.pulseClock=int32_t(lockclock)+2*TICSPERFRAME;   // seen by at least two game tics
+            // Long enough for the game's hit frame, however it is timed.
+            xrMelee.latchUntil=now+std::max(.6,(w.hitTics+8)/30.);
+            xrMelee.latchClock=int32_t(lockclock)+(w.hitTics+10)*TICSPERFRAME;   // a slow machine runs the game slower
+            ++xrMelee.sequence;
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+                LOG_F(INFO,"VR melee swing: start speed=%.2f m/s full=%.2f sequence=%d.",xrMelee.speed,w.fullSpeed,xrMelee.sequence);
+        }
+    }
+    else
+    {
+        if (xrMelee.speed>xrMelee.peak) { xrMelee.peak=xrMelee.speed; xrMelee.peakAxis=xrMelee.simAxis; }
+        if (xrMelee.speed<end || now-xrMelee.swingStart>.6)
+        {
+            xrMelee.swinging=false;
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+                LOG_F(INFO,"VR melee swing: end peak=%.2f m/s scale=%.3f.",xrMelee.peak,meleeScale(w,xrMelee.peak)/double(VRMeleeScaleOne));
+        }
+    }
+    if (xrMelee.pulseFunction>=0)
+    {
+        if (now<xrMelee.pulseUntil || int32_t(lockclock)-xrMelee.pulseClock<0) press|=uint64_t(1)<<xrMelee.pulseFunction;
+        else xrMelee.pulseFunction=-1;
+    }
+    // ---- guard (block) and parry ----
+    int const blockFunction=entry ? entry->block : -1;
+    if (blockFunction>=0 || (entry && entry->parry>=0))
+    {
+        int const guardHand=entry->blockOther ? 1-hand : hand;
+        auto const &g=rawInput.hands[guardHand];
+        bool guard=false;
+        float guardSpeed=g.gripVelocityValid ? vlength(g.gripVelocity) : 0.f;
+        if (g.gripValid && validPose(g.gripPose) && rawInput.headValid && validPose(rawInput.headPose))
+        {
+            // In front of the face or upper chest, within reach of an attack: a raised weapon or shield.
+            auto const head=rawInput.headPose;
+            auto const forward=vnormal(XrVector3f{rotate(head.orientation,{0,0,-1}).x,0.f,rotate(head.orientation,{0,0,-1}).z},{0,0,-1});
+            auto const rel=vsub(g.gripPose.position,head.position);
+            float const ahead=dot(rel,forward), up=rel.y;
+            float const side=vlength(vsub(XrVector3f{rel.x,0.f,rel.z},vscale(forward,ahead)));
+            guard=ahead>.12f && ahead<.7f && side<.4f && up>-.4f && up<.25f && xrMelee.speed<w.fullSpeed*.6f;
+        }
+        if (guard && !xrMelee.guard)
+        {
+            xrMelee.guardSince=now; xrMelee.guardEntrySpeed=guardSpeed;
+            float best=0.f;
+            for (auto const &sample:xrMelee.vrecent) if (now-sample.time<=.15) best=std::max(best,vlength(sample.velocity));
+            if (entry->parry>=0 && best>=1.5f) xrMelee.parryPulseUntil=now+.1;
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+                LOG_F(INFO,"VR melee guard: up hand=%d entry=%.2f m/s parry=%d.",guardHand,best,int(entry->parry>=0 && best>=1.5f));
+        }
+        else if (!guard && xrMelee.guard && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+            LOG_F(INFO,"VR melee guard: down after %.2f s.",now-xrMelee.guardSince);
+        xrMelee.guard=guard;
+        if (guard && blockFunction>=0) press|=uint64_t(1)<<blockFunction;
+        if (entry->parry>=0 && now<xrMelee.parryPulseUntil) press|=uint64_t(1)<<entry->parry;
+    }
+    else xrMelee.guard=false;
+    return press;
 }
 
 // Weapon and gadget wheels (after Q3VR's controller mode). Hold a wheel's button to open it in
@@ -1317,7 +1789,14 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
     {
         if (w.gadgets)
         {
-            if (now<w.pressUntil)
+            bool const throwable=vr_melee && unsigned(w.target)<gameProfile().gadgets.size() && gameProfile().gadgets[w.target].throwArm;
+            if (throwable)
+            {
+                // A grenade (gadget ... throw): picking it arms a throw; the trigger throws it (updateMelee).
+                armMeleeThrow(gadgetKey(w.target));
+                w.target=-1;
+            }
+            else if (now<w.pressUntil)
             {
                 if (p && unsigned(w.target)<gameProfile().gadgets.size() && gameProfile().gadgets[w.target].select>=0)
                     p->inven_icon=gameProfile().gadgets[w.target].select;
@@ -1963,8 +2442,9 @@ static void publishInput()
     {
         int const hand=aimHand();
         auto const p=g_player[myconnectindex].ps;
+        // A charged throw (profile `melee N charge`, Demon Throne's spear) holds Fire itself (updateMelee).
         bool const bomb=!cursorOn && (unsigned)p->curr_weapon<MAX_WEAPONS && PWEAPON(myconnectindex,p->curr_weapon,WorksLike)==HANDBOMB_WEAPON
-            && p->ammo_amount[HANDBOMB_WEAPON]>0;
+            && p->ammo_amount[HANDBOMB_WEAPON]>0 && !(vr_melee && xrMelee.kind==VRGameProfile::MeleeCharge);
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
         auto const &input=rawInput.hands[hand];
         if (input.gripVelocityValid)
@@ -1993,6 +2473,12 @@ static void publishInput()
             buttons&=~(uint64_t(1)<<gamefunc_Fire);
             if (xrThrow.pending) buttons|=uint64_t(1)<<gamefunc_Fire;
         }
+    }
+    {
+        // Immersive melee: swings press the game's input, the trigger stops attacking with a swung weapon.
+        uint64_t strip=0;
+        uint64_t const press=updateMelee(down,cursorOn,strip);
+        buttons=(buttons&~strip)|press;
     }
     UserInput menu{false,false,false,dir_None};
     menu.b_advance=(down[0]|down[1])&(menuPointing ? ButtonPrimary : (ButtonSelect|ButtonPrimary));
@@ -2699,6 +3185,14 @@ void prepareWeaponVisual(Camera const &body, eduke_xr::Runtime *runtime)
     vec3f_t muzzle{}, palm{}; XrVector3f position;
     if (!weaponMuzzle(visual.family,visual.hand,visual.model,muzzle,palm,position)) { heldReject("prepareWeaponVisual#3"); return; }
     visual.pose=rawInput.hands[visual.hand].aimPose;
+    if (meleeSwingWeapon() && xrMelee.simValid)
+    {
+        // Inertia and the bonk: the swung weapon turns about the grip toward its lagging (or stopped) tip.
+        auto const q=quatBetween(xrMelee.axis,xrMelee.simAxis);
+        auto const grip=rawInput.hands[visual.hand].gripPose.position;
+        visual.pose.orientation=multiply(q,visual.pose.orientation);
+        position=vadd(grip,rotate(q,vsub(position,grip)));
+    }
     visual.pose.position=position;
     auto const tracking=multiply(pitchRoll(nativePitch(body.horizon),body.roll),inverseYaw);
     float const yaw=fix16_to_float(body.angle)*Pi/1024.f, co=std::cos(yaw), si=std::sin(yaw);
@@ -3859,7 +4353,7 @@ static bool prepareKickBoot(HandSegmentSample &sample, Camera const &body, eduke
         || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || unsigned(body.sector)>=unsigned(numsectors))
     { lastCounter=-1; return false; }
     int const counter=p->quick_kick>0 ? 14-p->quick_kick
-        : p->curr_weapon==KNEE_WEAPON && p->kickback_pic>0 ? std::min<int>(p->kickback_pic,14) : -1;
+        : p->curr_weapon==KNEE_WEAPON && p->kickback_pic>0 && !meleeHandSlot() ? std::min<int>(p->kickback_pic,14) : -1;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     if (counter>=0 && (lastCounter<0 || counter<lastCounter)) started=now-counter/30.;
     lastCounter=counter;
@@ -4353,7 +4847,7 @@ static float localKickExtend()
     static double kickStart=-1.;
     static int lastCounter=-1;
     int const counter=p->quick_kick>0 ? 14-p->quick_kick
-        : p->curr_weapon==KNEE_WEAPON && p->kickback_pic>0 ? std::min<int>(p->kickback_pic,14) : -1;
+        : p->curr_weapon==KNEE_WEAPON && p->kickback_pic>0 && !meleeHandSlot() ? std::min<int>(p->kickback_pic,14) : -1;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     if (counter>=0 && (lastCounter<0 || counter<lastCounter)) kickStart=now-counter/30.;
     lastCounter=counter;
@@ -5525,6 +6019,66 @@ void G_XRUpdateShotInput()
                 if (ux*ux+uy*uy>.01f)
                     input.use=uint16_t(1+(int(std::lround(std::atan2(uy,ux)*1024.f/Pi))&2047));
             }
+            if (vr_melee)
+            {
+                // Immersive melee (updateMelee): the latched swing or throw, the guard, the held model's volume.
+                auto &m=input.melee;
+                m.flags=VRMeleeMode;
+                double const now=meleeNow();
+                auto const toAxis=[&](XrVector3f v, int16_t out[3]) {
+                    auto const r=rotate(tracking,v);
+                    float d[3]={-r.z*co-r.x*si,-r.z*si+r.x*co,-r.y};
+                    float const l=std::sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);
+                    for (int i=0;i<3;++i) out[i]=int16_t(std::lround((l>1e-6f ? d[i]/l : i==0 ? 1.f : 0.f)*32767.f));
+                };
+                auto const toOffset=[&](XrVector3f at, int16_t out[3]) {
+                    auto const l=rotate(tracking,{at.x-origin.x,at.y-origin.y,at.z-origin.z});
+                    float o[3]={(-l.z*co-l.x*si)*UnitsPerMetre,(-l.z*si+l.x*co)*UnitsPerMetre,-l.y*ZUnitsPerMetre};
+                    double const length=std::sqrt(double(o[0])*o[0]+double(o[1])*o[1]+double(o[2])/16.*o[2]/16.), limit=VRShotMaxReach*.98;
+                    float const k=std::isfinite(length) && length>limit ? float(limit/length) : 1.f;
+                    for (int i=0;i<3;++i) out[i]=int16_t(std::lround(std::max(-32000.f,std::min(32000.f,o[i]*k))));
+                };
+                auto const &g=xrMelee.geometry;
+                auto const steps=[&](float metres) { return uint8_t(std::max(0L,std::min(255L,std::lround(metres*UnitsPerMetre/VRMeleeVolumeStep)))); };
+                m.front=steps(g.front); m.back=steps(g.back); m.radius=steps(g.radius);
+                m.sequence=xrMelee.sequence;
+                if (meleeSwingWeapon() && xrMelee.simValid && (now<xrMelee.latchUntil || int32_t(lockclock)-xrMelee.latchClock<0))
+                {
+                    m.flags|=VRMeleeSwing;
+                    m.speed=uint8_t(std::min(255L,std::lround(xrMelee.peak*10.f)));
+                    m.scale=meleeScale(g,xrMelee.peak);
+                    toAxis(xrMelee.fromAxis,m.from); toAxis(xrMelee.peakAxis,m.to);
+                    toOffset(xrMelee.grip,m.origin);
+                }
+                else if (xrMelee.throwLatched && xrMelee.throwSpeed>0.f)
+                {
+                    m.flags|=VRMeleeThrow;
+                    m.speed=uint8_t(std::min(255L,std::lround(xrMelee.throwSpeed*10.f)));
+                    toAxis(xrMelee.throwVelocity,m.to);
+                    toOffset(xrMelee.throwGrip,m.origin);
+                }
+                if (xrMelee.guard) m.flags|=VRMeleeBlock;
+                if (xrMelee.bonkPending)
+                {
+                    // The bonk: point the weapon at what it hit for a moment (the spring then brings it back).
+                    xrMelee.bonkPending=false;
+                    double const ax=p->pos.x, ay=p->pos.y, az=double(p->pos.z)+p->pyoff;
+                    float const bx=float((xrMelee.bonkAt.x-ax)/UnitsPerMetre), by=float((xrMelee.bonkAt.y-ay)/UnitsPerMetre),
+                                bz=float((xrMelee.bonkAt.z-az)/ZUnitsPerMetre);
+                    XrVector3f const l={-bx*si+by*co,-bz,-(bx*co+by*si)};
+                    auto const local=rotate({-tracking.x,-tracking.y,-tracking.z,tracking.w},l);
+                    XrVector3f const at={origin.x+local.x,origin.y+local.y,origin.z+local.z};
+                    xrMelee.bonkAxis=vnormal(vsub(at,xrMelee.grip),xrMelee.simAxis);
+                    // EDUKE32_XR_TEST_BONK_HOLD=SECONDS: hold it longer, for a capture of a slow lab frame.
+                    auto const hold=sdlayer_getenv_cached("EDUKE32_XR_TEST_BONK_HOLD");
+                    xrMelee.bonkUntil=now+(hold ? std::max(.15,std::atof(hold)) : .15);
+                    xrMelee.simVel=vscale(xrMelee.simVel,-.3f);   // a little bounce
+                    if (inputRuntime) inputRuntime->vibrate(unsigned(hand),1.f,.08f);
+                    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+                        LOG_F(INFO,"VR melee bonk: hand=%d at=%d,%d,%d axis=%.2f,%.2f,%.2f distance=%.2f m.",hand,xrMelee.bonkAt.x,xrMelee.bonkAt.y,
+                              xrMelee.bonkAt.z,xrMelee.bonkAxis.x,xrMelee.bonkAxis.y,xrMelee.bonkAxis.z,vlength(vsub(at,xrMelee.grip)));
+                }
+            }
             if (xrThrow.pending && physicalThrowEnabled())
             {
                 // Throw direction and speed come from the hand's motion, not its aim.
@@ -6594,7 +7148,8 @@ static void updateHaptics(eduke_xr::Runtime *runtime)
         runtime->vibrate(1-hand,.6f,.05f);
     }
     bool const spent=weapon==lastWeapon && ammo<lastAmmo;
-    bool const swing=weapon==KNEE_WEAPON && lastWeapon==KNEE_WEAPON && lastCounter==0 && p->kickback_pic>0;
+    // (a swung melee weapon pulses when it hits instead: the bonk)
+    bool const swing=weapon==KNEE_WEAPON && lastWeapon==KNEE_WEAPON && lastCounter==0 && p->kickback_pic>0 && !meleeSwingWeapon();
     if (spent || swing)
     {
         bool const applied=runtime->vibrate(hand,weapon==RPG_WEAPON || weapon==DEVISTATOR_WEAPON ? 1.f : .6f,

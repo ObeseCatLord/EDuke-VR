@@ -35,6 +35,8 @@ struct HandInput
     bool       aimValid = false, gripValid = false;
     XrVector3f gripVelocity {}; // LOCAL-space linear velocity, metres/second
     bool       gripVelocityValid = false;
+    XrVector3f gripAngularVelocity {}; // LOCAL-space angular velocity, radians/second (VR melee tip speed)
+    bool       gripAngularVelocityValid = false;
     // XR_EXT_hand_tracking joints (XR_HAND_JOINT_PALM_EXT order, LOCAL space).
     static constexpr uint32_t JointCount = 26;
     XrPosef    joints[JointCount] {};

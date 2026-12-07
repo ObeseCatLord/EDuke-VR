@@ -45,3 +45,22 @@ wristhud rest 0.82 unless helpmenu unless character below 0 unless LEVEL is 21
 # Those screens use Demon Throne's own cursor, cursorx/cursory in whole 320x200 pixels (moved by
 # turning, WGR2PLAYER.CON 1822 / 2234; Fire or Use clicks): the menu laser and the right stick place it.
 cursor cursorx cursory pixels when helpmenu when character below 0
+
+# Immersive melee (VR Setup > Melee: Swing, docs/vr/MELEE.md). The knight (character 1) fights with his melee
+# weapons in the OFF hand (left): swing it to strike; each swing presses Fire once and the game's own frames
+# fire its hits (PUNCHPROJ / SWORDPROJ / KNEE, WGR2PLAYER.CON 5768+), leaving from the left hand into what the
+# swing passed through. His shield is the right hand: raise it in front of your face or chest and alt fire is
+# held (state barbaltfire, WGR2GAME.CON 21611: BARB_BLOCKER, half damage, stops projectiles and bites).
+# Weight from each weapon's own timing (WGR2SHARED.CON 291-352: FireDelay, TotalTime; extra hit frames in
+# WGR2PLAYER.CON): fists hit at 6 of 14, necrosword 5-8 of 16, hammer 6-11 of 24 with its quake at 12 (heavy:
+# hit 12), axe 8-13 of 22 (hit 13), Armageddon sword 8-11 of 16. The hammer is also thrown by holding alt fire
+# during the wind-up (WGR2PLAYER.CON 5851): hold the trigger and swing. The spear (slot 5) charges while Fire
+# is held and is thrown on release (WGR2PLAYER.CON 6203-6276): hold the trigger, swing, release - it leaves the
+# hand along the release. The gunslinger's kick and buzzsaw (character 0, slot 0) stay on the trigger.
+melee 0 kick when character 0
+melee 0 swing when character 1 hand off block Alt_Fire hand other
+melee 1 swing when character 1 hand off block Alt_Fire hand other
+melee 2 swing when character 1 hand off block Alt_Fire hand other trigger Alt_Fire hit 12
+melee 3 swing when character 1 hand off block Alt_Fire hand other hit 13
+melee 6 swing when character 1 hand off block Alt_Fire hand other
+melee 5 charge when character 1

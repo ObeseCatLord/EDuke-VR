@@ -12,3 +12,12 @@ weapon 7 I_PLASMACROSSBOW        # Ion Bow
 weapon 8 P_PUCK_PLACED           # Clusterpuck
 # Medkits: firstaid_amount, used with the MedKit key (Ion Fury carries up to MEDKIT_MAXAMOUNT).
 gadget 0 I_MEDKIT MedKit MEDKIT_MAXAMOUNT
+
+# Immersive melee (VR Setup > Melee: Swing, docs/vr/MELEE.md). The Electrifryer is swung: each swing presses
+# Fire once (scripts/weapons.con 6301-6330: every new press after a release chains the next strike, up to
+# three), so its own strike chain, stun stacking and damage stay the game's. The script fast-forwards and
+# rewrites kickback_pic: the first strike lands about 10 tics after the press, a chained one about 7 later
+# (hit 10, cycle 17: its weight, "light"). Its alternative fire, the held electric discharge (EVENT_ALTFIRE
+# sets press_alt while the key is held; weapons.con 6257-6262, 6413-6453), is on the trigger: hold it.
+# The bowling bombs (slot 5, WorksLike HANDBOMB) are thrown like the pipebomb: hold the trigger, swing, release.
+melee 0 swing trigger Alt_Fire hit 10 cycle 17

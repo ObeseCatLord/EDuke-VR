@@ -997,7 +997,7 @@ static int Proj_CheckBlood(vec3_t const *const srcVect, hitdata_t const *const h
 
 static void Proj_HandleKnee(hitdata_t *const hitData, int const spriteNum, int const playerNum, picnum32_t const projecTile, int const shootAng,
                             const projectile_t *const proj, picnum32_t const inserttile, int const randomDamage, picnum32_t const spawnTile,
-                            int const soundNum)
+                            int const soundNum, bool const vrSwing=false)
 {
 #ifndef AMC_BUILD
     auto const pPlayer = playerNum >= 0 ? g_player[playerNum].ps : NULL;
@@ -1034,6 +1034,14 @@ static void Proj_HandleKnee(hitdata_t *const hitData, int const spriteNum, int c
     if (pPlayer != NULL && pPlayer->inv_amount[GET_STEROIDS] > 0 && pPlayer->inv_amount[GET_STEROIDS] < 400)
         sprite[kneeSprite].extra += (pPlayer->max_player_health>>2);
 #endif
+
+    // VR swing (vr_melee 1): the game's own damage, scaled by how hard the hand swung.
+    if (vrSwing)
+    {
+        sprite[kneeSprite].extra = G_VRMeleeDamage(playerNum, sprite[kneeSprite].extra, projecTile);
+        if (hitData->sprite >= 0 || hitData->wall >= 0)
+            G_VRMeleeHit(playerNum, hitData->sprite, hitData->wall, hitData->xyz);
+    }
 
     int const dmg = clamp<int>(sprite[kneeSprite].extra, FF_WEAPON_DMG_MIN, FF_WEAPON_DMG_MAX);
 
@@ -1094,7 +1102,25 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
         // VR in another game: the ray leaves the weapon hand along its aim (as Duke's own hitscan).
         HandHitscan resolved;
         HandHitscan *hand = nullptr;
-        if (playerNum >= 0 && G_VRCustomHandShots(playerNum))
+        // VR swing with a short-range (melee) hitscan, e.g. Alien Armageddon's blades, Demon Throne's fists and
+        // swords: from the swinging hand into what the swing passed through, no autoaim or spread.
+        bool vrSwing = false;
+        if (playerNum >= 0 && pProj->range > 0 && pProj->range <= 2048)
+        {
+            int16_t handSector = pSprite->sectnum;
+            vec3_t handPos = *startPos;
+            int handAngle = shootAng, handZvel = 0;
+            if (G_VRMeleeAim(playerNum, handPos, handSector, handAngle, handZvel, pProj->range))
+            {
+                vrSwing = true;
+                *startPos = handPos; shootAng = handAngle; zvel = handZvel;
+                resolved.sector = handSector;
+                resolved.ray = { sintable[(handAngle + 512) & 2047], sintable[handAngle & 2047], handZvel << 6 };
+                hand = &resolved;
+            }
+        }
+        if (vrSwing) {}
+        else if (playerNum >= 0 && G_VRCustomHandShots(playerNum))
         {
             bool clamped = false;
             if (!G_VRShotCanFire(playerNum) || !G_VRResolveShot(playerNum, *startPos, resolved.sector, clamped))
@@ -1102,7 +1128,8 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
             hand = &resolved;
         }
 
-        if (playerNum >= 0)
+        if (vrSwing) {}
+        else if (playerNum >= 0)
             P_PreFireHitscan(spriteNum, playerNum, projecTile, startPos, &zvel, &shootAng,
                              pProj->workslike & PROJECTILE_ACCURATE_AUTOAIM, !(pProj->workslike & PROJECTILE_ACCURATE), hand);
         else
@@ -1125,7 +1152,10 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
 
         if (playerNum >= 0)
         {
-            otherSprite = Proj_InsertShotspark(&hitData, spriteNum, projecTile, 10, shootAng, Proj_GetDamage(pProj));
+            int const damage = vrSwing ? G_VRMeleeDamage(playerNum, Proj_GetDamage(pProj), projecTile) : Proj_GetDamage(pProj);
+            if (vrSwing && (hitData.sprite >= 0 || hitData.wall >= 0))
+                G_VRMeleeHit(playerNum, hitData.sprite, hitData.wall, hitData.xyz);
+            otherSprite = Proj_InsertShotspark(&hitData, spriteNum, projecTile, 10, shootAng, damage);
 
             if (P_PostFireHitscan(playerNum, otherSprite, &hitData, spriteNum, projecTile, zvel, projecTile, pProj->decal,
                                   projecTile, 1 + 2, false) < 0)
@@ -1159,7 +1189,35 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
         }
         int projectileVel = pProj->vel;
 
-        if (pPlayer != NULL)
+        // VR immersive throw (vr_melee 1): a thrown knife, spear or grenade the game shoots as a projectile
+        // leaves the throwing hand along the hand's release velocity; how hard it was thrown scales its speed.
+        float throwDirection[3], throwSpeed = 0.f;
+        bool const vrThrow = pPlayer != NULL && G_VRMeleeThrow(playerNum, throwDirection, throwSpeed);
+        if (vrThrow)
+        {
+            G_VRMeleeUseThrow(playerNum);
+            auto const sample = G_VRGetShotInput(playerNum);
+            vec3_t const desired = { pPlayer->pos.x + sample.melee.origin[0], pPlayer->pos.y + sample.melee.origin[1],
+                                     pPlayer->pos.z + pPlayer->pyoff + sample.melee.origin[2] };
+            bool clamped = false;
+            vec3_t handPos;
+            if (G_VRResolveShot(playerNum, handPos, originSector, clamped, &desired))
+                *startPos = handPos;
+            else
+                originSector = pSprite->sectnum;
+            double const horizontal = std::hypot(double(throwDirection[0]), double(throwDirection[1]));
+            double const factor = std::max(.6, std::min(1.6, throwSpeed / 4.));
+            int const speed = int(std::lround(pProj->vel * factor));
+            if (horizontal > 1e-4) shootAng = getangle(int32_t(throwDirection[0] * 16384.f), int32_t(throwDirection[1] * 16384.f));
+            projectileVel = int(std::lround(speed * horizontal));
+            zvel = int(std::lround(speed * 16. * throwDirection[2]));
+            if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+                LOG_F(INFO, "VR projectile throw: player=%d tile=%d origin=%d,%d,%d angle=%d hand=%.1f m/s vel=%d->%d zvel=%d.", playerNum,
+                      int(projecTile), startPos->x, startPos->y, startPos->z, shootAng, throwSpeed, pProj->vel, projectileVel, zvel);
+            if (pProj->sound >= 0)
+                A_PlaySound(pProj->sound, spriteNum);
+        }
+        else if (pPlayer != NULL)
         {
             // NOTE: j is a SPRITE_INDEX
             otherSprite = GetAutoAimAng(spriteNum, playerNum, projecTile, 8<<8, 0+2, startPos, pProj->vel, &zvel, &shootAng);
@@ -1193,10 +1251,10 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
             // l may be a SPRITE_INDEX, see above
             int const l = (playerNum >= 0 && otherSprite >= 0) ? otherSprite : -1;
 
-            if (handTracked)
+            if (handTracked && !vrThrow)
                 P_HandProjectileVelocity(playerNum, l, pProj->vel, shootAng, projectileVel, zvel);
             zvel = A_GetShootZvel(zvel);
-            otherSprite = handTracked
+            otherSprite = (handTracked || vrThrow)
                 ? A_InsertSprite(originSector, startPos->x, startPos->y, startPos->z, projecTile, 0, 14, 14, shootAng,
                                  projectileVel, zvel, spriteNum, 4)
                 : A_InsertSprite(pSprite->sectnum,
@@ -1205,6 +1263,9 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
                 startPos->z - (1 << 8), projecTile, 0, 14, 14, shootAng, pProj->vel, zvel, spriteNum, 4);
 
             sprite[otherSprite].extra = Proj_GetDamage(pProj);
+            // VR swing with a short-lived melee projectile (AMC Squad's punches and blades): damage by swing speed.
+            if (pPlayer != NULL && (pProj->workslike & PROJECTILE_TIMED) && pProj->range > 0 && pProj->range <= 16 && G_VRMeleeSwing(playerNum))
+                sprite[otherSprite].extra = G_VRMeleeDamage(playerNum, sprite[otherSprite].extra, projecTile);
 
             if (!(pProj->workslike & PROJECTILE_BOUNCESOFFWALLS))
                 sprite[otherSprite].yvel = l;  // NOT_BOUNCESOFFWALLS_YVEL
@@ -1226,7 +1287,25 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
     }
 
     case PROJECTILE_KNEE:
+    {
+        // VR swing: from the swinging hand into what the swing passed through (Ion Fury's baton,
+        // A.W.O.L.'s knife).
+        bool vrSwing = false;
         if (playerNum >= 0)
+        {
+            int16_t handSector = pSprite->sectnum;
+            vec3_t hand = *startPos;
+            int handAngle = shootAng, handZvel = 0;
+            if (G_VRMeleeAim(playerNum, hand, handSector, handAngle, handZvel, pProj->range > 0 ? pProj->range : 1024))
+            {
+                vrSwing = true;
+                *startPos = hand; shootAng = handAngle; zvel = handZvel;
+            }
+        }
+        if (playerNum >= 0 && std::getenv("EDUKE32_XR_TEST_SHOTS"))
+            LOG_F(INFO, "VR custom knee shot: player=%d tile=%d swing=%d.", playerNum, int(projecTile), int(vrSwing));
+        if (vrSwing) {}
+        else if (playerNum >= 0)
         {
             zvel = fix16_to_int(F16(100) - pPlayer->q16horiz - pPlayer->q16horizoff) << 5;
             startPos->z += (6 << 8);
@@ -1251,9 +1330,10 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
             return -1;
 
         Proj_HandleKnee(&hitData, spriteNum, playerNum, projecTile, shootAng,
-                        pProj, projecTile, pProj->extra_rand, pProj->spawns, pProj->sound);
+                        pProj, projecTile, pProj->extra_rand, pProj->spawns, pProj->sound, vrSwing);
 
         return -1;
+    }
 
     case PROJECTILE_BLOOD:
         shootAng += 64 - (krand() & 127);
@@ -1333,7 +1413,7 @@ static int32_t A_ShootHardcoded(int spriteNum, picnum32_t projecTile, int shootA
     int vel;
     HandHitscan resolved;
     HandHitscan *hand=nullptr;
-    bool clamped=false;
+    bool clamped=false, vrSwing=false;
     auto const mapping=tileGetMapping(projecTile);
     if ((mapping==SHOTSPARK1__ || mapping==SHOTGUN__ || mapping==CHAINGUN__ || mapping==GROWSPARK__)
         && playerNum>=0 && G_VRShotEnabled(playerNum) && G_VRHandShotFeature(playerNum,projecTile))
@@ -1360,7 +1440,21 @@ static int32_t A_ShootHardcoded(int spriteNum, picnum32_t projecTile, int shootA
             // In VR the mighty foot is a kick, not a hand weapon: it leaves the
             // body like the native one and goes where the head looks.
             {
-                if (projecTile == KNEE)
+                // VR swing (a melee weapon that shoots KNEE, e.g. Alien Armageddon's fists, Demon Throne's
+                // hammer): from the swinging hand into what the swing passed through. Never a quick kick.
+                if (projecTile == KNEE && playerNum >= 0 && pPlayer->quick_kick == 0)
+                {
+                    int16_t handSector = spriteSectnum;
+                    vec3_t hand = startPos;
+                    int handAngle = shootAng, handZvel = 0;
+                    if (G_VRMeleeAim(playerNum, hand, handSector, handAngle, handZvel, 1024))
+                    {
+                        vrSwing = true;
+                        startPos = hand; shootAng = handAngle; Zvel = handZvel;
+                    }
+                }
+                if (vrSwing) {}
+                else if (projecTile == KNEE)
                 {
                     if (playerNum >= 0)
                     {
@@ -1428,7 +1522,7 @@ static int32_t A_ShootHardcoded(int spriteNum, picnum32_t projecTile, int shootA
                       playerNum,pPlayer->quick_kick==8,startPos.x,startPos.y,startPos.z,hitData.x,hitData.y,hitData.z,
                       hitData.sect,hitData.sprite,hitData.wall,shootAng,Zvel,inRange);
             if (inRange)
-                Proj_HandleKnee(&hitData, spriteNum, playerNum, projecTile, shootAng, NULL, KNEE, 7, SMALLSMOKE, KICK_HIT);
+                Proj_HandleKnee(&hitData, spriteNum, playerNum, projecTile, shootAng, NULL, KNEE, 7, SMALLSMOKE, KICK_HIT, vrSwing);
             break;
         }
 

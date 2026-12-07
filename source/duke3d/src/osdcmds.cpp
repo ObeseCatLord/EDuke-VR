@@ -1401,6 +1401,47 @@ static int osdcmd_net_kill(osdcmdptr_t parm)
     return OSDCMD_OK;
 }
 
+// Test hook (VR melee tests): an actor of tile T in front of player N, D Build units away, facing them.
+static int osdcmd_net_spawn(osdcmdptr_t parm)
+{
+    if (!parm || parm->numparms < 2)
+        return OSDCMD_SHOWHELP;
+    int const i = Batoi(parm->parms[0]), tile = Batoi(parm->parms[1]);
+    int const distance = parm->numparms > 2 ? clamp(Batoi(parm->parms[2]), 64, 16384) : 1024;
+    if ((unsigned)i >= MAXPLAYERS || !g_player[i].ps || (unsigned)g_player[i].ps->i >= MAXSPRITES || (unsigned)tile >= MAXTILES)
+    {
+        LOG_F(INFO, "net_spawn: no player %d or bad tile %d.", i, tile);
+        return OSDCMD_OK;
+    }
+    auto const p = g_player[i].ps;
+    int const spawned = A_Spawn(p->i, tile);
+    if (spawned < 0)
+        return OSDCMD_OK;
+    int const ang = fix16_to_int(p->q16ang);
+    auto &spr = sprite[spawned];
+    spr.x = p->pos.x + mulscale14(sintable[(ang + 512) & 2047], distance);
+    spr.y = p->pos.y + mulscale14(sintable[ang & 2047], distance);
+    spr.ang = (ang + 1024) & 2047;
+    if (!spr.xrepeat || !spr.yrepeat) spr.xrepeat = spr.yrepeat = 40;
+    changespritesect(spawned, p->cursectnum);
+    spr.z = sector[p->cursectnum].floorz;
+    LOG_F(INFO, "net_spawn: tile=%d sprite=%d at %d,%d,%d extra=%d.", tile, spawned, spr.x, spr.y, spr.z, spr.extra);
+    return OSDCMD_OK;
+}
+
+// Test hook: a sprite's picnum, status list and health (extra).
+static int osdcmd_net_spriteinfo(osdcmdptr_t parm)
+{
+    if (!parm || parm->numparms != 1)
+        return OSDCMD_SHOWHELP;
+    int const i = Batoi(parm->parms[0]);
+    if ((unsigned)i >= MAXSPRITES)
+        return OSDCMD_OK;
+    LOG_F(INFO, "sprite info: sprite=%d picnum=%d statnum=%d extra=%d htextra=%d at %d,%d,%d.", i, sprite[i].picnum, sprite[i].statnum,
+          sprite[i].extra, actor[i].htextra, sprite[i].x, sprite[i].y, sprite[i].z);
+    return OSDCMD_OK;
+}
+
 // Test hook: the server hits a player with a shrinker shot (the game script shrinks them as usual).
 static int osdcmd_net_shrink(osdcmdptr_t parm)
 {
@@ -1977,6 +2018,8 @@ int32_t registerosdcommands(void)
     OSD_RegisterFunction("net_endlevel","net_endlevel [episode]: (test) ends the level here as the exit button does (or the episode, as its boss does)", osdcmd_net_endlevel);
     OSD_RegisterFunction("net_testpackets","net_testpackets: (test hook, EDUKE32_TEST_BAD_PACKETS) a client sends a chat line and malformed packets", osdcmd_net_testpackets);
     OSD_RegisterFunction("net_countdown","net_countdown <player>: (server, test) starts the 8 s level-end countdown on that player, as an end sector does", osdcmd_net_countdown);
+    OSD_RegisterFunction("net_spawn","net_spawn <player> <tile> [distance]: (test) an actor in front of that player", osdcmd_net_spawn);
+    OSD_RegisterFunction("net_spriteinfo","net_spriteinfo <sprite>: (test) a sprite's picnum, status list and health", osdcmd_net_spriteinfo);
     OSD_RegisterFunction("net_kill","net_kill <player>: (server) kills that player, as from damage", osdcmd_net_kill);
     OSD_RegisterFunction("net_shrink","net_shrink <player>: (server, test) hits that player with a shrinker shot", osdcmd_net_shrink);
     OSD_RegisterFunction("test_use","test_use: (test hook) presses Use for a moment", osdcmd_test_use);
