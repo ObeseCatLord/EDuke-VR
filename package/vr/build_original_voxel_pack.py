@@ -33,7 +33,7 @@ SCRIPTS = HERE / 'voxelpack'
 BUILDER_VERSION = 1
 ADDONS = {'vacation': 'VACA1.MAP'}
 # Other games with weapon sets (recipes/<game>/) -> a file only that game's data has.
-GAME_SIGNATURES = {'awol': 'data/awol_names.con'}
+GAME_SIGNATURES = {'awol': 'data/awol_names.con', 'fury': 'fury.def'}
 
 
 def run(script, extra, cwd, env, label):
@@ -59,6 +59,7 @@ def main():
                         'pickup sprites, so the models match the sprites exactly; the built pack then holds sprite-derived '
                         'art of that game data (pack.json "sprite_traced")')
     parser.add_argument('--awol', type=Path, help='an A.W.O.L. install folder: also build its weapons (recipes/awol) from its loadout icons')
+    parser.add_argument('--fury', type=Path, help='an Ion Fury install folder (fury.grp): also build its weapons (recipes/fury) from its pickup sprites')
     parser.add_argument('--sets', default='base,vacation,aa', help='recipe sets to build (default: all)')
     parser.add_argument('--jobs', type=int, default=max(1, min(12, (os.cpu_count() or 4) - 2)))
     parser.add_argument('--update', default='', help='comma-separated recipes (set/name) to rebuild in place')
@@ -86,6 +87,9 @@ def main():
     if args.awol:
         env['EDUKE32_GAME_AWOL'] = str(args.awol.resolve())
         args.sets += ',awol'
+    if args.fury:
+        env['EDUKE32_GAME_FURY'] = str(args.fury.resolve())
+        args.sets += ',fury'
     aa = None
     if args.aa:
         sys.path.insert(0, str(SCRIPTS))

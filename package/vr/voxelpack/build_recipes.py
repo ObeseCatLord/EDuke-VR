@@ -116,6 +116,8 @@ def game_art(name):
                             base = Path(info.filename).name
                             if base.lower().endswith('.art') and base.lower().startswith('tiles') or base.upper() == 'PALETTE.DAT':
                                 (cache / (base.lower() if base.lower().endswith('.art') else 'PALETTE.DAT')).write_bytes(z.read(info))
+                            elif info.filename.lower() == 'palette/basepalette_000.raw':   # Ion Fury: 8-bit RGB, no PALETTE.DAT
+                                (cache / 'PALETTE.DAT').write_bytes(z.read(info))
         root = cache
     if not (root / 'PALETTE.DAT').is_file():
         return None, None

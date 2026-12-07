@@ -26,7 +26,9 @@ class Art:
     def __init__(self, root):
         self.root = Path(root)
         pal = self.root.joinpath('PALETTE.DAT').read_bytes()[:768]
-        self.palette = np.clip(np.frombuffer(pal, np.uint8).reshape(256, 3).astype(int) * 255 // 63, 0, 255).astype(np.uint8)
+        raw = np.frombuffer(pal, np.uint8).reshape(256, 3).astype(int)
+        # PALETTE.DAT holds 6-bit values; Ion Fury's basepalette_000.raw (cached as PALETTE.DAT) is 8-bit already
+        self.palette = (raw if raw.max() > 63 else np.clip(raw * 255 // 63, 0, 255)).astype(np.uint8)
         self.index = {}
         for f in sorted(self.root.glob('tiles[0-9][0-9][0-9].art')):
             d = f.read_bytes()
