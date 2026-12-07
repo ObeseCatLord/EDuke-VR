@@ -1217,6 +1217,30 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
             if (pProj->sound >= 0)
                 A_PlaySound(pProj->sound, spriteNum);
         }
+        // VR swing with a short-lived melee projectile (AMC Squad's punches, knives and blades): from the swinging
+        // hand into what the swing's hit volume passed through (at least the projectile's own reach), no autoaim.
+        bool vrMeleeProjectile = false;
+        int vrMeleeTarget = -1;
+        if (!vrThrow && pPlayer != NULL && (pProj->workslike & PROJECTILE_TIMED) && pProj->range > 0 && pProj->range <= 16
+            && G_VRMeleeSwing(playerNum))
+        {
+            int16_t handSector = originSector;
+            vec3_t hand = *startPos;
+            int handAngle = shootAng, handZvel = 0;
+            // About vel/2 Build units a tic for its lifetime (PROJ_RANGE tics).
+            int const reach = std::max(256, std::min(4096, pProj->range * pProj->vel / 2));
+            if (G_VRMeleeAim(playerNum, hand, handSector, handAngle, handZvel, reach, &vrMeleeTarget))
+            {
+                vrMeleeProjectile = true;
+                *startPos = hand; originSector = handSector; shootAng = handAngle;
+                // Hitscan zvel (256 Z units per unit of horizontal travel) to this projectile's speed.
+                zvel = int(int64_t(handZvel) * pProj->vel / 256);
+                otherSprite = vrMeleeTarget;
+                if (pProj->sound >= 0)
+                    A_PlaySound(pProj->sound, spriteNum);
+            }
+        }
+        if (vrThrow || vrMeleeProjectile) {}
         else if (pPlayer != NULL)
         {
             // NOTE: j is a SPRITE_INDEX
@@ -1251,10 +1275,10 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
             // l may be a SPRITE_INDEX, see above
             int const l = (playerNum >= 0 && otherSprite >= 0) ? otherSprite : -1;
 
-            if (handTracked && !vrThrow)
+            if (handTracked && !vrThrow && !vrMeleeProjectile)
                 P_HandProjectileVelocity(playerNum, l, pProj->vel, shootAng, projectileVel, zvel);
             zvel = A_GetShootZvel(zvel);
-            otherSprite = (handTracked || vrThrow)
+            otherSprite = (handTracked || vrThrow || vrMeleeProjectile)
                 ? A_InsertSprite(originSector, startPos->x, startPos->y, startPos->z, projecTile, 0, 14, 14, shootAng,
                                  projectileVel, zvel, spriteNum, 4)
                 : A_InsertSprite(pSprite->sectnum,
@@ -1266,6 +1290,9 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
             // VR swing with a short-lived melee projectile (AMC Squad's punches and blades): damage by swing speed.
             if (pPlayer != NULL && (pProj->workslike & PROJECTILE_TIMED) && pProj->range > 0 && pProj->range <= 16 && G_VRMeleeSwing(playerNum))
                 sprite[otherSprite].extra = G_VRMeleeDamage(playerNum, sprite[otherSprite].extra, projecTile);
+            // Its hit bonks the swinging weapon (G_VRMeleeProjectileHit); any other projectile clears the mark.
+            if (pPlayer != NULL)
+                G_VRMarkMeleeProjectile(otherSprite, vrMeleeProjectile ? playerNum : -1);
 
             if (!(pProj->workslike & PROJECTILE_BOUNCESOFFWALLS))
                 sprite[otherSprite].yvel = l;  // NOT_BOUNCESOFFWALLS_YVEL

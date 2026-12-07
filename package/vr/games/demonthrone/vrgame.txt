@@ -53,15 +53,16 @@ cursor cursorx cursory pixels when helpmenu when character below 0
 # held (state barbaltfire, WGR2GAME.CON 21611: BARB_BLOCKER, half damage, stops projectiles and bites).
 # Weight from each weapon's own timing (WGR2SHARED.CON 291-352: FireDelay, TotalTime; extra hit frames in
 # WGR2PLAYER.CON): fists hit at 6 of 14, necrosword 5-8 of 16, hammer 6-11 of 24 with its quake at 12 (heavy:
-# hit 12), axe 8-13 of 22 (hit 13), Armageddon sword 8-11 of 16. The hammer is also thrown by holding alt fire
-# during the wind-up (WGR2PLAYER.CON 5851): hold the trigger and swing. The spear (slot 5) charges while Fire
+# hit 12), axe 8-13 of 22 (hit 13), Armageddon sword 8-11 of 16. The hammer is also thrown (WGR2PLAYER.CON
+# 5851-5890: alt fire held through the wind-up, HAMMERPROJ spawned at frame 6): hold the trigger, swing, let go -
+# Fire is pressed with alt fire held through the wind-up, and the hammer leaves the hand along the release. The spear (slot 5) charges while Fire
 # is held and is thrown on release (WGR2PLAYER.CON 6203-6276): hold the trigger, swing, release - it leaves the
 # hand along the release. The gunslinger's kick and buzzsaw (character 0, slot 0) stay on the trigger.
 # The engine's WEAPONx FireDelay/TotalTime are the gunslinger's (slot 1: 4 of 30), so the knight's timing is given.
 melee 0 kick when character 0
 melee 0 swing when character 1 hand off block Alt_Fire hand other
 melee 1 swing when character 1 hand off block Alt_Fire hand other hit 8 cycle 16
-melee 2 swing when character 1 hand off block Alt_Fire hand other trigger Alt_Fire hit 12 cycle 24
+melee 2 swing when character 1 hand off block Alt_Fire hand other throwactor HAMMERPROJ hold Alt_Fire hit 12 cycle 24
 melee 3 swing when character 1 hand off block Alt_Fire hand other hit 13 cycle 22
 melee 6 swing when character 1 hand off block Alt_Fire hand other hit 11 cycle 16
 melee 5 charge when character 1

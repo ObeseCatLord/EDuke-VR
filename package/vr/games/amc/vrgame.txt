@@ -282,6 +282,22 @@ cursor Q16_MOUSEX Q16_MOUSEY when MOUSEUP
 # magic axe and vorpal sword 18 of 25: heavy). Blocking is AMC's held alt fire (stock Look_Left): raise the weapon
 # into a guard in front of you; AMC opens its parry window when the block starts (SWORD_BLOCK 37 -> perfect parry
 # at 30 or more, CODE/PLAYER/STATES.CON 2014-2022), so raising it just before a hit parries and dazes the attacker.
-# The temp chainsaw (CHAINSAW_PROJ) and the kicks stay on their buttons.
+# The temp chainsaw (CHAINSAW_PROJ) and the kicks stay on their buttons. The melee projectiles leave from the
+# swinging hand into what the swing's hit volume passed through (their own reach at least), and their hit bonks.
+# The loadout melee weapon (GOT_KNIFE: 1 knife, 2 silver knife, 3 combat shovel, 4 ice axe, 5 frying pan, 10 Jane's
+# beam sabre; CODE/PLAYER/PLAYER.CON 4700-4753) is swung with the OFF hand, whatever the weapon hand holds: a swing
+# presses Quick_Kick, which AMC turns into its knife sweep (six projectiles on even frames 2-12, about 6 tics:
+# hit 6, cycle 14) when the player is on the ground with stamina; they leave from the off hand into what the swing
+# passed through. The kicks stay on the left trigger.
+melee offhand swing input Quick_Kick when GOT_KNIFE 3 hit 6 cycle 14 length 0.7
+melee offhand swing input Quick_Kick when GOT_KNIFE 4 hit 6 cycle 14 length 0.7
+melee offhand swing input Quick_Kick when GOT_KNIFE 5 hit 6 cycle 14 length 0.5
+melee offhand swing input Quick_Kick when GOT_KNIFE 10 hit 6 cycle 14 length 0.9
+melee offhand swing input Quick_Kick above GOT_KNIFE 0 hit 6 cycle 14 length 0.3
+# Thrown blades, hold the trigger, swing, let go: Merlijn's dagger (CHAR 2, slot 1: alt fire throws it, shoot 18067,
+# CODE/PLAYER/CHAR/MERLIJN.CON 77-97) and Kagura's throwing stars (CHAR 17, slot 1: Look_Right, a fan of three at
+# gl_countd 29, KAGURA.CON 584-605) leave the hand along the release.
+melee 1 swing when CHAR 2 throwkey Look_Left
+melee 1 swing when CHAR 17 throwkey Look_Right block Look_Left
 melee 0 saw when WEAPON0_SHOOTS CHAINSAW_PROJ
 melee any swing userdata 131072 block Look_Left

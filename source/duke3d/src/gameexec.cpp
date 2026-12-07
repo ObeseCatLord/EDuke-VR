@@ -30,6 +30,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "communityapi.h"
 #include "compat.h"
 #include "duke3d.h"
+#include "vrshoot.h"
 #include "gamestructures.h"
 #include "input.h"
 #include "menus.h"
@@ -4666,6 +4667,9 @@ breakfor:
 
                     int const tileNum = Gv_GetVar(*insptr++);
                     int const spriteNum = A_Spawn(vm.spriteNum, tileNum);
+                    // VR: a weapon the player's own script spawns while a hand throw of it is latched leaves the hand.
+                    if (spriteNum >= 0 && (unsigned)vm.playerNum < MAXPLAYERS && vm.pPlayer && vm.pPlayer->i == vm.spriteNum)
+                        G_VRThrownActorSpawned(vm.playerNum, spriteNum);
 
                     switch (VM_DECODE_INST(tw))
                     {
@@ -7270,6 +7274,7 @@ void A_Execute(int const spriteNum, int const playerNum, int const playerDist)
 
     if ((vm.flags & VM_KILL) == 0)
     {
+        G_VRThrownActorTick(vm.spriteNum);
         VM_Move();
 
         if (vm.pSprite->statnum == STAT_ACTOR)

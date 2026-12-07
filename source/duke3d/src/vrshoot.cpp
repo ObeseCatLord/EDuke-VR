@@ -6,7 +6,13 @@
 
 namespace
 {
-struct ShotState { VRShotInput input; uint32_t at=0; bool blocked=true; int usedThrow=-1; };
+struct ShotState
+{
+    VRShotInput input; uint32_t at=0; bool blocked=true; int usedThrow=-1; int32_t usedThrowClock=0;
+    // The swing as the game last saw it, kept for `latch` of the game's own tics from its arrival
+    // (G_VRMeleePressInput): a client that stalls or stops sending it early still gets its hit frame.
+    VRMeleeInput swing; int swingTics=0; int swingSequence=-1;
+};
 ShotState shots[MAXPLAYERS];
 constexpr int MaxReach=VRShotMaxReach;
 constexpr uint32_t MaxAge=30; // .25s on the existing120Hz native clock.
@@ -24,7 +30,7 @@ bool G_VRValidateShot(VRShotInput const &input)
     {
         for (int i=0;i<3;++i) if (input.offset[i] || input.direction[i] || input.head[i]) return false;
         // Without a hand pose only the Swing-mode flag itself may be sent.
-        return input.use==0 && !(input.melee.flags & ~VRMeleeMode);
+        return input.use==0 && !(input.melee.flags & ~VRMeleeMode) && input.melee.actor==-1 && input.melee.input==255 && !input.melee.latch;
     }
     auto const unit=[](int16_t const *v) {
         int64_t length=0;
@@ -39,6 +45,7 @@ bool G_VRValidateShot(VRShotInput const &input)
     if ((x*x+y*y)*256+z*z > int64_t(MaxReach)*MaxReach*256) return false;
     auto const &m=input.melee;
     if (m.flags & ~(VRMeleeMode|VRMeleeSwing|VRMeleeThrow|VRMeleeBlock) || m.scale>VRMeleeScaleMax) return false;
+    if (m.actor<-1 || m.actor>=MAXTILES || (m.input!=255 && m.input>=NUMGAMEFUNCTIONS)) return false;
     if (m.flags & (VRMeleeSwing|VRMeleeThrow))
     {
         int64_t const mx=m.origin[0], my=m.origin[1], mz=m.origin[2];
@@ -50,7 +57,7 @@ bool G_VRValidateShot(VRShotInput const &input)
 
 namespace
 {
-// Melee block after the 22-byte base sample: 7 bytes, then origin, from, to (int16 little endian).
+// Melee block after the 22-byte base sample: 7 bytes, then origin, from, to, actor (int16 little endian), input, latch.
 template <typename Visit> void visitMelee(VRMeleeInput &m, Visit &&visit)
 {
     visit.u8(m.flags); visit.u8(m.sequence); visit.u8(m.speed); visit.u8(m.scale);
@@ -58,6 +65,9 @@ template <typename Visit> void visitMelee(VRMeleeInput &m, Visit &&visit)
     for (auto &v:m.origin) visit.s16(v);
     for (auto &v:m.from) visit.s16(v);
     for (auto &v:m.to) visit.s16(v);
+    visit.s16(m.actor);
+    visit.u8(m.input);
+    visit.u8(m.latch);
 }
 struct ShotWriter
 {
@@ -346,17 +356,27 @@ void G_VRMeleeHit(int player, int spriteNum, int wall, vec3_t const &position)
     if (g_vrMeleeHitHook) g_vrMeleeHitHook(player,spriteNum,wall,position);
 }
 
+// The swing a melee shot uses: the sample's own while it carries it, else the game's latched copy.
+static VRMeleeInput const *meleeSwingOf(int player)
+{
+    if ((unsigned)player>=MAXPLAYERS || !G_VRShotValid(player)) return nullptr;
+    auto const &state=shots[player];
+    auto const &m=state.input.melee;
+    if (!(m.flags & VRMeleeMode)) return nullptr;
+    if ((m.flags & VRMeleeSwing) && G_VRShotReady(player)) return &m;
+    return state.swingTics>0 ? &state.swing : nullptr;
+}
+
 bool G_VRMeleeSwing(int player)
 {
-    if (!G_VRShotReady(player)) return false;
-    auto const flags=shots[player].input.melee.flags;
-    return (flags & VRMeleeMode) && (flags & VRMeleeSwing);
+    return meleeSwingOf(player)!=nullptr;
 }
 
 int G_VRMeleeDamage(int player, int damage, int tile)
 {
-    if (!G_VRMeleeSwing(player)) return damage;
-    auto const &m=shots[player].input.melee;
+    auto const swing=meleeSwingOf(player);
+    if (!swing) return damage;
+    auto const &m=*swing;
     int const scaled=int((int64_t(damage)*std::min<int>(m.scale,VRMeleeScaleMax)+VRMeleeScaleOne/2)/VRMeleeScaleOne);
     if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
         LOG_F(INFO,"VR melee damage: player=%d tile=%d speed=%.1f scale=%.3f damage=%d->%d sequence=%d.",player,tile,
@@ -403,11 +423,12 @@ Vec axis(int16_t const *v)
 }
 }
 
-bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sect, int &angle, int &zvel, int range)
+bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sect, int &angle, int &zvel, int range, int *target)
 {
-    if (!G_VRMeleeSwing(player)) return false;
+    auto const swing=meleeSwingOf(player);
+    if (!swing) return false;
     auto const p=g_player[player].ps;
-    auto const &m=shots[player].input.melee;
+    auto const &m=*swing;
     vec3_t const desired={p->pos.x+m.origin[0],p->pos.y+m.origin[1],p->pos.z+p->pyoff+m.origin[2]};
     bool clamped=false;
     if (!G_VRResolveShot(player,position,sect,clamped,&desired)) return false;
@@ -455,6 +476,7 @@ bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sect, int &angle, int &
             }
         }
     }
+    if (target) *target=best;
     Vec aim;
     if (best>=0) aim=bestPoint-origin;
     else aim=to;
@@ -473,7 +495,9 @@ bool G_VRMeleeThrow(int player, float direction[3], float &speed)
     if (!G_VRShotReady(player)) return false;
     auto const &state=shots[player];
     auto const &m=state.input.melee;
-    if (!(m.flags & VRMeleeMode) || !(m.flags & VRMeleeThrow) || state.usedThrow==m.sequence) return false;
+    if (!(m.flags & VRMeleeMode) || !(m.flags & VRMeleeThrow) || m.actor>=0) return false;
+    // Used once, but by every projectile of the same game tic (a fan of throwing stars).
+    if (state.usedThrow==m.sequence && state.usedThrowClock!=int32_t(totalclock)) return false;
     Vec const d=axis(m.to);
     direction[0]=float(d.x); direction[1]=float(d.y); direction[2]=float(d.z);
     speed=m.speed/10.f;
@@ -481,7 +505,12 @@ bool G_VRMeleeThrow(int player, float direction[3], float &speed)
 }
 void G_VRMeleeUseThrow(int player)
 {
-    if (unsigned(player)<MAXPLAYERS) shots[player].usedThrow=shots[player].input.melee.sequence;
+    if (unsigned(player)<MAXPLAYERS)
+    {
+        auto &state=shots[player];
+        if (state.usedThrow!=state.input.melee.sequence) state.usedThrowClock=int32_t(totalclock);
+        state.usedThrow=state.input.melee.sequence;
+    }
 }
 
 namespace
@@ -586,3 +615,112 @@ bool G_VRGetBodyPose(int player, VRBodyPose &pose, double maxAge)
 }
 
 void G_VRResetBodyPoses() { for (auto &state:bodyPoses) state={}; posePending=false; }
+
+namespace
+{
+struct MeleeProjectile { int16_t picnum; int8_t player1; };   // zero: none (player + 1)
+MeleeProjectile meleeProjectiles[MAXSPRITES];
+struct ThrownActor { int16_t picnum; int16_t ang; int32_t zvel; bool pending; };   // zero-initialised (bss)
+ThrownActor thrownActors[MAXSPRITES];
+}
+
+void G_VRMarkMeleeProjectile(int spriteNum, int player)
+{
+    if ((unsigned)spriteNum>=MAXSPRITES) return;
+    meleeProjectiles[spriteNum]={int16_t(player>=0 ? sprite[spriteNum].picnum : 0),int8_t(player>=0 ? player+1 : 0)};
+}
+
+void G_VRMeleeProjectileHit(int projectile, int target)
+{
+    if ((unsigned)projectile>=MAXSPRITES || (unsigned)target>=MAXSPRITES) return;
+    auto &mark=meleeProjectiles[projectile];
+    int const player=mark.player1-1;
+    if (player<0 || mark.picnum!=sprite[projectile].picnum || !g_player[player].ps || sprite[projectile].owner!=g_player[player].ps->i) return;
+    mark={};
+    vec3_t const at={sprite[projectile].x,sprite[projectile].y,sprite[projectile].z};
+    G_VRMeleeHit(player,target,-1,at);
+}
+
+void G_VRThrownActorSpawned(int player, int spriteNum)
+{
+    if ((unsigned)player>=MAXPLAYERS || (unsigned)spriteNum>=MAXSPRITES || !G_VRShotReady(player)) return;
+    auto &state=shots[player];
+    auto const &m=state.input.melee;
+    if (!(m.flags & VRMeleeMode) || !(m.flags & VRMeleeThrow) || m.actor<0 || m.actor!=sprite[spriteNum].picnum || state.usedThrow==m.sequence) return;
+    state.usedThrow=m.sequence; state.usedThrowClock=int32_t(totalclock);
+    auto const p=g_player[player].ps;
+    auto &spr=sprite[spriteNum];
+    // From the hand ...
+    vec3_t const desired={p->pos.x+m.origin[0],p->pos.y+m.origin[1],p->pos.z+p->pyoff+m.origin[2]};
+    vec3_t hand; int16_t sect=spr.sectnum; bool clamped=false;
+    if (G_VRResolveShot(player,hand,sect,clamped,&desired)) { spr.x=hand.x; spr.y=hand.y; spr.z=hand.z; changespritesect(spriteNum,sect); }
+    // ... along the release: the horizontal direction now, the vertical speed after its first script tick (the
+    // script sets both from the player's view; the horizontal speed stays the script's own).
+    Vec const d=axis(m.to);
+    double const horizontal=std::hypot(d.x,d.y);
+    if (horizontal>1e-4) spr.ang=int16_t(getangle(int32_t(d.x*16384.),int32_t(d.y*16384.)));
+    // Demon Throne's hammer pitches by (100-horiz)*114 per horizon unit (128 units = 45 degrees).
+    int const zvel=int(std::max(-40000.,std::min(40000.,14592.*d.z/std::max(horizontal,.05))));
+    thrownActors[spriteNum]={spr.picnum,spr.ang,zvel,true};
+    if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+        LOG_F(INFO,"VR actor throw: player=%d sprite=%d tile=%d at=%d,%d,%d angle=%d zvel=%d hand=%.1f m/s.",player,spriteNum,int(spr.picnum),spr.x,spr.y,spr.z,
+              int(spr.ang),zvel,m.speed/10.);
+}
+
+void G_VRThrownActorTick(int spriteNum)
+{
+    if ((unsigned)spriteNum>=MAXSPRITES) return;
+    auto &t=thrownActors[spriteNum];
+    if (!t.pending) return;
+    t.pending=false;
+    if (t.picnum!=sprite[spriteNum].picnum) return;
+    sprite[spriteNum].ang=t.ang;
+    sprite[spriteNum].zvel=t.zvel;
+}
+
+bool G_VRMeleeGamePress(int function)
+{
+    return function==gamefunc_Fire || function==gamefunc_Quick_Kick || function==gamefunc_Alt_Fire || function==gamefunc_Open;
+}
+
+namespace
+{
+struct MeleePress { int lastSequence=-1; bool active=false; uint8_t function=255; int ticks=0; int frame=0, quick=0; };
+MeleePress meleePresses[MAXPLAYERS];
+}
+
+void G_VRMeleePressInput(int player, input_t &input)
+{
+    if ((unsigned)player>=MAXPLAYERS || !g_player[player].ps) return;
+    auto &press=meleePresses[player];
+    auto const p=g_player[player].ps;
+    auto &state=shots[player];
+    auto const &m=state.input.melee;
+    // The latched swing: a new one is kept for its `latch` tics from now; the same one refreshes it (its arc).
+    if ((m.flags & VRMeleeMode) && (m.flags & VRMeleeSwing) && G_VRShotValid(player))
+    {
+        if (m.sequence!=state.swingSequence) { state.swingSequence=m.sequence; state.swingTics=std::max<int>(m.latch,12); }
+        state.swing=m;
+    }
+    if (state.swingTics>0) --state.swingTics;
+    if (G_VRShotReady(player) && (m.flags & VRMeleeMode) && (m.flags & VRMeleeSwing) && m.sequence!=press.lastSequence
+        && m.input!=255 && G_VRMeleeGamePress(m.input))
+    {
+        press.lastSequence=m.sequence; press.active=true; press.function=m.input; press.ticks=0;
+        press.frame=p->kickback_pic; press.quick=p->quick_kick;
+        if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+            LOG_F(INFO,"VR melee press: player=%d function=%d sequence=%d frame=%d.",player,int(m.input),int(m.sequence),press.frame);
+    }
+    if (!press.active) return;
+    bool const reacted=p->kickback_pic!=press.frame || p->quick_kick!=press.quick;
+    if (press.ticks>=6 || (press.ticks>=2 && reacted)) { press.active=false; return; }
+    ++press.ticks;
+    switch (press.function)
+    {
+        case gamefunc_Fire: input.bits|=BIT(SK_FIRE); break;
+        case gamefunc_Quick_Kick: input.bits|=BIT(SK_QUICK_KICK); break;
+        case gamefunc_Open: input.bits|=BIT(SK_OPEN); break;
+        case gamefunc_Alt_Fire: input.extbits|=BIT(EK_ALT_FIRE); break;
+        default: break;
+    }
+}

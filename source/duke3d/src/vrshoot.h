@@ -20,6 +20,9 @@ struct VRMeleeInput
     uint8_t front=0, back=0, radius=0;   // hit volume from the grip: whole held model, 8 Build units per step
     int16_t origin[3] {}; // grip position, Build offset from the eye anchor (like VRShotInput::offset)
     int16_t from[3] {}, to[3] {};   // weapon axis at the swing's start and where it ended (so far); a throw: to = direction
+    int16_t actor=-1;     // a throw of the weapon itself: the actor tile the game's script spawns for it (-1: a projectile)
+    uint8_t input=255;    // a swing: the game function it presses (pressed by the game for its tics, G_VRMeleePressInput)
+    uint8_t latch=0;      // a swing: game tics from its press that the game keeps it for the weapon's hit frame
 };
 constexpr uint8_t VRMeleeMode=1, VRMeleeSwing=2, VRMeleeThrow=4, VRMeleeBlock=8;
 constexpr uint8_t VRMeleeScaleOne=200, VRMeleeScaleMax=250;
@@ -40,7 +43,7 @@ constexpr uint8_t VRShotEnabled=1, VRShotValid=2;
 // throwing mode, bit 7 off-hand detonate request.
 constexpr uint8_t VRShotThrowShift=2, VRShotThrowMask=0x3c, VRShotPhysical=0x40, VRShotDetonate=0x80;
 constexpr float VRShotThrowStep=.75f; // metres/second per speed unit
-constexpr size_t VRShotWireSize=22+25;
+constexpr size_t VRShotWireSize=22+29;
 constexpr uint8_t VRShotFeatureRPG=1, VRShotFeatureHitscan=2, VRShotFeatureFreezeShrink=4;
 constexpr uint8_t VRShotFeatureHandBomb=8, VRShotFeatureTripmine=16;
 constexpr uint8_t VRShotFeatureMelee=32;
@@ -54,7 +57,21 @@ int G_VRMeleeDamage(int player, int damage, int tile);
 // Origin and aim of a melee shot from the swinging hand: the swept hit volume (the held model, at least
 // `range` long) picks the target the swing passed through; else along the swing's peak axis. False:
 // no swing, keep the game's own aim.
-bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sector, int &angle, int &zvel, int range);
+bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sector, int &angle, int &zvel, int range, int *target=nullptr);
+// A short-lived melee projectile shot during a swing (AMC Squad): remembered so that its hit bonks the weapon.
+void G_VRMarkMeleeProjectile(int spriteNum, int player);
+void G_VRMeleeProjectileHit(int projectile, int target);
+// A thrown weapon the game spawns as an actor (Demon Throne's hammer, `throwactor`): placed at the hand and sent
+// along the hand's release when the player's script spawns it (CON espawn); its first tick's vertical speed
+// is replaced after the script ran (G_VRThrownActorTick, before the actor moves).
+void G_VRThrownActorSpawned(int player, int spriteNum);
+void G_VRThrownActorTick(int spriteNum);
+// A swing's press is made by the game itself, per game tic, from the synced swing (a new swing sequence): at least
+// two tics, then until the weapon frame or kick counter moves, at most six. Packet timing (a stalled client, a
+// burst) can then neither lose it nor stretch it into a held button (Ion Fury chains a strike on a held one).
+// The game functions it can press this way; others are pressed by the client's input.
+bool G_VRMeleeGamePress(int function);
+void G_VRMeleePressInput(int player, input_t &input);
 // A latched throw not used yet: direction (Build units, unit length 16384 in XY, Z scaled) and speed (m/s).
 bool G_VRMeleeThrow(int player, float direction[3], float &speed);
 void G_VRMeleeUseThrow(int player);

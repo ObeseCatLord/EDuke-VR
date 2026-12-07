@@ -8245,6 +8245,7 @@ int G_DoMoveThings(void)
         if (sprite[g_player[i].ps->i].pal != 1)
             sprite[g_player[i].ps->i].pal = g_player[i].pcolor;
 
+        G_VRMeleePressInput(i, g_player[i].input);
         P_HandleSharedKeys(i);
 
         // The dedicated server's own player stands still at the first start, outside the game: on

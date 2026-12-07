@@ -6134,7 +6134,7 @@ void Net_SendClientUpdate(void)
                 auto bad=update; bad.player.pos.x=30000;
                 Bmemcpy(bytes,&bad,sizeof(bad));
                 auto tail=bytes+sizeof(update);
-                if (!Bstrcmp(test,"version")) tail[0]=3;
+                if (!Bstrcmp(test,"version")) tail[0]=99;
                 else if (!Bstrcmp(test,"flags")) tail[1]=128;
                 else if (!Bstrcmp(test,"direction")) { tail[1]=VRShotEnabled|VRShotValid; Bmemset(tail+8,0,6); }
                 else if (!Bstrcmp(test,"reach")) { tail[1]=VRShotEnabled|VRShotValid; tail[2]=255; tail[3]=127; }

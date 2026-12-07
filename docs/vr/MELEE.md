@@ -32,13 +32,13 @@ Reference: Ancient Dungeon VR (`work/melee-analysis/ANCIENT_DUNGEON_MELEE.md`, s
 | Duke 3D, Atomic, World Tour, DC / Nuclear Winter / Life's a Beach | — (Duke has no hand melee weapon) | mighty foot: selected kick and quick kick (they go where you look, the 3D boot swings) | pipe bomb (native immersive throw) | — (the game has none) |
 | Ion Fury | Electrifryer (slot 0) | — | bowling bomb (HANDBOMB) | — (none in the game) |
 | Alien Armageddon 5.66 | fists, vorpal blade / Wes's sword / Deanova's claws (slot 0) | chainsaw (slot 0 while it is on), all kicks | pipe bombs (HANDBOMB) | blade: AA's own facing block; a quick raise into a guard presses Use = AA's projectile parry |
-| Demon Throne 3.03 | knight: fists, necrosword, hammer, axe, Armageddon sword, in the **left (off) hand** | gunslinger kick and buzzsaw | spear (charge: hold the trigger to charge, swing, release), grenades (HANDBOMB) | knight's shield in the right hand: raise it in front of you = alt fire held (BARB_BLOCKER) |
-| AMC Squad 5.2.2 | every weapon that shoots an AMC melee projectile (PROJ_USERDATA 131072): fists, daggers, katanas, swords, axes, morningstar, mop ... | temp chainsaw, kicks, the Quick_Kick loadout melee | grenades (HANDBOMB); thrown daggers and stars are not release throws yet (they leave the hand along its aim) | raise the weapon into a guard = AMC's held block (Look_Left); its parry window opens when the guard goes up |
+| Demon Throne 3.03 | knight: fists, necrosword, hammer, axe, Armageddon sword, in the **left (off) hand** | gunslinger kick and buzzsaw | the knight's hammer (left trigger: hold, swing, let go), spear (charge: hold the trigger to charge, swing, release), grenades (HANDBOMB) | knight's shield in the right hand: raise it in front of you = alt fire held (BARB_BLOCKER) |
+| AMC Squad 5.2.2 | every weapon that shoots an AMC melee projectile (PROJ_USERDATA 131072): fists, daggers, katanas, swords, axes, morningstar, mop ...; the loadout melee (knife, silver knife, shovel, ice axe, frying pan, Jane's arm blade) with the **off hand**, whatever the weapon hand holds | temp chainsaw, kicks | Merlijn's dagger, Kagura's throwing stars, grenades (HANDBOMB) | raise the weapon into a guard = AMC's held block (Look_Left); its parry window opens when the guard goes up |
 | A.W.O.L. 1.3 | knife (key 1) | — | throwing knife (trigger with the knife out), grenades (gadget wheel arms them in the hand) | — (none in the game) |
 
 Exceptions by design: feet/kicks and chainsaws are never swung. Charge and hold actions are on the
 trigger (Fury's baton discharge is alt fire held on the trigger, Demon Throne's spear charges while the
-trigger is held, the DT hammer's thrown variant is alt fire held on the trigger during the wind-up).
+trigger is held, the DT hammer's throw holds alt fire through its wind-up after the release).
 
 ## The swing
 
@@ -53,9 +53,20 @@ Per display frame (`updateMelee`):
   hand's aim to the lagged axis, so a heavy weapon visibly trails a fast swing.
 - **Start / end.** A swing starts when the smoothed tip speed reaches `0.45 x full`, after it has been
   below `0.25 x full` (re-armed), and at least `cooldown` after the last one; it ends below
-  `0.25 x full` or after 0.6 s. The start presses the weapon's input for at least two game tics and
-  until the game's weapon frame moves (at most 10 tics), so a slow frame or a weapon still coming up
-  does not lose it.
+  `0.25 x full` or after 0.6 s.
+- **The press.** A swing presses its input (Fire, or the profile's) **in the game itself**, from the synced
+  swing (`G_VRMeleePressInput`, before the game reads the tic's buttons): when a new swing sequence arrives,
+  the game presses it for at least two of its own tics, then until the weapon frame or kick counter moves, at
+  most six. The client never sends the button for a swing (Fire, Quick_Kick, Alt_Fire and Open; other
+  functions are pressed by the client's input as before). Why: a server holds a client's buttons from its
+  latest packet until the next one, so a client stall of a few tenths of a second (a hitch under load) turned
+  a two-tic press into a long hold, and Ion Fury's baton chains a second strike on a held Fire (the double
+  strike seen in co-op). Packet timing can now neither stretch a swing's press nor lose it (a press arriving
+  while the hand sample is stale waits for a fresh one, while the swing is latched).
+- **A raise is no swing.** With a weapon that also guards with the same hand (AA's blade, AMC's weapons), a
+  swing start while the hand moves mostly upward (and is not yet in the guard zone) waits while the hand keeps
+  rising, up to 0.35 s: if it reaches the guard zone it is a guard, not a swing (`VR melee swing: raise into
+  the guard`); otherwise the swing starts then, from where the hand started.
 - **Latch.** From the start, the swing (grip position, weapon axis at the start and the latest one, peak tip
   speed, damage scale, the hit volume) is sent in every shot sample for `max(0.6 s, (hit + 8) / 30 s)`
   and at least `hit + 10` game tics, long enough for the game's own hit frame however the game times it.
@@ -66,13 +77,16 @@ The hit volume is the **whole held model** (voxel or MD3) measured from its fram
 tag: `front` (grip to the far end), `back` (grip to the butt) and `radius` across. A hilt or pommel hit
 counts like a blade hit; there are no strike marks. Along the weapon axis it is extended to **the game's
 own reach** where the model is shorter: 1024 Build units for KNEE-type melee, the projectile's range
-for a custom melee hitscan (AA's SABERPROJ 1280, DT's PUNCHPROJ 1536 ...). Without a model (sprite
+for a custom melee hitscan (AA's SABERPROJ 1280, DT's PUNCHPROJ 1536 ...), about `vel / 2 x lifetime`
+for a short-lived melee projectile (AMC's: a 3-tic punch at vel 600 reaches 900). Without a model (sprite
 mode, `vr_models 0`, a missing model) it is a reach-long volume of radius 32 units. The volume is swept
 in 9 steps from the axis at the swing's start to the axis where it ended (the whole arc, not only up to the
 fastest moment: the game's hit frame comes later); the first enemy it touches (in
 sweep order, then nearest), and that the hand can see, is the target and the game's shot is aimed at it.
-Without one the shot goes along the last axis. Team mates are never targets in co-op (friendly fire
-off) and team games. So reach is never shorter than the game's normal melee reach.
+Without one the shot goes along the last axis. An AMC melee projectile is then aimed at the target the
+same way (no autoaim) and given it as its impact target (it hits within 256 units of it); its hit bonks
+like the others (`G_VRMeleeProjectileHit`). Team mates are never targets in co-op (friendly fire off) and
+team games. So reach is never shorter than the game's normal melee reach.
 
 ## The bonk
 
@@ -147,22 +161,40 @@ bomb, mods' grenades) use the native immersive pipe bomb throw in Swing mode.
   release presses FUNC and its projectile leaves the hand (A.W.O.L.'s throwing knife).
 - `gadget ... throw`: picking the gadget arms it in the hand; the trigger then throws it (A.W.O.L.'s
   grenades).
+- `melee SLOT swing ... throwactor TILE [hold FUNC]`: the weapon itself is thrown as the game's own throw: the
+  release presses the weapon's input with FUNC held through its wind-up (`hit + 4` tics), and the actor TILE
+  the player's script then spawns (CON `espawn`) is put at the hand and sent along the release: its angle at
+  once, its vertical speed after its first script tic (the script sets it from the view's pitch); its
+  horizontal speed and any homing stay the script's (Demon Throne's hammer, HAMMERPROJ, spawned at frame 6
+  with alt fire held). An off-hand weapon (`hand off`) throws with that hand's trigger.
+- Projectiles a script shoots in one tic for one throw all use it (Kagura's fan of three stars).
+- AMC Squad: Merlijn's dagger (slot 1: `throwkey Look_Left`, AMC's alt fire throws it) and Kagura's stars
+  (slot 1: `throwkey Look_Right`).
 
 ## Guard, block and parry
 
 `melee ... block FUNC [hand other]`: holding the weapon (or the other hand: a shield) raised in front of
 the face (0.12-0.6 m ahead of the head, within 0.4 m sideways, from 0.2 m below to 0.3 m above the eyes:
 a weapon held ready at chest height is no guard) holds the game's own block input. With the weapon hand,
-not during a swing's follow-through (0.3 s), unless the hand is moving mostly upward (a raise). `parry FUNC`: reaching the guard
-quickly (the hand moved at 1.5 m/s or more in the last 150 ms) also presses FUNC once (a quick raise of
-the weapon hand can also count as a swing and attack), for games with a
-timed parry (AA's Use within 1-7 tics of the impact). AMC's own parry window opens when its block starts,
+not during a swing's follow-through (0.3 s), unless the hand is moving mostly upward (a raise). A raise into
+the guard is never a swing too (see "A raise is no swing"). `parry FUNC`: reaching the guard quickly (the hand
+moved at 1.5 m/s or more in the last 150 ms) also presses FUNC once, for games with a timed parry (AA's Use within 1-7 tics of the impact). AMC's own parry window opens when its block starts,
 so a guard raised just before a hit is its perfect parry. Duke, Ion Fury and A.W.O.L. have no block.
 
 ## Demon Throne's off hand
 
 `melee ... hand off`: while that weapon is out the off (left) hand is the weapon hand: the held model,
 the swing and the shot origin follow it; the right hand holds the shield (`block Alt_Fire hand other`).
+
+## The off hand's own melee
+
+`melee offhand swing input FUNC [when VAR V ...] [hit N cycle N length M]`: a melee weapon of the off hand,
+beside whatever the weapon hand holds (its gun keeps its trigger). Its swings are detected like the weapon
+hand's (its own state, a no-model volume `length` long, weight from `hit`/`cycle`), press FUNC in the game, and
+the shot sample carries whichever swing started last. Not while the off hand grips a two-handed weapon or holds
+its grip button. AMC Squad: the loadout melee on Quick_Kick (GOT_KNIFE 1-5, 10; knife sweep hit 6 / cycle 14;
+knife 0.3 m, pan 0.5 m, shovel and ice axe 0.7 m, Jane's beam sabre 0.9 m), whose six sweep projectiles leave
+from the off hand into what the swing passed through, damage by swing speed, and bonk the off hand.
 
 ## Button mode
 
@@ -175,7 +207,8 @@ thrown by the game's own key, no guards. The shot sample then carries no melee b
 Required and tested for Duke 3D (its kicks, pipe bomb, guns through the new wire format); Ion Fury works
 in co-op (swings, scaled damage and the bowling bomb throw are decided on the server). Alien Armageddon,
 Demon Throne, AMC Squad and A.W.O.L. are single player only. Server and clients must be the same build
-(NETVERSION 18): an older server refuses the new clients at connect.
+(NETVERSION 18; the shot sample is 50 bytes, its melee block 28): an older server refuses the new clients at
+connect.
 
 ## Tests
 

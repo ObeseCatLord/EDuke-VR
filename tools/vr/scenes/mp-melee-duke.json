@@ -12,7 +12,7 @@
  {"wait": 3}, {"server": "net_spriteinfo last"}, {"wait": 2},
  {"console": "xr_press Weapon_1 0.3"}, {"until": "VR melee weapon: slot=0 kind=1", "timeout": 40},
  {"wait": 4},
- {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}}, {"wait": 0.4},
+ {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}}, {"wait": 0.2},
  {"buttons": {"right": {"trigger_value": 0.0, "trigger_click": 0}}},
  {"until": "VR head kick: player=1 quick=0", "log": "server", "timeout": 40},
  {"wait": 3}, {"server": "net_spriteinfo last"}, {"wait": 2},
