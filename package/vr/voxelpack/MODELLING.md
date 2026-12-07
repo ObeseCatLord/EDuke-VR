@@ -92,7 +92,27 @@ come from Voxel Duke's model (its width per column), the HUD frames and real pro
 the sprite's pixels; across the width the sprite's own rows are carried round the section with a small shift from
 line to line (Voxel Duke's mottled look), the underside takes the part's darkest tones. `m.stand_up()` stands a
 traced item on end (pipe bomb); `m.option(pitch_deg=...)` levels a sprite drawn tilted (the pistol) so the sights
-are parallel to the bore. Other games: `recipes/<game>/` with `CONTRACT = 'shotgun'` (the stock weapon it is held
+are parallel to the bore.
+
+What the sprite cannot show is added INSIDE its outline, so the side view stays the sprite (the score stays 1.00):
+`m.carve_inside(x, y, z)` cuts chambers, mouths, slots and grooves only where voxels remain on both sides (the
+shrinker's crystal chamber, the devastator's launch mouths); `m.decal('top', ...)` paints the top faces after the
+HUD frames (read-out windows, vents, ports, ribs); new parts go between the side faces (a crystal, crossbars).
+Round sections: the voxels a row leaves uncovered from above take the sprite's rows a little further in, not its
+dark outline rows (a lit crest, as on Voxel Duke's tubes); `under='mirror'` on a part gives an item that is seen
+all round (pipe bomb, pineapple, conch) the same shading below as above instead of a dark underside.
+
+Sights: `m.iron_sights(front=dict(x=, top=), rear=dict(x=, top=), depth=, channel=, zero_m=)` cuts a front post
+(the top rows narrowed to the centre line), a rear notch between two posts and, with `channel`, a groove along the
+centre line between them, and marks `sight_front` / `sight_rear`. Put `top` on rows the sprite already has: sights
+one row proud of the sprite cost the shotgun its score. `zero_m` pitches the model by atan(sight height / range)
+so the line over the sights meets the shot at that range (`metadata/assets/<name>.json` `sights`: `zero_deg`,
+`dip_deg`; `validate.py` wants them within 0.05 degrees). Lab proof: scene `sights.json` (down the sights, then
+with the aiming laser on), and with `--env EDUKE32_XR_TEST_ADS=1` the log line `OpenXR sights: ... meets the shot
+N m ahead`.
+
+Feet: `build_boot.py` builds `recipes/base/_boot.py` (the Mighty Foot), `build_boot.py addon=vacation` builds
+`recipes/vacation/_boot.py` into the add-on overlay (`addons/vacation/vr_boot.md3`: the sandal foot). Other games: `recipes/<game>/` with `CONTRACT = 'shotgun'` (the stock weapon it is held
 like), `m.option(length_m=..., hud_tiles=[[first, last, 'rest'], ...])`; the pack carries them as a game overlay.
 
 ## The bar

@@ -74,10 +74,10 @@ def _pods(m):
 
 def traced(m):
     """Pickup 29 traced (79 x 25, Voxel Duke's size) as Voxel Duke builds it: the side view is one pod, and there
-    are two of them side by side (each its own moving part) joined by a centre body; the tail is single."""
+    are two of them side by side (each its own moving part, with its own rear stock) joined by round couplings."""
     ok = m.trace(29, [
         dict(x=(0, 57), section='box', half=5, chamfer=2, small=2, y=(16, -16), group=('pod_l', 'pod_r')),   # Voxel Duke's pods: 42 across
-        dict(x=(58, 78), section='box', half=5, chamfer=2, small=2),
+        dict(x=(58, 78), section='box', half=2.5, chamfer=1, small=1.5, y=(16, -16), group=('pod_l', 'pod_r')),  # each pod's own stock, as Voxel Duke has them
     ])
     if not ok:
         return False
@@ -103,7 +103,6 @@ def traced(m):
         m.paint((2, 2), (c - 3, c + 3), (5, 11), 'black', shade=0)
     for x in (12, 26, 46):                                                 # round couplings between the pods (Voxel Duke), no flat body
         m.cyl('y', (x, 12), 3.2, (-11, 11), 'body')
-    m.box((52, 60), (-11, 11), (9, 15), 'body')                            # the yoke that carries the tail
     _pods(m)
     m.mark('grip', x=(48, 52), y=(-18, -14), z=(17, 23))
     m.mark('trigger', x=(46, 46), y=(-16, -16), z=(17, 20))
