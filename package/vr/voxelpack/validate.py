@@ -53,6 +53,9 @@ def check(stem, v6_stem=None):
         # within reach of the grip. A recipe that really is held otherwise says why (option hold_note=...).
         rec = json.loads(meta.read_text())
         tg = rec.get('tags_m') or {}
+        for tname, tpos in tg.items():       # a mark whose box holds no voxel gives a tag at nowhere
+            if not np.all(np.isfinite(np.array(tpos, float))):
+                E.append(f'{tname} is not a point (its mark holds no voxels)')
         if rec.get('recipe') and 'tag_palm_right' in tg and 'tag_support' in tg and not rec.get('hold_note'):
             palm, sup = np.array(tg['tag_palm_right']), np.array(tg['tag_support'])
             if palm[0] > sup[0] + 0.01:
