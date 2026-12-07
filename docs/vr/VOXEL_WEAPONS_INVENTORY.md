@@ -9,7 +9,18 @@ Status values: **done** (validate passes, hold solved, reference sheet + Blender
 capture checked, committed), **draft** (recipe exists, not through the checks), **todo**, **stock** (a plain
 stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
-## Handoff note (state at commit `2683928` + this note; read this first on a restart)
+## Handoff note (state at commit `632166c` + this note; read this first on a restart)
+
+**Priority set by the user (2026-12-07): the base game and its official expansions first, to a 1.0 release.** That set =
+every stock weapon, the detonator, the Mighty Foot, Duke's hands, World Tour's Incinerator, every Life's a Beach
+reskin with its sandal foot and voodoo ring; Nuclear Winter / Duke it out in D.C. are stock. Each needs: traced and
+score-gated, Voxel Duke's style, sprite colours, Codex top / bottom references, full sheet, the hold, reload =
+magazine only, posed animation and casings, sights lined up, in-hand captures, the multiplayer scenes. When that
+set is complete: STOP and report (sheets, captures, gates, a from-nothing build, `make_release.py` and
+`make_github_release.py` locally). Then A.W.O.L. sights and picture-in-picture scopes (inherited work in progress
+is committed in `dbed73e`: builds, not proven in the lab), then AA, Demon Throne, AMC, Ion Fury.
+
+In progress when this note was written (session of 2026-12-07): see "Base + expansions pass" below the tables.
 
 **Working set-up** (scratch paths are examples; the scratch folder of the last session may be gone, rebuild it):
 
