@@ -11,7 +11,7 @@
  {"wait": 3},
  {"capture": "before"},
  {"wait": 4},
- {"swing": {"hand": "right", "from": [0.45, 1.4, -0.25, -60, 10, 0], "to": [-0.05, 1.3, -0.5, 30, 0, 0], "time": 0.3, "speed": 1.9}},
+ {"swing": {"hand": "right", "from": [0.45, 1.4, -0.25, -60, 10, 0], "to": [-0.05, 1.3, -0.5, 30, 0, 0], "time": 0.3, "speed": 2.5}},
  {"until": "VR melee damage", "timeout": 60},
  {"wait": 5},
  {"pose": {"right": [0.2, 1.3, -0.35, 0, 0, 0]}},

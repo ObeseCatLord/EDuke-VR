@@ -57,10 +57,11 @@ cursor cursorx cursory pixels when helpmenu when character below 0
 # during the wind-up (WGR2PLAYER.CON 5851): hold the trigger and swing. The spear (slot 5) charges while Fire
 # is held and is thrown on release (WGR2PLAYER.CON 6203-6276): hold the trigger, swing, release - it leaves the
 # hand along the release. The gunslinger's kick and buzzsaw (character 0, slot 0) stay on the trigger.
+# The engine's WEAPONx FireDelay/TotalTime are the gunslinger's (slot 1: 4 of 30), so the knight's timing is given.
 melee 0 kick when character 0
 melee 0 swing when character 1 hand off block Alt_Fire hand other
-melee 1 swing when character 1 hand off block Alt_Fire hand other
-melee 2 swing when character 1 hand off block Alt_Fire hand other trigger Alt_Fire hit 12
-melee 3 swing when character 1 hand off block Alt_Fire hand other hit 13
-melee 6 swing when character 1 hand off block Alt_Fire hand other
+melee 1 swing when character 1 hand off block Alt_Fire hand other hit 8 cycle 16
+melee 2 swing when character 1 hand off block Alt_Fire hand other trigger Alt_Fire hit 12 cycle 24
+melee 3 swing when character 1 hand off block Alt_Fire hand other hit 13 cycle 22
+melee 6 swing when character 1 hand off block Alt_Fire hand other hit 11 cycle 16
 melee 5 charge when character 1

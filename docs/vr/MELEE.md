@@ -116,10 +116,10 @@ else computed from the same formula with the game's timing (`front` 0.60 m: no h
 | Alien Armageddon | fists | 7 / 14 (WEAPON0 FireDelay 7, TotalTime 14) | 0.13 | 27.2 | 5.12 | 2.31 | 0.28 |
 | Alien Armageddon | vorpal blade / sword / claws | 9 / 16 (`hit 9 cycle 16`: first saberpos window 8-11) | 0.27 | 24.4 | 4.95 | 2.23 | 0.32 |
 | Demon Throne | knight fists | 7 / 14 (WEAPON0; PUNCHPROJ at frame 6) | 0.13 | 27.2 | 5.12 | 2.31 | 0.28 |
-| Demon Throne | necrosword | its FireDelay / TotalTime (SWORDPROJ frames 5-8 of 16) | ~0.20 | ~25.8 | ~5.0 | ~2.3 | 0.32 |
-| Demon Throne | hammer | 12 / 24 (`hit 12`: KNEE frames 6-11, quake at 12) | 0.47 | 20.2 | 4.68 | 2.11 | 0.48 |
-| Demon Throne | axe | 13 / 22 (`hit 13`: SWORDPROJ frames 8-13) | 0.53 | 18.8 | 4.59 | 2.07 | 0.44 |
-| Demon Throne | Armageddon sword | its FireDelay / TotalTime (hits on frames 8-11 of 16) | ~0.20 | ~25.8 | ~5.0 | ~2.3 | 0.32 |
+| Demon Throne | necrosword | 8 / 16 (`hit 8 cycle 16`: SWORDPROJ frames 5-8 of 16; the engine's WEAPON1 4 / 30 is the gunslinger's) | 0.20 | 25.8 | 5.04 | 2.27 | 0.32 |
+| Demon Throne | hammer | 12 / 24 (`hit 12 cycle 24`: KNEE frames 6-11, quake at 12) | 0.47 | 20.2 | 4.68 | 2.11 | 0.48 |
+| Demon Throne | axe | 13 / 22 (`hit 13 cycle 22`: SWORDPROJ frames 8-13) | 0.53 | 18.8 | 4.59 | 2.07 | 0.44 |
+| Demon Throne | Armageddon sword | 11 / 16 (`hit 11 cycle 16`: hits on frames 8-11) | 0.40 | 21.6 | 4.77 | 2.15 | 0.32 |
 | AMC Squad | fists | 7 / 17 (FireDelay / TotalTime) | 0.23 | 25.1 | 4.99 | 2.25 | 0.34 |
 | AMC Squad | katana | 8 / 15 | 0.20 | 25.8 | 5.03 | 2.27 | 0.30 |
 | AMC Squad | magic axe, vorpal sword | 18 / 25 | 0.87 | 11.8 | 4.15 | 1.87 | 0.50 |

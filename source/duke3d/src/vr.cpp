@@ -1282,7 +1282,13 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
             }
         }
     }
-    if (!vr_melee || cursorOn || !playing) { xrMelee.simValid=false; xrMelee.guard=false; return 0; }
+    if (!vr_melee || cursorOn || !playing)
+    {
+        static double lastWhy;
+        if (vr_melee && kind>=0 && now-lastWhy>2. && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+        { lastWhy=now; LOG_F(INFO,"VR melee idle: cursor=%d playing=%d.",int(cursorOn),int(playing)); }
+        xrMelee.simValid=false; xrMelee.guard=false; return 0;
+    }
     auto const &w=xrMelee.geometry;
     int const hand=aimHand();
     // ---- hand velocity history (throws) ----
@@ -1327,7 +1333,13 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
         if (now<xrMelee.throwPulseUntil || int32_t(lockclock)-xrMelee.throwPulseClock<0) press|=uint64_t(1)<<xrMelee.throwPulseFunction;
         else xrMelee.throwPulseFunction=-1;
     }
-    if (kind<0 || hand<0 || xrMelee.armedGadgetFunction>=0) { xrMelee.simValid=false; return press; }
+    if (kind<0 || hand<0 || xrMelee.armedGadgetFunction>=0)
+    {
+        static double lastWhy;
+        if (kind>=0 && now-lastWhy>2. && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+        { lastWhy=now; LOG_F(INFO,"VR melee idle: hand=%d armed=%d.",hand,xrMelee.armedGadgetFunction); }
+        xrMelee.simValid=false; return press;
+    }
     if (kind==VRGameProfile::MeleeCharge)
     {
         // Hold to charge (the trigger stays Fire), release to throw from the hand.
@@ -1363,7 +1375,12 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     }
     auto const &input=rawInput.hands[hand];
     if (!input.gripValid || !validPose(input.gripPose) || !input.aimValid || !validPose(input.aimPose))
-    { xrMelee.simValid=false; return press; }
+    {
+        static double lastWhy;
+        if (now-lastWhy>2. && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+        { lastWhy=now; LOG_F(INFO,"VR melee idle: hand=%d grip=%d aim=%d.",hand,int(input.gripValid),int(input.aimValid)); }
+        xrMelee.simValid=false; return press;
+    }
     XrVector3f const grip=input.gripPose.position;
     XrVector3f const axis=vnormal(rotate(input.aimPose.orientation,{0,0,-1}),{0,0,-1});
     XrVector3f const tipTarget=vadd(grip,vscale(axis,w.front));
