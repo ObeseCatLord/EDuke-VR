@@ -36,6 +36,18 @@ State of that list (second session, 2026-12-07; keep this current). **All seven 
 seen in the lab on the working pack; what remains is the final from-nothing build, its gates, the sheets and the
 archives (see "Checks" for which of those are done).**
 
+- **Third session (2026-12-07 afternoon, takes over from the second, which was cut off).** The second session's
+  from-nothing build (`work/release-1.0b`, started 11:47 on `9c4d7b1`) had in fact finished (12:42). On it:
+  validate 0 errors, spritematch all at / above Voxel Duke, 1280 x 800 close looks of every base, Life's a Beach
+  and World Tour weapon and the two-hand scene looked at: items 1-4 and 6 hold up (ring visible on the middle
+  finger with charms and eye; fists round every rear grip; freezer / Incinerator fists across their side handles,
+  checked offline with `tryhold.py freezer cur`). Item 5: the freezer reads right (dome, bay strip, hazard marks,
+  dark drum), the RPG's top was still near-white in the hand: new trace option `crest_shift` (`b61fc8a`; top 101 ->
+  90, HUD 2544's tube top 91, score still 1.00 / 1.00), seen in the lab on the dev pack. `mkscene.py`: the
+  devastator's left camera moved out of the left pod. Then: rebuild from nothing into `work/release-1.0b`
+  (`mkrel.sh`), `final.sh sync`, validate / spritematch, `gates.sh` (clear `work/vx/out/gates.txt` first),
+  `final.sh looks` + `sheets`, refresh `windeps/out` with `build_windows.sh` (it held 30 November exes), then
+  `make_github_release.py`. Weakest left: the Ice Crusher (vent slots read thin from the player's angle).
 - **Item 4's cause.** `EDUKE32_XR_FINGER_TRACKING` is NOT it: with `--env EDUKE32_XR_TEST_HANDS=1` the log says
   `OpenXR shell hand: hand=1 source=hold`, the weapon hand is posed by the solved hold in the lab too (only the free
   hand is "tracked"). The holds really were open hands: the solver stops each finger where it first touches the
