@@ -33,9 +33,9 @@ def oval(n):
 def build(m):
     # Ramps sampled from HUD 2536 (spritecolour.py tile=2536 addon=vacation): the handheld art's dark bamboo browns
     # and olive-yellows (its reeds: mostly 192-194 and 144-146, mean brightness about 57), not the pickup's lighter yellows
-    m.material('reed', [99, 192, 193, 194, 144, 145, 146])     # one step darker: lit tops take the light end
+    m.material('reed', [99, 192, 192, 193, 194, 144, 145])     # median 43 like the HUD bundle's 46: lit faces take the light end
     m.material('gap', [97, 162, 163, 99, 167, 192, 193])         # the shade between reeds
-    m.material('rope', [167, 172, 176, 180, 183, 186, 189])     # hemp: HUD 2536's rope is mostly mid browns with pale highlights
+    m.material('rope', [99, 167, 172, 176, 180, 183, 186])     # hemp: HUD 2536's rope is mostly mid browns with pale highlights
     m.material('cord', [100, 102, 104, 106, 108, 110, 112])
     # ---- the shade between the reeds: a core a little smaller than the bundle, closed at both ends
     m.cyl('x', (0, ZC), A + 0.5, (16, 82), 'gap', squash=(B + 0.5) / (A + 0.5))
