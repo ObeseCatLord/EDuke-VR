@@ -15,6 +15,23 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 there for the user's release decision.** What was done, what passed and what is still short of the bar is in
 "Checks" below (the table and "Known gaps"). The user cuts the release; do not push, tag or upload.
 
+**REVIEW OF 2026-12-07 (coordinator, after looking at `_inhand_base.png` / `_inhand_vacation.png`): NOT 1.0-ready.
+Fix these first, then re-capture, rebuild the release pack from nothing (`--awol <missing folder>`) and rerun every gate:**
+
+1. Life's a Beach shrinker / expander show an EMPTY hand (the ring is not seen at all): find out why (record, tile
+   mapping, scale) and fix.
+2. LaB Triple Poison Shooter fills half the view with the hand through its top; LaB Conchanator is a huge blurry
+   blob; the Ice Crusher is a featureless white block. Scale against the pickup / HUD, sprite colours, top detail.
+3. LaB trip bomb: the hand clips through it. Base chaingun and devastator: hands pierce the model. Grips must close
+   round the rear grip without clipping.
+4. Base pistol, shotgun, RPG, freezer, Incinerator: the weapon sits ON an open palm; the grip must be inside the
+   closed hand, the gun pointing forward along the hand.
+5. Base freezer reads as a yellow blob; the RPG's top is pale / white: sample the sprite.
+6. Voodoo ring: trace it from pickup 25 / 32.
+7. Sights: a higher-resolution (1280 x 800 or zoomed) capture down the pistol's and shotgun's sights with a shot
+   visibly landing on the post / bead.
+Also: fix `mp-casings`' held-model waits; new in-hand sheets for base and vacation.
+
 **Next, when resumed (the user's order):**
 
 1. Whatever the user wants fixed in the base + expansions set first (candidates: trace the voodoo ring from pickup
