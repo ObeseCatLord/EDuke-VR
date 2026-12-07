@@ -14,6 +14,9 @@ Author coordinates: x forward (the bore, the muzzle tag at the front), y to the 
   dy, dz   the forearm axis's offset from the bore line (m; dy > 0: left of the bore, dz > 0: above it)
   thumb    the thumb tip's distance past the grip's centre plane toward the off (left) side, mm: > 0 = the
            thumb has closed round the far side of the handle; fingers = the same for the middle finger tip
+  reach    hand frame, any grip (side handles and the off hand's supports too): how deep the thumb tip / middle
+           finger tip sit below the palm surface along the back-of-hand axis, mm (a thumb closed round a
+           38-42 mm handle reaches about 50-65; a thumb left lying beside the grip about 20 or less)
 """
 import json, math, os, sys
 from pathlib import Path
@@ -52,8 +55,16 @@ def measure(J, tags, axis):
     c = (r + l) / 2
     th = float((joint(J, 'thumb_tip')[0] - c) @ side) * 1000
     fi = float((joint(J, 'middle_tip')[0] - c) @ side) * 1000
-    return dict(yaw=round(yaw, 1), pitch=round(pitch, 1), roll=round(roll, 1), dy=round(dy, 3), dz=round(dz, 3),
-                thumb=round(th, 1), fingers=round(fi, 1))
+    out = dict(yaw=round(yaw, 1), pitch=round(pitch, 1), roll=round(roll, 1), dy=round(dy, 3), dz=round(dz, 3),
+               thumb=round(th, 1), fingers=round(fi, 1))
+    out.update(reach(J))
+    return out
+
+
+def reach(J):
+    p, Rp = joint(J, 'palm')
+    d = lambda n: round(float((p - joint(J, n)[0]) @ Rp[:, 1] - H.PALM_HALF_T) * 1000, 1)
+    return dict(thumb_reach=d('thumb_tip'), finger_reach=d('middle_tip'))
 
 
 def main():
@@ -77,7 +88,14 @@ def main():
         m = measure(flat[key]['joints'], tags, meta['grip_axis_author'])
         out[p.stem] = m
         print(f"{p.stem:26s} yaw {m['yaw']:6.1f} pitch {m['pitch']:6.1f} roll {m['roll']:6.1f}  "
-              f"dy {m['dy'] * 100:5.1f} cm dz {m['dz'] * 100:5.1f} cm  thumb {m['thumb']:6.1f} mm fingers {m['fingers']:6.1f} mm")
+              f"dy {m['dy'] * 100:5.1f} cm dz {m['dz'] * 100:5.1f} cm  thumb {m['thumb']:6.1f} mm fingers {m['fingers']:6.1f} mm"
+              f"  reach thumb {m['thumb_reach']:5.1f} fingers {m['finger_reach']:5.1f} mm")
+    left = json.loads((ROOT / 'metadata/hand_poses_flat.json').read_text())['poses']['left']
+    for k in sorted(left):
+        if k.startswith('support_') and (not want or k[8:] in want) and not k[8:].startswith(('aa_', 'awol_')):
+            r = reach(left[k]['joints'])
+            out[k] = r
+            print(f"{k:34s} off hand: reach thumb {r['thumb_reach']:5.1f} fingers {r['finger_reach']:5.1f} mm")
     if args.get('json'):
         Path(args['json']).write_text(json.dumps(out, indent=1))
 

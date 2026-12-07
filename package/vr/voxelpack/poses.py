@@ -353,7 +353,12 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     d_pj = front + hold_cfg.get('knuckle_gap', 0.006) - kn
     d_pj = float(np.clip(d_pj, -0.03, 0.025))
     up = hold_cfg.get('slide_up', 0.0)
-    pj = palm + R[:, 1] * (H.PALM_HALF_T + 0.0015) + fwd * d_pj + a * up
+    # `palm_sink` (m): the palm presses that far into the grip's side panel (the fingers still close round the
+    # handle), which brings the forearm nearer the bore line seen from above (the user's review of 2026-12-07:
+    # "in line with the forearm"). Default 15 mm for fist holds (pistol: the forearm axis 2.8 cm right of the bore
+    # instead of 4.3); slight clipping of the palm into the grip is accepted for the tighter-looking grip.
+    sink = hold_cfg.get('palm_sink', 0.015 if (fist is not None and fist is not False) else 0.0)
+    pj = palm + R[:, 1] * (H.PALM_HALF_T + 0.0015 - sink) + fwd * d_pj + a * up
     obs = [H.Obstacle(tris, margin=0.0015)]
     # Wrap: the back strap sits in the palm, so the palm turns round the grip's back-right corner and
     # faces forward-left; this is what lets the thumb reach the far side. Rotate the placement about

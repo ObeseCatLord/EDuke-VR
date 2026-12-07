@@ -65,6 +65,7 @@ def solve_side(tris, support, kind, cfg, side):
     T, s = ((tris * MIRROR)[:, ::-1], support * MIRROR) if side == 'left' else (tris, support)
     cfg = dict(cfg)
     cfg.setdefault('fist', {})
+    cfg.setdefault('palm_sink', 0.0)        # the off hand rests on its support (the sink is for the trigger hand)
     if kind == 'peg':
         ray, axis = np.array([0, -1.0, 0]), np.array([0.0, 0, 1])
     elif kind == 'cradle':
