@@ -287,6 +287,7 @@ class Model:
         self.groups = ['body']
         self._cur = 0
         self.anim = {}                             # group name (or 'all') -> {counter: transform}
+        self.anim_alt = {}                         # the same for the alternate cycle (frames alt_NN)
         self.ranked = set()                        # materials shaded by lighting rank (sprite ramps)
         self.tiles = None                          # the game's tiles (index images), set by the builder when it has game data
         self.traced = []                           # tiles traced into the model
@@ -504,13 +505,15 @@ class Model:
         g = g[self.occ[tuple(g.T)]]
         self.grp[tuple(g.T)] = self.groups.index(name)
 
-    def animate(self, name, keys):
+    def animate(self, name, keys, alt=False):
         """How the moving part `name` (or 'all': the whole weapon) sits at the weapon's animation counters
         (the game's kickback_pic: frame fire_NN = counter NN, the counters the HUD sprite frames change at):
         keys = {counter: dict(move=(dx, dy, dz) voxels, rot=(axis, degrees, (px, py, pz)), hide=True)}.
         A key holds until the next one (stepped, like the HUD sprite); counter 0 is rest and is always the
-        modelled position. rot turns the part about the model axis 'x' / 'y' / 'z' through the pivot point."""
-        self.anim.setdefault(name, {}).update({int(c): dict(v) for c, v in keys.items()})
+        modelled position. rot turns the part about the model axis 'x' / 'y' / 'z' through the pivot point.
+        alt=True: the weapon's alternate cycle (frames alt_NN), shown when the game alternates between two
+        HUD cycles on the same counters (the devastator's right pod: hbomb_hold_delay)."""
+        (self.anim_alt if alt else self.anim).setdefault(name, {}).update({int(c): dict(v) for c, v in keys.items()})
 
     @staticmethod
     def _grid(xr, yr, zr):
@@ -972,4 +975,5 @@ class Model:
         grp = np.where(solid, self.grp[sl][crop][tuple(ind)], 0)       # interior cells follow the nearest voxel
         k['groups'] = [(name, grp == i) for i, name in enumerate(self.groups) if i and (grp == i).any()]
         k['anim'] = {n: dict(v) for n, v in self.anim.items()}
+        k['anim_alt'] = {n: dict(v) for n, v in self.anim_alt.items()}
         return k, marks, glow

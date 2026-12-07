@@ -283,7 +283,8 @@ def build(set_, name, pal=None, vox_dir=None):
                    collapsed=con['collapsed'], flash_colours=opt.get('flash_colours'), extra=extra, source=source,
                    v6_path=con['v6_path'], stem=stem, sub=sub, meta_name=meta_name, body_motion=con['motion'],
                    scale_m=opt.get('length_m'),
-                   sights={n[6:]: marks[n] for n in marks if n.startswith('sight_')} or None)
+                   sights={n[6:]: marks[n] for n in marks if n.startswith('sight_')} or None,
+                   points={n: marks[n] for n in marks if n in BW.POINT_MARKS} or None)
     rec.update(set=set_, weapon=name, recipe=f'recipes/{set_}/{name}.py', about=(mod.__doc__ or '').strip(),
                parts=m.record, materials={n: m.ramps[n] for n in m.names}, marks=marks,
                voxels=int(k['solid'].sum()), grid=list(k['size']), solve_hold=True,

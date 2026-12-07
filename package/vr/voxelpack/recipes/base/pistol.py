@@ -61,6 +61,7 @@ def by_hand(m):
     m.mark('muzzle', x=(0, 2), z=(2, 6))
     m.mark('sight_rear', x=(41, 43), z=(-1, -1))
     m.mark('sight_front', x=(1, 2), z=(-1, -1))
+    m.mark('casing', x=(17, 22), y=(-3, -3), z=(0, 2))             # the ejection port (right side of the slide)
 
 def traced(m):
     """Pickup 21 traced (36 x 20; the sprite is drawn tilted, muzzle low: `pitch_deg` levels the bore in the
@@ -87,6 +88,7 @@ def traced(m):
     m.mark('muzzle', x=(0, 1), z=(4, 8))
     m.mark('sight_front', x=(1, 3), z=(2, 5))
     m.mark('sight_rear', x=(31, 34), z=(0, 1))
+    m.mark('casing', x=(13, 17), y=(-3, -3), z=(1, 3))             # the ejection port: right side of the slide
     m.option(pitch_deg=PITCH, grip_axis=(0.25, 1.0))        # the grip box is as wide as it is high: say which way it runs
     return True
 

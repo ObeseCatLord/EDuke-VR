@@ -1,0 +1,88 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+],
+"left": [
+-0.25,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.12,
+1.35,
+-0.42,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_weapons"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 7"
+},
+{
+"until": "held model: weapon=7",
+"timeout": 25
+},
+{
+"wait": 1.5
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"until": "weapon=7 .*frame=[1-9]",
+"timeout": 20
+},
+{
+"capture": "dev-fire-a"
+},
+{
+"wait": 0.2
+},
+{
+"capture": "dev-fire-b"
+},
+{
+"wait": 0.2
+},
+{
+"capture": "dev-fire-c"
+},
+{
+"wait": 1
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 1
+}
+]

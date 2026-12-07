@@ -71,6 +71,7 @@ def by_hand(m):
     m.mark('support', x=(24, 38), y=(-3, 3), z=(9, 14))
     m.mark('sight_rear', x=(66, 68), z=(-1, -1))
     m.mark('sight_front', x=(3, 4), z=(0, 0))
+    m.mark('casing', x=(55, 62), y=(-3, -3), z=(3, 6))             # the ejection port (right side of the receiver)
 
 def traced(m):
     """Pickup 28 traced (88 x 25; the sprite shows the right side, muzzle to the right: flipped). Voxel Duke's
@@ -92,6 +93,7 @@ def traced(m):
     m.mark('support', x=(28, 37), z=(10, 20))
     m.mark('sight_front', x=(0, 1), z=(0, 0))
     m.mark('sight_rear', x=(60, 68), z=(0, 0))
+    m.mark('casing', x=(54, 60), y=(-3, -2), z=(3, 6))             # the ejection port: right side of the receiver
     m.option(grip_axis=(0.35, 1.0))        # the grip box is square: without this the solver tips the gun up out of the hand
     return True
 

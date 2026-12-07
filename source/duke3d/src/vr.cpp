@@ -3457,6 +3457,90 @@ static void updateAutoAds(Camera const &body, WorldModelSample const *held)
               autoAdsActive ? "on" : "off",best,behind);
 }
 
+// Shell casings leave the held model's ejection port (the model's tag_casing, a `casing` mark of its recipe).
+// Presentation only: the game spawns and moves SHELL / SHOTGUNSHELL at the body exactly as before (the same on
+// every peer); the local player's own fresh casings are drawn from the port, their flight turned to the
+// weapon's heading, and they ease back to the simulated height before they reach the floor.
+struct CasingPort { bool valid=false; float at[3]{}; float forward[2]{}, out[2]{}, facing[2]{}; };
+static CasingPort casingPort;
+static void updateCasingPort(WorldModelSample const *held)
+{
+    casingPort.valid=false;
+    vec3f_t tag;
+    if (!held || !md3_gettagposition(held->context.modelid,"tag_casing",&tag)) return;
+    float const local[3]={tag.x-held->pivot.x,tag.y-held->pivot.y,tag.z-held->pivot.z};
+    float at[3]={float(held->root.x),float(held->root.y),float(held->root.z)};
+    for (unsigned k=0;k<3;++k) { at[0]+=held->basis[k].x*local[k]; at[1]+=held->basis[k].y*local[k]; at[2]+=held->basis[k].z*local[k]; }
+    float const fx=held->basis[0].x, fy=held->basis[0].y, length=std::sqrt(fx*fx+fy*fy);
+    if (!(length>1e-4f)) return;
+    float const a=fix16_to_float(g_player[myconnectindex].ps->q16ang)*Pi/1024.f, pc=std::cos(a), ps=std::sin(a);
+    // Out of the port: the model's side axis, towards the side of the weapon the port is on.
+    float ox=held->basis[1].x, oy=held->basis[1].y;
+    float const olength=std::sqrt(ox*ox+oy*oy), side=local[1]<0.f ? -1.f : 1.f;
+    if (olength>1e-4f) { ox*=side/olength; oy*=side/olength; } else { ox=-fy/length; oy=fx/length; }
+    casingPort.forward[0]=fx/length; casingPort.forward[1]=fy/length;
+    casingPort.out[0]=ox; casingPort.out[1]=oy;
+    casingPort.facing[0]=pc; casingPort.facing[1]=ps;
+    for (unsigned k=0;k<3;++k) casingPort.at[k]=at[k];
+    casingPort.valid=true;
+    static int reported=-1;
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD") && reported!=held->context.modelid)
+    {
+        reported=held->context.modelid;
+        LOG_F(INFO,"OpenXR casing port: model=%d at %.0f,%.0f,%.0f.",reported,at[0],at[1],at[2]);
+    }
+}
+struct CasingTrack { int sprite=-1; int32_t born=0; int lastXvel=0; float from[3]{}; CasingPort port; };
+static std::vector<CasingTrack> casingTracks;
+}
+
+void G_XRShellSprite(int spriteNum, tspritetype *t)
+{
+    if (!casingPort.valid && casingTracks.empty()) return;
+    auto const p=g_player[myconnectindex].ps;
+    if ((unsigned)spriteNum>=MAXSPRITES || !t || !p || screenpeek!=myconnectindex) return;
+    auto const &s=sprite[spriteNum];
+    int32_t const now=(int32_t)totalclock;
+    CasingTrack *track=nullptr;
+    for (size_t k=0;k<casingTracks.size();)
+    {
+        auto &c=casingTracks[k];
+        // A track ends with its sprite, after four seconds, or when its slot holds a newer casing.
+        bool const gone=now-c.born>480 || now<c.born || (c.sprite==spriteNum && s.xvel>c.lastXvel);
+        if (gone) { c=casingTracks.back(); casingTracks.pop_back(); continue; }
+        if (c.sprite==spriteNum) track=&c;
+        ++k;
+    }
+    if (!track)
+    {
+        // Fresh from the local player: the first tics of its flight (it leaves at 20 or 30, 32 faster from a
+        // chaingun, slowing by one a tic, and has hardly begun to fall).
+        int const v=s.xvel;
+        bool const fresh=s.zvel<180 && ((v>=17 && v<=20) || (v>=27 && v<=30) || (v>=49 && v<=52) || (v>=59 && v<=62));
+        if (!casingPort.valid || s.owner!=p->i || !fresh || casingTracks.size()>=64) return;
+        casingTracks.push_back({});
+        track=&casingTracks.back();
+        track->sprite=spriteNum; track->born=now; track->lastXvel=v;
+        track->from[0]=float(t->x); track->from[1]=float(t->y); track->from[2]=float(t->z);
+        track->port=casingPort;
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+            LOG_F(INFO,"OpenXR casing: sprite=%d tile=%d from the port %.0f,%.0f,%.0f (game spawn %d,%d,%d).",spriteNum,int(s.picnum),
+                  track->port.at[0],track->port.at[1],track->port.at[2],int(t->x),int(t->y),int(t->z));
+    }
+    track->lastXvel=s.xvel;
+    float const dx=float(t->x)-track->from[0], dy=float(t->y)-track->from[1];
+    float const age=float(now-track->born)/4.f;                       // game tics
+    float const keep=std::max(0.f,std::min(1.f,1.f-(age-6.f)/14.f));   // the height offset eases out over tics 6-20
+    // The game throws it sideways from the body: along the weapon it keeps that travel, across it flies out of the port.
+    auto const &port=track->port;
+    float const along=dx*port.facing[0]+dy*port.facing[1], across=std::fabs(-dx*port.facing[1]+dy*port.facing[0]);
+    t->x=int32_t(std::lround(port.at[0]+port.forward[0]*along+port.out[0]*across));
+    t->y=int32_t(std::lround(port.at[1]+port.forward[1]*along+port.out[1]*across));
+    t->z+=int32_t(std::lround((port.at[2]-track->from[2])*keep));
+}
+
+namespace
+{
 static HandFrame heldModelFrame(WorldModelSample const &model)
 {
     HandFrame frame;
@@ -5049,6 +5133,15 @@ bool prepareHandModel(HandModelSample &sample)
         }
         if (frame<0) frame=std::max(0,md3_getframeindex(sample.context.modelid,"rest"));
     }
+    // The devastator fires its pods in turn on the same counters: the second pod's cycle is the model's alt_NN
+    // frames (the nearest earlier authored one), when it has them.
+    if (counter>0 && g_player[myconnectindex].ps->curr_weapon==DEVISTATOR_WEAPON && g_player[myconnectindex].ps->hbomb_hold_delay)
+        for (int c=counter;c>0;--c)
+        {
+            Bsnprintf(name,sizeof(name),"alt_%02d",c);
+            int const alt=md3_getframeindex(sample.context.modelid,name);
+            if (alt>=0) { frame=alt; break; }
+        }
     if (frame<0 && counter==0 && sample.presentation.family==XRWeaponFamily::StockPistol) frame=0; // Legacy stock idle only.
     if (frame<0) { heldReject("prepareHandModel#5"); return false; } // Positive counters never silently substitute rest.
     sample.context.cframe=sample.context.nframe=frame;
@@ -8118,9 +8211,10 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         if (good && !fixtureTest)
         {
             updateAutoAds(body,weaponModel ? &handModel : nullptr);
+            updateCasingPort(weaponModel ? &handModel : nullptr);
             publishBodyPose(body,runtime,weaponModel ? &handModel : nullptr,weaponModel ? weaponModelTile(handModel.presentation.family) : -1);
         }
-        else autoAdsActive=false;
+        else { autoAdsActive=false; casingPort.valid=false; }
         for (auto &sample:remoteSamples)
             if (modelCount<MaxWorldModels-1) models[modelCount++]=&sample;
         int const gripState=((gripMask&1) ? grips[0].state+1 : 0)+4*((gripMask&2) ? grips[1].state+1 : 0);

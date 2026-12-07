@@ -4947,6 +4947,9 @@ skip:
             t->picnum = pSprite->picnum+(T1(i)&1);
             fallthrough__;
         case SHOTGUNSHELL__:
+#ifdef USE_OPENXR
+            G_XRShellSprite(i, t);
+#endif
             t->cstat |= 12;
             if (T1(i) > 2) t->cstat &= ~12;
             else if (T1(i) > 1) t->cstat &= ~4;

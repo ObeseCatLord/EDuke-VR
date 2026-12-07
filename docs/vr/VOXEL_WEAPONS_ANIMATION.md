@@ -24,17 +24,26 @@ Two different projects carry the name:
 
 | Weapon | RazeXR-PCVR | This port |
 | --- | --- | --- |
-| pistol | 3 posed models for HUD 2524 / 2525 / 2526; casing point | slide, magazine and muzzle rise as moving parts keyed on the weapon counter (fire and the whole reload); **no casing point yet** |
-| shotgun | static; casing point | pump and fore grip run back and forward (10-16), muzzle rise; no casing point yet |
-| chaingun | static; casing point | the three barrels kick in turn; no casing point yet |
+| pistol | 3 posed models for HUD 2524 / 2525 / 2526; casing point | slide, magazine and muzzle rise as moving parts keyed on the weapon counter (fire and the whole reload); casings leave the ejection port |
+| shotgun | static; casing point | pump and fore grip run back and forward (10-16), muzzle rise; shells leave the ejection port |
+| chaingun | static; casing point | the three barrels kick in turn; cases leave the receiver's right flank |
 | RPG, shrinker, expander, devastator, freezer, trip bomb, pipe bomb | static | recoil / kick, pods, turning drum, hidden once thrown or placed (see below); rocket and crystals not separate parts yet |
 | two-handed use | `two_hand_compatible` per weapon | every weapon: the off hand's support point per model (`tag_support`), `vr_twohand` |
 | placement | per-weapon offsets and pivot in a def | the hand pose is solved per model from its grip (`solve_holds.py`), the muzzle axis is the shot ray |
 | other games | per-game `filter/<game>` defs | A.W.O.L. through a HUD-tile map that names the model frame per HUD tile (same idea as `FrameToVoxel`) |
 
-Still to do from that comparison: **shell casings ejected from a point on the model** (a `casing` mark -> a
-`tag_casing` the engine moves the spawned SHELL / SHOTGUNSHELL to, with the ejection direction), and HUD-tile-keyed
-frames for the Duke weapons whose counters alone do not tell the HUD frame.
+**Shell casings** (done): a recipe's `casing` mark becomes the model's `tag_casing`. The game still spawns and
+moves SHELL / SHOTGUNSHELL at the body exactly as before (same on every peer, nothing new on the wire); the local
+player's own fresh casings are *drawn* from the port, fly out of the side of the weapon the port is on, along the
+weapon's heading, and ease back to the simulated height before they land (`G_XRShellSprite`, `updateCasingPort`
+in `vr.cpp`; scenes `casings`, `mp-casings`: pistol, shotgun and chaingun, alone and on a dedicated server with a
+bot). Other players' casings are still drawn where the game puts them.
+
+**Which Duke weapons need more than the counter** (checked against `P_DisplayWeapon`): only the devastator,
+whose two pods fire in turn on the same counters (`hbomb_hold_delay`). A recipe gives the second cycle with
+`m.animate(part, keys, alt=True)`; the model then has `alt_NN` frames beside `fire_NN` and the game shows them
+while the second pod fires (scene `devastator-pods`: frames 1-5 and 7-11 alternate). The shrinker's crystal
+flickers on the clock and the freezer's nozzle picks random frames: both stay counter-keyed here.
 
 This port shows what the HUD sprite frame shows in two ways:
 
@@ -57,7 +66,7 @@ This port shows what the HUD sprite frame shows in two ways:
 | pipe bomb | 2573 / 2574 | hidden once thrown (12-19) |
 | shrinker | 2556 / 2557, crystal 2558-2561 | kick on 10-12. No separate crystal in the traced model (the fallback pulses it on 1-12). |
 | expander | 2554 / 2555 | kick on 3-5 |
-| devastator | 2510 idle, 2511 firing | the left pod kicks on 2-4, the right on 3-5 |
+| devastator | 2510 idle, 2511 firing | the firing pod is pushed back on 1-5 as in the HUD (4, 12, 24, 12, 4 pixels), left pod = `fire_NN`, right pod = `alt_NN` |
 | trip bomb | 2563-2565 (the hand) | hidden once placed (4-15) |
 | freezer | 2548, 2550 | the front drum turns 36 degrees per counter (1-5, looping while fire is held) |
 | Incinerator | 5138 idle, 5139 / 5140 fire | the flame shell pulses with the fire frames; pilot light at rest |

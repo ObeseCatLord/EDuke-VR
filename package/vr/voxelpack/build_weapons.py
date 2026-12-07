@@ -28,6 +28,9 @@ SRC = ROOT / 'source' / 'voxels' / 'weapons'
 OUT = ROOT / 'exports' / 'eduke32'
 META = ROOT / 'metadata' / 'assets'
 AX = {'x': 0, 'y': 1, 'z': 2}
+# Marks of a recipe that become point tags (tag_<name>) for the game: `casing` = the ejection port (shell casings
+# are drawn from it), `scope` / `scope_eye` = a scope's objective and eyepiece (picture-in-picture).
+POINT_MARKS = ('casing', 'scope', 'scope_eye')
 MIRROR = np.diag([1.0, -1.0, 1.0])     # true-handed (fwd, left, up) -> MD3 (fwd, right, up)
 
 
@@ -110,7 +113,7 @@ def flash_part(muzzle, bore, colours, s_unit):
 
 
 def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=None, extra=None, source=None,
-          v6_path=None, stem=None, sub='', meta_name=None, body_motion=None, scale_m=None, sights=None):
+          v6_path=None, stem=None, sub='', meta_name=None, body_motion=None, scale_m=None, sights=None, points=None):
     """Mesh one weapon. The defaults build the stock voxel weapon `name`; the expansion and AA builders pass
     their own `spec`, voxel grid `k` (a read_kvx-like dict, e.g. a kitbash), flash frames, `extra` shells
     (a callable receiving the placement and returning [dict(part, show=[frames], hide=xyz m, affine={frame:
@@ -268,6 +271,10 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
         if c and not any(counter(f) == c for f in frame_names):
             frame_names.append('fire_%02d' % c)
     frame_names.sort(key=counter)
+    # The alternate cycle (Model.animate(..., alt=True)): frames alt_NN after the others; the game shows alt_NN
+    # instead of fire_NN while the weapon is in its alternate HUD cycle. Parts without alternate keys rest.
+    anim_alt = k.get('anim_alt') or {}
+    frame_names += ['alt_%02d' % c for c in sorted({c for keys in anim_alt.values() for c in keys}) if c]
 
     def pose(keys, c):
         """(R, t metres, hidden) of a part at counter c: the latest key at or before c (stepped)."""
@@ -291,9 +298,10 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
     frames_pos, frames_nrm = [], []
     for fr in frame_names:
         P = pos.copy()
+        cycle = anim_alt if fr.startswith('alt_') else anim
         for gi, (gname, _) in enumerate(groups):
-            if gname in anim:
-                R_, t_, hidden = pose(anim[gname], counter(fr))
+            if gname in cycle:
+                R_, t_, hidden = pose(cycle[gname], counter(fr))
                 v0, v1 = ranges[first_group + gi]
                 P[v0:v1] = palm_r * 64 if hidden else P[v0:v1] @ R_.T + t_ * 64
         if body_motion and fr in body_motion:          # v6's whole-body motion in this frame (recoil, swing)
@@ -311,8 +319,8 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
             elif fr in e.get('affine', {}):
                 R_, t_ = e['affine'][fr]
                 P[v0:v1] = P[v0:v1] @ np.asarray(R_, float).T + np.asarray(t_, float) * 64
-        if 'all' in anim:                               # the whole weapon: recoil, muzzle rise
-            R_, t_, _h = pose(anim['all'], counter(fr))
+        if 'all' in cycle or 'all' in anim:             # the whole weapon: recoil, muzzle rise
+            R_, t_, _h = pose(cycle.get('all', anim.get('all')), counter(fr))
             P[:] = P @ R_.T + t_ * 64
         if fr in (COLLAPSED.get(name, []) if collapsed is None else collapsed):
             P[:] = palm_r * 64
@@ -329,6 +337,13 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
         for key_ in ('rear', 'front'):
             tags[f'tag_sight_{key_}'] = tuple(float(x) for x in sight_rec[key_])
             tag_order.append(f'tag_sight_{key_}')
+    # Point marks (POINT_MARKS: a casing port, a scope's lens, a blade's base and tip ...): the centre of the mark's
+    # solid voxels as a tag of its own, after the contract's and the sights'.
+    for pname, box in sorted((points or {}).items()):
+        reg = box_mask(solid.shape, box) & solid
+        cells = np.argwhere(reg) if reg.any() else np.argwhere(box_mask(solid.shape, box))
+        tags[f'tag_{pname}'] = tuple(float(x) for x in to_md3(cells + 0.5).mean(0) + t)
+        tag_order.append(f'tag_{pname}')
     tag_frames = [dict((tn, tuple(np.array(tags[tn]) * 64)) for tn in tag_order) for _ in frame_names]
     stem = stem or f'vr_{name}'
     out_dir = OUT / sub
