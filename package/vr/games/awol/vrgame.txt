@@ -83,3 +83,6 @@ wristhud rest 0.3 unless PRISONBREAK_STATUS unless CHOREO_SPEAKER not CHOREO_AVA
 # the weapon hand's card.
 # scale 3: the marks are drawn at a tiny zoom; in a headset they are too small to aim with otherwise.
 crosshair 5627 scale 3
+
+# Picture-in-picture scope: the RPG-7's PGO-7 optic magnifies 2.7 times (models with tag_scope / tag_scope_eye).
+scope 2.7

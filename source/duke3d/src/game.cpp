@@ -909,6 +909,9 @@ void G_DrawRooms(int32_t playerNum, int32_t smoothRatio)
 
     G_DoInterpolations(smoothRatio);
     G_AnimateCamSprite(smoothRatio);
+#ifdef USE_OPENXR
+    G_XRScopeView(smoothRatio);   // a held weapon's scope picture (picture-in-picture)
+#endif
     G_DoConveyorInterp(smoothRatio);
     G_InterpolateLights(smoothRatio);
 

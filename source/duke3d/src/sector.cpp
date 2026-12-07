@@ -459,6 +459,35 @@ finishTileSetup:
     tileInvalidate(tileNum, -1, 255);
 }
 
+// The world seen from a point, drawn into a square tile by the software renderer like a camera monitor's
+// picture (a held weapon's scope). viewingRange narrows the view: 65536 = 90 degrees across.
+void G_RenderViewToTile(int tileNum, vec3_t const &camera, fix16_t q16ang, fix16_t q16horiz, int sectNum, int32_t viewingRange,
+                        int smoothRatio)
+{
+    if ((unsigned)sectNum >= (unsigned)numsectors || !waloff[tileNum] || tilesiz[tileNum].x <= 0)
+        return;
+
+    int const     saveMirror = display_mirror;
+    int32_t const saveRange = viewingrange, saveAspect = yxaspect;
+
+    renderSetTarget(tileNum, tilesiz[tileNum].y, tilesiz[tileNum].x);
+    renderSetAspect(viewingRange, 65536);
+
+    yax_preparedrawrooms();
+    renderDrawRoomsQ16(camera.x, camera.y, camera.z, q16ang, q16horiz, sectNum);
+    yax_drawrooms(G_DoSpriteAnimations, sectNum, 0, smoothRatio);
+
+    display_mirror = 3;
+    G_DoSpriteAnimations(camera.x, camera.y, camera.z, fix16_to_int(q16ang), smoothRatio);
+    display_mirror = saveMirror;
+    renderDrawMasks();
+
+    renderRestoreTarget();
+    renderSetAspect(saveRange, saveAspect);
+    squarerotatetile(tileNum);
+    tileInvalidate(tileNum, -1, 255);
+}
+
 void G_AnimateCamSprite(int smoothRatio)
 {
 #ifdef DEBUG_VALGRIND_NO_SMC

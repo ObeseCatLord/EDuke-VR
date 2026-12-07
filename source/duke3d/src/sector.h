@@ -129,6 +129,8 @@ int __fastcall A_FindPlayer(spritetype const *pSprite,int32_t *dist);
 void G_AlignWarpElevators(void);
 int CheckDoorTile(picnum32_t tileNum);
 void G_AnimateCamSprite(int smoothRatio);
+void G_RenderViewToTile(int tileNum, vec3_t const &camera, fix16_t q16ang, fix16_t q16horiz, int sectNum, int32_t viewingRange,
+                        int smoothRatio);
 void G_AnimateWalls(void);
 int G_ActivateWarpElevators(int s,int warpDir);
 int G_CheckActivatorMotion(int lotag);
