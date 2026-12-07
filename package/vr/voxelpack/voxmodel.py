@@ -511,6 +511,7 @@ class Model:
         """Turn the whole model so that the traced sprite faces up: its rows (z) run across the width (y, the
         sprite's top row to the weapon's left) and its thickness becomes its height. For a flat item that is
         seen from above (a ring on the back of the hand); it is then centred on y = 0, its top at z = 0."""
+        self.options['sprite_view'] = 'top'            # spritematch.py scores it from above
         idx = np.argwhere(self.occ)
         vals = [arr[tuple(idx.T)].copy() for arr in (self.mat, self.fix, self.rgb, self.glowm, self.grp)]
         self.occ[:] = False

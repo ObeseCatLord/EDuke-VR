@@ -178,7 +178,12 @@ def main():
             import build_recipes
             m, _ = build_recipes.model(set_, name)
             k, _, _ = m.export()
-            cols.append(('model', side(k['grid']), k['palette']))
+            if m.options.get('sprite_view') == 'top':          # a trace laid flat (Model.lay_flat): the sprite is its top
+                if m.traced and int(m.traced[0]) in tiles:     # ... of the tile it traces (the red ring traces the green one's)
+                    sprite = tiles[int(m.traced[0])][0].astype(np.int16)
+                cols.append(('model', faces(k['grid'])['top'][::-1], k['palette']))
+            else:
+                cols.append(('model', side(k['grid']), k['palette']))
         except (FileNotFoundError, RuntimeError, ValueError) as error:
             print(name, 'no recipe model:', error)
         if args.get('vd') and vdfile and (Path(args['vd']) / f'{vdfile}.kvx').is_file():

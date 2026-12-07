@@ -37,7 +37,7 @@ def traced(m, eye):
     m.lay_flat()                                                  # x along the finger, y across (row 6 on y = 0), z 0-2
     ramp, flash = EYES[eye]
     m.material('voodoo_band', [98, 4, 7, 10, 12, 18, 25], sprite=True)          # the bezel's own tones (spritecolour.py)
-    m.cyl('x', (0, 7.5), 6.6, (4, 10), 'voodoo_band', hollow=5.4)               # the band round the finger, under the bezel
+    m.cyl('x', (0, 7.5), 6.0, (4, 10), 'voodoo_band', hollow=4.9)               # the band round the finger, under the bezel
     # the skull's eye sockets: the darkest pixels of the skull's upper half light up
     import numpy as np
     pal = m.palette[img[2:7, 5:11].astype(int)].astype(float) @ np.array([0.299, 0.587, 0.114])
