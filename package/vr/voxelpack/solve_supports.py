@@ -72,7 +72,7 @@ def solve_side(tris, support, kind, cfg, side):
         cfg.setdefault('dorsal', [0.0, 0.0, -1.0]); cfg.setdefault('wrist_back_deg', 40.0); cfg.setdefault('wrap_deg', 0.0)
     else:
         ray, axis = np.array([0, 0, 1.0]), np.array([0, 1.0, 0])
-        cfg.setdefault('dorsal', [0.0, 0.0, 1.0]); cfg.setdefault('wrap_deg', 10.0)
+        cfg.setdefault('dorsal', [0.0, 0.0, 1.0]); cfg.setdefault('wrap_deg', 0.0)
     palm = ray_first_hit(T, s + ray * 0.15, -ray)
     if palm is None:
         palm = s

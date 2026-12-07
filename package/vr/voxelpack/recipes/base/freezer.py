@@ -94,7 +94,7 @@ def traced(m):
     m.mark('muzzle', x=(0, 2))
     m.mark('support', x=(31, 35), y=(14, 21), z=(10, 14))
     m.option(support_hold=dict(kind='bar'))      # how the off hand closes on it (solve_supports.py)
-    m.option(handlebar=True, hold=dict(fist=dict(r=0.021, half=0.021, top=0.05, clear=0.05), wrap_deg=10),
+    m.option(handlebar=True, hold=dict(fist=dict(r=0.021, half=0.021, top=0.05, clear=0.05), wrap_deg=0),
              hold_note='held by its two side handles as in HUD 2550: the trigger hand on the right rear handle')
     m.option(flash_colours=((235, 250, 255), (120, 190, 255)))
     return True

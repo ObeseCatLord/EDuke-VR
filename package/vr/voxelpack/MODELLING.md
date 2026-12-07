@@ -205,13 +205,21 @@ Marks drive the fit to the hand:
 - `support`: where the off hand holds (a fore-end, a side handle). Default: v6's point.
 - `handlebar=True`: the grip is a horizontal side handle held palm-down; `upright=True`: a thrown / placed
   item held like a can (pipe bomb); `palm=(x, y, z)`: worn items (the hand sits at that point).
-- `hold={...}` tunes the solver (`poses.py`): `wrap_deg`, `wrist_pitch_deg`, `slide_up` (m along the grip),
+- `hold={...}` tunes the solver (`poses.py`): `wrap_deg` (default 0), `wrist_pitch_deg` (default 0), `slide_up` (m along the grip),
   `knuckle_gap`, `roll_deg`, `dorsal=[x, y, z]`, and two modes:
   - `fist={}` or `fist=dict(r=0.019, half=0.017, top=None, clear=None)`: the fingers close round a nominal handle
     (a box on the grip axis through the palm point, `r` half its depth, `half` half its width, in metres) instead
     of the model's triangles, and the thumb closes over them: a closed fist whatever the handle's shape. `top` /
-    `clear` keep the weapon above / away from the grip as an obstacle. No trigger finger is sought. With
-    `handlebar=True` (a side handle) add `wrap_deg=10`: the default wraps try 35 degrees first and tip the forearm up.
+    `clear` keep the weapon above / away from the grip as an obstacle. No trigger finger is sought. The thumb
+    closes round the handle's far side (`poses.thumb_wrap`: the web on the back strap, the thumb along the far
+    panel, high, pointing forward; under the bar for a side handle held palm down), against the fingers' wrap;
+    `thumb='over'` keeps the older fold of the thumb over the index finger.
+  - **The forearm runs straight back from the grip, parallel to the bore from above and from the side** (the user's
+    review of 2026-12-07): a wrap turns the whole hand, wrist and forearm included, about the grip axis, which on
+    an upright grip cants the forearm to the left; so the defaults are no wrap and a level wrist (the hand shell's
+    forearm rides the wrist joint, which keeps the palm's orientation: a straight wrist). Check with
+    `python3 -I holdaxis.py`: per hold the forearm's yaw / pitch / roll against the bore (target 0), its offset
+    from the bore line, and how far the thumb tip has closed past the grip's centre plane (> 0 = round the far side).
   - `worn=dict(segment='middle_proximal', at=0.5)`: nothing is held; the hand is the open relaxed pose and that
     finger segment sits at the `palm` point (a ring's band). Use with `handlebar=True, dorsal=[0, 0, 1]` for the
     back of the hand up, which also serves the left hand when the model is symmetric about y = 0.
