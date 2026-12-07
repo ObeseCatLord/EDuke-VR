@@ -6,6 +6,7 @@ Moving parts follow the HUD tiles: the cylinder swings out to the left on its cr
 6925-6929: open, the cases drop, empty); nothing else moves (the hammer is too small to read).
 """
 CONTRACT = 'pistol'
+RELEASE = True      # done: spritematch 1.00 / 1.00, validate ok, hold yaw 0 pitch 0, thumb wrapped (offline)
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
 _s = spec_from_file_location('fury_gun', Path(__file__).with_name('_gun.py')); G = module_from_spec(_s); _s.loader.exec_module(G)

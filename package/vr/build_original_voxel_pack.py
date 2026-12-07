@@ -87,6 +87,8 @@ def main():
     if args.awol:
         env['EDUKE32_GAME_AWOL'] = str(args.awol.resolve())
         args.sets += ',awol'
+    if args.release:          # other games' sets: only the recipes marked finished (RELEASE = True; build_recipes.recipes)
+        env['EDUKE32_VOXEL_RELEASE'] = '1'
     if args.fury:
         env['EDUKE32_GAME_FURY'] = str(args.fury.resolve())
         args.sets += ',fury'

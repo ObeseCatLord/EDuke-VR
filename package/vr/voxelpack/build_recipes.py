@@ -126,11 +126,20 @@ def game_art(name):
 
 
 def recipes(sets=SETS):
+    """(set, name) of every recipe of the sets. A release build (EDUKE32_VOXEL_RELEASE=1, set by
+    build_original_voxel_pack.py --release) takes only the finished models of the other games' sets: a recipe in
+    recipes/<game>/ ships when it says `RELEASE = True` (spritematch, validate and the offline hold checks passed;
+    see docs/vr/VOXEL_WEAPONS_INVENTORY.md, "Done per game")."""
+    import re
+    release = os.environ.get('EDUKE32_VOXEL_RELEASE') == '1'
     out = []
     for s in sets:
         for p in sorted((RECIPES / s).glob('*.py')):
-            if not p.name.startswith('_'):
-                out.append((s, p.stem))
+            if p.name.startswith('_'):
+                continue
+            if release and s in GAMES and not re.search(r'^RELEASE\s*=\s*True\b', p.read_text(), re.M):
+                continue
+            out.append((s, p.stem))
     return out
 
 

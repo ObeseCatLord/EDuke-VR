@@ -245,6 +245,22 @@ python3 tools/vr/software_xr_lab.py --deps $PWD/work/software-xr/deps --work-dir
    `make_github_release.py` and `make_personal_bundle.py` locally. So far only the `--voxel-prebuilt` path and
    the GitHub tool were run.
 
+## Done per game (what the 1.0 release may ship; keep this current)
+
+"Done" = spritematch at / above the reference, `validate.py` ok, hold checked offline (`holdaxis.py`: forearm
+yaw / pitch about 0, thumb round the grip; `try.py` / `sup.py` views). In-game checks follow with the model viewer
+(`vr-modelview`) and one final lab pass. The user's rule (2026-12-07): every done model ships in 1.0, mods included;
+A.W.O.L. stays out until its sights / scope are proven.
+
+| Game | Done | Not done | How the release build takes it |
+| --- | --- | --- | --- |
+| Duke Nukem 3D (`recipes/base/`) | all 12: pistol, shotgun, chaingun, RPG, pipe bomb, shrinker, expander, devastator, trip bomb, freezer, Incinerator (World Tour), detonator; Mighty Foot | - | always (`make_release.py --voxel-sets base,vacation`, the default) |
+| Life's a Beach (`recipes/vacation/`) | all 10 + sandal foot | - | always (same) |
+| Ion Fury (`recipes/fury/`) | Loverboy | Penetrator, Disperser, Chaingun, Ion Bow, Electrifryer, grenade launcher, Clusterpuck, Bowling Bomb; Shelly's hands | `make_release.py --fury <Ion Fury folder>` (default `~/.local/share/Steam/steamapps/common/Ion Fury`; left out when `fury.grp` is missing). A release build (`--release`) takes only recipes with `RELEASE = True` (`build_recipes.recipes`), so unfinished ones never ship. In game the held models also need the engine's `FURY` early returns removed (`P_XRWeaponFamily` / `P_XRWeaponBaseReady`, `player.cpp`): NOT done (no source edits in this pass) |
+| A.W.O.L. (`recipes/awol/`) | - (sights / scope unproven) | all 7 | `make_release.py --awol <folder>`, but no recipe says `RELEASE = True`, so a release build leaves them all out even when the folder is found |
+| Alien Armageddon (`recipes/aa/`) | - (not to the bar) | all | only with `--aa <folder>` (not passed for 1.0) |
+| Demon Throne, AMC Squad | - | no recipes | - |
+
 ## Voxel (original) pack: state (branch `voxel-original`)
 
 The port's own voxel set (`package/vr/build_original_voxel_pack.py`, the default model set), built by the rules in

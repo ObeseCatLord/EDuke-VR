@@ -26,7 +26,7 @@ EXP = ROOT / 'exports/eduke32'
 # outward as stored: positive signed volume in file coordinates. (Measuring those two mirrored let an
 # inside-out third-person Duke pass: other players and corpses showed their backs through their fronts.)
 
-def check(stem, v6_stem=None):
+def check(stem, v6_stem=None, meta_name=None):
     """v6_stem: the v6 file whose contract the model follows when it is not its namesake (an add-on reskin
     follows the base weapon's)."""
     m = read(EXP / f'{stem}.md3')
@@ -40,7 +40,7 @@ def check(stem, v6_stem=None):
     # the contract's frames, in order; a model with moving parts may author more counters between them
     if [f for f in fn if f in vfn] != vfn:
         E.append(f'frames differ: {fn} vs {vfn}')
-    meta = ROOT / 'metadata/assets' / (stem.replace('addons/', '').replace('/vr_', '_').replace('aa/', 'aa_').replace('vr_', '') + '.json')
+    meta = ROOT / 'metadata/assets' / ((meta_name or stem.replace('addons/', '').replace('/vr_', '_').replace('aa/', 'aa_').replace('vr_', '')) + '.json')
     if meta.is_file():
         sights = json.loads(meta.read_text()).get('sights') or {}
         res['sights'] = sights
@@ -190,6 +190,27 @@ def main():
         print(st, 'frames', r['frames'], 'verts', r['verts'], 'tris', r['tris'], 'ratio', r['size_ratio_vs_v6'],
               'ERR' if r['errors'] else 'ok', r['errors'][:2])
     print('aa models', sum(1 for k in out if k.startswith('aa/')), 'errors', sum(1 for k in out if k.startswith('aa/') and out[k]['errors']))
+    # other games' weapons (recipes/<game>/, exports/eduke32/games/<game>/<name>.md3): the contract of the stock
+    # weapon they are held like (the recipe's CONTRACT) and their own solved hold (hold_<game>_<name>)
+    poses = json.loads((ROOT / 'metadata/hand_poses_flat.json').read_text())['poses']
+    for md3 in sorted(EXP.glob('games/*/*.md3')):
+        st = md3.relative_to(EXP).with_suffix('').as_posix()
+        g, name = md3.parent.name, md3.stem
+        rec_path = ROOT / 'metadata/assets' / f'{g}_{name}.json'
+        like = 'shotgun'
+        recipe = Path(__file__).resolve().parent / 'recipes' / g / f'{name}.py'
+        if recipe.is_file():
+            import re
+            hit = re.search(r"^CONTRACT\s*=\s*'([a-z_]+)'", recipe.read_text(), re.M)
+            like = hit.group(1) if hit else like
+        out[st] = r = check(st, f'vr_{like}', f'{g}_{name}')
+        pose = f'hold_{g}_{name}'
+        if any(not str(poses[sd].get(pose, {}).get('frame', '')).startswith('weapon:') for sd in ('left', 'right')):
+            r['errors'].append(f'no solved hold {pose}')
+        if not rec_path.is_file():
+            r['errors'].append('no record')
+        print(st, 'frames', r['frames'], 'verts', r['verts'], 'tris', r['tris'], 'ratio', r['size_ratio_vs_v6'],
+              'ERR' if r['errors'] else 'ok', r['errors'][:2])
     # skinned hand shells (build_hands.py): the generic hands and every character's
     shells = sorted((EXP / 'hands').glob('vr_hand_*_shell*.md3')) + sorted((EXP / 'characters').glob('*/hands/vr_hand_*_shell.md3'))
     for md3 in shells:
