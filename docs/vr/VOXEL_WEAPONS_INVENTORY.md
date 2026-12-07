@@ -9,6 +9,71 @@ Status values: **done** (validate passes, hold solved, reference sheet + Blender
 capture checked, committed), **draft** (recipe exists, not through the checks), **todo**, **stock** (a plain
 stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
+## Handoff note (state at commit `2683928` + this note; read this first on a restart)
+
+**Working set-up** (scratch paths are examples; the scratch folder of the last session may be gone, rebuild it):
+
+```sh
+A=<scratch>/assets; mkdir -p $A; for d in v6-original v7-original v7-original-lowres; do ln -s ../../duke-vr-assets/$d $A/$d; done
+python3 package/vr/build_original_voxel_pack.py --assets $A --out <scratch>/vrpacks --no-pack \
+    --game-data ~/.config/eduke32 --awol ~/LargeGames/Games/awol --aa ~/LargeGames/Games/alien_armageddon_566
+#   everything from nothing: about 2.5 hours, nearly all of it hold solving (base 20 min, Life's a Beach 10,
+#   A.W.O.L. 30, Alien Armageddon 95). Afterwards: --update set/name[,..] rebuilds single models (add --no-holds
+#   when only colours changed).
+# Lab (one at a time): copy $A/voxel-original (without .gamecache) to work/voxdev-assets/voxel-original beside
+# symlinks to the three original sets, then
+python3 tools/vr/software_xr_lab.py --deps $PWD/work/software-xr/deps --work-dir $PWD/work/lab-NAME-$(date +%s) --child-timeout 600 -- \
+    /usr/bin/python3 $PWD/tools/vr/smoke_xr_scene.py --binary $PWD/eduke32-xr --grp ~/.config/eduke32/DUKE3D.GRP \
+    --work-dir <same> --script $PWD/tools/vr/scenes/pack-all.json --pack voxel-original --assets $PWD/work/voxdev-assets
+#   scenes: pack-all (every weapon), voxel-slice (hold, sights, fire, pump, vr_models 0), missing-model, mirror
+#   (--map work/mirror.map from mirror_fixture.py --start-x 7400), mp-other-player and mp-wheels (--server PORT
+#   [--bots 2], --env EDUKE32_XR_TEST_WHEEL=1), awol-models / awol-ads2 (--game-link ~/LargeGames/Games/awol
+#   --cvar r_precache=0 --env EDUKE32_XR_TEST_ADS=1), Life's a Beach: pack-all with --args=-grp ~/.config/eduke32/vacation.grp
+# AA gate: tools/vr/smoke_xr_aa_weapons.py --pack voxel-original --assets work/voxdev-assets (passes: 12 slots).
+# Scores: python3 -I package/vr/voxelpack/spritematch.py OUT vd=<duke-vr-assets>/voxel-duke/source/voxels/weapons
+#   (EDUKE32_GAME_DATA, EDUKE32_VR_ASSETS, EDUKE32_VOXEL_PACK set); sheets: modelsheet.py; refs: refsheet.py.
+```
+
+**Next steps, in the order asked for:**
+
+1. **A.W.O.L. sights, properly.** Today: the sprite's own one- or two-voxel sights, bore-parallel, parallel zero;
+   automatic aim-down-sights works (`vr_ads`, `ads Look_Down sighting`). To do: (a) model real sights by hand on
+   top of the trace in `recipes/awol/*.py` (a rear notch / aperture with a clear gap, a thin front post; mark them
+   `sight_rear` / `sight_front`); (b) a converging zero: tilt the sight line down by atan(sight height / zero
+   range) (e.g. `m.option(sight_zero_m=25)` handled in `build_weapons.py` next to `pitch_deg`, or lower the rear
+   mark), and relax `validate.py`'s 0.3 degree bore check to "within 0.05 degrees of the zero angle"; (c) the eye
+   must be able to reach the line: in the lab the M4's sight line sits 18 cm above the controller pose, check the
+   hold (`tag_palm_right`) against a natural cheek position; (d) lab proof per gun: a capture at the eye with
+   the hands hidden or lowered, and a shot on the post (`xr_shotprobe` exists in `vr.cpp`). MP5 and RPG-7 were
+   never selected in the lab (set `wepslot_1 2`, `wepslot_3 6`). The knife's hold comes from above
+   (`grip_axis=(1, 0)` in `recipes/awol/knife.py`: try the default axis with `upright`-style options).
+   Moving parts: name frames in the HUD map (`hud_tiles=[[first, last, 'fire_01'], ...]`, tile ranges in
+   `work/awol-profile/NOTES.md`) and give the traced parts `group=` (slide, bolt, magazine).
+2. **Picture-in-picture scopes:** nothing exists. Needs a second render of the world from the scope axis into a
+   texture shown on the model's lens (look at how the mirror pass re-renders the scene in `vr.cpp` / polymost),
+   a profile line for the magnification, and the reticle. A.W.O.L.'s only optic is the RPG-7's (icon 5605, x 96-106,
+   rows 0-2). AA / AMC / DT / Ion Fury have not been checked for scoped weapons (AA: `penetrator` is a scoped rifle).
+3. **Codex top / bottom references and full sheets** for every model (only the chaingun has them:
+   `work/chaingun-exp/refs/codex/prompt_topbottom.txt` is the prompt pattern; `codex exec -i IMG ... - < prompt`).
+   Style misses left: pistol top (streaky), pipe bomb top (a round section's crest is the outline row), freezer
+   underside (too light), trip bomb far face (plain). RPG rocket and shrinker / expander crystals are not moving
+   parts in the traced models (the hand-modelled `by_hand` versions have them: port them as `m.assign` / groups).
+4. **Drafts:** voodoo ring (trace pickup 25 / 32 of vacation.grp; it is a worn item: keep `palm=`), sandal foot,
+   detonator and Mighty Foot (`recipes/base/detonator.py`, `_boot.py`; Voxel Duke's `voxels/player/1536_BOOT.kvx`
+   is the reference for the boot).
+5. **Alien Armageddon to the bar:** `build_recipes.auto_trace_aa` gives 50 families a generic depth and an
+   automatic grip. Per family: a `traced(m)` in `recipes/aa/<family>.py` with hand-set parts (then make
+   `auto_trace_aa` skip families whose module has `traced`), the right grip (the Glock takes its stock), AA voxel
+   fill-in (`m.aa`), moving parts, `spritematch.py` support for the AA set (it only knows the base pickups), sheets.
+6. **Demon Throne, AMC Squad, Ion Fury:** no recipes. Pattern = A.W.O.L.'s: `recipes/<game>/` traced from the
+   game's side-view icons, `CONTRACT`, `hud_tiles`, `GAME_SIGNATURES` in `build_original_voxel_pack.py`,
+   `build_recipes.game_art` (EDUKE32_GAME_<NAME>), launcher / `play-game` templates keep the model set for the game.
+   Ion Fury (`~/.local/share/Steam/steamapps/common/Ion Fury/fury.grp`, a zip; icons `I_*` tiles 209-232) also
+   needs the `FURY` early returns removed from `P_XRWeaponFamily` / `P_XRWeaponBaseReady` (`player.cpp`).
+7. **Release:** `make_release.py OUT --aa <AA dir>` from nothing (about 2.5 hours), then
+   `make_github_release.py` and `make_personal_bundle.py` locally. So far only the `--voxel-prebuilt` path and
+   the GitHub tool were run.
+
 ## Voxel (original) pack: state (branch `voxel-original`)
 
 The port's own voxel set (`package/vr/build_original_voxel_pack.py`, the default model set), built by the rules in
