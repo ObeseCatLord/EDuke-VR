@@ -426,6 +426,8 @@ bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sect, int &angle, int &
             auto const &spr=sprite[i];
             if (i==p->i || !(spr.cstat & CSTAT_SPRITE_BLOCK_HITSCAN) || (spr.cstat & CSTAT_SPRITE_INVISIBLE) || spr.extra<=0) continue;
             if (stat==STAT_DEFAULT || stat==STAT_STANDABLE) { if (!A_CheckEnemySprite(&spr)) continue; }
+            // Team mates are no target (co-op without friendly fire, team games).
+            if (stat==STAT_PLAYER && (GTFLAGS(GAMETYPE_PLAYERSFRIENDLY) || (GTFLAGS(GAMETYPE_COOP) && !ud.ffire))) continue;
             int const height=tilesiz[spr.picnum].y*spr.yrepeat*4;
             double const bottom=(spr.cstat & CSTAT_SPRITE_YCENTER) ? spr.z+height/2 : spr.z;
             double const top=bottom-height;

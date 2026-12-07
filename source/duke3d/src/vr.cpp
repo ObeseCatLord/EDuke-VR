@@ -1109,7 +1109,7 @@ struct MeleeState
     bool armed=true, swinging=false;
     double swingStart=0., latchUntil=0., pulseUntil=0., lastPulse=-10.;
     int32_t latchClock=0, throwClock=0, pulseClock=0, throwPulseClock=0;   // game time (lockclock) the latch lasts at least until
-    int pulseFunction=-1;
+    int pulseFunction=-1, pulseFrame=0;
     float peak=0.f;
     XrVector3f fromAxis{0,0,-1}, peakAxis{0,0,-1};
     uint8_t sequence=0;
@@ -1417,6 +1417,7 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
             xrMelee.peak=xrMelee.speed; xrMelee.fromAxis=xrMelee.simAxis; xrMelee.peakAxis=xrMelee.simAxis;
             xrMelee.pulseFunction=entry ? entry->input : gamefunc_Fire; xrMelee.pulseUntil=now+.1;
             xrMelee.pulseClock=int32_t(lockclock)+2*TICSPERFRAME;   // seen by at least two game tics
+            xrMelee.pulseFrame=p->kickback_pic;
             // Long enough for the game's hit frame, however it is timed.
             xrMelee.latchUntil=now+std::max(.6,(w.hitTics+8)/30.);
             xrMelee.latchClock=int32_t(lockclock)+(w.hitTics+10)*TICSPERFRAME;   // a slow machine runs the game slower
@@ -1437,7 +1438,11 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     }
     if (xrMelee.pulseFunction>=0)
     {
-        if (now<xrMelee.pulseUntil || int32_t(lockclock)-xrMelee.pulseClock<0) press|=uint64_t(1)<<xrMelee.pulseFunction;
+        // Held for two game tics at least, and on until the game's weapon frame moves (the swing started:
+        // a slow frame or a weapon still coming up must not lose it), at most 10 game tics (1 s).
+        bool const minimum=now<xrMelee.pulseUntil || int32_t(lockclock)-xrMelee.pulseClock<0;
+        bool const waiting=p->kickback_pic==xrMelee.pulseFrame && now<xrMelee.swingStart+1. && int32_t(lockclock)-xrMelee.pulseClock<8*TICSPERFRAME;
+        if (minimum || waiting) press|=uint64_t(1)<<xrMelee.pulseFunction;
         else xrMelee.pulseFunction=-1;
     }
     // ---- guard (block) and parry ----

@@ -1,111 +1,189 @@
-# Native tracked kick and quick-kick
+# Immersive melee, throws and guards
 
-> **Superseded (2026-10-19):** the mighty foot is no longer a hand-tracked melee ray. Selected
-> kicks and quick kicks leave the body like the native kick and go where the **head** looks (the
-> shot sample now carries the head direction), with a 3D boot shown swinging out. The hand-melee
-> validation below (`smoke_melee_hand.py`, removed) documents the earlier design only.
+VR Setup > **Melee: Swing** (`vr_melee 1`, the default) or **Button** (`vr_melee 0`, the trigger
+attacks as before). The game's own melee code stays in charge in both modes: its weapon frames,
+hit frames, damage rolls, combos, stun, costs and enemy reactions are unchanged. Swing mode only
+changes three things:
 
+1. **What starts an attack.** Swinging the weapon hand presses the game's own input (Fire, or what
+   the game profile names) for that swing; the trigger no longer attacks with a swung weapon.
+2. **Where the hit comes from.** When the game's own code then fires its melee shot (on its own
+   hit frame), the shot leaves the swinging hand into the first enemy the swing's hit volume passed
+   through, instead of the body's aim.
+3. **How hard it hits.** The game's damage for that shot is scaled by how fast the weapon's tip moved
+   (0 for a slow wave, 1.0 for a full swing, up to 1.25 for a very hard one).
 
-The native selected KNEE weapon and quick-kick counter now use the constrained
-physical hand ray. Native windup, damage, steroid bonus, smoke, switches,
-ownership, ammo and actor simulation remain in EDuke32. This is a hand-aimed
-native kick adapter; foot tracking and full-body IK remain integration work.
+The measured swing travels in the synced VR shot sample (NETVERSION 18, wire v3), so in multiplayer
+the server decides hits and damage with the same code, from the same swing.
 
-## Reference and adapter
+Code: `source/duke3d/src/vr.cpp` (`updateMelee`, `meleeWeapon`, `meleeScale`), `vrshoot.cpp`
+(`G_VRMeleeAim`, `G_VRMeleeDamage`, `G_VRMeleeThrow`), the melee shot hooks in `player.cpp`
+(`A_ShootHardcoded` KNEE, `A_ShootCustom` PROJECTILE_KNEE / short hitscans / timed melee projectiles /
+thrown projectiles, `Proj_HandleKnee`). Per-game data: the `melee` and `gadget ... throw` lines of each
+game's `vrgame.txt` (syntax at `VRGameProfile` in `vr.cpp`).
 
-EDuke32 P_ProcessWeapon/P_FireWeapon drive selected kicks. P_HandleSharedKeys
-starts quick_kick=14; P_DoCounters calls A_Shoot(KNEE) at8, independently of the
-selected weapon. A_ShootHardcoded/Proj_HandleKnee handle contact and effects.
-The pinned RazeXR historical engine e243dda6690b703146293437a13fcc71c5f3a80a
-dispatch.cpp selects shoot_d_override, whose controller-derived origin/aim
-also reaches shootknee. Its temporary player-struct mutation is not copied.
+Reference: Ancient Dungeon VR (`work/melee-analysis/ANCIENT_DUNGEON_MELEE.md`, static analysis of its
+`ADVR.dll`); the per-game melee analysis is `work/melee-analysis/MELEE_MODS.md`.
 
-The local tripmine hitscan helper is renamed P_HandWeaponHitscan and reused for
-melee: existing readiness, constrained hand origin/sector, physical vector,
-owner cstat restoration and explicit CON Z override. Selected melee requires
-the native KNEE/Shoots/WorksLike match. The native quick counter at8 explicitly
-permits the ordinary KNEE while another weapon is selected. Custom projectile
-replacement still uses its original path. NPC, blood-splat and flat kick paths
-keep their native logic.
+## What is swung, what stays on a button
 
-Tracked contact follows the physical ray without the flat body's6<<8 Z and15
-angle offsets. That keeps nominal aiming reticle and physical hit line aligned.
-Native1024 Manhattan reach from the resolved origin extends to physical Z:
-`(abs(dx)+abs(dy))*16+abs(dz)<1024*16`. A vertical ceiling contact therefore has
-finite reach. This uses int64 differences and does not move player state.
+| Game | Swung (hand) | Trigger only (as before) | Thrown by hand (hold trigger, swing, release) | Guard / parry |
+|---|---|---|---|---|
+| Duke 3D, Atomic, World Tour, DC / Nuclear Winter / Life's a Beach | — (Duke has no hand melee weapon) | mighty foot: selected kick and quick kick (they go where you look, the 3D boot swings) | pipe bomb (native immersive throw) | — (the game has none) |
+| Ion Fury | Electrifryer (slot 0) | — | bowling bomb (HANDBOMB) | — (none in the game) |
+| Alien Armageddon 5.66 | fists, vorpal blade / Wes's sword / Deanova's claws (slot 0) | chainsaw (slot 0 while it is on), all kicks | pipe bombs (HANDBOMB) | blade: AA's own facing block; a quick raise into a guard presses Use = AA's projectile parry |
+| Demon Throne 3.03 | knight: fists, necrosword, hammer, axe, Armageddon sword, in the **left (off) hand** | gunslinger kick and buzzsaw | spear (charge: hold the trigger to charge, swing, release), grenades (HANDBOMB) | knight's shield in the right hand: raise it in front of you = alt fire held (BARB_BLOCKER) |
+| AMC Squad 5.2.2 | every weapon that shoots an AMC melee projectile (PROJ_USERDATA 131072): fists, daggers, katanas, swords, axes, morningstar, mop ... | temp chainsaw, kicks, the Quick_Kick loadout melee | grenades (HANDBOMB) | raise the weapon into a guard = AMC's held block (Look_Left); its parry window opens when the guard goes up |
+| A.W.O.L. 1.3 | knife (key 1) | — | throwing knife (trigger with the knife out), grenades (gadget wheel arms them in the hand) | — (none in the game) |
 
-Right stick click maps to native Quick_Kick. Pose/focus/reference recovery
-blocks that raw button along with Fire, and keeps the pose invalid until the
-blocked source is released. The existing native readiness/release latch now
-includes Fire, alternate Fire and Quick_Kick as one held group. There is no new
-replicated counter, gesture state or damage protocol. Current controller-button
-behavior is compiled but not yet exercised through OpenXR during the GPU hold.
+Exceptions by design: feet/kicks and chainsaws are never swung. Charge and hold actions are on the
+trigger (Fury's baton discharge is alt fire held on the trigger, Demon Throne's spear charges while the
+trigger is held, the DT hammer's thrown variant is alt fire held on the trigger during the wind-up).
 
-## Observed failures and fixes
+## The swing
 
-The first quick-loss run showed post-filter input bits0 and no damage while
-tracking was invalid, but native quick counters kept restarting. On release and
-new press two actual impacts damaged the target. P_HandleSharedKeys runs before
-P_ProcessInput's filter, so it had already consumed raw Quick_Kick each tick.
-G_VRQuickKickBlocked now gates that earlier handler using the same capability
-and readiness state. It does not run the mutating release filter a second time
-on already-filtered input. The original failed case is
-`work/melee-hand-quick-loss-initial.json`.
+Per display frame (`updateMelee`):
 
-A mixed-build native probe also demonstrated an incompatible older server:
-it never acknowledged melee capability, yet raw quick input made a body-aimed
-KNEE at(1599,4122,-7392), angle15, and real target health100→86. The new client
-had a valid pistol hand pose; the old quick handler did not know how to refuse
-it. `work/melee-oldserver-probe.json` records that actual session. The existing
-NETVERSION guard advances3→4 to require matching builds, consistent with the
-user's lack of an older-peer compatibility requirement. No packet fields are
-added: feature32 upgrades mask31→63, capability messages remain9bytes and the
-pose movement tail14bytes. A new compatibility layer is unnecessary.
+- **Tip velocity.** The runtime's grip linear velocity plus its angular velocity crossed with the
+  grip-to-tip lever (`gripVelocity + gripAngularVelocity x (tip - grip)`), falling back to finite
+  differences; mean of the frames in the last 60 ms (AD VR: a 5-frame mean, about 55 ms at 90 Hz).
+- **Inertia.** The weapon's tip follows the hand on a critically damped spring of natural frequency
+  `omega` (below), sub-stepped at 4 ms, kept the weapon's length from the grip; if it lags more than
+  60 degrees it snaps back (AD VR snaps its joint at 0.3 m). The drawn held model is rotated from the
+  hand's aim to the lagged axis, so a heavy weapon visibly trails a fast swing.
+- **Start / end.** A swing starts when the smoothed tip speed reaches `0.45 x full`, after it has been
+  below `0.25 x full` (re-armed), and at least `cooldown` after the last one; it ends below
+  `0.25 x full` or after 0.6 s. The start presses the weapon's input for at least two game tics and
+  until the game's weapon frame moves (at most 10 tics), so a slow frame or a weapon still coming up
+  does not lose it.
+- **Latch.** From the start, the swing (grip position, weapon axis at the start and at the peak, peak tip
+  speed, damage scale, the hit volume) is sent in every shot sample for `max(0.6 s, (hit + 8) / 30 s)`
+  and at least `hit + 10` game tics, long enough for the game's own hit frame however the game times it.
 
-The initial steroids test prepared inventory before native join initialization
-finished and the joining player's inventory was overwritten. That was fixture
-setup, not evidence of a melee damage defect. The final steroid test sets100
-controlled native inventory in PREWEAPONSHOOT, then observes the original bonus
-in actual target damage. It never assigns damage or creates a kick actor.
+## Hit volume and reach
 
-## Actual CPU multiplayer proof
+The hit volume is the **whole held model** (voxel or MD3) measured from its frame bounds and its grip
+tag: `front` (grip to the far end), `back` (grip to the butt) and `radius` across. A hilt or pommel hit
+counts like a blade hit; there are no strike marks. Along the weapon axis it is extended to **the game's
+own reach** where the model is shorter: 1024 Build units for KNEE-type melee, the projectile's range
+for a custom melee hitscan (AA's SABERPROJ 1280, DT's PUNCHPROJ 1536 ...). Without a model (sprite
+mode, `vr_models 0`, a missing model) it is a reach-long volume of radius 32 units. The volume is swept
+in 9 steps from the axis at the swing's start to the axis at its peak; the first enemy it touches (in
+sweep order, then nearest), and that the hand can see, is the target and the game's shot is aimed at it.
+Without one the shot goes along the peak axis. Team mates are never targets in co-op (friendly fire
+off) and team games. So reach is never shorter than the game's normal melee reach.
 
-`smoke_melee_native.py` drives real RCTRL and private Q bindings in a dedicated
-server/client session. The immutable pre-adapter CPU input executable is
-`work/eduke32-cpu-input-before-melee`, SHA256
-`a8ac0af1a51d2a31a8564cec054dfb44ff1eda2d7af7b7b5ae81c9dccd514f6a`.
-Selected kick reaches frame7; quick-kick reaches counter8 while pistol stays
-selected. Real KNEE callbacks, target damage convergence, unchanged ammo and
-too-far rejection are observed. Current flat results compare original impact
-position/sector/angle/owner/initial EGS strength and ammo against that reference.
-EGS strength is measured before native random damage/bonus; this is not an
-ambient-RNG equivalence assertion. Transient client actor callbacks alone are
-not required to establish damage replication.
+## The bonk
 
-`smoke_melee_hand.py` uses simulated poses through the existing native setter.
-The real client negotiates, serializes its own input/pose and receives native
-server snapshots; input is ordinary SDL in an owned FIFO. Bubblewrap hides GPU
-devices and process maps/handles are audited. No fake packets, hit actors,
-damage commands, OpenXR or GL context are involved.
+When the game's own melee shot hits (`Proj_HandleKnee` / the hitscan's contact, the local game in single
+player and the client's own prediction of its swing in multiplayer), the weapon is held pointing at what it
+hit for 0.15 s with a little bounce of the tip's velocity, then the spring brings it back to the hand; a
+strong haptic pulse (1.0, 80 ms, AD VR: 70 ms) plays on the weapon hand, and the game's own hit effects
+(sound, smoke, blood) play as always. Reach is not shortened by it: the bonk only moves the drawn weapon.
+Note: the hit lands on the game's own hit frame, so the bonk comes 0.2 to 0.4 s after the swing (the
+game's own wind-up, see the table).
 
-The ten cases cover selected/quick actual target damage, pitched contact,
-closed-wall clamping/contact without behind-wall damage, out-of-reach target,
-near/far vertical ceilings, selected/quick tracking loss and held recovery,
-and native steroids bonus. The quick-loss case now reaches zero counters
-without queued restarts, suppresses every held native Quick_Kick sample, and
-allows one impact only after release/new press. Real F12 shows the native scene.
+## Weight, speed and cooldown from each weapon's own timing
 
-Result paths, build hashes and protocol rejection are recorded with the final
-checkpoint in `outputs/evidence/melee-native-validation.json`. The baseline
-CPU input build/helper commands are in [DEVASTATOR.md](DEVASTATOR.md).
+From the game's numbers for the held weapon: `hit` = tics from the press to the (last) hit frame (the
+weapon's FireDelay, or the profile's `hit N` where a script times it), `cycle` = tics per swing (TotalTime,
+or `cycle N`), `front` = the model's length in front of the grip (0.6 m without a model):
 
-```sh
-python3 tools/vr/smoke_melee_hand.py \
-  --binary work/eduke32-cpu-input --input-helper work/headless_vr_input.so \
-  --grp /path/to/owned/DUKE3D.GRP --work-dir work/melee-hand \
-  --case quick-loss
-```
+| Quantity | Formula | Why |
+|---|---|---|
+| heaviness | `clamp((max(hit, cycle/2) - 5) / 15, 0, 1)` | 5 tics to strike is a flick, 20 a heavy wind-up |
+| spring `omega` (rad/s) | `30 - 21 x heaviness` (lag about `1/omega`: 33 ms light .. 111 ms heavy) | a heavy weapon trails the hand more |
+| full-damage tip speed `full` (m/s) | `(2.6 + 4.5 x min(front, 1.2)) x (1 - 0.25 x heaviness)` | a longer weapon's tip moves faster for the same arm swing; a heavy one needs less |
+| damage scale | `0` up to `0.4 x full`, linear to `1.0` at `full`, then up to `1.25` at `1.5 x full` (synced as a byte, /200) | AD VR: no damage below a threshold, about linear above it, full swing = nominal damage (the port allows +25 %) |
+| swing start / end | `0.45 x full` / `0.25 x full` | the start threshold gives about 8 % damage: a deliberate tap barely hurts |
+| cooldown | `clamp(0.6 x cycle / 30, 0.2, 1.0)` s | flailing never out-paces the game's own rhythm (Fury's stun stacking, AMC stamina); the game also refuses a press while its own swing runs |
 
-Native/OpenXR/CPU compilation and these CPU gameplay tests do not establish
-headset input, model/foot attachment, complete SPS, WAN/loss, arbitrary mods or
-physical comfort/performance. Full VR remains incomplete.
+AD VR's own thresholds (tip 7.75 m/s for zero, 17.75 m/s for full) are for a standing room-scale
+sword fight; the port's are lower because the game's reach does the reaching, and seated play must be
+able to land full hits.
+
+### Per weapon
+
+Values as logged by `EDUKE32_XR_TEST_MELEE=1` (`VR melee weapon:` lines) where a lab run measured them,
+else computed from the same formula with the game's timing (`front` 0.60 m: no held model).
+
+| Game | Weapon | hit / cycle (source) | heaviness | omega | full m/s | start m/s | cooldown s |
+|---|---|---|---|---|---|---|---|
+| Duke | mighty foot (kick, not swung) | 7 / 14 (WEAPON0 defaults) | 0.13 | 27.2 | 5.12 | — | — |
+| Ion Fury | Electrifryer | 10 / 17 (`hit 10 cycle 17`: script strike at frame 21 of its x2 timeline, chain 7 tics later) | 0.33 | 23.0 | 4.86 | 2.19 | 0.34 |
+| A.W.O.L. | knife | 10 / 19 (`hit 10 cycle 19`: FireDelay 8/10/11 by its random variant, loop 19 -> 5) | 0.33 | 23.0 | 4.86 | 2.19 | 0.38 |
+| Alien Armageddon | fists | 7 / 14 (WEAPON0 FireDelay 7, TotalTime 14) | 0.13 | 27.2 | 5.12 | 2.31 | 0.28 |
+| Alien Armageddon | vorpal blade / sword / claws | 9 / 16 (`hit 9 cycle 16`: first saberpos window 8-11) | 0.27 | 24.4 | 4.95 | 2.23 | 0.32 |
+| Demon Throne | knight fists | 7 / 14 (WEAPON0; PUNCHPROJ at frame 6) | 0.13 | 27.2 | 5.12 | 2.31 | 0.28 |
+| Demon Throne | necrosword | its FireDelay / TotalTime (SWORDPROJ frames 5-8 of 16) | ~0.20 | ~25.8 | ~5.0 | ~2.3 | 0.32 |
+| Demon Throne | hammer | 12 / 24 (`hit 12`: KNEE frames 6-11, quake at 12) | 0.47 | 20.2 | 4.68 | 2.11 | 0.48 |
+| Demon Throne | axe | 13 / 22 (`hit 13`: SWORDPROJ frames 8-13) | 0.53 | 18.8 | 4.59 | 2.07 | 0.44 |
+| Demon Throne | Armageddon sword | its FireDelay / TotalTime (hits on frames 8-11 of 16) | ~0.20 | ~25.8 | ~5.0 | ~2.3 | 0.32 |
+| AMC Squad | fists | 7 / 17 (FireDelay / TotalTime) | 0.23 | 25.1 | 4.99 | 2.25 | 0.34 |
+| AMC Squad | katana | 8 / 15 | 0.20 | 25.8 | 5.03 | 2.27 | 0.30 |
+| AMC Squad | magic axe, vorpal sword | 18 / 25 | 0.87 | 11.8 | 4.15 | 1.87 | 0.50 |
+
+With a held model, `front` is the model's own length and `full` rises with it (a 1 m sword: about
+6.8 m/s light, 5.3 m/s heavy). The table's numbers are for the no-model case; the lab runs below list
+the measured ones.
+
+## Throws
+
+Every throw is the pipe bomb's: hold the trigger, swing, let go. The release velocity is the fastest
+hand sample of the last 120 ms (AD VR uses the velocity 2 frames before release; the pipe bomb path
+already did this). A release slower than 1 m/s does not throw (or, for a charge weapon, lets the game
+throw its own way). The throw is latched in the shot sample (1.2 s and 40 game tics, used once) and the
+projectile the game shoots next (some games shoot it many tics later: A.W.O.L.'s knife 15 tics after the
+key) leaves the hand along the release direction, its speed the game's own scaled by
+`clamp(hand / 4 m/s, 0.6, 1.6)`. Hand-thrown weapons (WorksLike HANDBOMB: Duke's pipe bomb, Fury's bowling
+bomb, mods' grenades) use the native immersive pipe bomb throw in Swing mode.
+
+- `melee SLOT charge`: the trigger is Fire (hold to charge), the release throws (Demon Throne's spear).
+- `melee SLOT swing ... throwkey FUNC`: with that melee weapon out, the trigger throws a separate item:
+  release presses FUNC and its projectile leaves the hand (A.W.O.L.'s throwing knife).
+- `gadget ... throw`: picking the gadget arms it in the hand; the trigger then throws it (A.W.O.L.'s
+  grenades).
+
+## Guard, block and parry
+
+`melee ... block FUNC [hand other]`: holding the weapon (or the other hand: a shield) raised in front of
+the face or upper chest (0.12-0.7 m ahead of the head, within 0.4 m sideways, from 0.4 m below to 0.25 m
+above it) while it is not swinging holds the game's own block input. `parry FUNC`: reaching the guard
+quickly (the hand moved at 1.5 m/s or more in the last 150 ms) also presses FUNC once, for games with a
+timed parry (AA's Use within 1-7 tics of the impact). AMC's own parry window opens when its block starts,
+so a guard raised just before a hit is its perfect parry. Duke, Ion Fury and A.W.O.L. have no block.
+
+## Demon Throne's off hand
+
+`melee ... hand off`: while that weapon is out the off (left) hand is the weapon hand: the held model,
+the swing and the shot origin follow it; the right hand holds the shield (`block Alt_Fire hand other`).
+
+## Button mode
+
+`vr_melee 0`: the trigger fires every weapon as the game's Fire (melee shots then use the earlier VR aim:
+the head direction for KNEE, the hand for custom hitscans/projectiles in non-Duke games), grenades are
+thrown by the game's own key, no guards. The shot sample then carries no melee block flags.
+
+## Multiplayer
+
+Required and tested for Duke 3D (its kicks, pipe bomb, guns through the new wire format); Ion Fury works
+in co-op (swings, scaled damage and the bowling bomb throw are decided on the server). Alien Armageddon,
+Demon Throne, AMC Squad and A.W.O.L. are single player only. Server and clients must be the same build
+(NETVERSION 18): an older server refuses the new clients at connect.
+
+## Tests
+
+Lab scenes (`tools/vr/smoke_xr_scene.py` under `software_xr_lab.py`, Voxel Duke pack,
+`--env EDUKE32_XR_TEST_MELEE=1 --env EDUKE32_XR_TEST_SHOTS=1`). The `swing` scene step moves a hand from
+one pose to another at a given tip speed; `xr_press NAME SECONDS` holds a game function, `xr_armthrow
+NAME` arms a hand throw, server `net_spawn P TILE DIST freeze` spawns an inert target and
+`net_spriteinfo last` prints its health/pending damage (`htextra`).
+
+- `mp-melee-duke.json` (dedicated server + bot): quick kick and selected kick hit the target on the
+  server, pipe bomb throw, pistol hitscan; run with `--cvar vr_melee=0` too (Button).
+- `mp-melee-fury.json` (dedicated server + bot): three baton swings (slow and hard: damage 10 -> 4 and
+  10 -> 12 on the server), the alt-fire discharge on the trigger, the bowling bomb throw.
+- `fury-melee.json`, `aa-melee.json`, `dt-melee.json`, `awol-melee.json`: single player.
+
+Not tested: a real headset (feel of the thresholds, the spring, the guard zone and the haptics), AMC
+Squad in the lab, and every weapon variant of every game (see the lab notes in the commit log).
