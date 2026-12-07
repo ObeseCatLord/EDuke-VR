@@ -1,9 +1,12 @@
 [
  {"pose": {"head": [0, 1.6, 0, 0, -15, 0], "left": [-0.35, 1.2, -0.3, 20, -15, 0], "right": [0.35, 1.2, -0.3, -20, -15, 0]}},
  {"wait": 8},
+ {"console": "map e1l1.map"},
+ {"until": "User Map", "timeout": 120},
+ {"wait": 8},
  {"console": "xr_setvar epselect 0"},
  {"console": "xr_setvar startmode 5"},
- {"wait": 6},
+ {"wait": 8},
  {"console": "god"},
  {"console": "r_voxels 0"},
  {"console": "xr_weapons"},

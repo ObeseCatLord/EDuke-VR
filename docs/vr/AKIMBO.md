@@ -103,12 +103,28 @@ sprite cards and both crosshairs' rays. Console requests: `xr_setarray NAME INDE
 server: `net_setvar NAME VALUE [PLAYER]`. Scenes: `tools/vr/scenes/akimbo-*.json`, `mp-akimbo-fury.json`; runner
 `work/akimbo-lab.sh` (one lab at a time, under the shared lock).
 
-## Lab results
+## Lab results (Linux software-XR lab, Voxel Duke pack, 2026-12-07)
 
-(see below)
+Hands posed 0.7 m apart, each turned 20 degrees outward and 10-15 degrees down; then moved independently. Captures and
+the shot logs are kept in `work/akimbo/evidence/` (not in git).
+
+| Game / weapon | Scene | Result |
+|---|---|---|
+| Ion Fury, two Penetrators, single player | `akimbo-fury.json` | Fire: 6 shots `gun=right hand=weapon` (native), 6 `gun=left hand=off` (script, 4 tics later). Sprite cards: each SMG (tiles 6007/6029) in its own hand, both firing; moving the hands moves each SMG on its own; bullet impacts in two places, one per hand. |
+| Ion Fury, co-op (dedicated server + 1 bot) | `mp-akimbo-fury.json` | Server log: 36 `VR akimbo shot: player=1 ... gun=left hand=off` and 36 `gun=right hand=weapon` (the server fires the second SMG from the left hand, `sync`); client capture: two impact clusters, each with its own crosshair. |
+| Alien Armageddon, Duke's dual pistols (`dukeupgrades[1]` 4) | `akimbo-aa.json` | 12 right (native) / 11 left (script) shots; right offset 202,157 direction +10825 sideways, left 202,-157 direction -10825: mirror images. Models: the pistol model in each hand; sprites (`vr_models 0`): each pistol sprite (tile 2524) in its hand with its own muzzle-flash frame. |
+| Demon Throne, dual revolvers | `akimbo-dt.json` | 8 right (native) / 8 left (script at kickback 8) shots, directions 40 degrees apart about the body's forward. Sprite cards (tile 2680 twice) move with each hand. (The revolvers render dark: the scene forces DT's intro `cutscene` off, which leaves the player sprite's shade dark; the flat mirror shows them dark too.) |
+| AMC Squad, Micky's akimbo pistols (`gun_firemode` 64) | `akimbo-amc.json` | One burst: shot 0 `gun=right hand=weapon`, shot 1 `gun=left hand=off`, directions 40 degrees apart. Sprites in each hand (tiles 16478, 8990 split by side). Micky's dual shotguns: the left trigger presses SECONDARY_FIRE (logged) but the lab's Micky never raised the second shotgun (it needs AMC's specialist equipment), so its left shot is untested. |
+| Ion Fury, `vr_akimbo 0` | `akimbo-fury-off.json` | No akimbo routing (no `VR akimbo shot`), the HUD as one card in the weapon hand as before. |
+| Duke 3D co-op regression (NETVERSION 19) | `mp-melee-duke.json` | passed: server-side kick, pipe bomb, hitscan from the VR client. The Devastator code is unchanged. |
+| (earlier, reverted) Duke Devastator as akimbo | — | Worked, but the Devastator is one weapon with two pods: reverted. |
 
 ## Not done
 
 - Remote players' bodies show only the weapon-hand gun (`VRBodyPose` has one weapon).
 - AA: Deanova's WSTE-M8, the Dual Blitz Shotty, Wes's dual revolver: not traced or configured.
-- Real headset, Windows, ARM: not tested (Linux lab only).
+- AMC's dual shotguns (left gun on secondary fire) and dual SMGs/uzis, AA's Bombshell/Wes pistols, Wes's uzis and Mando's
+  slugthrowers: configured from the scripts, not run in the lab (only AA Duke's pistols, AMC's pistols, Fury and DT were).
+- Off-hand tracking lost mid-burst (designed to fall back to the weapon hand) and left-handed aiming (`EDUKE32_XR_AIM=left`)
+  were not run in the lab.
+- Real headset, Windows, ARM: not tested (Linux lab only, as asked).

@@ -1,0 +1,18 @@
+[
+ {"pose": {"head": [0, 1.6, 0, 0, -10, 0], "left": [-0.35, 1.2, -0.3, 20, -10, 0], "right": [0.35, 1.2, -0.3, -20, -10, 0]}},
+ {"console": "god"},
+ {"console": "vr_akimbo 0"},
+ {"console": "xr_weapons"},
+ {"wait": 2},
+ {"console": "xr_select 3"},
+ {"wait": 3},
+ {"console": "xr_setvar other_smg 1"},
+ {"console": "xr_setvar other_smg_toggle 12"},
+ {"wait": 4},
+ {"capture": "fury-off-apart"},
+ {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}},
+ {"wait": 1.5},
+ {"capture": "fury-off-fire"},
+ {"buttons": {"right": {"trigger_value": 0.0, "trigger_click": 0}}},
+ {"wait": 1.5}
+]
