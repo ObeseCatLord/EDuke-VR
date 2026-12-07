@@ -106,18 +106,24 @@ def main():
     level = ['-map', args.map] if args.map else [] if args.level == 'title' else ['-v' + args.level.split(',')[0], '-l' + args.level.split(',')[1]]
     pack = [] if args.pack == 'default' else ['--pack', args.pack]
     server, bots, flat = None, [], None
+    # A total conversion's server and bots load it the way the launcher does: -j FOLDER -gamegrp NAME.
+    tc = []
+    if args.game:
+        grps = [n for n in ('fury.grp', 'WGR2.grp', 'AMCSQUAD.GRP', 'awol.grp') if (args.game / n).exists()]
+        tc = ['-j', str(args.game.resolve())] + (['-gamegrp', grps[0]] if grps else [])
     if args.server:
         # Dedicated co-op server, flat, in its own directory; the VR game joins it.
         host = lab / 'server'; host.mkdir()
         (host / 'eduke32.cfg').write_text(CONFIG)
-        (host / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
+        if not args.game:
+            (host / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
         if args.map and (lab / args.map).is_file():
             (host / args.map).write_bytes((lab / args.map).read_bytes())
         flat = {k: v for k, v in env.items() if not k.startswith('XR_') and k not in
                 ('EDUKE32_XR', 'EDUKE32_XR_CAPTURE_REQUEST', 'EDUKE32_XR_CONSOLE_REQUEST', 'EDUKE32_XR_TEST_HELD')}
         server_log = (host / 'game.log').open('w')
         server = subprocess.Popen([str((args.server_binary or args.binary).resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-dedicated',
-                                   '-port', str(args.server), '-c2', *level, '-s1', *args.args.split()],
+                                   '-port', str(args.server), '-c2', *tc, *level, '-s1', *args.args.split()],
                                   cwd=host, env=flat, stdin=subprocess.PIPE, stdout=server_log, stderr=subprocess.STDOUT)
         server_text = lambda: (host / 'game.log').read_text(errors='replace')
         limit = time.monotonic() + 60
@@ -181,10 +187,11 @@ def main():
                 # Flat players: the plain binary in its own directory (no launcher, no input).
                 bot = lab / f'bot{n}'; bot.mkdir()
                 (bot / 'eduke32.cfg').write_text(CONFIG + f'\n[Comm Setup]\nPlayerName = "Bot{n}"\n')
-                (bot / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
+                if not args.game:
+                    (bot / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
                 if args.map and (lab / args.map).is_file():
                     (bot / args.map).write_bytes((lab / args.map).read_bytes())
-                bots.append(subprocess.Popen([str(args.binary.resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm',
+                bots.append(subprocess.Popen([str(args.binary.resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm', *tc,
                                               '-connect', f'127.0.0.1:{args.server}', *args.args.split()],
                                              cwd=bot, env=dict(flat, EDUKE32_XR_CONSOLE_REQUEST=str(bot / 'console-request')), stdin=subprocess.DEVNULL, stdout=(bot / 'game.log').open('w'),
                                              stderr=subprocess.STDOUT))

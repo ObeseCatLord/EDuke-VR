@@ -1,0 +1,7 @@
+[
+  {"wait": 3},
+  {"console": "xr_where"},
+  {"until": "VR where: player=", "timeout": 60},
+  {"capture": "fury-mp"},
+  {"until": "Multiplayer client level synchronization complete", "from_start": true, "timeout": 30}
+]
