@@ -24,6 +24,11 @@
 # Icons: the TC's own weapon pictures (its "weapon icons" HUD mode, EVENT_DISPLAYWEAPON 1815-1860), and for the
 # variants that have none there, the side view of their pickup sprite (16 rotations, frame 4: COLTWEAPON 6650,
 # SSDBSHOTGUN 6684, SSMINIGUN 6716).
+# The card: the TC draws each gun in one corner of a 1024-px transparent tile (the Schofield's pixels are x 686-953 of
+# 1024, y 379-650 of 650, at the screen's right edge), so the card is cropped to the opaque pixels and that is what sits
+# over the hand (else the whole screen-wide rectangle is centred on the hand and the gun hangs 30-45 cm to its right).
+weaponcard opaque
+
 weapon 0 none noammo                                                      # Serious sneaker kick (no icon: the wheel shows key 1)
 weapon 1 6663 key 2 is DBPISTOLSSELECTED 0                                # Schofield .45
 weapon 1 6654 key 2 is DBPISTOLSSELECTED 1 owned GOTDBPISTOLS 1           # two Schofields
@@ -75,10 +80,14 @@ screen when menutoggle not 0 when NETTIEINTROPROFILVAR 1 when camerasprite not -
 
 # NETRICSA is a key-driven list (NETTIE.CON 2402-2470 menucode: Move_Forward / Move_Backward, or a look up / down,
 # move the highlighted entry one step per press; Open chooses it; the TC zeroes walking while it is up). `list`: the
-# menu laser points at it, moving the beam up or down steps through the entries (as the mouse does on a flat screen),
-# the trigger chooses, a left-stick flick steps too; head look no longer moves the highlight. The intro's avatar choice
-# (NETTIEINTROPROFILVAR) is the same kind of list.
-list Move_Forward Move_Backward Open when menutoggle not 0 when NETTIEINTROPROFILVAR 1
+# menu laser points at it, moving the beam up or down steps through the entries (as the mouse does on a flat screen; it
+# is relative stepping, not pointing at an entry), the trigger chooses, a left-stick flick steps too; head look no
+# longer moves the highlight. Left Y (Look_Down) closes it, as its own exit key.
+# The intro's avatar choice (INTRO3.map, NETTIEINTROPROFILVAR 1, EFFECTORS.CON 103) is not that list: its keys 1-6 only
+# set NETTIEAVATARTYPE 0-5 (EVENT_WEAPKEY1-6, WEAPHUD.con 2477+; drawn by NETTIE.CON 2970+) and Look_Down accepts it
+# (EVENT_LOOKDOWN, NETTIE.CON 5920). So beam / stick steps change NETTIEAVATARTYPE and the trigger presses Look_Down.
+list var NETTIEAVATARTYPE 0 5 Look_Down when NETTIEINTROPROFILVAR is 1
+list Move_Forward Move_Backward Open when menutoggle not 0
 
 # Wrist HUD: health, armour and ammo are the native status bar's (already split onto the wrists). Sam's animated head
 # and the power-up icons are the TC's own, drawn in EVENT_DISPLAYREST at the bottom of the screen (WEAPHUD.con 5560-5610:

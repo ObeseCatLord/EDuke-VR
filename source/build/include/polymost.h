@@ -48,6 +48,9 @@ void polymost_completeMirror();
 extern void (*polymost_xrSpriteBounds)(float x0, float y0, float x1, float y1);
 // While set, rotatesprite only reports its bounds (polymost_xrSpriteBounds) and draws nothing.
 extern bool polymost_xrBoundsOnly;
+// While set (and not bounds-only), polymost_xrSpriteBounds gets the rectangle of the tile's opaque ART pixels, not of
+// the whole tile (a HUD weapon drawn in one corner of a large transparent canvas: Serious Sam TC).
+extern bool polymost_xrSpriteBoundsOpaque;
 // While active (one stereo frame), face sprites are drawn as upright cards facing this point (Build x/y).
 typedef struct { int32_t x, y; bool active; } polymost_xrbillboard_t;
 extern polymost_xrbillboard_t polymost_xrBillboard;

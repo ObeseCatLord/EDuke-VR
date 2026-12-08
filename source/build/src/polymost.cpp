@@ -11744,6 +11744,41 @@ bool (*polymost_xrWeaponTileConsumer)(int32_t,int32_t,int32_t,int32_t,int32_t,in
 polymost_xrbillboard_t polymost_xrBillboard;
 void (*polymost_xrSpriteBounds)(float,float,float,float)=nullptr;
 bool polymost_xrBoundsOnly;
+bool polymost_xrSpriteBoundsOpaque;
+// Opaque ART pixel rectangle of a tile (u0, v0, u1, v1, exclusive ends; all -1 when unknown / none), cached per tile.
+static bool polymost_xrOpaqueRect(int32_t picnum, int16_t rect[4])
+{
+    static int16_t (*cache)[4] = nullptr;
+    if (!cache)
+    {
+        cache = (int16_t (*)[4])Xmalloc(sizeof(int16_t[4]) * MAXTILES);
+        for (int i = 0; i < MAXTILES; i++) cache[i][0] = -2;
+    }
+    if ((unsigned)picnum >= MAXTILES) return false;
+    if (cache[picnum][0] == -2)
+    {
+        cache[picnum][0] = cache[picnum][1] = cache[picnum][2] = cache[picnum][3] = -1;
+        vec2_16_t const siz = tilesiz[picnum];
+        if (siz.x > 0 && siz.y > 0 && tileLoad(picnum) && waloff[picnum])
+        {
+            auto const *const pixels = (uint8_t const *)waloff[picnum];   // column-major, 255 transparent
+            int u0 = siz.x, v0 = siz.y, u1 = -1, v1 = -1;
+            for (int u = 0; u < siz.x; u++)
+                for (int v = 0; v < siz.y; v++)
+                    if (pixels[u * siz.y + v] != 255)
+                    {
+                        u0 = min(u0, u); u1 = max(u1, u); v0 = min(v0, v); v1 = max(v1, v);
+                    }
+            if (u1 >= 0)
+            {
+                cache[picnum][0] = u0; cache[picnum][1] = v0; cache[picnum][2] = u1 + 1; cache[picnum][3] = v1 + 1;
+            }
+        }
+    }
+    if (cache[picnum][0] < 0) return false;
+    memcpy(rect, cache[picnum], sizeof(int16_t[4]));
+    return true;
+}
 bool (*polymost_xrRotateSpriteFilter)(int32_t,int32_t,int32_t,int16_t,int32_t,int8_t,char,int32_t,uint8_t,uint8_t,
                                       int32_t,int32_t,int32_t,int32_t,int32_t)=nullptr;
 #endif
@@ -11967,7 +12002,26 @@ void polymost_dorotatesprite(int32_t sx, int32_t sy, int32_t z, int16_t a, picnu
             float const x=pxy[v].x*(1.f/65536.f), y=pxy[v].y*(1.f/65536.f);
             x0=min(x0,x); y0=min(y0,y); x1=max(x1,x); y1=max(y1,y);
         }
-        polymost_xrSpriteBounds(x0,y0,x1,y1);
+        int16_t opaque[4];
+        bool empty=false;
+        if (polymost_xrSpriteBoundsOpaque && !polymost_xrBoundsOnly && polymost_xrOpaqueRect(globalpicnum, opaque))
+        {
+            // The opaque part's corners (tile pixel u, v -> screen as the quad above; a y-flipped tile's v runs from
+            // the bottom), intersected with the clipped quad's rectangle.
+            float ox0=FLT_MAX, oy0=FLT_MAX, ox1=-FLT_MAX, oy1=-FLT_MAX;
+            for (int corner=0; corner<4; corner++)
+            {
+                float const u=opaque[(corner&1) ? 2 : 0];
+                float v=opaque[(corner&2) ? 3 : 1];
+                if (dastat & RS_YFLIP) v=siz.y-v;
+                float const x=(cx+u*cosang2-v*sinang2)*(1.f/65536.f), y=(cy+u*sinang+v*cosang)*(1.f/65536.f);
+                ox0=min(ox0,x); oy0=min(oy0,y); ox1=max(ox1,x); oy1=max(oy1,y);
+            }
+            x0=max(x0,ox0); y0=max(y0,oy0); x1=min(x1,ox1); y1=min(y1,oy1);
+            empty=!(x1>x0 && y1>y0);
+        }
+        if (!empty)
+            polymost_xrSpriteBounds(x0,y0,x1,y1);
     }
     // Measuring only (VR akimbo cards: where a HUD sprite lands, before it is drawn into its hand's card).
     if (polymost_xrBoundsOnly) n = 0;
