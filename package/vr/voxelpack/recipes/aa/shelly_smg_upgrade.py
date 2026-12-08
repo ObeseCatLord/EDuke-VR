@@ -10,6 +10,9 @@ recipe: barrels, handguard and rails, laser box, foregrip, magazine, trigger and
 Nothing from Voxel Duke, no part files.
 """
 
+AAVOX = '8957_dualM4'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
+
 
 def build(m):
     m.material('pale', [7, 10, 14, 17, 20, 23, 26])   # the pale grey of the sight hood and rails

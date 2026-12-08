@@ -9,8 +9,14 @@ only looked at. All original parts (parts/blade_launcher_*.vox, drawn by parts/s
 nothing from AA's voxel or Voxel Duke.
 """
 
+AAVOX = '19931_ripsaw'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('blade_launcher_engine')
     m.part('blade_launcher_fork')
     m.part('blade_launcher_blade')
@@ -20,3 +26,8 @@ def build(m):
     m.mark('muzzle', x=(2, 6), y=(-6, 6), z=(-1, -1))
     m.mark('support', x=(24, 34), y=(-2, 2), z=(3, 5))
     m.option(flash_colours=((255, 240, 200), (255, 140, 40)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

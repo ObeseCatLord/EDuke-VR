@@ -10,8 +10,14 @@ handle; it was used as reference only. All original parts (parts/aa_commgun_*.vo
 parts/src/aa_commgun.py); nothing from Voxel Duke.
 """
 
+AAVOX = '17494_torpedo'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('aa_commgun_housing')
     m.part('aa_commgun_carry')
     m.cyl('x', (0, 9), 1.2, (0, 0), 'yellow', shade=6)                    # the lens
@@ -23,3 +29,8 @@ def build(m):
     m.mark('muzzle', x=(0, 1), z=(7, 11))
     m.mark('support', x=(15, 28), z=(15, 20))
     m.option(flash_colours=((235, 255, 215), (110, 235, 60)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

@@ -74,6 +74,28 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   bands; now a five-step ramp sampled from his own HUD hands (DUKE3D.GRP 2563-2565, 2570-2572; constants) and the
   same per-voxel mottle. Shape unchanged (the v7 shell). Proof `work/sheets/hands/duke_painting.png` (before / now /
   his HUD hands). The dev tree's `exports/eduke32/hands` holds the new shells; the release pack needs a rebuild.
+- **Alien Armageddon to the full bar: IN PROGRESS (user's order 2026-12-08: AA's own voxels where AA has them).**
+  Done: 45 families are now built from AA's own pickup voxels (`AAVOX = '<kvx>'` in the recipe; new helper
+  `recipes/aa/_aavox.py`: paste centred, automatic grip from the voxel's side view unless `marks` set it; the recipe's
+  old body is `by_hand()`, used without the AA install); 13 of them were already hand rebuilds that paste AA voxels and
+  now simply skip the sprite trace. Shared change: `build_recipes.model` skips `auto_trace_aa` for a recipe with
+  `AAVOX` when the AA install is there (one condition). Oversize voxels (versa_bow) fall back to 2x2x2 blocks.
+  Families without an AA voxel keep the sprite trace (cluster_bomb, ice_bomb, thermal_detonator, chronolator,
+  eviscerator, carbonite_rifle, goop_gun) or their hand recipe (annihilator, dea_claw, dea_pistol, juicer,
+  energy_saber, mando_wrist). Holds re-solved: all yaw 0.0, pitch -0.4..+0.3 (incinerator -2.1), thumb past centre
+  on all but blade_launcher (-40.6: not round the grip). Scores (viewer, pickup silhouette IoU vs the pickup tile; for
+  an own-voxel model the gap is the game's own voxel vs its sprite, as Ion Fury's chaingun 0.68): 0.38 blade_launcher,
+  0.42 versa_bow, 0.44 spider_mine, 0.54 duke_heavy_pistol, 0.57-0.70 shelly_smg(_upgrade), ice_bomb, bmfg, juicer,
+  wes_blade, double_d, shelly_rpg, glock; 0.70-0.87 most; 0.90-1.00 the rest. Sheets `work/sheets/aa/ownvoxel_a.png`,
+  `ownvoxel_b.png` (pickup | left | right with hands), renders `work/vx3/mv-aa3`.
+  **Still to do for AA (queue, in order):** (1) grips from the voxels' own side views: the automatic choice sits at
+  the rear / stock on glock, commgun, duke_combat_shotgun, double_d, blade_launcher, dea_crossbow (and versa_bow:
+  grip forward of support, wes_blade 0.04 m); the old `AUTO_MARKS` are sprite pixels and do not apply to the voxels:
+  give `marks=` per family after a `gripdbg`-style look at each voxel; (2) per-HUD-tile animation: AA's HUD-tile map
+  comes from `build_aa.hud_tiles`; reloads need the magazine as a moving part per family (`parts=`/`frames=` of
+  `_aavox.aavox`); (3) casing marks; (4) the six families with no real grip (blade_launcher, commgun, bmfg,
+  duke_minigun, double_d, versa_bow): model a handle or choose the HUD's hand position; (5) `RELEASE = True` per family
+  only after (1)-(4). Demon Throne after AA (its HUD tiles: WGR2 ART; the hero's hands are done).
 - **Hands, third pass: sculpted details (`build_hands.RELIEF`, shared tool change).** Voxels added proud of the
   surface after voxelising (the source shell's sparse rings left no vertices for the old normal offsets to move):
   Shelly's brown wrist strap (2.5 mm), sleeve hem and four sleeve folds (2 mm), glove stitching down the back and

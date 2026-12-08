@@ -9,11 +9,22 @@ All original parts (parts/wes_revolver_*.vox, drawn by parts/src/wes_revolver.py
 neither scale, so it was redrawn 48 long after it; none of its voxels are used.
 """
 
+AAVOX = '19681_Wes_gun'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('wes_revolver_barrel')
     m.part('wes_revolver_frame')
     m.part('wes_revolver_grip')
     m.mark('grip', x=(34, 47), y=(-2, 2), z=(16, 30))
     m.mark('trigger', x=(29, 30), z=(16, 18))
     m.mark('muzzle', x=(0, 2), z=(2, 8))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

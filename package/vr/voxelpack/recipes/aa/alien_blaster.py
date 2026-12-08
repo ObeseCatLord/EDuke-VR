@@ -11,8 +11,14 @@ All original parts (parts/alien_blaster_*.vox, drawn by parts/src/alien_blaster.
 neither scale, so it was redrawn 42 long after it; none of its voxels are used.
 """
 
+AAVOX = '5860_alienpistol'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('alien_blaster_body')
     m.part('alien_blaster_grip')
     m.glow((41, 41), (-2, 2), (2, 8))
@@ -22,3 +28,8 @@ def build(m):
     m.mark('trigger', x=(30, 31), z=(10, 12))
     m.mark('muzzle', x=(0, 1), z=(4, 9))
     m.option(flash_colours=((255, 240, 170), (250, 170, 40)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

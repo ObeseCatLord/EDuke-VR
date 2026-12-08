@@ -10,6 +10,9 @@ voxel has no handle at all, so a pistol grip, trigger guard and trigger are adde
 pods are cut short to make room for the hand). Nothing from Voxel Duke.
 """
 
+AAVOX = '8956_freezer_upgrade'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
+
 
 def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=None):
     """Paste AA's own voxel `name` resampled to up/down of its size (m.aa only offers whole-number

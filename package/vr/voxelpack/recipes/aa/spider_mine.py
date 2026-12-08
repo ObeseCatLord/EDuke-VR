@@ -8,11 +8,22 @@ lens and stem, and three small feet. AA's pickup voxel (spidermine) is the top v
 parts/src/spider_mine.py); nothing from AA's voxel or Voxel Duke.
 """
 
+AAVOX = 'spidermine'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('spider_mine_body')
     m.part('spider_mine_lens')
     m.glow_material('red')
     m.mark('grip', x=(-5, 5), z=(3, 8))
     m.mark('muzzle', x=(-16, -14), y=(-4, 4))
     m.option(flash=False, grip_axis=(1.0, 0.0))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

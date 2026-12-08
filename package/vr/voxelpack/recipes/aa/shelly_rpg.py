@@ -8,12 +8,18 @@ green drum with the grip and red trigger under it. All original parts (parts/she
 parts/src/shelly_rpg.py); nothing pasted from AA's voxel or Voxel Duke.
 """
 
+AAVOX = '7714_N64_RPG'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+
+
 # The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
 # trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
 AUTO_MARKS = dict(grip=dict(x=(55, 61), z=(17, 29)))
 
 
-def build(m):
+def by_hand(m):
     m.part('shelly_rpg_tube')
     m.part('shelly_rpg_drum')
     m.part('shelly_rpg_top')
@@ -23,3 +29,8 @@ def build(m):
     m.mark('muzzle', x=(0, 2), z=(6, 20))
     m.mark('support', x=(27, 45), z=(16, 19))
     m.option(flash_colours=((255, 240, 200), (255, 140, 40)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

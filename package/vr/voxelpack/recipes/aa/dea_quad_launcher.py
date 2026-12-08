@@ -8,8 +8,14 @@ would pass through the wrist), and the blue strut and dark skid under the front.
 pasted from AA's voxel or Voxel Duke.
 """
 
+AAVOX = '21987_dea_rpg'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('dea_quad_launcher_barrels')
     m.part('dea_quad_launcher_body')
     m.part('dea_quad_launcher_grip')
@@ -19,3 +25,8 @@ def build(m):
     m.mark('muzzle', x=(0, 2), z=(1, 15))
     m.mark('support', x=(24, 40), z=(15, 20))
     m.option(flash_colours=((235, 245, 255), (90, 130, 255)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

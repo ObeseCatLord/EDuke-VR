@@ -9,8 +9,14 @@ density: AA's own pickup voxel (mando_chaingun) is twice as fine and loses its s
 only looked at for the proportions. Nothing from AA's voxels or Voxel Duke is in the model.
 """
 
+AAVOX = 'mando_chaingun'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('mando_slugthrower_shroud')
     m.part('mando_slugthrower_body')
     m.part('mando_slugthrower_sight')
@@ -23,3 +29,8 @@ def build(m):
     m.mark('muzzle', x=(0, 1), y=(-2, 2), z=(6, 10))
     m.mark('support', x=(5, 17), y=(-3, 3), z=(11, 14))
     m.option(flash_colours=((255, 250, 220), (250, 190, 70)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

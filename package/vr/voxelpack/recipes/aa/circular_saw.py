@@ -9,8 +9,14 @@ HUD's striped guard, cog and tubes are missing, so the model is all original par
 drawn by parts/src/circular_saw.py); nothing from AA's voxel or Voxel Duke.
 """
 
+AAVOX = '0036_chainsaw'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('circular_saw_blade')
     m.part('circular_saw_body')
     m.part('circular_saw_guard')
@@ -20,3 +26,8 @@ def build(m):
     m.mark('muzzle', x=(-3, 2))
     m.mark('support', x=(29, 37), z=(-4, -3))
     m.option(flash=False)
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

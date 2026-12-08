@@ -9,8 +9,14 @@ trigger grip. All original parts (parts/nuke_launcher_*.vox, drawn by parts/src/
 pasted from AA's voxel or Voxel Duke.
 """
 
+AAVOX = '10357_atomic_launcher'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('nuke_launcher_tube')
     m.part('nuke_launcher_marks')
     m.part('nuke_launcher_scope')
@@ -21,3 +27,8 @@ def build(m):
     m.mark('muzzle', x=(0, 2), z=(2, 14))
     m.mark('support', x=(29, 34), z=(20, 27))
     m.option(flash_colours=((255, 240, 160), (255, 110, 20)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

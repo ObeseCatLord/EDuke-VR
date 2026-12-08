@@ -9,8 +9,14 @@ pickup voxel 21945_dea_sg was used as reference only (its fine texture does not 
 Voxel Duke density); nothing from Voxel Duke.
 """
 
+AAVOX = '21945_dea_sg'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('aa_dea_shotgun_body')
     m.part('aa_dea_shotgun_rear')
     # lights on the pods' tops and outer faces: orange left (+y), blue right (-y)
@@ -30,3 +36,8 @@ def build(m):
     m.mark('muzzle', x=(0, 2), y=(-3, 3), z=(4, 8))
     m.mark('support', x=(16, 24), y=(-2, 2), z=(16, 21))
     m.option(flash_colours=((235, 245, 255), (90, 150, 255)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

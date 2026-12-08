@@ -7,6 +7,9 @@ behind: the rear of the block is cut off square and given a black rear handle (a
 pickup voxel has only a tapering tail there), a throttle trigger, the two black caps on the top deck (the big
 filler cap and the smaller one left of it) and a dark back plate with a lit rim.
 """
+
+AAVOX = '7641_saw_smart'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
 import numpy as np
 
 

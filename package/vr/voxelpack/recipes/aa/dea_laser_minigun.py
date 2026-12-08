@@ -10,6 +10,9 @@ caps, the grip with trigger and guard, the yellow edge lines of the cover. Nothi
 files.
 """
 
+AAVOX = 'dea_chaingun'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
+
 CY = -0.5                                             # the gun is 12 voxels wide: y -6 .. 5
 
 

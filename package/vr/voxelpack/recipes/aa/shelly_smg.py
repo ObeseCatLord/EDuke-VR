@@ -11,6 +11,9 @@ device (round), handguard and rails, laser box, foregrip, magazine, trigger and 
 tube and stock. Nothing from Voxel Duke, no part files.
 """
 
+AAVOX = '7709_M4'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
+
 CY = -0.5                                             # the gun is 6 voxels wide: y -3 .. 2
 
 

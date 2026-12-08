@@ -10,6 +10,12 @@ drum (the pickup voxel only has a low hump there), the grip, trigger and ring gu
 resampling), the lamp. Nothing from Voxel Duke, no part files.
 """
 
+AAVOX = '22251_deaxbow'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+
+
 # The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
 # trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
 AUTO_MARKS = dict(grip=dict(x=(100, 110), z=(22, 34)))
@@ -47,7 +53,7 @@ def aa_two_thirds(m, name, at):
 CY = -0.5                                             # the model is 24 voxels wide: y -12 .. 11
 
 
-def build(m):
+def by_hand(m):
     m.material('hood', [136, 139, 141, 143, 208, 211, 213])           # dark red shadow -> the body's orange
     aa_two_thirds(m, '22251_deaxbow', (0, -12, 0))
     # sight hood (HUD 22253): a tall wedge, sloped at the front, a dark slot in its rear face
@@ -83,3 +89,8 @@ def build(m):
     m.mark('muzzle', x=(0, 3), y=(-3, 2), z=(8, 15))
     m.mark('support', x=(28, 44), y=(-4, 3), z=(18, 23))
     m.option(flash_colours=((235, 245, 255), (110, 170, 255)))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

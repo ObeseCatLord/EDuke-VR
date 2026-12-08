@@ -10,8 +10,14 @@ its voxels are used). length_m: the v6 file squeezes the long gun into 0.30 m, w
 built at the same scale as Shelly's pistol (0.0071 m per voxel) so both guns share one frame and grip size.
 """
 
+AAVOX = 'shellly_gun'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('shelly_heavy_pistol_gun')
     m.glow((2, 2), (0, 0), (0, 0))
     m.glow((42, 42), (-1, 1), (0, 0))
@@ -19,3 +25,8 @@ def build(m):
     m.mark('trigger', x=(32, 33), z=(8, 10))
     m.mark('muzzle', x=(0, 2), z=(1, 4))
     m.option(length_m=0.341)
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

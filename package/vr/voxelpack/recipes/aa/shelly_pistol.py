@@ -7,9 +7,20 @@ rubber grip. All original parts (parts/shelly_pistol_gun.vox, drawn by parts/src
 proportions follow AA's pickup voxel 7678_pistolS at half its resolution, none of its voxels are used.
 """
 
+AAVOX = '7678_pistolS'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('shelly_pistol_gun')
     m.mark('grip', x=(27, 39), y=(-2, 2), z=(9, 23))
     m.mark('trigger', x=(24, 25), z=(8, 10))
     m.mark('muzzle', x=(0, 2), z=(1, 5))
+
+
+def build(m):
+    if not A.aavox(m, AAVOX):
+        by_hand(m)

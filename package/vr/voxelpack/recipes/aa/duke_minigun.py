@@ -9,6 +9,9 @@ an empty frame there);
 the red thumb button is lit. Nothing from Voxel Duke, no original part files.
 """
 
+AAVOX = '8958_chaingun_upgrade'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
+
 
 def build(m):
     m.aa('8958_chaingun_upgrade', at=(0, -11, 0))

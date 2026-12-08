@@ -7,6 +7,9 @@ with kit primitives: the round launcher tube and its glowing ribs, the round bar
 blue cells behind the rail windows, sights, the trigger guard and trigger. Nothing from Voxel Duke.
 """
 
+AAVOX = '19899_wescar'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
+
 # The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
 # trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
 AUTO_MARKS = dict(grip=dict(x=(67, 75), z=(20, 32)))

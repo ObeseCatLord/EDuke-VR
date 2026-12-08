@@ -7,6 +7,9 @@ and legs. The voxel wears only a stub on its head; the striped orange beanie wit
 the top of HUD 22005 is added as an original part (parts/doll_bomb_hat.vox, drawn by parts/src/doll_bomb.py). Nothing from Voxel Duke.
 """
 
+AAVOX = 'doll'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
+
 
 def build(m):
     m.aa('doll', at=(0, -18, 0), orient='yxz', flip=(0,), note='the whole pickup voxel, face toward the muzzle side')

@@ -9,6 +9,9 @@ the lit sight screen and readout, the lit orange chevrons, coil and sphere band,
 for a hand), trigger guard and trigger. Nothing from Voxel Duke.
 """
 
+AAVOX = '21188_mando_desintegr'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
+
 
 def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=None):
     """Paste AA's own voxel `name` resampled to up/down of its size (m.aa only offers whole-number
