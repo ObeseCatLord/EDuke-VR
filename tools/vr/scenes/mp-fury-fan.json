@@ -39,6 +39,16 @@
 "server": "net_giveall"
 },
  {
+"wait": 2
+},
+ {
+"face_player": 2,
+"distance": 900
+},
+ {
+"wait": 3
+},
+ {
 "wait": 3
 },
  {

@@ -106,8 +106,12 @@ Results 2026-12-07 (llvmpipe lab, loaded host):
   sweep **up** through the hammer, a fast sideways sweep across it at hammer height, the hand resting on/at the hammer
   for 4 s, and a sweep with `vr_fanning 0`. The trigger still fires (ammo 86). After `vr_fanning 1` a sweep fires again
   (85). Captures: `work/fan/evidence/` (not in git).
-- `mp-fury-fan.json` (co-op): see the result table in the report / commit (server log `VR fan press: player=1` and
-  `VR weapon fire: player=1 weapon=1` per sweep).
+- `mp-fury-fan.json` (co-op: dedicated `eduke32-net` server + 1 bot, `--cvar r_precache=0`, the VR player moved 900
+  units in front of the bot): server log, 4 sweeps -> 4 `VR fan press: player=1` -> 4 `VR weapon fire: player=1
+  weapon=1` (ammo 90 -> 87), one shot each; the slow and the upward sweep pressed nothing; the trigger shot (ammo 86) on
+  the server too. Lab notes: without `r_precache=0` the client waits out the server's two-minute game-state timeout
+  (the same with the vr-akimbo build: not this change), and at the co-op start spot the server refused every shot
+  (`VR shot origin: nothing clear near the gun`: the gun was inside a wall), hence the move.
 
 Not tested: a real headset (the feel of the 0.7 m/s threshold, the box placement on a real controller, the haptics),
 a held Loverboy model (no pack has one yet: only the fallback box ran), left-handed aiming, Windows and ARM builds.
