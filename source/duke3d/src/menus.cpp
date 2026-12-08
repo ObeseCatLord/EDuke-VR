@@ -3692,7 +3692,10 @@ static void Menu_PopulateMods(bool rescan)
     {
         auto const game = G_ModSwitchGame(i);
         ME_MODS[i] = ME_MODS_TEMPLATE;
-        MenuModsNames[i] = Xstrdup(game->running ? (std::string("* ") + game->name).c_str() : game->name.c_str());
+        // The list is narrow: long names end in "..." (the full name is in the panel).
+        std::string name = game->running ? std::string("* ") + game->name : game->name;
+        if (name.size() > 28) name = name.substr(0, 26) + "...";
+        MenuModsNames[i] = Xstrdup(name.c_str());
         ME_MODS[i].name = MenuModsNames[i];
         MenuEntry_DisableOnCondition(&ME_MODS[i], !game->problem.empty());
         MEL_MODS[i + MODS_ACTIONS] = &ME_MODS[i];
@@ -6628,7 +6631,7 @@ int32_t m_mouselastactivity;
 
 int32_t Menu_CurrentEntry(void)
 {
-    return (m_currentMenu && m_currentMenu->type == Menu) ? ((MenuMenu_t *)m_currentMenu->object)->currentEntry : -1;
+    return (m_currentMenu && (m_currentMenu->type == Menu || m_currentMenu->type == List)) ? ((MenuMenu_t *)m_currentMenu->object)->currentEntry : -1;
 }
 #if !defined EDUKE32_TOUCH_DEVICES
 int32_t m_mousewake_watchpoint, m_menuchange_watchpoint;

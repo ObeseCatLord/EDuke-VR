@@ -18,7 +18,7 @@
 # preview  where the Mods menu takes the picture from, the game's own data at run time (nothing is shipped):
 #          file:PATH (an image in the game's folder), tile:N (an ART tile in the game's GRP or loose TILES*.ART,
 #          then Duke's), several separated by ",", tried in order
-# name, by what the menu shows (by: makers, "-" if unknown)
+# name, by what the menu shows (keep names short: the list is narrow; by: makers, "-" if unknown)
 # args     the game's command line after the executable. Quoted tokens keep spaces. Placeholders:
 #          {data}      this folder (the release's data/)       {release} the folder above it (play.sh's)
 #          {dir}       the game's folder                       {file}    the matched file (generic loose files)
@@ -36,16 +36,16 @@
 # matching a row is not searched further down; Duke's add-ons share a folder with DUKE3D.GRP, so they all match.
 #
 duke3d|DUKE3D.GRP|main|duke,single|keep|-|tile:2493|Duke Nukem 3D|3D Realms|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup {dukegrp}
-worldtour|DUKE3D.GRP+EPISODE5BOSS.CON|main|duke|keep|-|tile:2493|Duke Nukem 3D: 20th Anniversary World Tour|Gearbox Software, Nerve Software|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" -j "{dir}/maps" -gamegrp DUKE3D.GRP
+worldtour|DUKE3D.GRP+EPISODE5BOSS.CON|main|duke|keep|-|tile:2493|Duke 3D: World Tour|Gearbox Software, Nerve Software|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" -j "{dir}/maps" -gamegrp DUKE3D.GRP
 dukedc|DUKEDC.GRP|main|duke|keep|-|tile:2493|Duke It Out in D.C.|Sunstorm Interactive|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp dukedc.grp
-vacation|VACATION.GRP|main|duke|keep|-|tile:3281|Duke Caribbean: Life's a Beach|Sunstorm Interactive|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp vacation.grp
-nwinter|NWINTER.GRP|main|duke|keep|-|tile:2493|Duke: Nuclear Winter|Simply Silly Software|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp nwinter.grp -x NWINTER.CON
+vacation|VACATION.GRP|main|duke|keep|-|tile:3281|Duke Caribbean|Sunstorm Interactive|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp vacation.grp
+nwinter|NWINTER.GRP|main|duke|keep|-|tile:2493|Nuclear Winter|Simply Silly Software|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp nwinter.grp -x NWINTER.CON
 aa|AA.grp|main|duke|keep|-|file:wallpapers/menu.jpg,tile:2493|Alien Armageddon|-|-j "{data}" {localdata} {pack} -nosetup -j "{dir}" -j "{data}/games/aa" -g "{dir}/AA.grp" -x eduke32_vr_aa566.con {dukegrp}
-demonthrone|WGR2.grp|main|-|keep|-|tile:2492|WG Realms: Demon Throne|William Gee, Dan Gaskill|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/WGR2" -j "{data}/games/demonthrone" -gamegrp WGR2.grp
+demonthrone|WGR2.grp|main|-|keep|-|tile:2492|Demon Throne|William Gee, Dan Gaskill|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/WGR2" -j "{data}/games/demonthrone" -gamegrp WGR2.grp
 amc|AMCSQUAD.GRP|amc|cd|keep|-|tile:2493|The AMC Squad|James Stanfield and the AMC team|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/amc" -mx amc_vr_fixes.con -gamegrp AMCSQUAD.GRP
 awol|awol.grp|main|-|keep|-|tile:2493|A.W.O.L.|-|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/awol" -gamegrp awol.grp
 fury|fury.grp|main|-|built:voxel-fury|fury|tile:5463|Ion Fury|Voidpoint, 3D Realms|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/fury" -gamegrp fury.grp
-serioustc|DATA/SS3DCONS/SS3DVARS.CON|main|-|none|-|tile:2456|Serious Sam: The Build Engine Encounter|Bruno Lombard|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/DATA" -j "{data}/games/serioustc" -h ss3ddefs.def {dukegrp}
+serioustc|DATA/SS3DCONS/SS3DVARS.CON|main|-|none|-|tile:2456|Serious Sam TC|Bruno Lombard|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/DATA" -j "{data}/games/serioustc" -h ss3ddefs.def {dukegrp}
 generic|*|main|duke|keep|-|file:preview.png,file:preview.jpg,file:screenshot.png,file:screenshot.jpg,tile:2493|-|-|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup {dukegrp} {content}
 #
 # prepare|NAME|requires|command|notice|env|failure notes

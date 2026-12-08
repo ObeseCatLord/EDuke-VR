@@ -66,7 +66,8 @@ def build_tree(args, root):
         stub.parent.mkdir(parents=True)
         stub.write_text(FURY_STUB)
     for entry in sorted(args.games.iterdir()):
-        if entry.name in args.skip:
+        # Only the game folders (a release may be unpacked there too: its own files are not games).
+        if entry.name in args.skip or not entry.is_dir() or entry.name in ('data', 'linux', 'linux-arm64', 'windows', 'voxelbuilder', 'licenses'):
             continue
         if entry.name == 'amcsquad_522':
             # AMC Squad keeps saves and settings in its own folder: links to its files in a writable folder.
@@ -103,6 +104,8 @@ def main():
     parser.add_argument('--target', required=True, help='regex for the game name to switch to')
     parser.add_argument('--after', default=r'OpenXR menu presentation: 60 frames',
                         help='regex the new game logs once it is up (after the switch)')
+    parser.add_argument('--level', default='1,1', help='episode,level Duke starts in (eye captures need a level; the Mods menu '
+                        'opens from the pause menu), or "title"')
     parser.add_argument('--work-dir', required=True, type=Path)
     parser.add_argument('--display', default=':105')
     parser.add_argument('--remote-port', type=int, default=49777)
@@ -128,7 +131,8 @@ def main():
     deadline = time.monotonic() + args.timeout
     text = lambda: log_path.read_text(errors='replace')
     import subprocess
-    process = subprocess.Popen(['bash', str(root / 'play.sh'), 'vr', '-usecwd', '-nologo', '-noautoload'],
+    level = [] if args.level == 'title' else ['-v' + args.level.split(',')[0], '-l' + args.level.split(',')[1], '-s1']
+    process = subprocess.Popen(['bash', str(root / 'play.sh'), 'vr', '-usecwd', '-nologo', '-noautoload', *level],
                                cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=log_path.open('w'), stderr=subprocess.STDOUT)
     remote = None
 
@@ -183,11 +187,20 @@ def main():
             if abs(u - u_goal) < .03:
                 break
             yaw -= (u_goal - u) * 60   # about 60 degrees across the panel; negative yaw turns right
-        for pitch in [x * .8 for x in range(30, -40, -1)]:
+        # Down the list until the pointer is over the entry, on until it leaves: aim at the middle of that band.
+        inside = []
+        for pitch in [x * .5 for x in range(50, -60, -1)]:
             p = aim(yaw, pitch, .9)
-            if p and int(p[7]) == menu and int(p[8]) == entry:
-                return yaw, pitch, p
-        return None
+            hit = p and int(p[7]) == menu and int(p[8]) == entry
+            if hit:
+                inside.append(pitch)
+            elif inside:
+                break
+        if not inside:
+            return None
+        pitch = (inside[0] + inside[-1]) / 2
+        p = aim(yaw, pitch, .9)
+        return (yaw, pitch, p) if p and int(p[7]) == menu and int(p[8]) == entry else None
 
     def trigger():
         hand = remote.packet.right
@@ -204,7 +217,8 @@ def main():
         result['captures'].append(str(stem) + '-left.ppm')
 
     try:
-        note('Duke 3D title menu up', wait(lambda: 'OpenXR menu presentation: 60 frames' in text(), 300))
+        up = 'OpenXR menu presentation: 60 frames' if args.level == 'title' else 'OpenXR world oracle: 60 frames'
+        note('Duke 3D up', wait(lambda: up in text(), 300))
         pid = game_pid()
         result['first_pid'] = pid
         result['first_exe'] = os.readlink(f'/proc/{pid}/exe') if pid else None
@@ -214,8 +228,16 @@ def main():
             hand.pose.position.x, hand.pose.position.y, hand.pose.position.z = (-.2 if side == 'left' else .2), 1.3, -.35
             hand.pose.orientation = quat()
         remote.send(); time.sleep(3)
-        # "Mods" in the main menu: New Game, Join Server, Load Game, Mods, ...
-        found = seek(0, 3, .5)
+        if args.level == 'title':
+            # "Mods" in the main menu: New Game, Join Server, Load Game, Mods, ...
+            menu, entry = 0, 3
+        else:
+            # The pause menu (Escape in game): New Game, Join Server, Save Game, Load Game, Mods, ...
+            menu, entry = 50, 4
+            console.write_text('xr_menu 50\n'); wait(lambda: not console.exists(), 30)
+            time.sleep(2)
+            shot('pause-menu')
+        found = seek(menu, entry, .5)
         note('laser on Mods in the main menu', found, pose=found[:2] if found else None)
         mark = len(text())
         trigger()

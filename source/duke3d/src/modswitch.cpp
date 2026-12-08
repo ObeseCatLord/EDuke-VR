@@ -645,14 +645,16 @@ void addEntry(int row, std::string const &dir, std::string const &file, std::str
         e.name = r.name;
         e.about = r.flag("duke") ? "A Duke Nukem 3D game" : "An EDuke32 game";
         if (r.id == "duke3d") e.about = "The original game";
-        else if (r.id == "worldtour") e.about = "Duke 3D with the World Tour episode and its extras";
-        else if (r.id == "aa") e.about = "Duke 3D total overhaul: new weapons, enemies and episodes";
-        else if (r.id == "dukedc" || r.id == "vacation" || r.id == "nwinter") e.about = "Duke 3D add-on episode";
-        else if (r.id == "demonthrone") e.about = "Fantasy RPG shooter on EDuke32";
+        else if (r.id == "worldtour") e.about = "20th Anniversary World Tour: Duke 3D with the fifth episode and its extras";
+        else if (r.id == "aa") e.about = "Duke 3D overhaul: new weapons, enemies and episodes";
+        else if (r.id == "dukedc") e.about = "Duke 3D add-on episode";
+        else if (r.id == "vacation") e.about = "Life's a Beach: Duke 3D add-on episode";
+        else if (r.id == "nwinter") e.about = "Duke: Nuclear Winter, a Duke 3D add-on episode";
+        else if (r.id == "demonthrone") e.about = "WG Realms: Demon Throne, a fantasy RPG shooter";
         else if (r.id == "amc") e.about = "Story-driven total conversion; its own engine build";
         else if (r.id == "awol") e.about = "Military total conversion of Duke 3D";
         else if (r.id == "fury") e.about = "Commercial shooter on EDuke32";
-        else if (r.id == "serioustc") e.about = "Serious Sam total conversion of Duke 3D";
+        else if (r.id == "serioustc") e.about = "Serious Sam: The Build Engine Encounter, a total conversion of Duke 3D";
     }
     // VR support line
     std::string const profile = joinPath(S.dataDir, "games/" + (r.id == "aa" ? std::string("aa") : r.id) + "/vrgame.txt");
@@ -1052,6 +1054,8 @@ void doScan()
         if (!haveDuke && e.problem.empty() && r.args.find("{dukegrp}") != std::string::npos && findCI(e.dir, "DUKE3D.GRP").empty())
             e.vr += "; needs Duke 3D's DUKE3D.GRP (EDuke32 looks for an installed one)";
     }
+    // Alphabetical (Duke 3D and its add-ons sort together), the same name told apart by where it is.
+    std::stable_sort(S.entries.begin(), S.entries.end(), [](Entry const &a, Entry const &b) { return lower(a.name) < lower(b.name); });
     // Same names: say where each is.
     for (auto &e : S.entries)
     {
@@ -1280,6 +1284,13 @@ std::vector<Source> sourcesFor(Entry const &e)
         add(e.dir);
         std::string const tiles = findCI(e.dir, "TILES");
         if (!tiles.empty() && isDir(tiles)) add(tiles);
+        // The game's own subfolders it plays from (-j "{dir}/WGR2": Demon Throne's art and palette).
+        for (auto const &w : words(S.rows[size_t(e.row)].args))
+            if (w.compare(0, 6, "{dir}/") == 0)
+            {
+                std::string const sub = findCI(e.dir, w.substr(6));
+                if (!sub.empty() && isDir(sub)) add(sub);
+            }
         for (auto const &n : listDir(e.dir))
         {
             std::string const ext = extOf(n), p = joinPath(e.dir, n);
@@ -1524,6 +1535,44 @@ bool G_ModSwitchStartup(int argc, char const *const *argv)
     if (char const *marker = std::getenv("EDUKE32_VR_GAME"))
         LOG_F(INFO, "Mods: started by the Mods menu as %s (%s).", marker, commandText(S.exe.empty() ? selfExe() : S.exe, Strings(S.argv.begin() + (argc > 0), S.argv.end())).c_str());
     loadTable();
+    // For the launchers' picker (the same table and scan as the Mods menu): -modlist prints the games found and
+    // exits; -modstart N (a number from that list, or id|dir|file) starts that game the way the menu does.
+    for (int i = 1; i < argc; ++i)
+    {
+        if (!Bstrcasecmp(argv[i], "-modlist"))
+        {
+            doScan();
+            if (S.rows.empty()) std::printf("No games.txt found beside %s.\n", S.exe.c_str());
+            for (size_t n = 0; n < S.entries.size(); ++n)
+            {
+                Entry const &e = S.entries[n];
+                std::printf("%2d) %s%s%s%s\n", int(n + 1), e.name.c_str(), e.version.empty() ? "" : " ", e.version.c_str(), e.problem.empty() ? "" : " (cannot start)");
+                std::printf("    id=%s dir=%s%s%s\n", e.id.c_str(), e.dir.c_str(), e.file.empty() ? "" : " file=", e.file.c_str());
+                std::printf("    %s\n", commandText(engineExe(S.rows[size_t(e.row)].engine), buildArgs(e, true)).c_str());
+            }
+            std::fflush(stdout);
+            return true;
+        }
+        if (!Bstrcasecmp(argv[i], "-modstart") && i + 1 < argc)
+        {
+            doScan();
+            std::string const want = argv[i + 1];
+            int index = -1;
+            if (!want.empty() && std::all_of(want.begin(), want.end(), [](char c) { return std::isdigit((unsigned char)c) != 0; }))
+                index = std::atoi(want.c_str()) - 1;
+            else
+                for (size_t n = 0; n < S.entries.size(); ++n)
+                    if (keyOf(S.entries[n]) == want || S.entries[n].id == want) { index = int(n); break; }
+            std::string error;
+            S.argv.erase(S.argv.begin() + i, S.argv.begin() + i + 2);   // not carried into the game
+            if (index < 0 || !begin(index, error, true) || !S.pending)
+            {
+                std::fprintf(stderr, "EDuke VR: cannot start game %s%s%s\n", want.c_str(), error.empty() ? "" : ": ", error.c_str());
+                std::exit(2);
+            }
+            return true;
+        }
+    }
     if (S.rows.empty()) return false;
     readState();
     if (!S.autostart || S.lastKey.empty() || std::getenv("EDUKE32_VR_GAME")) return false;
