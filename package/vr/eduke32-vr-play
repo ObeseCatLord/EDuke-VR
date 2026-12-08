@@ -4,7 +4,7 @@
 #
 #   eduke32-vr-play [--aa AA_DIR] [--game TC_DIR] [--grp DUKE3D.GRP] [--left] [--no-models] [--release] [--glow] [--pack NAME]
 #                   [--assets DUKE_VR_ASSETS] [--binary EDUKE32_XR] [--binary-amc EDUKE32_XR_AMC] [--voxel-zip ZIP] [--no-voxel-build]
-#                   [--build-packs] [--desktop] [-- eduke32 args]
+#                   [--no-fury-build] [--build-packs] [--desktop] [-- eduke32 args]
 #
 # Stock Duke: pass --grp (or run where DUKE3D.GRP is found natively).
 # Alien Armageddon 5.66: pass --aa with the install directory; the shipped
@@ -26,6 +26,10 @@
 # launcher.conf "voxel_zip=PATH", or found next to the game, in its data folder or in ~/Downloads),
 # the pack is built on this machine from it by code (build_voxel_pack.py, about half an hour, once and
 # again when the builder changes). --no-voxel-build skips that; --build-packs builds and quits.
+# Ion Fury (--game with fury.grp): its VR weapon models are made on this machine from Ion Fury's own voxels in
+# that fury.grp (build_fury_pack.py, a few minutes, once and again when the recipes, the builder or fury.grp
+# change; never shipped) into the "Voxel (Ion Fury)" set; until then, or with --no-fury-build / --no-voxel-build /
+# EDUKE32_VR_FURY_BUILD=0, Ion Fury draws its own 2D weapon sprites.
 # --desktop plays on the monitor without a headset: the normal flat game (keyboard, mouse or
 # gamepad) with the chosen model set's world (e.g. the Voxel Duke voxels) and none of the VR settings.
 # Any EDUKE32_XR_* variable you export still overrides the preset.
@@ -38,6 +42,7 @@ assets="$(cd "$repo/.." && pwd)/duke-vr-assets"
 binary_amc="${EDUKE32_VR_BINARY_AMC:-}"
 [[ -z $binary_amc ]] || binary_amc=$(realpath -m "$binary_amc")   # absolute: the script cd's into the game folder
 aa="" game="" game_id="" grp="" models=1 release="" glow="" pack="" default_pack="" voxel_zip="" no_voxel="" build_only="" desktop=""
+no_fury="" force_fury=""
 # Personal defaults (never shipped): ~/.config/eduke32-vr/launcher.conf, e.g. "pack=dnf-private" or
 # "voxel_zip=/path/to/voxel_duke3d.zip". The pack is only the default; the game's VR Setup choice wins.
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/eduke32-vr/launcher.conf"
@@ -60,7 +65,9 @@ while (($#)); do
         --binary) binary=$(realpath "$2"); shift 2 ;;
         --binary-amc) binary_amc=$(realpath "$2"); shift 2 ;;
         --voxel-zip) voxel_zip=$(realpath "$2"); shift 2 ;;
-        --no-voxel-build) no_voxel=1; shift ;;
+        --no-voxel-build) no_voxel=1; no_fury=1; shift ;;
+        --no-fury-build) no_fury=1; shift ;;
+        --fury-build) force_fury=1; shift ;;   # build it even with --no-voxel-build (tests)
         --build-packs) build_only=1; shift ;;
         --desktop) desktop=1; shift ;;
         --) shift; args+=("$@"); break ;;
@@ -83,8 +90,9 @@ if [[ -n $game ]]; then
         awol.grp) game_id=awol ;;   # the engine treats it as a standalone game (its CRC), with awol.con / awol.def
         *) echo "eduke32-vr-play: no supported game found in $game (Ion Fury, Demon Throne, AMC Squad, A.W.O.L.)" >&2; exit 1 ;;
     esac
-    # A.W.O.L.: the model set has its weapons (a game overlay of the pack); the other games get no model set yet.
-    [[ $game_id == awol ]] || models=0
+    # A.W.O.L.: the model set has its weapons (a game overlay of the pack); Ion Fury: its own set, built here from
+    # its fury.grp (fury_pack); the other games get no model set yet.
+    [[ $game_id == awol || $game_id == fury ]] || models=0
 fi
 # AMC Squad has its own engine build (16-bit tile numbers, its CON/engine changes); every other game,
 # modded or not, runs on the normal one.
@@ -115,7 +123,8 @@ pack_name() {
 # Voxel Duke, built here from the player's own copy of that mod (code only; never shipped): when
 # voxel_duke3d.zip is found and the pack is missing or was made by an older builder.
 voxel_pack() {
-    ((models)) && [[ -z $release && -z $no_voxel && -d $assets ]] || return 0
+    # (Not for another game: Ion Fury and A.W.O.L. have their own sets.)
+    ((models)) && [[ -z $release && -z $no_voxel && -z $game_id && -d $assets ]] || return 0
     local want have="" zip=$voxel_zip candidate
     want=$(python3 "$here/build_voxel_pack.py" --version)
     [[ -f $assets/voxel-duke/pack.json ]] && have=$(python3 -c \
@@ -139,6 +148,36 @@ voxel_pack() {
     else
         echo "$stamp" > "$root/voxel-build.failed"
         echo "eduke32-vr-play: the Voxel Duke pack could not be built (see above); using the original models" >&2
+    fi
+}
+
+# Ion Fury's VR weapon models, built here from the player's own fury.grp (Ion Fury's art is never shipped): when
+# the set is missing or stale (another builder / recipes, or another fury.grp). Sets fury_set (the set to load,
+# empty = none) and exports EDUKE32_VR_FURY_MODELS, the game's note on why there is none.
+fury_set=""
+fury_pack() {
+    fury_set="" ; unset EDUKE32_VR_FURY_MODELS
+    [[ $game_id == fury ]] && ((models)) || return 0
+    local note="" status=0
+    if [[ ( -n $no_fury && -z $force_fury ) || ${EDUKE32_VR_FURY_BUILD:-1} == 0 ]]; then
+        note="the model build is turned off"
+    elif ! command -v python3 >/dev/null; then
+        note="Python 3 is needed to build them"
+        echo "eduke32-vr-play: install Python 3 with numpy, scipy and Pillow to build the Ion Fury VR weapon models" >&2
+    else
+        python3 "$here/build_fury_pack.py" "$game" --out "$packs" --assets "$assets" --if-needed >&2 || status=$?
+        case $status in
+            0) ;;
+            3) note="fury.grp was not found" ;;
+            4) note="Python modules for the model build are missing (numpy, scipy, Pillow)" ;;
+            *) note="the model build failed; see the launcher's console" ;;
+        esac
+    fi
+    if [[ -f $packs/voxel-fury.zip ]]; then
+        fury_set=voxel-fury
+    else
+        export EDUKE32_VR_FURY_MODELS="${note:-not built}"
+        echo "eduke32-vr-play: Ion Fury: no VR weapon models ($EDUKE32_VR_FURY_MODELS); its own 2D weapon sprites are drawn" >&2
     fi
 }
 
@@ -174,8 +213,10 @@ PY
     cmd=("$binary" -j "$root" -j "$local" -mh vr-local.def)
     if ((!models)); then
         cmd+=(-vrpack none)
-    elif [[ -n $pack ]]; then
+    elif [[ -n $pack && ( $game_id != fury || $pack == voxel-fury || $pack == none ) ]]; then
         cmd+=(-vrpack "$(pack_name "$pack")")
+    elif [[ $game_id == fury ]]; then   # (a Duke set named for Ion Fury, e.g. the lab's default, is not used)
+        cmd+=(-vrpack "${fury_set:-none}")   # Duke's sets have none of Ion Fury's weapons
     fi
     [[ -n $default_pack ]] && export EDUKE32_XR_DEFAULT_PACK="$(pack_name "$default_pack")"
     if [[ -n $game_id ]]; then
@@ -223,6 +264,7 @@ fi
 # writes this file and quits, and the next round loads it (a --pack given for the first run no
 # longer applies).
 voxel_pack
+fury_pack
 if [[ -n $build_only ]]; then
     prepare
     printf 'eduke32-vr-play: model sets in %s:\n' "$packs" >&2

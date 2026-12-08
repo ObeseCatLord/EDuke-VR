@@ -109,3 +109,32 @@ action Alt_Weapon none SUB WEAPON
 # Award banners are left out (AA takes Fire/Use on them anyway and they come during play), and match
 # messages above 100 are messages only (AAPLAYER.CON matchmenucode).
 cursor q16_cursorx q16_cursory when startmode is -1 when vendor_screen when vrmenu when matchmenu between 1 100 when vrscreen_time when epselect is -1 when bonus_screen is GAMEOVERSCREEN
+
+# Immersive melee (VR Setup > Melee: Swing, docs/vr/MELEE.md). Slot 0 is fists, the chainsaw or the blade (Duke's,
+# Bombshell's and Mando's vorpal blade, Wes's sword, Deanova's claws), whichever AA has put there by itself:
+# - the chainsaw (WEAPON0_SHOOTS is SAWPROJ while it is on, AAGAME.CON 1816-1822) stays on the trigger;
+# - the blade (gotsaber charges) is swung: a swing presses Fire, AA's own `startsaber` picks the strike and its
+#   saberpos windows fire SABERPROJ (first window 8-11, AAPLAYER.CON 3482-3490, 9876-9887: hit 9, cycle 16),
+#   leaving from the hand into what the swing passed through. AA blocks melee by itself while you face the
+#   attacker with the blade idle (checksaberblock); a quick raise of the blade into a guard in front of you presses
+#   Use, AA's projectile parry (reflect when Use came 1-7 tics before the impact, AAGAME.CON 29935-29945);
+# - the fists (WEAPON0 FireDelay 7, TotalTime 14: one KNEE at frame 7, power kick charge) are swung the same way.
+# The kicks (quick kick and its slide/roundhouse/spin/jump variants) stay on their buttons.
+melee 0 saw when WEAPON0_SHOOTS SAWPROJ
+melee 0 swing above gotsaber 0 hit 9 cycle 16 parry Open
+melee 0 swing
+
+# Akimbo (VR Setup > Akimbo guns: Both hands, docs/vr/AKIMBO.md): the second gun in the off hand, each gun's shots
+# from its own hand. Single player (AA's multiplayer is not supported).
+# Dual pistols (upgrade bit 4 of <char>upgrades[PISTOL_WEAPON]): the right pistol is the engine's shot, the left one the
+# script's at kickback 5 (AAPLAYER.CON 12115-12200: shoot SHOTGUN / SHOTSPARK1 / DEAGLEBULLET / WESBULLET); with the
+# Glock upgrade (bit 8) the engine fires a 2-shot burst too (AAPLAYER.CON 1556-1570, 206-214): its 2nd shot is the left
+# pistol. HUD: draw_dual_glock draws the right pistol, then the left (weapons_hud.CON 3538-3610).
+akimbo 1 script burst when pchar 0 array dukeupgrades 1 4
+akimbo 1 script burst when pchar 1 array shellyupgrades 1 4
+akimbo 1 script when pchar 2 array wesupgrades 1 4
+# Wes's dual uzis (wesupgrades[CHAINGUN_WEAPON] bit 1, "pick up a 2nd uzi and Wes will dual wield them") and Mando's dual
+# slugthrowers (mandoupgrades[CHAINGUN_WEAPON] bit 1, "hold one in each hand"): a 2-shot native burst, the 2nd shot the
+# left gun's (AAPLAYER.CON 786-788, 1320). With the Executioner on top (gotshock bit 2) slot 3 is another weapon.
+akimbo 3 burst when pchar 2 array wesupgrades 3 1 clear gotshock 2
+akimbo 3 burst when pchar 3 array mandoupgrades 3 1 clear gotshock 2

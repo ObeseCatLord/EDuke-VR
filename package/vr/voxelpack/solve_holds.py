@@ -63,9 +63,9 @@ def main():
     with Pool(max(1, min(int(args.get('jobs', 6)), len(names)))) as pool:
         results = pool.map(job, names) if names else []
     # read, merge and write under a lock: several solvers may run on one pack (one weapon each)
-    import fcntl
+    from portlock import exclusive   # fcntl is not on Windows
     with open(ROOT / 'metadata' / '.holds.lock', 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        exclusive(lock)
         src = flat_path if flat_path.exists() else V6META / 'hand_poses_flat.json'
         flat = json.loads(src.read_text())
         stats = json.loads(stats_path.read_text()) if stats_path.exists() else {}

@@ -130,6 +130,9 @@ def main():
         f'redistributable={0 if info.get("redistributable") is False else 1}\n'
         + (f'autoload_games={",".join(games)}\n' if autoload else '')
         + (f'supersedes={",".join(info["supersedes"])}\n' if info.get('supersedes') else '')
+        # A set made for one game only (the Ion Fury set, which VR Setup lists only while Ion Fury runs, by its name
+        # voxel-fury); release_gate.py also refuses any pack marked so.
+        + (f'only_game={info["only_game"]}\n' if info.get('only_game') else '')
         + ''.join(f'addon={addon} {addons[addon]}\n' for addon in sorted(overlays)))
 
     if as_zip:

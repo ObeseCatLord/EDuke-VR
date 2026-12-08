@@ -93,6 +93,39 @@ voxel_build() {
         echo "EDuke VR: the Voxel Duke build failed (above); playing without it. It is tried again when the zip or the builder changes." >&2
     fi
 }
+# Ion Fury's VR weapon models: Ion Fury is commercial, so none of its art is shipped; they are built once on this
+# machine from your own fury.grp (Ion Fury's voxels; voxelbuilder/package/vr/build_fury_pack.py, a few minutes)
+# and again when EDuke VR's recipes or your fury.grp change. Sets game_pack (voxel-fury, or empty: Ion Fury's own
+# 2D weapon sprites) and EDUKE32_VR_FURY_MODELS (the game's note on why there are none).
+# EDUKE32_VR_FURY_BUILD=0 skips the build.
+fury_build() {   # fury_build FURY_FOLDER
+    local builder="$here/voxelbuilder/package/vr/build_fury_pack.py" packs="$data/vrpacks" note="" status=0
+    game_pack=""; unset EDUKE32_VR_FURY_MODELS
+    if [[ ! -f $builder ]]; then
+        note="this EDuke VR has no model builder"
+    elif [[ ${EDUKE32_VR_FURY_BUILD:-1} == 0 ]]; then
+        note="the model build is turned off (EDUKE32_VR_FURY_BUILD=0)"
+    elif ! command -v python3 >/dev/null; then
+        note="Python 3 is needed to build them"
+        echo "EDuke VR: to build the Ion Fury VR weapon models from your copy of Ion Fury, install Python 3 with numpy, scipy and Pillow." >&2
+    else
+        mkdir -p "$packs"
+        python3 "$builder" "$1" --out "$packs" --assets "$here/voxelbuilder/duke-vr-assets" --if-needed >&2 || status=$?
+        case $status in
+            0) ;;
+            3) note="fury.grp was not found" ;;
+            4) note="Python modules for the model build are missing (numpy, scipy, Pillow)" ;;
+            *) note="the model build failed; see the console" ;;
+        esac
+    fi
+    if [[ -f $packs/voxel-fury.zip ]]; then
+        game_pack=voxel-fury
+        echo "EDuke VR: Ion Fury VR weapon models: Voxel (Ion Fury), built from your fury.grp." >&2
+    else
+        export EDUKE32_VR_FURY_MODELS="$note"
+        echo "EDuke VR: Ion Fury: no VR weapon models ($note); Ion Fury's own 2D weapon sprites are drawn." >&2
+    fi
+}
 run() {   # run MODE(vr|desktop) [game arguments...]
     local mode=$1; shift
     # Another EDuke32 game (play-game.sh) uses its own art: no Duke model sets or Duke mods.
@@ -113,7 +146,8 @@ run() {   # run MODE(vr|desktop) [game arguments...]
     [[ ${EDUKE32_VR_HITFEEDBACK:-1} != 0 && -f $data/mods/hitfeedback/hitfeedback.con ]] \
         && mods=(-j "$data/mods/hitfeedback" -mx hitfeedback.con)
     # Another game uses its own art: no Duke mods, and no model set unless the set has weapons for it (A.W.O.L.).
-    [[ -n ${other_game:-} ]] && { mods=(); local_data=(); [[ -n ${game_models:-} ]] || pack=(-vrpack none); }
+    # Ion Fury: its own set when built here (game_pack), else none.
+    [[ -n ${other_game:-} ]] && { mods=(); local_data=(); [[ -n ${game_models:-} ]] || pack=(-vrpack "${game_pack:-none}"); }
     [[ -n ${addon_game:-} ]] && mods=()   # Alien Armageddon: Duke models, no Duke mods
     while :; do
         : > "$restart"; status=0
@@ -160,7 +194,7 @@ for name in fury.grp WGR2.grp AMCSQUAD.GRP awol.grp AA.grp; do
     [[ -n $found ]] && break
 done
 case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
-    fury.grp) game=(-j "$dir" -j "$data/games/fury") ;;
+    fury.grp) game=(-j "$dir" -j "$data/games/fury"); fury_build "$dir" ;;   # its weapon models, built from fury.grp
     wgr2.grp) game=(-j "$dir" -j "$dir/WGR2" -j "$data/games/demonthrone") ;;   # its scripts include from WGR2/
     awol.grp) game=(-j "$dir" -j "$data/games/awol"); game_models=1 ;;   # the voxel set has A.W.O.L.'s weapons
     aa.grp)
@@ -301,6 +335,7 @@ if defined OTHERGAME (
     set "MODS="
     set "LOCALDATA="
     if not defined GAMEMODELS set "PACK=-vrpack none"
+    if not defined GAMEMODELS if defined GAMEPACK set "PACK=-vrpack !GAMEPACK!"
 )
 :again
 type nul > "!EDUKE32_XR_RESTART_REQUEST!"
@@ -312,6 +347,48 @@ for %%F in ("!EDUKE32_XR_RESTART_REQUEST!") do if %%~zF GTR 0 (
 )
 del "!EDUKE32_XR_RESTART_REQUEST!" 2>nul
 exit /b
+
+rem Ion Fury's VR weapon models: Ion Fury is commercial, so none of its art is shipped; they are built once on
+rem this machine from your own fury.grp (Ion Fury's voxels; voxelbuilder\package\vr\build_fury_pack.py, a few
+rem minutes) and again when EDuke VR's recipes or your fury.grp change. Needs Python 3 with numpy, scipy and
+rem Pillow. Sets GAMEPACK (voxel-fury, or empty: Ion Fury's own 2D weapon sprites) and EDUKE32_VR_FURY_MODELS
+rem (the game's note on why there are none). EDUKE32_VR_FURY_BUILD=0 skips the build.
+:fury
+set "GAMEPACK="
+set "EDUKE32_VR_FURY_MODELS="
+set "FB=!HERE!voxelbuilder\package\vr\build_fury_pack.py"
+set "VP=!DATA!\vrpacks"
+if not exist "!FB!" (
+    set "EDUKE32_VR_FURY_MODELS=this EDuke VR has no model builder"
+    goto furydone
+)
+if "%EDUKE32_VR_FURY_BUILD%"=="0" (
+    set "EDUKE32_VR_FURY_MODELS=the model build is turned off, EDUKE32_VR_FURY_BUILD=0"
+    goto furydone
+)
+set "PY="
+where py >nul 2>nul && set "PY=py -3"
+if not defined PY where python >nul 2>nul && set "PY=python"
+if not defined PY (
+    echo EDuke VR: to build the Ion Fury VR weapon models from your copy of Ion Fury, install Python 3 with numpy, scipy and Pillow.
+    set "EDUKE32_VR_FURY_MODELS=Python 3 is needed to build them"
+    goto furydone
+)
+if not exist "!VP!" mkdir "!VP!"
+!PY! "!FB!" "!G!" --out "!VP!" --assets "!HERE!voxelbuilder\duke-vr-assets" --if-needed
+set "FR=!errorlevel!"
+if "!FR!"=="3" set "EDUKE32_VR_FURY_MODELS=fury.grp was not found"
+if "!FR!"=="4" set "EDUKE32_VR_FURY_MODELS=Python modules for the model build are missing: numpy, scipy, Pillow"
+if not "!FR!"=="0" if not "!FR!"=="3" if not "!FR!"=="4" set "EDUKE32_VR_FURY_MODELS=the model build failed, see the console window"
+:furydone
+if exist "!VP!\voxel-fury.zip" (
+    set "GAMEPACK=voxel-fury"
+    set "EDUKE32_VR_FURY_MODELS="
+    echo EDuke VR: Ion Fury VR weapon models: Voxel - Ion Fury, built from your fury.grp.
+) else (
+    echo EDuke VR: Ion Fury: no VR weapon models - !EDUKE32_VR_FURY_MODELS!. Ion Fury's own 2D weapon sprites are drawn.
+)
+exit /b 0
 
 rem Voxel Duke (Duke's 3D full body, hands and weapons): built once on this machine from your copy of
 rem Voxel Duke Nukem 3D, voxel_duke3d.zip, put next to play.bat, in data\ or in Downloads. Needs Python 3
@@ -390,6 +467,8 @@ if "!G!"=="" (echo usage: play-game.bat GAME_FOLDER [vr^|desktop] & exit /b 2)
 for %%i in ("!G!") do set "G=%%~fi"
 set "XARGS="
 if exist "!G!\fury.grp" set XARGS=-j "!G!" -j "!DATA!\games\fury" -gamegrp fury.grp
+rem Ion Fury: its VR weapon models, built from your fury.grp on the first launch (see :fury).
+if exist "!G!\fury.grp" call :fury
 if exist "!G!\WGR2.grp" set XARGS=-j "!G!" -j "!G!\WGR2" -j "!DATA!\games\demonthrone" -gamegrp WGR2.grp
 if exist "!G!\awol.grp" set XARGS=-j "!G!" -j "!DATA!\games\awol" -gamegrp awol.grp
 if exist "!G!\awol.grp" set "GAMEMODELS=1"

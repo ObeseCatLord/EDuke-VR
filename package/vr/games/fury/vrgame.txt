@@ -12,3 +12,33 @@ weapon 7 I_PLASMACROSSBOW        # Ion Bow
 weapon 8 P_PUCK_PLACED           # Clusterpuck
 # Medkits: firstaid_amount, used with the MedKit key (Ion Fury carries up to MEDKIT_MAXAMOUNT).
 gadget 0 I_MEDKIT MedKit MEDKIT_MAXAMOUNT
+
+# Immersive melee (VR Setup > Melee: Swing, docs/vr/MELEE.md). The Electrifryer is swung: each swing presses
+# Fire once (scripts/weapons.con 6301-6330: every new press after a release chains the next strike, up to
+# three), so its own strike chain, stun stacking and damage stay the game's. The script fast-forwards and
+# rewrites kickback_pic: the first strike lands about 10 tics after the press, a chained one about 7 later
+# (hit 10, cycle 17: its weight, "light"). Its alternative fire, the held electric discharge (EVENT_ALTFIRE
+# sets press_alt while the key is held; weapons.con 6257-6262, 6413-6453), is on the trigger: hold it.
+# The bowling bombs (slot 5, WorksLike HANDBOMB) are thrown like the pipebomb: hold the trigger, swing, release.
+melee 0 swing trigger Alt_Fire hit 10 cycle 17
+
+# Akimbo (VR Setup > Akimbo guns: Both hands, docs/vr/AKIMBO.md). A second Penetrator picked up (other_smg) is raised and
+# lowered with alt fire (scripts/weapons.con 8048-8075: other_smg_toggle 12 counts down to 1 while it comes up and stays
+# up, -11 counts up to 0 while it goes down). Fire fires both, the second one 4 tics after the first: the first SMG is the
+# engine's own shot (WEAPON3_SHOOTS P_SMG2, FireDelay 1), the second the script's (`shoot P_SMG2` in state fury_smg_shoot,
+# at kickback_other 2 and 4, PROJ_OFFSET -448: the left gun). So the script's P_SMG2 is the left (off) hand's.
+# sync: other_smg / other_smg_toggle are global gamevars the multiplayer port does not send to clients, so in co-op the
+# rule is always sent with the Penetrator out and the server, which has them, fires its second SMG from the left hand.
+akimbo 3 script sync above other_smg_toggle 0
+
+# Revolver fanning (VR Setup > Revolver fanning, vr_fanning, docs/vr/FANNING.md), the Loverboy (slot 1).
+# vr_fanning 1 (default), the game's own fan: alt fire held (EVENT_ALTFIRE sets press_alt 3 every held tic) raises the
+# fanning hand (weapon1_alt 0 -> 15, 4 a tic) and, from 13, locks enemies (num_targets[1..6], two slots each; player.con
+# 1855-1935, enemies.con 875-915); letting go fires the volley (weapon1_alt -N, player.con 5626-5760, 5815-5900). In VR:
+# the off hand resting above the hammer holds alt fire, the sweep down across the hammer lets go; locks follow the gun,
+# the volley leaves the gun for each locked target and the script never turns the view.
+# vr_fanning 2: each sweep presses Fire once (the revolver's tapped cycle, 8 tics; weapons.con 6670-6760).
+fan 1 hold Alt_Fire state weapon1_alt lock 12 targets num_targets input Fire speed 0.7
+# Spent casings: the scripts shoot A_SHELL1 from the player (weapons.con); with a held model they leave its
+# ejection port (the Penetrator's and the Chaingun's tag_casing).
+casing A_SHELL1

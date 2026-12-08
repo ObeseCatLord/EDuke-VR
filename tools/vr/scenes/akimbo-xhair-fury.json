@@ -1,0 +1,187 @@
+[
+ {
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-5,
+0
+],
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.35,
+1.2,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+ {
+"console": "r_voxels 0"
+},
+ {
+"console": "god"
+},
+ {
+"console": "xr_weapons"
+},
+ {
+"wait": 2
+},
+ {
+"console": "xr_select 3"
+},
+ {
+"wait": 5
+},
+ {
+"pose": {
+"left": [
+-0.35,
+1.2,
+-0.4,
+15,
+-4,
+0
+],
+"right": [
+0.35,
+1.2,
+-0.4,
+-15,
+-4,
+0
+]
+}
+},
+ {
+"wait": 2
+},
+ {
+"capture": "ak-fury-single"
+},
+ {
+"console": "xr_setvar other_smg 1"
+},
+ {
+"console": "xr_setvar other_smg_toggle 12"
+},
+ {
+"wait": 5
+},
+ {
+"console": "xr_crosshair ak-fury-models-level"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "ak-fury-models-level-full"
+},
+ {
+"pose": {
+"left": [
+-0.35,
+1.2,
+-0.4,
+15,
+-30,
+0
+],
+"right": [
+0.35,
+1.2,
+-0.4,
+-15,
+-30,
+0
+],
+"head": [
+0,
+1.6,
+0,
+0,
+-30,
+0
+]
+}
+},
+ {
+"wait": 3
+},
+ {
+"console": "xr_crosshair ak-fury-models-floor"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "ak-fury-models-floor-full"
+},
+ {
+"console": "vr_models 0"
+},
+ {
+"wait": 3
+},
+ {
+"console": "xr_crosshair ak-fury-sprites-floor"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "ak-fury-sprites-floor-full"
+},
+ {
+"pose": {
+"left": [
+-0.35,
+1.2,
+-0.4,
+15,
+-4,
+0
+],
+"right": [
+0.35,
+1.2,
+-0.4,
+-15,
+-4,
+0
+],
+"head": [
+0,
+1.6,
+0,
+0,
+-5,
+0
+]
+}
+},
+ {
+"wait": 3
+},
+ {
+"console": "xr_crosshair ak-fury-sprites-level"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "ak-fury-sprites-level-full"
+}
+]

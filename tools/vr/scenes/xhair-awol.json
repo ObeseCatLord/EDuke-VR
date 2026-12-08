@@ -1,0 +1,72 @@
+[
+ {
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-5,
+0
+],
+"right": [
+0.2,
+1.25,
+-0.4,
+0,
+-4,
+0
+],
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 10
+},
+ {
+"console": "god"
+},
+ {
+"console": "xr_weapons"
+},
+ {
+"wait": 2
+},
+ {
+"console": "xr_press Weapon_2 0.3"
+},
+ {
+"wait": 6
+},
+ {
+"console": "xr_crosshair xh-awol-weapon2"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-awol-weapon2-full"
+},
+ {
+"console": "xr_press Weapon_3 0.3"
+},
+ {
+"wait": 6
+},
+ {
+"console": "xr_crosshair xh-awol-weapon3"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-awol-weapon3-full"
+}
+]

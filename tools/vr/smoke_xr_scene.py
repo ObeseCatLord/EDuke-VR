@@ -8,7 +8,8 @@ step list against the Monado remote (a Valve Index pair), capturing both eyes wh
   [{"pose": {"right": [x, y, z, yaw, pitch, roll], "left": [...], "head": [...]}},
    {"buttons": {"right": {"trackpad_touch": 1}, "left": {"trigger_value": 1.0}}},
    {"console": "xr_weapons"}, {"wait": 2}, {"until": "regex", "timeout": 20},
-   {"capture": "name"}, {"stats": "label"}]
+   {"capture": "name"}, {"stats": "label"},
+   {"swing": {"hand": "right", "from": [x, y, z, yaw, pitch, roll], "to": [...], "time": 0.2, "speed": 6}}]
 
 "until" looks at what the game logged after the step began, or after the last console / keys step or a step
 with "mark": true; "from_start": true looks at the whole log.
@@ -73,6 +74,10 @@ def main():
                         'symlinks to every entry of this install, real copies of its .cfg files (the install stays untouched)')
     parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 install folder (launcher --aa)')
     parser.add_argument('--copy', action='append', default=[], type=Path, help='file copied into the lab directory (e.g. a save game)')
+    parser.add_argument('--vrpack', action='append', default=[], type=Path,
+                        help='a model set zip copied into the lab\'s vrpacks (e.g. a prebuilt voxel-fury.zip; then --pack voxel-fury)')
+    parser.add_argument('--fury-build', action='store_true', help='Ion Fury: let the launcher build its weapon models from fury.grp '
+                        '(build_fury_pack.py, a few minutes of the run), as on a first launch')
     args = parser.parse_args()
     steps = json.loads(args.script.read_text())
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -109,18 +114,28 @@ def main():
     level = ['-map', args.map] if args.map else [] if args.level == 'title' else ['-v' + args.level.split(',')[0], '-l' + args.level.split(',')[1]]
     pack = [] if args.pack == 'default' else ['--pack', args.pack]
     server, bots, flat = None, [], None
+    # A total conversion's server and bots load it the way the launcher does: -j FOLDER -gamegrp NAME.
+    tc = []
+    if args.game:
+        grps = [n for n in ('fury.grp', 'WGR2.grp', 'AMCSQUAD.GRP', 'awol.grp') if (args.game / n).exists()]
+        tc = ['-j', str(args.game.resolve())] + (['-gamegrp', grps[0]] if grps else [])
+    # Model sets put where the launcher's own builds go (e.g. a prebuilt voxel-fury.zip).
+    for source in args.vrpack:
+        (lab / 'data/eduke32-vr/vrpacks').mkdir(parents=True, exist_ok=True)
+        (lab / 'data/eduke32-vr/vrpacks' / source.name).write_bytes(source.read_bytes())
     if args.server:
         # Dedicated co-op server, flat, in its own directory; the VR game joins it.
         host = lab / 'server'; host.mkdir()
         (host / 'eduke32.cfg').write_text(CONFIG)
-        (host / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
+        if not args.game:
+            (host / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
         if args.map and (lab / args.map).is_file():
             (host / args.map).write_bytes((lab / args.map).read_bytes())
         flat = {k: v for k, v in env.items() if not k.startswith('XR_') and k not in
                 ('EDUKE32_XR', 'EDUKE32_XR_CAPTURE_REQUEST', 'EDUKE32_XR_CONSOLE_REQUEST', 'EDUKE32_XR_TEST_HELD')}
         server_log = (host / 'game.log').open('w')
         server = subprocess.Popen([str((args.server_binary or args.binary).resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-dedicated',
-                                   '-port', str(args.server), '-c2', *level, '-s1', *args.args.split()],
+                                   '-port', str(args.server), '-c2', *tc, *level, '-s1', *args.args.split()],
                                   cwd=host, env=flat, stdin=subprocess.PIPE, stdout=server_log, stderr=subprocess.STDOUT)
         server_text = lambda: (host / 'game.log').read_text(errors='replace')
         limit = time.monotonic() + 60
@@ -133,7 +148,7 @@ def main():
         assets += ['--game', str(args.game.resolve())]
     if args.aa:
         assets += ['--aa', str(args.aa.resolve())]
-    command = [str(launcher), '--no-voxel-build', '--binary', str(args.binary.resolve()), *pack, *assets, '--',
+    command = [str(launcher), '--no-voxel-build', *(['--fury-build'] if args.fury_build else []), '--binary', str(args.binary.resolve()), *pack, *assets, '--',
                '-usecwd', '-noautoload', '-nologo', *level, *([] if args.server else ['-s1']), *args.args.split()]
     log_path = lab / 'game.log'
     text = lambda: log_path.read_text(errors='replace')
@@ -184,10 +199,11 @@ def main():
                 # Flat players: the plain binary in its own directory (no launcher, no input).
                 bot = lab / f'bot{n}'; bot.mkdir()
                 (bot / 'eduke32.cfg').write_text(CONFIG + f'\n[Comm Setup]\nPlayerName = "Bot{n}"\n')
-                (bot / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
+                if not args.game:
+                    (bot / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
                 if args.map and (lab / args.map).is_file():
                     (bot / args.map).write_bytes((lab / args.map).read_bytes())
-                bots.append(subprocess.Popen([str(args.binary.resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm',
+                bots.append(subprocess.Popen([str(args.binary.resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm', *tc,
                                               '-connect', f'127.0.0.1:{args.server}', *args.args.split()],
                                              cwd=bot, env=dict(flat, EDUKE32_XR_CONSOLE_REQUEST=str(bot / 'console-request')), stdin=subprocess.DEVNULL, stdout=(bot / 'game.log').open('w'),
                                              stderr=subprocess.STDOUT))
@@ -210,6 +226,36 @@ def main():
                         target = packet.head.center if name == 'head' else getattr(packet, name).pose
                         target.position.x, target.position.y, target.position.z = value[:3]
                         target.orientation = quat(*value[3:6])
+                    remote.send()
+                if 'swing' in step:
+                    # {"swing": {"hand": "right", "from": [x,y,z,yaw,pitch,roll], "to": [...], "time": 0.2,
+                    #  "speed": 6.0}}: moves the controller from one pose to the other in `time` seconds
+                    # (100 updates a second) while it reports a linear velocity along the move: `speed` m/s
+                    # (default: distance / time). The velocity goes back to zero at the end. "release": true lets
+                    # go of the trigger at the end while still moving (a throw), "hold" seconds before stopping.
+                    sw = step['swing']
+                    hand = getattr(packet, sw.get('hand', 'right'))
+                    start, end = sw['from'], sw['to']
+                    duration = float(sw.get('time', .2))
+                    delta = [end[i] - start[i] for i in range(3)]
+                    length = math.sqrt(sum(d * d for d in delta)) or 1.0
+                    speed = float(sw.get('speed', length / duration))
+                    hand.linear_velocity.x, hand.linear_velocity.y, hand.linear_velocity.z = (d / length * speed for d in delta)
+                    count = max(2, int(duration / .01))
+                    for i in range(count + 1):
+                        t = i / count
+                        value = [start[k] + (end[k] - start[k]) * t for k in range(6)]
+                        hand.pose.position.x, hand.pose.position.y, hand.pose.position.z = value[:3]
+                        hand.pose.orientation = quat(*value[3:6])
+                        remote.send()
+                        time.sleep(duration / count)
+                    if sw.get('release'):
+                        # A throw: let go of the trigger at the end of the swing, still moving, and keep the
+                        # velocity for `hold` seconds so a slow lab frame samples it.
+                        hand.trigger_value, hand.trigger_click = 0.0, False
+                        remote.send()
+                        time.sleep(float(sw.get('hold', .6)))
+                    hand.linear_velocity.x = hand.linear_velocity.y = hand.linear_velocity.z = 0.0
                     remote.send()
                 if step.get('mark'):
                     # {"buttons": ..., "mark": true}: a following 'until' also sees what this step logged at once
@@ -240,7 +286,9 @@ def main():
                         raise RuntimeError('no game window for key input')
                     for key in step['keys']:
                         try:
-                            x11.press(window, key, .08, True)
+                            # "hold": seconds each key stays down (default 0.08; a slow lab frame can take
+                            # a quick tap's press and release together, so the game never sees it)
+                            x11.press(window, key, float(step.get('hold', .08)), True)
                         except RuntimeError:
                             # The window went away under the key (e.g. the game quit to relaunch).
                             break
@@ -284,7 +332,8 @@ def main():
                 if 'face_player' in step:
                     mark = len(text())
                     console.write_text('xr_where\n'); wait(lambda: not console.exists(), 30)
-                    wait(lambda: len(WHERE.findall(text()[mark:])) >= 2, 30)
+                    wait(lambda: len(WHERE.findall(text()[mark:])) >= 2
+                         and any(int(m[0]) == int(step['face_player']) for m in WHERE.findall(text()[mark:])), 30)
                     rows = {int(m[0]): m for m in WHERE.findall(text()[mark:])}
                     target = rows.get(int(step['face_player']))
                     if target is None:
@@ -293,7 +342,9 @@ def main():
                     distance = step.get('distance', 640)
                     # In front of them, facing them.
                     gx = int(x + distance * math.cos(ang * math.pi / 1024)); gy = int(y + distance * math.sin(ang * math.pi / 1024))
-                    console.write_text(f'xr_goto {gx} {gy} {(ang + 1024) & 2047}\n'); wait(lambda: not console.exists(), 30)
+                    # "turn": Build angle added to facing them (1024: their back to the player, looking away from them).
+                    turn = int(step.get('turn', 0))
+                    console.write_text(f'xr_goto {gx} {gy} {(ang + 1024 + turn) & 2047}\n'); wait(lambda: not console.exists(), 30)
                 if 'bot' in step:
                     # {"bot": N, "console": "xr_goto x y ang"}: a console command in bot N's game.
                     request = lab / f'bot{step["bot"]}' / 'console-request'

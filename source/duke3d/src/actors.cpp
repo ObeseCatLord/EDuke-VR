@@ -28,6 +28,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 #include "colmatch.h"
 #include "duke3d.h"
+#include "vrshoot.h"
 #include "input.h"
 #include "microprofile.h"
 #include "screens.h"
@@ -3373,6 +3374,7 @@ ACTOR_STATIC void Proj_MoveCustom(int const spriteNum)
                         }
 
                         A_DamageObject(otherSprite, spriteNum);
+                        G_VRMeleeProjectileHit(spriteNum, otherSprite);
 
 #ifndef EDUKE32_STANDALONE
                         if (sprite[otherSprite].picnum == APLAYER)

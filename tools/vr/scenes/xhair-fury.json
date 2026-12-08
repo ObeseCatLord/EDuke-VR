@@ -1,0 +1,257 @@
+[
+ {
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-5,
+0
+],
+"right": [
+0.2,
+1.25,
+-0.4,
+0,
+-4,
+0
+],
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+ {
+"console": "r_voxels 0"
+},
+ {
+"console": "god"
+},
+ {
+"console": "xr_weapons"
+},
+ {
+"wait": 2
+},
+ {
+"console": "xr_select 1"
+},
+ {
+"wait": 5
+},
+ {
+"console": "xr_spawn 12097 1800 -250"
+},
+ {
+"console": "xr_spawn 12097 1800 250"
+},
+ {
+"wait": 3
+},
+ {
+"console": "xr_crosshair xh-fury-loverboy"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-fury-loverboy-full"
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.5,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"until": "VR fan hold: up",
+"timeout": 30
+},
+ {
+"wait": 2
+},
+ {
+"console": "xr_crosshair xh-fury-fanup"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-fury-fanup-full"
+},
+ {
+"pose": {
+"right": [
+0.2,
+1.25,
+-0.4,
+8,
+-6,
+0
+]
+}
+},
+ {
+"wait": 2.5
+},
+ {
+"pose": {
+"right": [
+0.2,
+1.25,
+-0.4,
+-8,
+-6,
+0
+]
+}
+},
+ {
+"wait": 2.5
+},
+ {
+"console": "xr_crosshair xh-fury-locked"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-fury-locked-full"
+},
+ {
+"pose": {
+"right": [
+0.2,
+1.25,
+-0.4,
+0,
+-4,
+0
+]
+}
+},
+ {
+"wait": 1
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.5,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.17,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 1.6
+}
+},
+ {
+"until": "VR weapon fire: player=0 weapon=1",
+"timeout": 30
+},
+ {
+"console": "xr_crosshair xh-fury-volley"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-fury-volley-full"
+},
+ {
+"wait": 4
+},
+ {
+"pose": {
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.2,
+1.25,
+-0.4,
+60,
+10,
+0
+]
+}
+},
+ {
+"wait": 1
+},
+ {
+"console": "xr_select 3"
+},
+ {
+"wait": 4
+},
+ {
+"console": "xr_setvar other_smg 1"
+},
+ {
+"console": "xr_setvar other_smg_toggle 12"
+},
+ {
+"wait": 5
+},
+ {
+"pose": {
+"left": [
+-0.35,
+1.2,
+-0.4,
+15,
+-4,
+0
+],
+"right": [
+0.35,
+1.2,
+-0.4,
+-15,
+-4,
+0
+]
+}
+},
+ {
+"wait": 2
+},
+ {
+"console": "xr_crosshair xh-fury-akimbo"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-fury-akimbo-full"
+}
+]

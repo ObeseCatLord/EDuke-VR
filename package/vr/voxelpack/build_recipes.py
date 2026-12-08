@@ -392,9 +392,9 @@ def main():
         built[f'{s}/{n}'] = dict(md3=rec.get('md3', f"exports/eduke32/{rec['stem']}.md3"), voxels=rec['voxels'],
                                  metres_per_voxel=rec['metres_per_voxel'], parts=len(rec['parts']))
     out = ROOT / 'metadata' / 'recipe_models.json'
-    import fcntl
+    from portlock import exclusive   # fcntl is not on Windows
     with open(ROOT / 'metadata' / '.recipes.lock', 'w') as lock:      # several builders may share a pack
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        exclusive(lock)
         old = json.loads(out.read_text()) if out.is_file() else {}
         old.update(built)
         out.write_text(json.dumps(old, indent=1))

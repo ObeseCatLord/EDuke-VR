@@ -272,3 +272,43 @@ wristhud rest 0.6 unless MOUSEUP unless PCINTER unless MISSION_UP unless CHARSEL
 # while PCINTER/CHARSELECT/show_*_ui can stay non-zero with no cursor; MISSION_UP (the PDA box) and
 # DOCUMENT (full-screen pictures) never read the cursor.
 cursor Q16_MOUSEX Q16_MOUSEY when MOUSEUP
+
+# Immersive melee (VR Setup > Melee: Swing, docs/vr/MELEE.md). Single player (AMC Squad's multiplayer is not
+# supported). AMC fires nearly every hand melee as a custom projectile flagged PROJ_USERDATA 131072 ("melee
+# attack", CODE/ACTORS/PROJECTILES.CON 37): the fists (5357), Rosa's dagger, the temp katana/mop/beam sabre/magic
+# axe/vorpal sword, James's flamberge, Maarten's morningstar and Moonlight sword, Merlijn's and Kagura's blades.
+# Any weapon that shoots one is swung: a swing presses Fire once and the game's own frames fire it from the hand,
+# damage by swing speed (the engine's FireDelay/TotalTime set each one's weight: fists 7 of 17, katana 8 of 15,
+# magic axe and vorpal sword 18 of 25: heavy). Blocking is AMC's held alt fire (stock Look_Left): raise the weapon
+# into a guard in front of you; AMC opens its parry window when the block starts (SWORD_BLOCK 37 -> perfect parry
+# at 30 or more, CODE/PLAYER/STATES.CON 2014-2022), so raising it just before a hit parries and dazes the attacker.
+# The temp chainsaw (CHAINSAW_PROJ) and the kicks stay on their buttons. The melee projectiles leave from the
+# swinging hand into what the swing's hit volume passed through (their own reach at least), and their hit bonks.
+# The loadout melee weapon (GOT_KNIFE: 1 knife, 2 silver knife, 3 combat shovel, 4 ice axe, 5 frying pan, 10 Jane's
+# beam sabre; CODE/PLAYER/PLAYER.CON 4700-4753) is swung with the OFF hand, whatever the weapon hand holds: a swing
+# presses Quick_Kick, which AMC turns into its knife sweep (six projectiles on even frames 2-12, about 6 tics:
+# hit 6, cycle 14) when the player is on the ground with stamina; they leave from the off hand into what the swing
+# passed through. The kicks stay on the left trigger.
+melee offhand swing input Quick_Kick when GOT_KNIFE 3 hit 6 cycle 14 length 0.7
+melee offhand swing input Quick_Kick when GOT_KNIFE 4 hit 6 cycle 14 length 0.7
+melee offhand swing input Quick_Kick when GOT_KNIFE 5 hit 6 cycle 14 length 0.5
+melee offhand swing input Quick_Kick when GOT_KNIFE 10 hit 6 cycle 14 length 0.9
+melee offhand swing input Quick_Kick above GOT_KNIFE 0 hit 6 cycle 14 length 0.3
+# Thrown blades, hold the trigger, swing, let go: Merlijn's dagger (CHAR 2, slot 1: alt fire throws it, shoot 18067,
+# CODE/PLAYER/CHAR/MERLIJN.CON 77-97) and Kagura's throwing stars (CHAR 17, slot 1: Look_Right, a fan of three at
+# gl_countd 29, KAGURA.CON 584-605) leave the hand along the release.
+melee 1 swing when CHAR 2 throwkey Look_Left
+melee 1 swing when CHAR 17 throwkey Look_Right block Look_Left
+melee 0 saw when WEAPON0_SHOOTS CHAINSAW_PROJ
+melee any swing userdata 131072 block Look_Left
+
+# Akimbo (VR Setup > Akimbo guns: Both hands, docs/vr/AKIMBO.md). Single player. A second gun picked up doubles it up
+# (its weapon key toggles; CODE/INPUT/INPUT.CON 1815, 2186-2215, 2441), and the second gun is the LEFT one: either the
+# 2nd shot of a 2-shot native burst (pistols, e.g. MICKY.CON 568-600; James's MP7s, JAMES.CON 3076) or the script's own
+# shot of the same projectile on its second counter kickbackpic_2 (Sang's uzis, SANG.CON 240-275; the dual shotguns,
+# MICKY.CON 985-1040); the HUD draws each with its own `_left` state (WEAP_DISP/*.CON).
+akimbo 1 burst script bits gun_firemode 64
+akimbo 3 burst script bits gun_firemode 1024
+# Micky's and Snowfall's dual shotguns: the left one fires on AMC's SECONDARY FIRE (stock Look_Left, BITS_PRESS 64), so the
+# left trigger presses it while they are out.
+akimbo 2 script bits gun_firemode_two 64 trigger Look_Left

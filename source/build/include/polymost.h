@@ -46,6 +46,8 @@ void polymost_completeMirror();
 // Screen rectangle (pixels, after clipping) of every 2D rotatesprite while set; the
 // XR HUD uses it to crop segments (weapon card on the hand, wrist status).
 extern void (*polymost_xrSpriteBounds)(float x0, float y0, float x1, float y1);
+// While set, rotatesprite only reports its bounds (polymost_xrSpriteBounds) and draws nothing.
+extern bool polymost_xrBoundsOnly;
 // While active (one stereo frame), face sprites are drawn as upright cards facing this point (Build x/y).
 typedef struct { int32_t x, y; bool active; } polymost_xrbillboard_t;
 extern polymost_xrbillboard_t polymost_xrBillboard;

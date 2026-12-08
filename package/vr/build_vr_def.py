@@ -259,8 +259,12 @@ def main():
                 continue
             tile = 30100 + index
             model(md3, md3.with_suffix('.png'), tile, f'vr_{game}_{index}')
+            # A record lists its whole HUD range as `rest` first, then the tiles that show a moving part away from
+            # rest (fire_NN): later ranges win. The game keeps the FIRST line per HUD tile, so write one line each.
+            frames = {}
             for first, last, frame in record.get('hud_tiles', []):
-                hud += [f'{t} {tile} {frame}' for t in range(int(first), int(last) + 1)]
+                frames.update((t, frame) for t in range(int(first), int(last) + 1))
+            hud += [f'{t} {tile} {frame}' for t, frame in sorted(frames.items())]
             holds.append((tile, f"hold_{record.get('hold', {}).get('name', meta.stem)}"))
             notes.append(f'{game} {meta.stem}: {md3}')
         (data / 'hud-model-map.txt').write_text('\n'.join(hud) + '\n')
@@ -346,11 +350,21 @@ def main():
                 rig_lines += [' '.join(f'{x:.6f}' for x in joint) for joint in joints]
             # Single-shell hand (one skinned mesh, drawn instead of the segments when present).
             shell = {ext: v6 / f'hands/vr_hand_{side}_shell{ext}' for ext in ('.md3', '.png', '.skin')}
+            shell_name = f'vr_hand_{side}_shell'
+            # Another game's own character (Ion Fury: Shelly): the pack's hands for that game, when it has them
+            # (pack.json "game_hands": {"fury": "characters/shelly/hands"}, or exports/eduke32/games/<game>/hands),
+            # else Duke's. Own file names: the game overlay must not shadow the base set's hands with them.
+            if game:
+                own_dir = pack_info.get('game_hands', {}).get(game) or f'games/{game}/hands'
+                own = {ext: pack_root / 'exports/eduke32' / own_dir / f'vr_hand_{side}_shell{ext}' for ext in ('.md3', '.png', '.skin')}
+                if all(path.is_file() for path in own.values()):
+                    shell, shell_name = own, f'vr_hand_{side}_shell_{game}'
+                    notes.append(f'{game} hands ({side}): {own[".md3"]}')
             if all(path.is_file() for path in shell.values()):
                 tile = 30264 + side_index
-                model(shell['.md3'], shell['.png'], tile, f'vr_hand_{side}_shell', frame='bind')
-                link(shell['.skin'], f'vr_hand_{side}_shell.skin')
-                rig_lines.append(f'shell {side_index} {tile} vr_hand_{side}_shell.skin')
+                model(shell['.md3'], shell['.png'], tile, shell_name, frame='bind')
+                link(shell['.skin'], f'{shell_name}.skin')
+                rig_lines.append(f'shell {side_index} {tile} {shell_name}.skin')
             wrist = {ext: v6 / f'hands/vr_hand_{side}_shell_wrist{ext}' for ext in ('.md3', '.png', '.skin')}
             # A pack whose own shell is cut from its body at the wrist (and has no separate wrist
             # cut) uses that shell for the full body, never another pack's wrist cut.

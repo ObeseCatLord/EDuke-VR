@@ -72,7 +72,7 @@ void G_XRCheckReservedTiles(char const *stage, bool beforeVRPack);
 #endif
 // VR settings (cvars) and model sets for the settings menu.
 extern int32_t vr_monke, vr_wristmap, vr_hudmode, vr_models, vr_laser, vr_fullbody, vr_lefttrigger, vr_ptt_button, vr_twohand, vr_ads, vr_menupointer, vr_usedot, vr_ptt_radio, vr_voxeldistance;
-extern int32_t vr_foveation, vr_foveation_level;
+extern int32_t vr_foveation, vr_foveation_level, vr_melee, vr_akimbo, vr_fanning;
 char const *G_XRFoveationAutoName();   // "Auto (eye-tracked)" on a Steam Frame, else "Auto (off)"
 int G_XRModelSetCount();
 char const *G_XRModelSetTitle(int index);
@@ -85,6 +85,10 @@ void G_XRRegisterCvars();
 void G_XRWorldModelToggle(int spriteNum, int picnum);
 // A fresh shell casing of the local player is drawn from the held model's ejection port (tag_casing).
 void G_XRShellSprite(int spriteNum, tspritetype *t);
+// Another game's casings (vrgame.txt "casing TILE"): a projectile of that tile the local player shot is noted,
+// then drawn from the port like Duke's (G_XRProfileCasingSprite, for every drawn sprite).
+void G_XRNoteCasing(int playerNum, int tile, int spriteNum);
+void G_XRProfileCasingSprite(int spriteNum, tspritetype *t);
 // Picture-in-picture scope: draws the view through the held weapon's scope (tag_scope) into its lens tile.
 void G_XRScopeView(int smoothRatio);
 void G_XRDrawWheelPanels(); // 2D wheel icons on a panel at the ring (gadgets; weapons without 3D models)
