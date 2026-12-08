@@ -24,7 +24,9 @@ struct VRMeleeInput
     uint8_t input=255;    // a swing: the game function it presses (pressed by the game for its tics, G_VRMeleePressInput)
     uint8_t latch=0;      // a swing: game tics from its press that the game keeps it for the weapon's hit frame
 };
-constexpr uint8_t VRMeleeMode=1, VRMeleeSwing=2, VRMeleeThrow=4, VRMeleeBlock=8;
+// Fan: the off hand fanned a revolver's hammer (vr_fanning, docs/vr/FANNING.md): `sequence` is the sweep and `input` the
+// function the game presses once for it, when the weapon is ready (G_VRMeleePressInput). Sent with or without Mode.
+constexpr uint8_t VRMeleeMode=1, VRMeleeSwing=2, VRMeleeThrow=4, VRMeleeBlock=8, VRMeleeFan=16;
 constexpr uint8_t VRMeleeScaleOne=200, VRMeleeScaleMax=250;
 constexpr int VRMeleeVolumeStep=8;
 // Optional native movement-update extension, independent of OpenXR/graphics.
@@ -88,6 +90,9 @@ void G_VRThrownActorTick(int spriteNum);
 // burst) can then neither lose it nor stretch it into a held button (Ion Fury chains a strike on a held one).
 // The game functions it can press this way; others are pressed by the client's input.
 bool G_VRMeleeGamePress(int function);
+// A fan (VRMeleeFan) is pressed the same way, but only once the weapon is ready (weapon frame 0, raised): it waits up to
+// VRFanWaitTics for the cycle of the last shot to end, then presses until the frame moves (at least one tic, at most six).
+constexpr int VRFanWaitTics=10;
 void G_VRMeleePressInput(int player, input_t &input);
 // A latched throw not used yet: direction (Build units, unit length 16384 in XY, Z scaled) and speed (m/s).
 bool G_VRMeleeThrow(int player, float direction[3], float &speed);

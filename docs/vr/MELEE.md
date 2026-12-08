@@ -258,3 +258,9 @@ AMC's shovel/axe/pan lengths, every weapon variant of every game (Fury's chained
 AA's Wes/Deanova, AMC's ~20 character weapons), A.W.O.L.'s stealth takedown (still Use), the Duke add-on
 GRPs (DC, Nuclear Winter, Life's a Beach: they have no melee beyond the stock foot, read from their CONs, not
 run), Windows and ARM builds.
+
+## Revolver fanning
+
+Ion Fury's Loverboy is fanned by the off hand (VR Setup > Revolver fanning, `vr_fanning`): a downward sweep across the
+held revolver's hammer presses Fire once, made by the game from the synced sample (`VRMeleeFan`, the same game-side press
+as a swing, but only when the weapon is ready). Works in Swing and Button melee mode. See `docs/vr/FANNING.md`.

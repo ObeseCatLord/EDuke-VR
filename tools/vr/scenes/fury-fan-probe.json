@@ -1,0 +1,16 @@
+[
+ {"pose": {"head": [0, 1.6, 0, 0, 0, 0], "right": [0.2, 1.2, -0.4, 0, 0, 0], "left": [-0.3, 1.2, -0.3, 0, 0, 0]}},
+ {"console": "god"},
+ {"console": "xr_weapons"},
+ {"wait": 2},
+ {"console": "xr_select 1"},
+ {"wait": 4},
+ {"until": "VR fan weapon:", "from_start": true, "timeout": 30},
+ {"pose": {"left": [0.2, 1.2, -0.4, 0, 0, 0]}},
+ {"wait": 1.5},
+ {"pose": {"left": [0.2, 1.35, -0.4, 0, 0, 0]}},
+ {"wait": 1.5},
+ {"capture": "probe-above"},
+ {"pose": {"left": [0.2, 1.2, -0.3, 0, 0, 0]}},
+ {"wait": 1.5}
+]

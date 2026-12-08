@@ -44,6 +44,7 @@ int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_model
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
 int32_t vr_akimbo=1;  // 1 Both hands (a weapon with a gun in each hand: each gun in its own hand, docs/vr/AKIMBO.md), 0 the weapon hand
 int32_t vr_melee=1;   // 1 Swing (immersive melee and throws), 0 Button (the trigger, as before)
+int32_t vr_fanning=1; // 1 a revolver is fanned by sweeping the off hand down across its hammer (docs/vr/FANNING.md), 0 its buttons only
 
 // Engine-private depth-clear latch for Polymost room passes.
 extern int32_t yax_polymostclearzbuffer;
@@ -257,6 +258,13 @@ static bool profileWheel();
 //                                    hold here); trigger FUNC (the left trigger presses FUNC, for a
 //                                    game whose left gun has its own key; default Fire: either trigger fires the pair).
 //                                    Duke's Devastator is ONE weapon with two pods held in both hands: never akimbo.
+//   fan SLOT [option...]             weapon slot SLOT is a revolver fanned by the off hand (VR Setup > Revolver fanning,
+//                                    vr_fanning 1, docs/vr/FANNING.md): the off hand brought above the gun's hammer and swept
+//                                    DOWN across it presses FUNC once in the game (G_VRMeleePressInput: when the weapon is
+//                                    ready, so repeated sweeps fan at the game's own rate). The hammer is the held model's
+//                                    tag_hammer, else the rear-top of its frame, else a box above and behind the grip.
+//                                    Options: input FUNC (default Fire); speed M (downward hand speed relative to the gun, m/s,
+//                                    default 0.7); when/not/above/below VAR V (gamevar conditions, all must hold).
 // Read on first use, after the game's scripts are compiled (their defines name the tiles).
 struct VRGameProfile
 {
@@ -290,6 +298,13 @@ struct VRGameProfile
         std::vector<int> pairTiles;
     };
     std::vector<Akimbo> akimbo;
+    struct Fan
+    {
+        int weapon=-1, input=gamefunc_Fire;
+        float speed=.7f;   // downward speed of the off hand relative to the gun, m/s
+        std::vector<Melee::Cond> conds;
+    };
+    std::vector<Fan> fans;
     std::vector<Melee> melee;   // select: inven_icon set before the press   // var >= 0: the carried amount is that gamevar; action: always there, presses `function`
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
            BindLeftPrimary, BindLeftSecondary, BindRightStickUp, BindCount };
@@ -637,6 +652,35 @@ static VRGameProfile const &gameProfile()
             if (good && entry.rules && profile.akimbo.size()<64) profile.akimbo.push_back(entry);
             else LOG_F(WARNING,"vrgame.txt: akimbo line ignored.");
         }
+        else if (!Bstrcasecmp(word,"fan"))
+        {
+            // fan SLOT [input FUNC] [speed M] [when|not|above|below VAR V]...
+            VRGameProfile::Fan entry;
+            entry.weapon=profileValue(next());
+            bool good=(unsigned)entry.weapon<MAX_WEAPONS;
+            while (char const *option=next())
+            {
+                if (!Bstrcasecmp(option,"input"))
+                {
+                    char const *name=next();
+                    entry.input=stockGameFunction(name);
+                    if (entry.input<0) { LOG_F(WARNING,"vrgame.txt: fan: unknown game function %s.",name ? name : ""); good=false; }
+                }
+                else if (!Bstrcasecmp(option,"speed")) { char const *v=next(); entry.speed=v ? float(std::atof(v)) : 0.f; good=good && entry.speed>0.f; }
+                else if (!Bstrcasecmp(option,"when") || !Bstrcasecmp(option,"not") || !Bstrcasecmp(option,"above") || !Bstrcasecmp(option,"below"))
+                {
+                    char const *var=next();
+                    int const id=var ? hash_find(&h_gamevars,var) : -1;
+                    int const value=profileValue(next());
+                    int const mode=!Bstrcasecmp(option,"when") ? 0 : !Bstrcasecmp(option,"not") ? 1 : !Bstrcasecmp(option,"above") ? 2 : 3;
+                    if (id<0) { LOG_F(WARNING,"vrgame.txt: fan: unknown gamevar %s.",var ? var : ""); good=false; }
+                    else entry.conds.push_back({id,value,mode});
+                }
+                else { LOG_F(WARNING,"vrgame.txt: fan: unknown option %s.",option); good=false; }
+            }
+            if (good && profile.fans.size()<16) profile.fans.push_back(entry);
+            else LOG_F(WARNING,"vrgame.txt: fan line ignored.");
+        }
         else if (!Bstrcasecmp(word,"ads"))
         {
             // ads FUNCTION: the game function (stock name) that aims down the sights while held. With vr_ads 1
@@ -798,6 +842,7 @@ void G_XRRegisterCvars()
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
         { "vr_melee", "VR melee: 1 = swing (swing melee weapons, throw grenades and knives by hand, raise a weapon or shield to block), 0 = button (the trigger attacks, as before)", (void *)&vr_melee, CVAR_BOOL, 0, 1 },
         { "vr_akimbo", "VR akimbo guns: 1 = both hands (a weapon with a gun in each hand holds the second gun in the off hand; each gun aims and shoots from its own hand), 0 = the weapon hand only", (void *)&vr_akimbo, CVAR_BOOL, 0, 1 },
+        { "vr_fanning", "VR revolver fanning: 1 = sweep the off hand down across a revolver's hammer to fan it (Ion Fury's Loverboy), 0 = its buttons only", (void *)&vr_fanning, CVAR_BOOL, 0, 1 },
         { "vr_lefttrigger", "VR left trigger: 0 = mighty foot (alt fire on the right stick click), 1 = alt fire (kick on the right stick click)", (void *)&vr_lefttrigger, CVAR_BOOL, 0, 1 },
         { "vr_foveation", "VR foveated rendering: 0 = auto (eye-tracked on a Steam Frame, else off), 1 = off (default), 2 = fixed, 3 = eye-tracked (fixed without an eye tracker)", (void *)&vr_foveation, CVAR_INT, 0, 3 },
         { "vr_foveation_method", "VR foveation method: 0 = inset views (each eye wide at low resolution plus a full-detail inset, 4-view multiview), 1 = masked (2x2-pixel quads culled in the periphery and filled in)", (void *)&vr_foveation_method, CVAR_INT, 0, 1 },
@@ -1839,6 +1884,219 @@ struct Wheel
     int hoveredPlayer=-1;
 };
 static Wheel wheel, gadgetWheel{true};
+
+// ---- Revolver fanning (vr_fanning 1, VR Setup > Revolver fanning; docs/vr/FANNING.md) ----
+// While a weapon with a `fan` line is held, the off hand brought above the gun's hammer and swept DOWN across it
+// presses the game's input (Fire) once: the sweep's sequence travels in the shot sample (VRMeleeFan) and the game makes
+// the press itself when the weapon is ready (G_VRMeleePressInput), so repeated sweeps fan at the game's own rate and
+// co-op servers see exactly one press per sweep. Everything here is in the gun's frame: metres from the weapon hand's
+// grip along its aim (x right, y up, z back).
+namespace
+{
+struct FanState
+{
+    VRGameProfile::Fan const *entry=nullptr;
+    int weapon=-1, hand=-1;
+    XrVector3f lo{}, hi{};   // the hammer box
+    int source=-1;           // 0 fallback box, 1 the held model's rear-top, 2 its tag_hammer
+    int model=-1;
+    double lastLook=0.;
+    bool prevValid=false; XrVector3f prev{}; double prevTime=0.;
+    bool armed=false; double armedAt=-10.;
+    double lastFan=-10., lastWhy=-10.;
+    struct VSample { double time; XrVector3f v; } recent[16]{};
+    unsigned next=0;
+    uint8_t sequence=0; int input=-1; double latchUntil=0.; int32_t latchClock=0;
+    int pulseFunction=-1; double pulseUntil=0.; int32_t pulseClock=0;
+    int count=0;
+} xrFan;
+constexpr float FanHandRadius=.03f;     // the off hand's palm edge around its grip point
+constexpr float FanAboveHeight=.30f;    // how far above the hammer a sweep may start
+constexpr float FanAboveSide=.06f;      // ... and how far beside it
+constexpr double FanArmTime=.8;         // the hand was above the hammer at most this long before the sweep
+constexpr double FanCooldown=.08;       // a jittery pass is one sweep
+}
+
+static bool fanConditions(VRGameProfile::Fan const &entry, int spriteNum)
+{
+    for (auto const &c:entry.conds)
+    {
+        int const v=Gv_GetVar(c.var,spriteNum,myconnectindex);
+        if (!(c.mode==0 ? v==c.value : c.mode==1 ? v!=c.value : c.mode==2 ? v>c.value : v<c.value)) return false;
+    }
+    return true;
+}
+static VRGameProfile::Fan const *fanEntry()
+{
+    auto const p=g_player[myconnectindex].ps;
+    if (!p || (unsigned)p->curr_weapon>=MAX_WEAPONS || (unsigned)p->i>=MAXSPRITES) return nullptr;
+    for (auto const &entry:gameProfile().fans)
+        if (entry.weapon==p->curr_weapon && fanConditions(entry,p->i)) return &entry;
+    return nullptr;
+}
+
+// The hammer box: the held model's tag_hammer (a box 7 x 6 x 7 cm about it), else the rear-top of its frame (the rear
+// 30 % of its length, at most 8 cm, and the top 35 % of its height, at most 6 cm), else a box above and behind the grip.
+static void fanRegion(FanState &f, int hand)
+{
+    f.source=0; f.model=-1;
+    f.lo={-.045f,.03f,-.03f}; f.hi={.045f,.10f,.07f};
+    auto const family=effectiveWeaponFamily();
+    int const tile=family!=XRWeaponFamily::Unsupported && G_XRModelsEnabled() ? weaponModelTile(family) : -1;
+    int const model=tile>=0 ? md_tilehasmodel(tile,0) : -1;
+    vec3f_t palm{}, mins{}, maxs{}, hammer{};
+    if (model<0 || !(md3_gettagposition(model,hand ? "tag_palm_right" : "tag_palm_left",&palm) || md3_gettagposition(model,"tag_grip",&palm)))
+        return;
+    f.model=model;
+    // Model axes: x forward, y right, z up; tags 64 units per metre.
+    auto const toLocal=[&](float x, float y, float z) { return XrVector3f{y-palm.y/64.f,z-palm.z/64.f,-(x-palm.x/64.f)}; };
+    if (md3_gettagposition(model,"tag_hammer",&hammer))
+    {
+        auto const c=toLocal(hammer.x/64.f,hammer.y/64.f,hammer.z/64.f);
+        f.lo={c.x-.035f,c.y-.03f,c.z-.035f}; f.hi={c.x+.035f,c.y+.03f,c.z+.035f};
+        f.source=2;
+        return;
+    }
+    if (!md3_getframebounds(model,0,&mins,&maxs)) return;
+    float const scale=(maxs.x-mins.x)>256.f ? 1.f/4096.f : 1.f/64.f;   // raw vertex units (as meleeWeapon)
+    float const x0=mins.x*scale, length=(maxs.x-mins.x)*scale, z1=maxs.z*scale, height=(maxs.z-mins.z)*scale;
+    if (length<.05f || height<.02f) return;
+    float const x1=x0+std::min(.3f*length,.08f), z0=z1-std::min(.35f*height,.06f);
+    auto const a=toLocal(x0,mins.y*scale,z0), b=toLocal(x1,maxs.y*scale,z1);
+    f.lo={std::min(a.x,b.x),std::min(a.y,b.y),std::min(a.z,b.z)};
+    f.hi={std::max(a.x,b.x),std::max(a.y,b.y),std::max(a.z,b.z)};
+    f.source=1;
+}
+
+// Segment a..b against the box lo..hi (slabs).
+static bool fanSegmentHits(XrVector3f a, XrVector3f b, XrVector3f lo, XrVector3f hi)
+{
+    float t0=0.f, t1=1.f;
+    float const A[3]={a.x,a.y,a.z}, B[3]={b.x,b.y,b.z}, L[3]={lo.x,lo.y,lo.z}, H[3]={hi.x,hi.y,hi.z};
+    for (int i=0;i<3;++i)
+    {
+        float const d=B[i]-A[i];
+        if (std::fabs(d)<1e-7f) { if (A[i]<L[i] || A[i]>H[i]) return false; continue; }
+        float u0=(L[i]-A[i])/d, u1=(H[i]-A[i])/d;
+        if (u0>u1) std::swap(u0,u1);
+        t0=std::max(t0,u0); t1=std::min(t1,u1);
+        if (t0>t1) return false;
+    }
+    return true;
+}
+
+static bool fanLatched(double now)
+{
+    return xrFan.sequence && (now<xrFan.latchUntil || int32_t(lockclock)-xrFan.latchClock<0);
+}
+
+// Once per display frame, after updateMelee. Returns buttons to add (only for an input the game cannot press itself).
+static uint64_t updateFanning(bool cursorOn)
+{
+    double const now=meleeNow();
+    uint64_t press=0;
+    if (xrFan.pulseFunction>=0)
+    {
+        if (now<xrFan.pulseUntil || int32_t(lockclock)-xrFan.pulseClock<0) press|=uint64_t(1)<<xrFan.pulseFunction;
+        else xrFan.pulseFunction=-1;
+    }
+    auto const p=g_player[myconnectindex].ps;
+    int const hand=aimHand(), off=hand>=0 ? 1-hand : -1;
+    bool const playing=p && (p->gm & MODE_GAME) && !ud.recstat && (unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && !p->dead_flag && inputValid();
+    auto const entry=vr_fanning && playing && !cursorOn && off>=0 ? fanEntry() : nullptr;
+    bool const test=sdlayer_getenv_cached("EDUKE32_XR_TEST_FAN")!=nullptr;
+    auto idle=[&](char const *why) {
+        if (test && entry && now-xrFan.lastWhy>2.) { xrFan.lastWhy=now; LOG_F(INFO,"VR fan idle: %s.",why); }
+        xrFan.prevValid=false; xrFan.armed=false;
+        return press;
+    };
+    if (!entry) { xrFan.entry=nullptr; xrFan.weapon=-1; return idle("no fan weapon"); }
+    if (entry!=xrFan.entry || p->curr_weapon!=xrFan.weapon || hand!=xrFan.hand)
+    {
+        xrFan.entry=entry; xrFan.weapon=p->curr_weapon; xrFan.hand=hand; xrFan.prevValid=false; xrFan.armed=false;
+        fanRegion(xrFan,hand); xrFan.lastLook=now;
+        if (test)
+            LOG_F(INFO,"VR fan weapon: slot=%d source=%s model=%d box=%.3f,%.3f,%.3f..%.3f,%.3f,%.3f speed=%.2f m/s input=%d.",p->curr_weapon,
+                  xrFan.source==2 ? "tag_hammer" : xrFan.source==1 ? "model rear-top" : "fallback box",xrFan.model,xrFan.lo.x,xrFan.lo.y,xrFan.lo.z,
+                  xrFan.hi.x,xrFan.hi.y,xrFan.hi.z,entry->speed,entry->input);
+    }
+    else if (now-xrFan.lastLook>.5)
+    {
+        // A held model that shows only once the game draws the weapon (a HUD-mapped one): measure it when it appears.
+        xrFan.lastLook=now;
+        int const before=xrFan.model;
+        fanRegion(xrFan,hand);
+        if (test && xrFan.model!=before)
+            LOG_F(INFO,"VR fan model: source=%s model=%d box=%.3f,%.3f,%.3f..%.3f,%.3f,%.3f.",
+                  xrFan.source==2 ? "tag_hammer" : xrFan.source==1 ? "model rear-top" : "fallback box",xrFan.model,xrFan.lo.x,xrFan.lo.y,xrFan.lo.z,
+                  xrFan.hi.x,xrFan.hi.y,xrFan.hi.z);
+    }
+    auto const &g=rawInput.hands[hand], &o=rawInput.hands[off];
+    if (!g.gripValid || !validPose(g.gripPose) || !g.aimValid || !validPose(g.aimPose) || !o.gripValid || !validPose(o.gripPose))
+        return idle("no hand pose");
+    if (twoHand.engaged || (o.buttons & o.activeButtons & eduke_xr::ButtonGrip)) return idle("off hand gripping");
+    if (wheel.open || gadgetWheel.open) return idle("wheel open");
+    if (akimboActive()) return idle("off hand holds a gun");
+    // The off hand in the gun's frame, and its velocity relative to the gun hand.
+    XrQuaternionf const q=g.aimPose.orientation, inv{-q.x,-q.y,-q.z,q.w};
+    XrVector3f const P=rotate(inv,vsub(o.gripPose.position,g.gripPose.position));
+    if (o.gripVelocityValid)
+    {
+        XrVector3f v=o.gripVelocity;
+        if (g.gripVelocityValid) v=vsub(v,g.gripVelocity);
+        xrFan.recent[xrFan.next++%16]={now,rotate(inv,v)};
+    }
+    float const r=FanHandRadius;
+    XrVector3f const lo={xrFan.lo.x-r,xrFan.lo.y-r,xrFan.lo.z-r}, hi={xrFan.hi.x+r,xrFan.hi.y+r,xrFan.hi.z+r};
+    bool const above=P.y>hi.y && P.y<=hi.y+FanAboveHeight && P.x>=lo.x-FanAboveSide && P.x<=hi.x+FanAboveSide
+        && P.z>=lo.z-FanAboveSide && P.z<=hi.z+FanAboveSide;
+    if (test)
+    {
+        static double lastPos;
+        if (now-lastPos>.5) { lastPos=now; LOG_F(INFO,"VR fan hand: at=%.3f,%.3f,%.3f above=%d armed=%d.",P.x,P.y,P.z,int(above),int(xrFan.armed)); }
+    }
+    if (xrFan.prevValid)
+    {
+        XrVector3f const d=vsub(P,xrFan.prev);
+        float const dist=vlength(d), down=-d.y;
+        double const dt=now-xrFan.prevTime;
+        // Downward speed: the move since the last frame (a slow frame can span a whole sweep), and the runtime's
+        // velocity over the last 120 ms (mostly downward), whichever is faster.
+        float speed=dt>1e-4 && down>=.5f*dist ? float(down/dt) : 0.f;
+        for (auto const &sample:xrFan.recent)
+            if (now-sample.time<=.12)
+            {
+                float const s=vlength(sample.v);
+                if (-sample.v.y>=.5f*s) speed=std::max(speed,-sample.v.y);
+            }
+        bool const hits=fanSegmentHits(xrFan.prev,P,lo,hi);
+        if (hits && down>0.f && xrFan.armed && now-xrFan.armedAt<=FanArmTime && speed>=entry->speed && now-xrFan.lastFan>=FanCooldown)
+        {
+            xrFan.armed=false; xrFan.lastFan=now; ++xrFan.count;
+            xrFan.input=entry->input;
+            xrFan.sequence=++meleeSequence;
+            if (!xrFan.sequence) xrFan.sequence=++meleeSequence;
+            xrFan.latchUntil=now+.5; xrFan.latchClock=int32_t(lockclock)+(VRFanWaitTics+4)*TICSPERFRAME;
+            if (!G_VRMeleeGamePress(entry->input))
+            { xrFan.pulseFunction=entry->input; xrFan.pulseUntil=now+.1; xrFan.pulseClock=int32_t(lockclock)+2*TICSPERFRAME; }
+            // Contact: the palm strikes the hammer (off hand), the gun kicks a little (weapon hand).
+            if (inputRuntime) { inputRuntime->vibrate(unsigned(off),.8f,.05f); inputRuntime->vibrate(unsigned(hand),.5f,.04f); }
+            if (test)
+                LOG_F(INFO,"VR fan: sweep %d speed=%.2f m/s from=%.3f,%.3f,%.3f to=%.3f,%.3f,%.3f sequence=%d source=%d.",xrFan.count,speed,
+                      xrFan.prev.x,xrFan.prev.y,xrFan.prev.z,P.x,P.y,P.z,int(xrFan.sequence),xrFan.source);
+        }
+        else if (hits && test && now-xrFan.lastWhy>.3)
+        {
+            xrFan.lastWhy=now;
+            LOG_F(INFO,"VR fan: no fan (down=%.3f speed=%.2f armed=%d above %.2f s ago) at=%.3f,%.3f,%.3f.",down,speed,int(xrFan.armed),
+                  std::min(99.,now-xrFan.armedAt),P.x,P.y,P.z);
+        }
+    }
+    if (above) { xrFan.armed=true; xrFan.armedAt=now; }
+    else if (P.y<lo.y) xrFan.armed=false;   // passed below the hammer: the next sweep starts above it again
+    xrFan.prev=P; xrFan.prevTime=now; xrFan.prevValid=true;
+    return press;
+}
 // Player list geometry in ring radii: the column's left edge and centre, and the row spacing.
 constexpr float WheelListLeft=1.3f, WheelListCentre=1.95f, WheelListRow=.3f;
 static float wheelListRowY(Wheel const &w, unsigned row) { return (float(w.playerCount)-1.f)*.5f*WheelListRow-row*WheelListRow; }
@@ -2837,7 +3095,7 @@ static void publishInput()
         // Immersive melee: swings press the game's input, the trigger stops attacking with a swung weapon.
         uint64_t strip=0;
         uint64_t const press=updateMelee(down,cursorOn,strip);
-        buttons=(buttons&~strip)|press;
+        buttons=(buttons&~strip)|press|updateFanning(cursorOn);
         if (testPressFunction>=0 && meleeNow()<testPressUntil) buttons|=uint64_t(1)<<testPressFunction;
     }
     UserInput menu{false,false,false,dir_None};
@@ -6463,11 +6721,12 @@ void G_XRUpdateShotInput()
                 if (ux*ux+uy*uy>.01f)
                     input.use=uint16_t(1+(int(std::lround(std::atan2(uy,ux)*1024.f/Pi))&2047));
             }
-            if (vr_melee)
+            if (vr_melee || fanLatched(meleeNow()))
             {
                 // Immersive melee (updateMelee): the latched swing or throw, the guard, the held model's volume.
+                // A revolver's fan (updateFanning) rides the same block, also in Button mode (no Mode flag then).
                 auto &m=input.melee;
-                m.flags=VRMeleeMode;
+                m.flags=vr_melee ? VRMeleeMode : 0;
                 double const now=meleeNow();
                 auto const toAxis=[&](XrVector3f v, int16_t out[3]) {
                     auto const r=rotate(tracking,v);
@@ -6497,6 +6756,12 @@ void G_XRUpdateShotInput()
                     m.latch=uint8_t(std::min(255,g.hitTics+10));
                     toAxis(active->fromAxis,m.from); toAxis(active->peakAxis,m.to);
                     toOffset(active->grip,m.origin);
+                }
+                else if (fanLatched(now))
+                {
+                    m.flags|=VRMeleeFan;
+                    m.sequence=xrFan.sequence;
+                    m.input=xrFan.input>=0 && xrFan.input<NUMGAMEFUNCTIONS && G_VRMeleeGamePress(xrFan.input) ? uint8_t(xrFan.input) : 255;
                 }
                 else if (xrMelee.throwLatched && xrMelee.throwSpeed>0.f)
                 {

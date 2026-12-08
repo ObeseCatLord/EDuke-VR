@@ -1,0 +1,399 @@
+[
+ {
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-25,
+0
+],
+"right": [
+0.2,
+1.2,
+-0.4,
+0,
+0,
+0
+],
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+ {
+"until": "level synchronization complete",
+"from_start": true,
+"timeout": 150
+},
+ {
+"wait": 3
+},
+ {
+"server": "net_giveall"
+},
+ {
+"wait": 3
+},
+ {
+"console": "xr_press Weapon_2 0.3"
+},
+ {
+"wait": 4
+},
+ {
+"until": "VR fan weapon: slot=1",
+"from_start": true,
+"timeout": 30
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1.5
+},
+ {
+"capture": "mp-fan-above"
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1.2
+},
+ {
+"console": "echo FANTEST sweep 1"
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 1.6
+}
+},
+ {
+"until": "VR fan: sweep",
+"timeout": 20
+},
+ {
+"capture": "mp-fan-sweep"
+},
+ {
+"wait": 1.5
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1.2
+},
+ {
+"console": "echo FANTEST sweep 2"
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 1.6
+}
+},
+ {
+"wait": 1.5
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1.2
+},
+ {
+"console": "echo FANTEST sweep 3"
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 1.6
+}
+},
+ {
+"wait": 1.5
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1.2
+},
+ {
+"console": "echo FANTEST sweep 4"
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 1.6
+}
+},
+ {
+"wait": 1.5
+},
+ {
+"until": "VR weapon fire: player=1 weapon=1",
+"log": "server",
+"from_start": true,
+"timeout": 30
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1.2
+},
+ {
+"console": "echo FANTEST NEG slow 1"
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 0.3
+}
+},
+ {
+"wait": 1.5
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1.2
+},
+ {
+"console": "echo FANTEST NEG up 2"
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 1.6
+}
+},
+ {
+"wait": 1.5
+},
+ {
+"pose": {
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1.5
+},
+ {
+"console": "echo FANTEST TRIGGER 1"
+},
+ {
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+ {
+"wait": 0.4
+},
+ {
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+ {
+"wait": 3
+},
+ {
+"capture": "mp-fan-after"
+},
+ {
+"console": "echo FANTEST END"
+},
+ {
+"wait": 2
+}
+]

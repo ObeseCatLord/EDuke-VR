@@ -1645,6 +1645,9 @@ static char const *MEOSN_VR_AKIMBO[] = { "Weapon hand", "Both hands" };
 static MenuOptionSet_t MEOS_VR_AKIMBO = MAKE_MENUOPTIONSET( MEOSN_VR_AKIMBO, NULL, 0x3 );
 static MenuOption_t MEO_VR_AKIMBO = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_AKIMBO, &vr_akimbo );
 static MenuEntry_t ME_VR_AKIMBO = MAKE_MENUENTRY( "Akimbo guns", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_AKIMBO, Option );
+// vr_fanning: On = sweep the off hand down across a revolver's hammer to fan it (docs/vr/FANNING.md); Off = its buttons only.
+static MenuOption_t MEO_VR_FANNING = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_fanning );
+static MenuEntry_t ME_VR_FANNING = MAKE_MENUENTRY( "Revolver fanning", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_FANNING, Option );
 static MenuOption_t MEO_VR_MONKE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_monke );
 static MenuEntry_t ME_VR_MONKE = MAKE_MENUENTRY( "Monke movement", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MONKE, Option );
 // Foveated rendering (vr_foveation): "Auto" names what it picks on this headset (see Menu_PopulateVRSetup).
@@ -1682,6 +1685,7 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_ADS,
     &ME_VR_MELEE,
     &ME_VR_AKIMBO,
+    &ME_VR_FANNING,
     &ME_VR_MONKE,
     &ME_VR_FOVEATION,
     &ME_VR_FOVEATIONLEVEL,

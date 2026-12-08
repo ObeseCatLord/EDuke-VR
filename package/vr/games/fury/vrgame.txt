@@ -30,3 +30,10 @@ melee 0 swing trigger Alt_Fire hit 10 cycle 17
 # sync: other_smg / other_smg_toggle are global gamevars the multiplayer port does not send to clients, so in co-op the
 # rule is always sent with the Penetrator out and the server, which has them, fires its second SMG from the left hand.
 akimbo 3 script sync above other_smg_toggle 0
+
+# Revolver fanning (VR Setup > Revolver fanning, vr_fanning 1, docs/vr/FANNING.md). The Loverboy (slot 1) is fanned by the
+# off hand: bring it above the hammer and sweep it down across it; each sweep is one press of Fire made by the game when
+# the revolver is ready (its own tap cycle: WEAPON1_TOTALTIME 8 tics, 6 while its fanning hand is up; scripts/weapons.con
+# 6670-6760). Ion Fury's own fan (alt fire: hold to raise the fanning hand and lock up to three targets with the view,
+# release to fan two shots into each; player.con 5626-5900, EVENT_WORLD 1880-1940) stays on its button.
+fan 1 input Fire speed 0.7

@@ -2509,6 +2509,10 @@ static void P_FireWeapon(int playerNum)
     if (VM_OnEvent(EVENT_DOFIRE, pPlayer->i, playerNum) || pPlayer->weapon_pos != 0)
         return;
 
+    if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+        LOG_F(INFO, "VR weapon fire: player=%d weapon=%d frame=%d ammo=%d.", playerNum, pPlayer->curr_weapon, pPlayer->kickback_pic,
+              pPlayer->ammo_amount[pPlayer->curr_weapon]);
+
     if (PWEAPON(playerNum, pPlayer->curr_weapon, WorksLike) != KNEE_WEAPON)
     {
         pPlayer->ammo_amount[pPlayer->curr_weapon]--;

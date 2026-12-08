@@ -54,7 +54,8 @@ bool G_VRValidateShot(VRShotInput const &input)
     // Unequal Build scales, checked without integer truncation or overflow.
     if ((x*x+y*y)*256+z*z > int64_t(MaxReach)*MaxReach*256) return false;
     auto const &m=input.melee;
-    if (m.flags & ~(VRMeleeMode|VRMeleeSwing|VRMeleeThrow|VRMeleeBlock) || m.scale>VRMeleeScaleMax) return false;
+    if (m.flags & ~(VRMeleeMode|VRMeleeSwing|VRMeleeThrow|VRMeleeBlock|VRMeleeFan) || m.scale>VRMeleeScaleMax) return false;
+    if ((m.flags & VRMeleeFan) && (m.flags & VRMeleeSwing)) return false;
     if (m.actor<-1 || m.actor>=MAXTILES || (m.input!=255 && m.input>=NUMGAMEFUNCTIONS)) return false;
     if (m.flags & (VRMeleeSwing|VRMeleeThrow))
     {
@@ -752,7 +753,8 @@ bool G_VRMeleeGamePress(int function)
 
 namespace
 {
-struct MeleePress { int lastSequence=-1; bool active=false; uint8_t function=255; int ticks=0; int frame=0, quick=0; };
+struct MeleePress { int lastSequence=-1; bool active=false; uint8_t function=255; int ticks=0; int frame=0, quick=0;
+                    bool fan=false; int wait=0, weapon=-1; };
 MeleePress meleePresses[MAXPLAYERS];
 }
 
@@ -773,14 +775,39 @@ void G_VRMeleePressInput(int player, input_t &input)
     if (G_VRShotReady(player) && (m.flags & VRMeleeMode) && (m.flags & VRMeleeSwing) && m.sequence!=press.lastSequence
         && m.input!=255 && G_VRMeleeGamePress(m.input))
     {
-        press.lastSequence=m.sequence; press.active=true; press.function=m.input; press.ticks=0;
+        press.lastSequence=m.sequence; press.active=true; press.function=m.input; press.ticks=0; press.fan=false;
         press.frame=p->kickback_pic; press.quick=p->quick_kick;
         if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
             LOG_F(INFO,"VR melee press: player=%d function=%d sequence=%d frame=%d.",player,int(m.input),int(m.sequence),press.frame);
     }
+    else if (G_VRShotReady(player) && (m.flags & VRMeleeFan) && m.sequence!=press.lastSequence && m.input!=255 && G_VRMeleeGamePress(m.input))
+    {
+        // A fan of the revolver's hammer: one press, made once the weapon is ready (the game's own rate).
+        press.lastSequence=m.sequence; press.active=true; press.function=m.input; press.ticks=0; press.fan=true;
+        press.wait=0; press.weapon=p->curr_weapon;
+        if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+            LOG_F(INFO,"VR fan press: player=%d function=%d sequence=%d weapon=%d frame=%d.",player,int(m.input),int(m.sequence),
+                  p->curr_weapon,p->kickback_pic);
+    }
     if (!press.active) return;
+    if (press.fan && press.ticks==0)
+    {
+        if (p->curr_weapon!=press.weapon) { press.active=false; return; }
+        if (p->kickback_pic!=0 || p->weapon_pos!=0)
+        {
+            if (++press.wait>VRFanWaitTics)
+            {
+                press.active=false;
+                if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+                    LOG_F(INFO,"VR fan press: player=%d dropped (weapon busy: frame=%d pos=%d).",player,p->kickback_pic,p->weapon_pos);
+            }
+            return;
+        }
+        press.frame=p->kickback_pic; press.quick=p->quick_kick;
+        if (press.wait && std::getenv("EDUKE32_XR_TEST_SHOTS")) LOG_F(INFO,"VR fan press: player=%d after %d tics.",player,press.wait);
+    }
     bool const reacted=p->kickback_pic!=press.frame || p->quick_kick!=press.quick;
-    if (press.ticks>=6 || (press.ticks>=2 && reacted)) { press.active=false; return; }
+    if (press.ticks>=6 || (press.ticks>=(press.fan ? 1 : 2) && reacted)) { press.active=false; return; }
     ++press.ticks;
     switch (press.function)
     {
