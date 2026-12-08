@@ -1426,7 +1426,13 @@ void makePending(Entry const &e)
 {
     Row const &r = S.rows[size_t(e.row)];
     Strings const args = buildArgs(e, false);
-    std::string const cwd = r.flag("cd") ? e.dir : S.launchCwd;
+    // A game that runs from its own folder (AMC Squad, started there by the launcher) does not pass that folder on:
+    // its loose files (PALETTE.DAT...) would be in the next game's search path. The play folder instead.
+    std::string cwd = S.launchCwd;
+    if (S.running >= 0 && S.rows[size_t(S.entries[size_t(S.running)].row)].flag("cd") && canon(cwd) == S.entries[size_t(S.running)].dir)
+        cwd = S.releaseDir;
+    S.launchCwd = cwd;   // what the next game passes on
+    if (r.flag("cd")) cwd = e.dir;
     prepareEnvironment(e);
     setPending(engineExe(r.engine), args, cwd, e.name);
     LOG_F(INFO, "Mods: switching to %s: %s (in %s).", e.name.c_str(), commandText(S.pendingExe, S.pendingArgs).c_str(), cwd.c_str());
