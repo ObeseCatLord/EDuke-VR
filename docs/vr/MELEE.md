@@ -32,7 +32,7 @@ Reference: Ancient Dungeon VR (`work/melee-analysis/ANCIENT_DUNGEON_MELEE.md`, s
 | Duke 3D, Atomic, World Tour, DC / Nuclear Winter / Life's a Beach | — (Duke has no hand melee weapon) | mighty foot: selected kick and quick kick (they go where you look, the 3D boot swings) | pipe bomb (native immersive throw) | — (the game has none) |
 | Ion Fury | Electrifryer (slot 0) | — | bowling bomb (HANDBOMB) | — (none in the game) |
 | Alien Armageddon 5.66 | fists, vorpal blade / Wes's sword / Deanova's claws (slot 0) | chainsaw (slot 0 while it is on), all kicks | pipe bombs (HANDBOMB) | blade: AA's own facing block; a quick raise into a guard presses Use = AA's projectile parry |
-| Demon Throne 3.03 | knight: fists, necrosword, hammer, axe, Armageddon sword, in the **left (off) hand** | gunslinger kick and buzzsaw | the knight's hammer (left trigger: hold, swing, let go), spear (charge: hold the trigger to charge, swing, release), grenades (HANDBOMB) | knight's shield in the right hand: raise it in front of you = alt fire held (BARB_BLOCKER) |
+| Demon Throne 3.03 | knight: necrosword, hammer, axe, Armageddon sword in the weapon hand; his gauntlet punches are the bare VR hand (a fist) | gunslinger kick (his boot shown) and buzzsaw; both heroes' quick kicks (their boots shown) | the knight's hammer (trigger: hold, swing, let go), spear (charge: hold the trigger to charge, swing, release), grenades (HANDBOMB) | knight's shield worn on the **off hand**: raised in front of you, face to the front = alt fire held (BARB_BLOCKER) |
 | AMC Squad 5.2.2 | every weapon that shoots an AMC melee projectile (PROJ_USERDATA 131072): fists, daggers, katanas, swords, axes, morningstar, mop ...; the loadout melee (knife, silver knife, shovel, ice axe, frying pan, Jane's arm blade) with the **off hand**, whatever the weapon hand holds | temp chainsaw, kicks | Merlijn's dagger, Kagura's throwing stars, grenades (HANDBOMB) | raise the weapon into a guard = AMC's held block (Look_Left); its parry window opens when the guard goes up |
 | A.W.O.L. 1.3 | knife (key 1) | — | throwing knife (trigger with the knife out), grenades (gadget wheel arms them in the hand) | — (none in the game) |
 
@@ -181,10 +181,50 @@ the guard is never a swing too (see "A raise is no swing"). `parry FUNC`: reachi
 moved at 1.5 m/s or more in the last 150 ms) also presses FUNC once, for games with a timed parry (AA's Use within 1-7 tics of the impact). AMC's own parry window opens when its block starts,
 so a guard raised just before a hit is its perfect parry. Duke, Ion Fury and A.W.O.L. have no block.
 
-## Demon Throne's off hand
+## Demon Throne's knight: shield, fists and kicks
 
-`melee ... hand off`: while that weapon is out the off (left) hand is the weapon hand: the held model,
-the swing and the shot origin follow it; the right hand holds the shield (`block Alt_Fire hand other`).
+What the game does (WGR2, Demon Throne 3.03):
+
+- **Shield** (state `barbaltfire`, WGR2GAME.CON 21611): alt fire held with any weapon but the bow (4), the lightning
+  gauntlets (7) and the trip bomb (8) spawns `BARB_BLOCKER` (tile 6736, the HUD shield's own tile), an invisible
+  blocking actor its script keeps 512-844 units ahead of the player along the body's angle. It stops hitscans (they
+  hit it: `ifhitweapon`, BLOCK1-4) and projectiles that would pass it (the projectiles' `projeffects`, 24898+:
+  HITSHIELD / BLOCK sounds, an RPG bursts at quarter strength). From `barbshield` 2 on, the player takes half damage
+  from anything (WGR2PLAYER.CON 5715). Attacking with any weapon frame drops it; no quick kick while it is up
+  (EVENT_QUICKKICK). No shield bash. Its HUD draws the shield (6736) at the left with weapons 0-3, 5, 6.
+- **Fists**: the knight's slot 0 shoots PUNCHPROJ (FireDelay 6, TotalTime 14; one right fist on the HUD, 6746-6748,
+  6898-6901 with lightning). The gunslinger has no fists: his slot 0 is the KNEE kick (the buzzsaw with `gotsaw`).
+- **Kicks**: both heroes' quick kick (the engine's, 14 tics); the HUD draws the gunslinger's boot 9422 / 9423 and the
+  knight's sabaton 9323 / 9324 (WGR2HUD.CON draw_duke_kicks / draw_barb_kicks).
+
+In VR (`package/vr/games/demonthrone/vrgame.txt`):
+
+- `shield block Alt_Fire hand off weapons 0,1,2,3,5,6 when character 1 hide 6736 actor BARB_BLOCKER sounds ...`: the
+  pack's shield (`games/dt/vr_shield`, rig `shieldmodel`) is worn on the off hand while the game's shield is there. It
+  lies along the forearm on the back of the hand as the HUD shows it (the fist round its handle, a strap round the
+  forearm), so a forearm raised across the face holds its face to the front. Swing mode: the shield hand in the guard
+  zone (the guard zone above) with the shield's face within about 70 degrees of the head's forward holds alt fire
+  (`VR shield guard: up hand=0 facing=0.97`); lowered or turned away it lets go. Not while the weapon hand's attack is
+  pressed and its hit frames run (the game drops its shield to attack; the hammer is THROWN when Fire comes with alt
+  fire held). The game's blocking actor is turned, at the script's distance and height, to where the shield faces
+  (`VR shield actor`), so what the shield faces is what it stops; the half damage stays the game's (any direction). A
+  blocked hit (one of the game's block sounds while the shield is shown) pulses the shield hand (1.0, 80 ms;
+  `VR shield block`, `OpenXR haptic: shield block`). The 2D shield is not drawn while the 3D one is. Button mode: the
+  shield is shown, alt fire blocks as bound.
+- `melee 0 swing when character 1 fist length 0.12 hide 6746-6748,6898-6901`: no held object. The weapon hand's own VR
+  hand closes into the rig's fist while the slot is out (the grip alone still points, for menus and panels); a swing
+  of the fist presses Fire and the game's PUNCHPROJ leaves the hand into what the swing passed through, damage by
+  swing speed (front 0.12 m: full speed about 3.0 m/s), out to PUNCHPROJ's reach (1536). The shield hand keeps its
+  fist round the handle (not the tracked fingers).
+- The knight's other weapons are in the weapon hand now (the HUD carries them right of the centre, the shield left;
+  his sprites likewise). Earlier builds put them in the off hand and the shield in the weapon hand.
+- `melee 0 kick when character 0` (and `melee 0 saw when character 0 when gotsaw 1` before it): the gunslinger's
+  selected kick is the trigger, his boot (`games/dt/vr_boot`, on the Mighty Foot's tile) swings out like Duke's. Quick
+  kicks (left trigger) show the character's boot: the knight's armoured one is `games/dt/vr_boot_knight` (rig
+  `charboot 1 TILE`). `kicktiles 9323,9324,9422,9423`: the game's 2D kicks are not drawn while the boot is.
+
+`melee ... hand off` (a melee weapon in the off hand: the held model, the swing and the shot follow it) is still
+supported; no profile uses it now.
 
 ## The off hand's own melee
 

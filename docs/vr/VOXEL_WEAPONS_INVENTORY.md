@@ -11,6 +11,27 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
 ## Handoff note (state at the commit that carries this note; read this first on a restart)
 
+**Demon Throne worn gear (2026-12-09, code agent on `vr-mod-support`, models + engine):** the knight's **shield**
+(`recipes/dt/_shield.py`) and his **armoured kick boot** (`recipes/dt/_boot_knight.py`), built by the new
+`package/vr/voxelpack/build_gear.py game=dt item=shield|boot_knight` (gear modelled in metres, voxelised at 5 mm, smooth
+form shading without mottle: brightness from the voxel shape's normal and ambient occlusion, colours interpolated along
+each part's ramp; the ramps are the game art's own percentile colours mapped to kit palette indices, as
+`spritecolour.py` does) into `exports/eduke32/games/dt/vr_shield.{md3,png}` / `vr_boot_knight.{md3,png}`, records
+`metadata/assets/dt_gear_shield.json` / `dt_gear_boot_knight.json` (no `md3` key: not held weapons).
+`build_original_voxel_pack.py --dt` runs both after the gunslinger's boot; `build_vr_def.py` maps a game overlay's
+`vr_boot` on the Mighty Foot tile (30020; was `if game: pass`), `vr_shield` and `vr_boot_<character>` on game model
+tiles with rig lines `shieldmodel TILE` / `charboot CHARACTER TILE` (last in the rig). `validate.py` checks them
+(`vr_boot_*` against the boot contract, `vr_shield`: one frame, `tag_grip`, a record).
+- Shield: 0.56 m round. Back (HUD 6736): horizontal planks with grooved seams and painted grain, a steel rim wrapped
+  over the edge, 24 rivets, a leather handle on two posts at the grip and a strap loop round the forearm 0.19 m back.
+  Front (APLAYER 9216-9220, 9313-9317 show it): steel with a sheen, rivets and an embossed skull (cranium, sockets,
+  nose, teeth). Frame: the off hand's grip in the rig's hand axes (the face out of the back of the hand).
+- Knight's boot (HUD 9323 / 9324): dark cloth wrap with raised diagonal bands, a spiked steel ankle cuff, three
+  instep lames, a pointed toe cap with a rivet and a side spike, a greave down the shin with two spikes; plate edges
+  in the art's pale blue. vr_boot contract (ankle origin, tag_toe).
+- Viewer: `tools/vr/modelview.py ... --weapons dt:gear=shield,dt:gear=shieldguard,dt:gear=boot,dt:gear=boot1 --hands
+  dt:knight` (the shield on the left fist as held and raised across the face; the boots ankle-up).
+
 **For the Ion Fury engine agent (`vr-fury-models`), names fixed by the model side (2026-12-07 evening):**
 
 - **Shelly's hands** (rig `shelly`, `build_hands.py chars=shelly`): the pack's

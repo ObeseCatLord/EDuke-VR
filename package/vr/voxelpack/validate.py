@@ -200,6 +200,25 @@ def main():
             out[st] = r = check(st, 'vr_boot', f'{g}_boot')
             print(st, 'verts', r['verts'], 'ERR' if r['errors'] else 'ok', r['errors'][:2])
             continue
+        if name.startswith('vr_boot_'):          # a character's own foot (build_gear.py item=boot_<name>): the boot contract
+            out[st] = r = check(st, 'vr_boot', f'{g}_gear_{name[3:]}')
+            print(st, 'verts', r['verts'], 'ERR' if r['errors'] else 'ok', r['errors'][:2])
+            continue
+        if name == 'vr_shield':                  # worn gear (build_gear.py item=shield): one frame, its grip tag, a record
+            m = read(md3)
+            r = out[st] = dict(file=f'exports/eduke32/{st}.md3', bytes=m['size'], errors=[], warnings=[])
+            if m['version'] != 15:
+                r['errors'].append('version')
+            if [f['name'] for f in m['frames']] != ['rest']:
+                r['errors'].append('frames')
+            if m['num_surfaces'] != 1:
+                r['errors'].append('surfaces')
+            if not m['tags'] or 'tag_grip' not in m['tags'][0]:
+                r['errors'].append('no tag_grip')
+            if not (ROOT / 'metadata/assets' / f'{g}_gear_shield.json').is_file():
+                r['errors'].append('no record')
+            print(st, 'ERR' if r['errors'] else 'ok', r['errors'][:2])
+            continue
         rec_path = ROOT / 'metadata/assets' / f'{g}_{name}.json'
         like = 'shotgun'
         recipe = Path(__file__).resolve().parent / 'recipes' / g / f'{name}.py'

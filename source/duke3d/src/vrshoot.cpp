@@ -441,6 +441,8 @@ bool G_VRResolveShot(int player, vec3_t &position, int16_t &sect, bool &clamped,
 // ---- Immersive melee (see docs/vr/MELEE.md) ----
 
 void (*g_vrMeleeHitHook)(int player, int sprite, int wall, vec3_t const &position);
+void (*g_vrSoundHook)(int soundNum, int spriteNum);
+void (*g_vrWorldMovedHook)(void);
 void G_VRMeleeHit(int player, int spriteNum, int wall, vec3_t const &position)
 {
     if (std::getenv("EDUKE32_XR_TEST_SHOTS"))

@@ -24,6 +24,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "al_midi.h"
 #include "compat.h"
 #include "duke3d.h"
+#include "vrshoot.h"
 #include "renderlayer.h"  // for win_gethwnd()
 #include "vfs.h"
 
@@ -833,6 +834,7 @@ boost:
 
 int S_PlaySound3D(int num, int spriteNum, const vec3_t& pos)
 {
+    if (g_vrSoundHook) g_vrSoundHook(num, spriteNum);
     int const sndNum = VM_OnEventWithReturn(EVENT_SOUND, spriteNum, screenpeek, num);
 
     if ((sndNum == -1 && num != -1) || !ud.config.SoundToggle || (unsigned)spriteNum >= MAXSPRITES) // check that the user returned -1, but only if -1 wasn't playing already (in which case, warn)
@@ -975,6 +977,7 @@ error:
 
 int S_PlaySound(int num)
 {
+    if (g_vrSoundHook) g_vrSoundHook(num, -1);
     int sndnum = VM_OnEventWithReturn(EVENT_SOUND, g_player[screenpeek].ps->i, screenpeek, num);
 
     if ((sndnum == -1 && num != -1) || !ud.config.SoundToggle) // check that the user returned -1, but only if -1 wasn't playing already (in which case, warn)
