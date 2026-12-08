@@ -81,7 +81,7 @@ def traced(m):
     m.animate('all', {4: dict(move=(3, 0, 0)), 6: dict(move=(4, 0, 0)), 8: dict(move=(2, 0, 0)), 10: {}})
     m.mark('grip', x=(68, 76), y=(-1, 1), z=(12, 20))
     # The grip is the raked strut behind the tube: the fist closes round it, the tube runs on over the hand.
-    m.option(grip_axis=(0.55, 0.83), hold=dict(fist=dict(r=0.02, half=0.02, top=0.03), slide_up=-0.02))
+    m.option(grip_axis=(0.55, 0.83), hold=dict(fist=dict(r=0.02, half=0.02, top=0.03), slide_up=-0.02, palm_sink=0.0))
     m.mark('muzzle', x=(0, 2))
     m.mark('support', x=(28, 30), y=(8, 13), z=(16, 18))
     m.option(support_hold=dict(kind='bar'))      # how the off hand closes on it (solve_supports.py)

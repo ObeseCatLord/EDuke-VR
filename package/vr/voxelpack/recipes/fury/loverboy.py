@@ -10,7 +10,7 @@ _s = spec_from_file_location('fury_gun', Path(__file__).with_name('_gun.py')); G
 
 
 def build(m):
-    G.gun(m, '210_LOVERBOY', length_m=0.40, hud=[(6912, 6929)], frames=[(6918, 6921, 2), (6925, 6929, 2)],
+    G.gun(m, '210_LOVERBOY', length_m=0.40, hud=[(6912, 6921), (6925, 6929)], frames=[(6918, 6921, 2), (6925, 6929, 2)],
           parts=[('cylinder', (70, 89), (-12, 12), (9, 22))],
           grip=dict(x=(102, 116), y=(-2, 2), z=(20, 36)), grip_axis=(0.7, 1.0),
           muzzle=dict(x=(0, 2), z=(2, 9)))
