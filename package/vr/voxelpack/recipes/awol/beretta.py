@@ -36,7 +36,7 @@ def build(m):
                   (5158, 5158, 5), (5168, 5168, 5),
                   (5174, 5174, 6), (5175, 5181, 7), (5182, 5182, 8), (5183, 5183, 9), (5186, 5189, 10), (5190, 5190, 11)],
           length_m=0.217, hud=[(5150, 5195)],
-          grip=dict(x=(42, 56), y=(-5, 5), z=(18, 35)), trigger=dict(x=(31, 33), z=(13, 17)), muzzle=dict(x=(0, 2), z=(3, 9)),
+          grip=dict(x=(42, 56), y=(-5, 5), z=(21, 35)), trigger=dict(x=(31, 33), z=(13, 17)), muzzle=dict(x=(0, 2), z=(3, 9)),
           casing=dict(x=(20, 28), y=(-4, -3), z=(2, 6)),
           irons=dict(front=dict(x=(4, 4), top=0), rear=dict(x=(45, 45), top=0), depth=1, zero_m=15))
     # the rear sight blade is 5 voxels wide (19 mm: posts 2 wide round the 1-voxel notch), narrower than the slide

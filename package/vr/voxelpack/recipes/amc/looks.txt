@@ -1,0 +1,12 @@
+# AMC Squad's other looks: FOLDER CHARACTER GAMEVAR is|not|below|above|bits VALUE (the first that holds wins, else the
+# character's own folder; bits = every bit of VALUE set). From the CHAR files' branches (CODE/PLAYER/CHAR/<NAME>.CON);
+# CHAR_APP is set per episode / level in CODE/PLAYER/CHAR_APP.CON. Copied by build_hands.py to
+# exports/eduke32/games/amc/hands/looks.txt.
+james_abyssal      james    CHAR_APP bits 512      # JAMES.CON: Abyssal armour, checked before the bionic arm
+james_bionic       james    CHAR_APP bits 1        # bionic right hand (the left stays James's own)
+sang_crusader      sang     CHAR_APP bits 2        # Crusader Sang
+merlijn_berserker  merlijn  CHAR_APP bits 4        # Berserker suit (MERLIJN.CON: CHAR_APP & 131076)
+merlijn_berserker  merlijn  CHAR_APP bits 131072   # Slayer Merlijn: the same tiles
+highwire_smart     highwire CHAR_APP bits 16       # SMART Highwire (the game also keeps the regular look on TIMEZONE 23, the prison level: not expressible here)
+rusty_slick        rusty    CHAR_APP bits 65536    # Slick Rusty
+micky_smart2       micky    CHAR_APP bits 256      # SMART2 suit
