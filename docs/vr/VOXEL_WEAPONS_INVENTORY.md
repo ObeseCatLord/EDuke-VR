@@ -551,12 +551,19 @@ letters a-p by brightness, '.' transparent, with an x ruler: pick part boxes fro
 check, sight picture to `work/t/sp_NAME.png`, framediff, holdaxis, validate's entry in one go). View every non-rest
 frame once (`work/t/mv.sh OUT amc:NAME/PIC --hands amc:CHAR --frame hud:N --views side`) and the fist once per
 character (`--no-support --views rear,thumb`). Measure the rake with the grip box only (leave the guard junction out).
-Zaxtor (ZAXTOR.CON last branches; WEP_ZAXTOR.CON states): slot 1 5388 displayzaxrifle (2524-2530) **done**; 2 11107
-draw_z_shotgun (11108-11112); 3 5389 drawzsmg + OTHERONE4 (akimbo flame SMGs 5581-5586 / 5625-5626: one model, the
-right-hand tiles mapped, the left flagged); 4 5443 draw_z_rpg (2544 / 2545, orb 12003 / 18143-18144: check for a zoom
-mode before scope tags); 5 5387 DISP_zax_pike (tilenum 2573-2576, thrown); 6 5386 draw_zax_shrinker (2554-2557, glow
-6240); 7 5464 DISP_zaxdevi (2510 / 2511); 8 5450 the shared displaytripbomb (read it before tracing the briefcase);
-9 5385 draw_petrify (2549-2553). Slots 10 / 11 (detonator, expander) have no WEAPON_TILE: outside the loadout.
+Zaxtor (ZAXTOR.CON last branches; WEP_ZAXTOR.CON states): 8 of 9 **done** (rows below: rifle, shotgun, flame SMG,
+laser RPG, spike canister, shrink ray, rocket pistol, petrify ray). **Open: slot 8** (WEAPON_TILE 5450, the
+"DANGER RADIOACTIVE" briefcase; GUN_HANDS 2): the shared displaytripbomb (WEP_THROW.CON) draws, for CHAR 1, a
+different object: 5449, a flat charge (red cells, a radiation panel, two red canisters) between two hand tiles (5489 =
+CTRIPBOMB holding, 5491 / 5490 = CKEYCARDTILE2 / 3 open after placing, both hands, the left mirrored). The pickup
+(briefcase) and the HUD (charge) disagree: the coordinator should pick which one to trace (the rule says the pickup;
+the hands hold the charge). Mapping either way: 5449 / 5489 held (rest), 5490-5491 placed (hidden, fire_10), a
+two-handed hold. Slots 10 / 11 (detonator, expander) have no WEAPON_TILE: outside the loadout.
+Lessons from Zaxtor: the hold solver turns the hand at most 75 deg minus the grip axis's rake, so a grip_axis raked
+45 deg caps the wrist pitch at 30 (use the rake you can defend, <= 37); `length_m` scales the picture's WIDTH unless
+`m.option(scale_axis=2)` (an upright item's height: `james_pipebomb` lacks it and is built 2x its documented size,
+flagged in its row, not changed); a part that is hidden at rest cannot exist (rest shows everything), so a deploying
+part (the canister's spikes) is housed inside the body at rest and moved out on its tiles.
 
 | AMC item | State |
 | --- | --- |
