@@ -16,8 +16,14 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 - **Shelly's hands** (rig `shelly`, `build_hands.py chars=shelly`): the pack's
   `exports/eduke32/games/fury/hands/vr_hand_{left,right}_shell.{md3,png,skin}`, the same skeleton, skin format and
   frame `bind` as Duke's `exports/eduke32/hands/vr_hand_*_shell.*` (so every hold / support pose applies unchanged).
-  The Ion Fury overlay's DEF / rig should load these instead of Duke's (`shell <side> <tile> vr_hand_<side>_shell.skin`
-  lines as `build_vr_def.py` writes for Duke). Not wired by the model side (launcher / DEF files are yours).
+  **How they are picked up (the engine agent's contract on `vr-fury-models`, checked 2026-12-07):**
+  `recipes/fury/_hands.py` says `HANDS = 'shelly'` (commit `12622df`); `build_fury_pack.hand_chars()` reads it with its
+  regex and finds `'shelly':` in `build_hands.py`, so it runs `build_hands.py chars=duke,shelly` (tested into a scratch
+  stage: writes Duke's `exports/eduke32/hands/*` and Shelly's `exports/eduke32/games/fury/hands/*`, records
+  `duke_hands.json` / `fury_hands.json`); pack.json gets no `game_hands` (that is only set for
+  `characters/<char>/hands`, which Shelly does not use), so `build_vr_def.py` takes its default
+  `games/fury/hands` for the fury overlay (`vr_hand_<side>_shell_fury`). The main voxel-original pack also carries
+  them (`build_original_voxel_pack.py` runs `build_hands.py chars=all`, which includes `shelly`; constants only).
 - **Loverboy hammer**: MD3 tag `tag_hammer` on `games/fury/loverboy.md3` (also `tags_m.tag_hammer` in
   `metadata/assets/fury_loverboy.json`), at the hammer spur on the rear top of the frame behind the cylinder, on
   voxels that never move (present in every frame). Done (`2359ea5`): `m.mark('hammer', x=(98, 102), y=(-1, 1), z=(3, 6))`
@@ -73,11 +79,24 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   flash (Loverboy cylinder `fire_10`, Penetrator magazine `fire_06`-`08`). Viewer `--frame hud:N`
   (`work/vx3/frames.png`): 6918 / 6925 -> fire_10 (cylinder out), 6013 / 6017 / 6021 -> fire_06 / 07 / 08 (magazine
   down / gone / going in); measure yaw 0.0 pitch 0.0 (Loverboy) / 0.3 (Penetrator) identical on every frame: only the
-  part moves. Short: only the Loverboy and the Penetrator have moving parts; the Disperser, grenade launcher, Chaingun
-  (barrel spin and belt are HUD overlays), Ion Bow, Electrifryer, Bowling Bomb and Clusterpuck show `rest` on every
-  HUD tile (no part of theirs is animated per tile yet: e.g. the Disperser's / grenade launcher's reload, the Ion
-  Bow's string). HUD 6932-6937 (lighting the bomb's fuse) and 6942-6943 / 5782 / 5787 (empty hand) are not mapped,
-  so the game's 2D art shows there; no second (forearm) strap on Shelly's sleeve (HUD 6941 has one).
+  part moves. **Per-tile animation of the rest (later the same evening, coordinator's list):** every frame used is
+  outside its contract's muzzle-flash frames (Loverboy fire_10, Penetrator fire_06-08: the engine agent's fire_02 /
+  fire_04 report is fixed by these). Disperser: the drum's four shell tubes turn about the bore on the shot (HUD
+  5957-5961, 15 deg a tile, frames 5-10) and while the shells go in (5969-5975, frames 11-16). Chaingun: the six
+  barrels spin with the barrel overlays 6035-6040 (60/7 deg a step, frames 1, 2, 5, 8, 11, 12; 6041 closes the cycle
+  at rest); the belt overlays 6042-6048 stay at rest. Electrifryer: the shaft twirls round the side handle on
+  6988-6992 (45, 90, 135, 180 = the guard along under the forearm, 270), forward again for the jab 6993. Ion Bow: the
+  string (two halves pivoting on the limb tips) snaps straight on 6061 and is drawn back over 6062-6067. Bowling Bomb:
+  the fuse-lighting tiles 6932-6937 are mapped to the bomb (it is what is being lit); from 6935 a fullbright spark
+  burns at the fuse's free end (part `spark`, hidden inside the ball at rest; NOTE for any such trick: KVX voxels are
+  hollow shells and the exporter gives interior cells the nearest voxel's part, so a hidden part needs a solid block
+  of the body round it, else the interior round it moves too). Not animated, with the reason: Clusterpuck (nothing on
+  the puck moves in HUD 5776-5788), grenade launcher (no HUD tiles of its own: Ion Fury fires its grenades from the
+  Disperser's HUD). Proof (model viewer, Shelly's hands): `work/sheets/fury/_frames.png` (20 tiles; the measure line
+  is the same on every frame of a weapon: the hands never move), `_frames_offline.png` (Chaingun from the front,
+  Ion Bow from above), `_frames_disperser.png` (the drum from the front and the side). The Chaingun's barrel
+  overlays are drawn together with the base tile 6034: the engine side must let the overlay tile pick the frame.
+  Still unmapped (the game's 2D art shows): 6942-6943 / 5782 / 5787 (the empty hand after a throw); no second (forearm) strap on Shelly's sleeve (HUD 6941 has one).
 
 - **Base + expansions, 1.0 sheets re-rendered from the current models (checked: base + vacation rebuilt from HEAD into
   a scratch copy `--no-holds`, every MD3 md5-identical to the dev tree's) with the model viewer** (dev tree
