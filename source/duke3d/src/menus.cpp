@@ -1651,6 +1651,15 @@ static char const *MEOSN_VR_FANNING[] = { "Off", "Game's fan", "One shot per swe
 static MenuOptionSet_t MEOS_VR_FANNING = MAKE_MENUOPTIONSET( MEOSN_VR_FANNING, NULL, 0x3 );
 static MenuOption_t MEO_VR_FANNING = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_FANNING, &vr_fanning );
 static MenuEntry_t ME_VR_FANNING = MAKE_MENUENTRY( "Revolver fanning", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_FANNING, Option );
+static char const *MEOSN_VR_FATSPRITES[] = { "2D sprite", "Solid pickup" };
+static MenuOptionSet_t MEOS_VR_FATSPRITES = MAKE_MENUOPTIONSET( MEOSN_VR_FATSPRITES, NULL, 0x3 );
+static MenuOption_t MEO_VR_FATSPRITES = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_FATSPRITES, &vr_fatsprites );
+static MenuEntry_t ME_VR_FATSPRITES = MAKE_MENUENTRY( "Weapons without a model", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_FATSPRITES, Option );
+static char const *MEOSN_VR_FATWIDTH[] = { "Thin", "Normal", "Thick", "Very thick" };
+static int32_t MEOSV_VR_FATWIDTH[] = { 50, 100, 150, 200 };
+static MenuOptionSet_t MEOS_VR_FATWIDTH = MAKE_MENUOPTIONSET( MEOSN_VR_FATWIDTH, MEOSV_VR_FATWIDTH, 0x3 );
+static MenuOption_t MEO_VR_FATWIDTH = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_FATWIDTH, &vr_fatwidth );
+static MenuEntry_t ME_VR_FATWIDTH = MAKE_MENUENTRY( "Solid pickup width", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_FATWIDTH, Option );
 static MenuOption_t MEO_VR_MONKE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_monke );
 static MenuEntry_t ME_VR_MONKE = MAKE_MENUENTRY( "Monke movement", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MONKE, Option );
 // Foveated rendering (vr_foveation): "Auto" names what it picks on this headset (see Menu_PopulateVRSetup).
@@ -1689,6 +1698,8 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_MELEE,
     &ME_VR_AKIMBO,
     &ME_VR_FANNING,
+    &ME_VR_FATSPRITES,
+    &ME_VR_FATWIDTH,
     &ME_VR_MONKE,
     &ME_VR_FOVEATION,
     &ME_VR_FOVEATIONLEVEL,

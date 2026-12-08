@@ -90,9 +90,9 @@ if [[ -n $game ]]; then
         awol.grp) game_id=awol ;;   # the engine treats it as a standalone game (its CRC), with awol.con / awol.def
         *) echo "eduke32-vr-play: no supported game found in $game (Ion Fury, Demon Throne, AMC Squad, A.W.O.L.)" >&2; exit 1 ;;
     esac
-    # A.W.O.L.: the model set has its weapons (a game overlay of the pack); Ion Fury: its own set, built here from
-    # its fury.grp (fury_pack); the other games get no model set yet.
-    [[ $game_id == awol || $game_id == fury ]] || models=0
+    # A.W.O.L., Demon Throne, AMC Squad: the model set's overlay for that game (its weapons and its characters' hands;
+    # the game loads it when it finds the game's data, else no models); Ion Fury: its own set, built here from its
+    # fury.grp (fury_pack).
 fi
 # AMC Squad has its own engine build (16-bit tile numbers, its CON/engine changes); every other game,
 # modded or not, runs on the normal one.

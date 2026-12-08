@@ -53,7 +53,7 @@ This port shows what the HUD sprite frame shows in two ways:
   (`Model.group` / a traced part's `group=`) its position per counter (`Model.animate`).
 - **HUD-tile-keyed frames** (other games, whose scripts keep their own counters): a line of the pack's HUD-tile
   map names the model frame a HUD tile shows (`5153 30101 fire_02`), so the model follows the HUD tile on screen.
-  A.W.O.L.'s map currently names `rest` for every tile (no moving parts yet).
+  A.W.O.L.'s map names the frame per tile (`recipes/awol/_gun.py`, non-overlapping ranges).
 
 ## Per weapon (counters from `v6-original/metadata/animation_mapping.json` and the game's weapon code)
 
@@ -71,8 +71,7 @@ This port shows what the HUD sprite frame shows in two ways:
 | freezer | 2548, 2550 | the front drum turns 36 degrees per counter (1-5, looping while fire is held) |
 | Incinerator | 5138 idle, 5139 / 5140 fire | the flame shell pulses with the fire frames; pilot light at rest |
 | Triple Poison Shooter | 2536 idle, 2537-2540 | each blowpipe jerks back in turn (3, 6, 9) |
-| A.W.O.L. weapons | Beretta 5150-5195, MP5 5200-5236, SPAS-12 5280 / 5300 / 5320-5332, M4 5360-5388, AK-47 5410-5452, RPG-7 5500-5538, knife 5120-5141 | none yet: every tile shows `rest` |
+| A.W.O.L. weapons | Beretta 5150-5195, MP5 5200-5266, SPAS-12 5280-5309 / 5320-5332, M4 5360-5388, AK-47 5410-5452, RPG-7 5500-5538, knife 5120-5141 | per HUD tile (the frame tables in each `recipes/awol/<gun>.py` docstring, from the CON's display states): slides, cocking / charging / bolt handles, pumps, magazines, the RPG-7's rocket; the knife none |
 
 Still to do: bring back the magazine, rocket and crystals as moving parts of the traced models (a traced part can
-be a `group`; they need a mask that separates them from the body in the sprite), and name frames for A.W.O.L.'s
-fire and reload tiles.
+be a `group`; they need a mask that separates them from the body in the sprite).

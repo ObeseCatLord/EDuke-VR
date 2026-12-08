@@ -297,6 +297,8 @@ def cell_region(src, joints, jw, pts, name):
     reg = CHARS[name]['regions']
     glove_end = GLOVE_END[name]
     bands = CHARS[name]['shape'].get('bands', [])
+    paint = CHARS[name].get('paint', [])            # [dict(region, z=(m, m), dorsal, x=(m, m), fingers)]: first hit wins
+    bare = CHARS[name].get('bare_from', 'middle')   # fingerless gloves: skin from the middle joint, or 'knuckle': whole fingers
     R1, t1 = B[1]
     lw = (pts - t1) @ R1 / U                       # wrist frame, metres: z < 0 hand, z > 0 forearm
     jd = np.array(joints)[np.argmax(jw, 1)]
@@ -304,12 +306,17 @@ def cell_region(src, joints, jw, pts, name):
     for i in range(len(pts)):
         j = jd[i]
         x, y, z = lw[i]
+        hit = next((p['region'] for p in paint if p['z'][0] <= z <= p['z'][1] and (not p.get('dorsal') or y > 0.004)
+                    and (p.get('x') is None or p['x'][0] <= x <= p['x'][1]) and (j not in FINGER or p.get('fingers'))), None)
+        if hit:                                    # data-driven regions (recipes/<game>/_hands.py `paint`)
+            out[i] = hit
+            continue
         if j in FINGER:
             R, t = B[j]
             l = R.T @ (pts[i] - t) / U
             if j in DISTAL and l[1] > 0.002 and l[2] < -0.012 and 'nail' in reg:
                 out[i] = 'nail'
-            elif 'skin' in reg and j not in PROXIMAL and j != 2:
+            elif 'skin' in reg and (bare == 'knuckle' or (j not in PROXIMAL and j != 2)):
                 out[i] = 'skin'                    # fingerless gloves: bare from the middle joint
             else:
                 out[i] = 'hand'
@@ -452,6 +459,21 @@ def add_relief(name, solid, label, lo, s_u, s_mm, src):
         solid = solid | add
     return solid, label
 
+# Other games' characters kept with their recipes (data only): recipes/<game>/_hands.py CHARACTERS = {name: dict(the
+# CHARS entry's keys, glove_end=..., rig='<game>/hands/<character>')}; rig is the folder under exports/eduke32/games
+# (AMC Squad: games/amc/hands/<character>, the engine's per-character slot).
+for _f in sorted((HERE / 'recipes').glob('*/_hands.py')):
+    _ns = {}
+    exec(compile(_f.read_text(), str(_f), 'exec'), _ns)
+    for _n, _c in _ns.get('CHARACTERS', {}).items():
+        _c = dict(_c)
+        GLOVE_END[_n] = _c.pop('glove_end', None)
+        GAME_RIGS[_n] = _c.pop('rig')
+        OFFSETS[_n] = _c.pop('offsets', [])
+        if 'gloss' in _c:
+            GLOSS[_n] = _c.pop('gloss')
+        CHARS[_n] = _c
+
 
 def vertex_normals(P, tris):
     n = np.zeros_like(P)
@@ -466,10 +488,13 @@ def offset(src, P, tris, name):
     lw = (P - t1) @ R1 / U
     N = vertex_normals(P, tris)
     out = P.copy()
-    for (z0, z1), dorsal, h in OFFSETS.get(name, []):
+    for z01, dorsal, h, *xr in OFFSETS.get(name, []):
+        z0, z1 = z01
         m = (lw[:, 2] >= z0) & (lw[:, 2] <= z1)
         if dorsal:
             m &= lw[:, 1] > 0.004
+        if xr:                                     # optional 4th item: an x range (m, wrist frame) for a small plate or stud
+            m &= (lw[:, 0] >= xr[0][0]) & (lw[:, 0] <= xr[0][1])
         out[m] += N[m] * h * U
     return out
 
@@ -828,7 +853,8 @@ def build_char(name, palette, wrist=False):
     if look:
         rec['voxel_duke'] = look                 # which Voxel Duke voxels and palette indices were used
     out_dir = EXP / 'hands' if name == 'duke' else \
-        EXP / 'games' / GAME_RIGS[name] / 'hands' if name in GAME_RIGS else EXP / 'characters' / name / 'hands'
+        (EXP / 'games' / GAME_RIGS[name] if '/' in GAME_RIGS[name] else EXP / 'games' / GAME_RIGS[name] / 'hands') \
+        if name in GAME_RIGS else EXP / 'characters' / name / 'hands'
     if name in HAND_SUBDIR:
         out_dir = out_dir / HAND_SUBDIR[name]
     rel = out_dir.relative_to(ROOT).as_posix()
@@ -864,7 +890,8 @@ def main():
     data = {n: build_char(n, palette, wrist=args.get('wrist') == '1') for n in names}
     (ROOT / 'metadata' / 'assets').mkdir(parents=True, exist_ok=True)
     for n in [n for n in names if n in GAME_RIGS]:          # another game's own hands: their own record
-        stem = f'{GAME_RIGS[n]}_{HAND_SUBDIR[n]}_hands' if n in HAND_SUBDIR else f'{GAME_RIGS[n]}_hands'
+        stem = f'{GAME_RIGS[n]}_{HAND_SUBDIR[n]}_hands' if n in HAND_SUBDIR else \
+            f'{GAME_RIGS[n].replace("/hands/", "_").replace("/", "_")}_hands'
         (ROOT / 'metadata' / 'assets' / f'{stem}.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
     if 'duke' in data:
         (ROOT / 'metadata' / 'assets' / 'duke_hands.json').write_text(json.dumps(data['duke'], indent=1))

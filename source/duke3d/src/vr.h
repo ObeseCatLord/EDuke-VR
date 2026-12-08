@@ -12,10 +12,19 @@ constexpr int32_t XRHeldModelTileBase=XRTile(30020);
 // its intended world draw. Auxiliary room draws never acquire another XR frame.
 void G_XRBeginFrame();
 void G_XREndFrame();
+// Model viewer (-vrmodelview SPEC, tools/vr/modelview.py): after startup, renders the held weapon models
+// and hands named by SPEC to image files with the game's own VR model path, without a headset or a
+// level, then the game exits with the returned code. Never runs unless the option is given.
+extern char g_vrModelViewSpec[260];
+int G_XRModelView(char const *specPath);
 void G_XRClearInput();
 // A fresh press of a skip button (A, B, left grip, menu; the trigger too outside AMC Squad) on either
 // controller since the last call: lets VR players skip movies.
 bool G_XRSkipPressed();
+// The local player's held weapon is aimed down its sights (eye on the sight line or the weapon brought to it).
+bool G_XRSightsAimed();
+// The local player shot (a projectile of the held weapon): the held model shows its shot frame.
+void G_XRLocalShot(int projecTile);
 // In VR, the controller button that does game function `gameFunc` ("LEFT GRIP", "A", "WEAPON WHEEL"...)
 // for the game's own button prompts (CON getkeyname / getgamefuncbind); nullptr when not in VR or
 // no button does it.
@@ -71,7 +80,7 @@ bool G_XRModelsEnabled();
 void G_XRCheckReservedTiles(char const *stage, bool beforeVRPack);
 #endif
 // VR settings (cvars) and model sets for the settings menu.
-extern int32_t vr_monke, vr_wristmap, vr_hudmode, vr_models, vr_laser, vr_fullbody, vr_lefttrigger, vr_ptt_button, vr_twohand, vr_ads, vr_menupointer, vr_usedot, vr_ptt_radio, vr_voxeldistance;
+extern int32_t vr_monke, vr_wristmap, vr_hudmode, vr_models, vr_laser, vr_fullbody, vr_lefttrigger, vr_ptt_button, vr_twohand, vr_ads, vr_menupointer, vr_usedot, vr_ptt_radio, vr_voxeldistance, vr_fatsprites, vr_fatwidth;
 extern int32_t vr_foveation, vr_foveation_level, vr_melee, vr_akimbo, vr_fanning;
 char const *G_XRFoveationAutoName();   // "Auto (eye-tracked)" on a Steam Frame, else "Auto (off)"
 int G_XRModelSetCount();

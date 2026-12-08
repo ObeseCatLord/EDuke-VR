@@ -135,6 +135,10 @@ extern void G_SetupGlobalPsky(void);
 extern char g_modDir[BMAX_PATH];
 // VR model pack: saved choice ([Setup] VRModelPack), -vrpack override, and the loaded pack's name.
 extern char g_vrModelPack[64], g_vrModelPackOverride[64], g_vrLoadedPack[64];
+// A pack overlay for the running game (an add-on's or another game's) was put in front of the pack.
+extern int g_vrPackOverlay;
+// ... and none for another game built on EDuke32: the pack is not used.
+extern int g_vrPackSuppressed;
 extern buildvfs_kfd kopen4loadfrommod(const char *filename, char searchfirst);
 extern void G_AddSearchPaths(void);
 extern void G_CleanupSearchPaths(void);

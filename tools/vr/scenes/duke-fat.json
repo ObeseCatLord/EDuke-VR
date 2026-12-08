@@ -1,0 +1,151 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-10,
+0
+],
+"left": [
+-0.25,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_weapons"
+},
+{
+"console": "xr_items"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 3"
+},
+{
+"until": "held model: weapon=3",
+"timeout": 20
+},
+{
+"wait": 1
+},
+{
+"console": "xr_select 2"
+},
+{
+"until": "solid pickup: weapon 2",
+"timeout": 20
+},
+{
+"wait": 2
+},
+{
+"capture": "duke-shotgun-solid"
+},
+{
+"pose": {
+"head": [
+0.55,
+1.4,
+-0.4,
+90,
+0,
+0
+]
+}
+},
+{
+"wait": 2
+},
+{
+"capture": "duke-shotgun-side"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-10,
+0
+],
+"left": [
+-0.25,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+},
+"mark": true
+},
+{
+"until": "shot flash|VR hand hitscan",
+"timeout": 10
+},
+{
+"capture": "duke-shotgun-shot"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 1
+},
+{
+"console": "vr_fatsprites 0"
+},
+{
+"wait": 2
+},
+{
+"capture": "duke-shotgun-2d"
+},
+{
+"console": "vr_fatsprites 1"
+},
+{
+"wait": 2
+}
+]

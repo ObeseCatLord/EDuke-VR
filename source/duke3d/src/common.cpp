@@ -410,6 +410,7 @@ static int32_t G_LoadGrpDependencyChain(grpfile_t const * const grp)
 // -vrpack NAME for one run) loads with the game data. A pack added like any other mod (-g, -j,
 // autoload) is used as it is.
 char g_vrModelPack[64], g_vrModelPackOverride[64], g_vrLoadedPack[64];
+int g_vrPackOverlay, g_vrPackSuppressed;
 
 static void G_ReadVRPackInfo(char const *path, char *name, size_t nameSize, char *filter, size_t filterSize,
                              char *games, size_t gamesSize)
@@ -555,14 +556,20 @@ static void G_LoadVRPackAddons(void)
         char *where = nullptr;
         Bsnprintf(path, sizeof(path), "vrpack/addons/%s", name);
         if (findfrompath(path, &where) == 0 && where && addsearchpath(where) == 0)
+        {
             LOG_F(INFO, "VR model pack: add-on overlay %s (%s found).", where, signature);
+            g_vrPackOverlay = 1;
+        }
         else
         {
             char zip[40];
             Bsnprintf(zip, sizeof(zip), "%s.zip", name);
             Bsnprintf(path, sizeof(path), "vrpack/addons/%s.zip", name);
             if (testkopen(path, 0) && G_MountVRPackGroup(path, zip))
+            {
                 LOG_F(INFO, "VR model pack: add-on overlay %s (%s found).", path, signature);
+                g_vrPackOverlay = 1;
+            }
         }
         Xfree(where);
     }
@@ -649,10 +656,22 @@ static void G_LoadVRPack(void)
         return false;
     };
     bool const aa = g_scriptNamePtr && contains(g_scriptNamePtr, "aa566");
-    if (!games[0] || contains(games, aa ? "aa566" : "duke3d"))
+    // Another game built on EDuke32 (not Duke: Ion Fury, A.W.O.L., Demon Throne, AMC Squad) takes only the pack's
+    // overlay for it; without one the pack is not used at all (Duke's models, rig and world data are on that
+    // game's own tiles), as with no pack.
+    bool const otherGame = !(g_gameType & GAMEFLAG_DUKE) && !aa;   // (Alien Armageddon is a Duke add-on: its own set)
+    if (!otherGame && (!games[0] || contains(games, aa ? "aa566" : "duke3d")))
         G_LoadVRPackAutoload();
     if (!aa)
         G_LoadVRPackAddons();
+    if (otherGame && !g_vrPackOverlay)
+    {
+        g_vrPackSuppressed = 1;
+        LOG_F(INFO, "VR model pack \"%s\" has no overlay for this game: not used (the game's own 2D weapons are drawn).",
+              g_vrLoadedPack);
+        G_LogFuryModels();
+        return;
+    }
     if (filter[0] && !SDL_getenv("EDUKE32_XR_MODEL_FILTER"))
         SDL_setenv("EDUKE32_XR_MODEL_FILTER", filter, 0);
     G_LogFuryModels();

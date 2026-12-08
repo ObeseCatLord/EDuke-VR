@@ -33,7 +33,9 @@ SCRIPTS = HERE / 'voxelpack'
 BUILDER_VERSION = 1
 ADDONS = {'vacation': 'VACA1.MAP'}
 # Other games with weapon sets (recipes/<game>/) -> a file only that game's data has.
-GAME_SIGNATURES = {'awol': 'data/awol_names.con', 'fury': 'fury.def', 'dt': 'WGR2/WGR2GAME.CON'}
+# (Demon Throne: its scripts' folder; AMC Squad: its main DEF. The game loads the overlay when the file is in its data.)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_vr_pack import GAME_SIGNATURES  # noqa: E402
 
 
 def run(script, extra, cwd, env, label):
@@ -146,7 +148,8 @@ def main():
     addons = {n: sig for n, sig in ADDONS.items() if any((stage / 'exports/eduke32/addons' / n).glob('*.md3'))}
     if addons:
         info['addons'] = addons
-    overlays = {g: sig for g, sig in GAME_SIGNATURES.items() if any((stage / 'exports/eduke32/games' / g).glob('*.md3'))}
+    # a game's weapons or only its own hands (games/<game>/hands, games/<game>/hands/<character>)
+    overlays = {g: sig for g, sig in GAME_SIGNATURES.items() if any((stage / 'exports/eduke32/games' / g).rglob('*.md3'))}
     if overlays:
         info['game_overlays'] = overlays
     traced = sorted(p.stem for p in (stage / 'metadata/assets').glob('*.json')

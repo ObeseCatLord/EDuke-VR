@@ -34,6 +34,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SPECIAL = {'hand-rig.txt', 'hud-model-map.txt', 'pack-filter.txt', 'pack-autoload.txt'}
+# Other games' overlays: a file only that game's data has (the game loads the overlay when it finds it).
+GAME_SIGNATURES = {'awol': 'data/awol_names.con', 'fury': 'fury.def', 'dt': 'WGR2/WGR2GAME.CON', 'amc': 'AMCSQUAD.DEF'}
 
 
 def run_builder(assets, data, packdir, aa, flags, addon='', game=''):
@@ -111,7 +113,11 @@ def main():
         overlays[addon] = (own, links)
     # Game overlays (pack.json "game_overlays": {"awol": "data/awol_names.con"}): like an add-on overlay, loaded when
     # the named file is in the game's data, but with that game's own weapons, hand rig and HUD-tile map instead of Duke's.
-    for gname, sig in sorted(info.get('game_overlays', {}).items()):
+    # A pack's games/<game> folder that pack.json does not list yet (a dev tree built before the game had models)
+    # gets the known signature.
+    known = {g: sig for g, sig in GAME_SIGNATURES.items()
+             if any((assets / packdir / 'exports/eduke32/games' / g).rglob('*.md3'))}
+    for gname, sig in sorted({**known, **info.get('game_overlays', {})}.items()):
         if not (assets / packdir / 'exports/eduke32/games' / gname).is_dir():
             continue
         data = stage / f'game-{gname}'

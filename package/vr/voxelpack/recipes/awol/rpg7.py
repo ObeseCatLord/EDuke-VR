@@ -1,6 +1,23 @@
-"""A.W.O.L. RPG-7 (cur_w 6; loadout icon 5605, 189 x 34; HUD 5500-5538). Traced from the icon: a round tube and
-warhead (each column a circle), the grips 5 wide. An RPG-7's trigger grip is the FORWARD one and the rear grip
-is the off hand's, so this hold is the reverse of the usual rule."""
+"""A.W.O.L. RPG-7 (cur_w 6; loadout icon 5605, 189 x 34 = 6.9 mm a pixel for 1.30 m with the rocket; HUD 5500-5538).
+Traced from the icon: the tube, the warhead, the wooden heat shields and the venturi round (each column a circle),
+the grips 5 wide. The RPG-7's trigger grip is the FORWARD one (HUD 5500: the right hand on it, the trigger guard in
+front of the hand) and the rear grip is the off hand's, so this hold is the documented exception to the rear-grip rule.
+No optic: the icon and every HUD tile show the iron sights only (the PGO-7 of dbed73e is gone; it covered icon pixels
+on the visible side). Sights as HUD 5500 draws them: the front sight frame (x 55-64) with its ears either side
+(y +-2) and a one-voxel post on the centre line, top row 2; the rear sight a loop on its block (x 96-105): the loop's
+top is the icon's row-0 pixel (x 100), its hole one voxel wide and two rows tall (rows 1-2) through the block's top,
+the line through the hole's centre and the post's top (row 1/2 boundary); zeroed at 100 m. (A.W.O.L. allows no aiming
+down the sights with the RPG-7, cur_w 6, but the sights line up.)
+Moving parts per HUD tile (display_rpg7: idle 5500; the shot is drawn on 5500 (w_count_corr 0), 5501-5503 for
+corr 2-7, 5504 empty; reload 5510 + reloadcount / 2):
+  fire_08 (5501-5504, 5510-5520): no rocket; fire_09 5521-5523: the new rocket held 30 voxels (21 cm) ahead of the
+  tube; fire_10 5524-5526: 15 ahead; fire_11 5527-5529: 5 ahead; from 5530 seated (rest).
+No casing."""
+# Wrist pitch (coordinator's decision 2026-12-08 for stocked long guns): yaw / roll stay 0, the wrist pitches as on a
+# real pistol grip so the forearm clears the stock: the grip's rake measured on the icon (work/t/rake.py: the
+# grip's mid line 5 deg from vertical), the knuckle line along it and the forearm down-back by the same angle.
+WRIST_PITCH = -5.0
+RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'rpg'
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
@@ -8,39 +25,27 @@ _s = spec_from_file_location('awol_gun', Path(__file__).with_name('_gun.py')); G
 
 
 def build(m):
-    G.gun(m, 5605, [dict(x=(66, 90), z=(13, 33), section='box', half=2.5, chamfer=1),      # trigger group and grip
-                    dict(x=(98, 110), z=(13, 27), section='box', half=2, chamfer=1),       # rear grip
-                    dict(x=(0, 188), section='round', small=1.5)],                         # tube, warhead; sight leaves
-          frames=[(5501, 5504, 1), (5510, 5527, 1)],
+    G.gun(m, 5605, [dict(x=(54, 65), z=(0, 4), section='box', half=2),                         # front sight frame
+                    dict(x=(95, 106), z=(0, 4), section='box', half=2.5),                       # rear sight loop and block
+                    dict(x=(72, 79), z=(12, 22), section='box', half=1),                        # trigger guard, trigger
+                    dict(x=(79, 87), z=(12, 34), section='box', half=2.5, chamfer=1),           # trigger grip (forward)
+                    dict(x=(102, 108), z=(12, 27), section='box', half=2.5, chamfer=1),         # rear grip
+                    dict(x=(0, 188), section='round', small=1.5)],                              # tube, warhead, shields
+          frames=[(5501, 5504, 8), (5510, 5520, 8), (5521, 5523, 9), (5524, 5526, 10), (5527, 5529, 11)],
           length_m=1.30, hud=[(5500, 5538)],
-          grip=dict(x=(74, 86), y=(-2, 2), z=(16, 32)), trigger=dict(x=(72, 74), z=(12, 16)), muzzle=dict(x=(0, 3)),
-          support=dict(x=(102, 106), z=(14, 26)),
-          irons=dict(front=dict(x=(59, 60), top=0), rear=dict(x=(99, 103), top=0), depth=3, zero_m=50),
-          note="an RPG-7's trigger grip is the forward one; the rear grip is the off hand's")
-    optic(m)
-    # the rocket leaves with the shot and is back once the reload has seated it (HUD 5528 on)
+          grip_axis=(0.09, 1.0), hold=dict(fist={}, wrist_pitch_deg=WRIST_PITCH),
+          grip=dict(x=(80, 86), y=(-4, 4), z=(21, 33)), trigger=dict(x=(77, 78), z=(15, 19)), muzzle=dict(x=(0, 3)),
+          support=dict(x=(103, 107), z=(14, 26)), support_hold=dict(kind='peg'),
+          note="an RPG-7's trigger grip is the forward one (HUD 5500); the rear grip is the off hand's")
+    # front sight: ears at y +-2, the post the centre line (rows 2-4)
+    m.box((54, 65), (-1, -1), (0, 3), None); m.box((54, 65), (1, 1), (0, 3), None)
+    # rear sight: the loop (top row 0 at x 100, y -1..1) and its hole through the block's top rows
+    m.box((100, 100), (-1, 1), (0, 0), 'black', shade=2)
+    m.box((95, 106), (0, 0), (1, 2), None)
+    m.box((107, 120), (0, 0), (0, 2), None)                 # nothing on the line between the sight and the eye
+    m.mark('sight_front', x=(59, 64), y=(0, 0), z=(2, 2))
+    m.mark('sight_rear', x=(96, 104), y=(-1, 1), z=(2, 2))
+    m.option(sight_zero_m=100)
     m.assign('rocket', (0, 53), (-12, 12), (0, 20))
-    G.poses(m, {1: {'rocket': dict(hide=True)}})
-
-
-def optic(m):
-    """The PGO-7 optical sight, modelled by hand (the icon and the HUD frames show the launcher with its iron
-    sights only): on its bracket on the LEFT of the tube, as on the real launcher, level with the tube so the
-    icon's outline is kept. A square prism housing with the objective in front, a round eyepiece with a rubber
-    cup behind, range drum on top. The game shows the magnified picture on the eyepiece (`scope` / `scope_eye`).
-    The tube is 5 voxels in radius about z = 8; the optic's axis runs at y = 9, z = 6."""
-    m.material('optic', [0, 1, 2, 3, 4, 5, 7])
-    m.material('glass', [0, 1, 198, 199, 200, 201, 203])
-    cy, cz = 9, 6
-    m.box((92, 110), (5, 6), (6, 9), 'optic')                       # bracket: a plate from the tube to the housing
-    m.box((95, 106), (cy - 3, cy + 3), (cz - 3, cz + 3), 'optic')   # prism housing
-    m.box((96, 105), (cy - 2, cy + 2), (cz - 4, cz - 4), 'optic')   # its raised lid
-    m.cyl('x', (cy, cz), 2.6, (89, 94), 'optic')                    # objective barrel
-    m.cyl('x', (cy, cz), 1.6, (89, 89), 'glass', shade=3)           # objective lens
-    m.cyl('x', (cy, cz), 2.6, (107, 112), 'optic')                  # eyepiece tube
-    m.cyl('x', (cy, cz), 3.4, (113, 116), 'optic', hollow=2.4)      # rubber eye cup
-    m.cyl('x', (cy, cz), 2.4, (113, 113), 'glass', shade=2)         # eyepiece lens, set back in the cup
-    m.cyl('y', (100, cz), 1.6, (cy + 4, cy + 5), 'optic')           # range drum on the outer side
-    m.paint((100, 100), (cy + 5, cy + 5), (cz, cz), 'steel', shade=5)
-    m.mark('scope', x=(89, 89), y=(cy - 1, cy + 1), z=(cz - 1, cz + 1))
-    m.mark('scope_eye', x=(113, 113), y=(cy - 1, cy + 1), z=(cz - 1, cz + 1))
+    G.poses(m, {8: {'rocket': dict(hide=True)}, 9: {'rocket': dict(move=(-30, 0, 0))}, 10: {'rocket': dict(move=(-15, 0, 0))},
+                11: {'rocket': dict(move=(-5, 0, 0))}, 12: {}})
