@@ -261,6 +261,9 @@ run), Windows and ARM builds.
 
 ## Revolver fanning
 
-Ion Fury's Loverboy is fanned by the off hand (VR Setup > Revolver fanning, `vr_fanning`): a downward sweep across the
-held revolver's hammer presses Fire once, made by the game from the synced sample (`VRMeleeFan`, the same game-side press
-as a swing, but only when the weapon is ready). Works in Swing and Button melee mode. See `docs/vr/FANNING.md`.
+Ion Fury's Loverboy is fanned by the off hand (VR Setup > Revolver fanning, `vr_fanning`): by default Ion Fury's own fan
+(the off hand resting above the held revolver's hammer holds alt fire, so the game raises its fanning hand and locks
+what the gun points at; a downward sweep across the hammer lets go and the game fires its volley, each shot from the gun
+at its lock, the view never turned); `vr_fanning 2` presses Fire once per sweep (made by the game from the synced sample,
+`VRMeleeFan`, like a swing's press but only when the weapon is ready). Works in Swing and Button melee mode. See
+`docs/vr/FANNING.md`.

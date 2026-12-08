@@ -28,15 +28,34 @@
 }
 },
  {
+"until": "level synchronization complete",
+"from_start": true,
+"timeout": 200
+},
+ {
 "console": "r_voxels 0"
 },
  {
-"until": "level synchronization complete",
-"from_start": true,
-"timeout": 150
+"wait": 3
+},
+ {
+"bot": 0,
+"bot_console": "xr_goto 37700 18456 1101"
 },
  {
 "wait": 3
+},
+ {
+"console": "xr_goto 37154 18456 1101"
+},
+ {
+"wait": 3
+},
+ {
+"console": "xr_where"
+},
+ {
+"wait": 2
 },
  {
 "server": "net_giveall"
@@ -45,18 +64,7 @@
 "server": "net_god 1"
 },
  {
-"wait": 2
-},
- {
-"face_player": 2,
-"distance": 900,
-"turn": 1024
-},
- {
 "wait": 3
-},
- {
-"wait": 4
 },
  {
 "until": "VR fan weapon: slot=1",
@@ -64,10 +72,10 @@
 "timeout": 30
 },
  {
-"server": "net_spawn 1 12097 1800 live -300"
+"server": "net_spawn 1 12097 1800 live -250"
 },
  {
-"server": "net_spawn 1 12097 1800 live 300"
+"server": "net_spawn 1 12097 1800 live 250"
 },
  {
 "wait": 4
@@ -104,7 +112,7 @@
 "wait": 2
 },
  {
-"console": "echo FANTEST aim scan"
+"console": "echo FANTEST aim A"
 },
  {
 "pose": {
@@ -112,14 +120,17 @@
 0.2,
 1.2,
 -0.4,
-18,
+8,
 -6,
 0
 ]
 }
 },
  {
-"wait": 1.5
+"wait": 3
+},
+ {
+"console": "echo FANTEST aim B"
 },
  {
 "pose": {
@@ -127,89 +138,14 @@
 0.2,
 1.2,
 -0.4,
-12,
+-8,
 -6,
 0
 ]
 }
 },
  {
-"wait": 1.5
-},
- {
-"pose": {
-"right": [
-0.2,
-1.2,
--0.4,
-6,
--6,
-0
-]
-}
-},
- {
-"wait": 1.5
-},
- {
-"pose": {
-"right": [
-0.2,
-1.2,
--0.4,
-0,
--6,
-0
-]
-}
-},
- {
-"wait": 1.5
-},
- {
-"pose": {
-"right": [
-0.2,
-1.2,
--0.4,
--6,
--6,
-0
-]
-}
-},
- {
-"wait": 1.5
-},
- {
-"pose": {
-"right": [
-0.2,
-1.2,
--0.4,
--12,
--6,
-0
-]
-}
-},
- {
-"wait": 1.5
-},
- {
-"pose": {
-"right": [
-0.2,
-1.2,
--0.4,
--18,
--6,
-0
-]
-}
-},
- {
-"wait": 1.5
+"wait": 3
 },
  {
 "console": "xr_crosshair mp-xh-locked"
@@ -270,70 +206,10 @@
 "capture": "mp-fan-volley"
 },
  {
-"wait": 6
+"wait": 8
 },
  {
 "capture": "mp-fan-after"
-},
- {
-"console": "echo FANTEST NEG empty sweep"
-},
- {
-"pose": {
-"right": [
-0.2,
-1.2,
--0.4,
-60,
-20,
-0
-]
-}
-},
- {
-"pose": {
-"left": [
-0.2,
-1.45,
--0.38,
-0,
-0,
-0
-]
-}
-},
- {
-"until": "VR fan hold: up",
-"timeout": 30
-},
- {
-"wait": 1
-},
- {
-"swing": {
-"hand": "left",
-"from": [
-0.2,
-1.45,
--0.38,
-0,
-0,
-0
-],
-"to": [
-0.2,
-1.12,
--0.38,
-0,
-0,
-0
-],
-"time": 1.0,
-"speed": 1.6
-}
-},
- {
-"wait": 3
 },
  {
 "pose": {

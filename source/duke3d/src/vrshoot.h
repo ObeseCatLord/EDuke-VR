@@ -139,6 +139,11 @@ void G_VRPlayerVarsEnter(int playerNum);
 // Pack: the player's values (int32 little endian) into out (at most size bytes); returns the byte count (0: nothing).
 int G_VRPlayerVarsPack(int playerNum, uint8_t *out, int size);
 void G_VRPlayerVarsUnpack(uint8_t const *in, int size);
+// Packed values all at rest (the vars 0, the lock list empty).
+bool G_VRPlayerVarsResting(uint8_t const *in, int size);
+// A co-op client: the fan state and lock count the server last sent (its display code may change the live copy in
+// between: Ion Fury's draw_pistol zeroes weapon1_alt). False: nothing received in the last half second.
+bool G_VRPlayerVarsSynced(int &state, int &locks);
 // ---- Akimbo ----
 // Set by P_FireWeapon around its native A_Shoot calls (burst index 0..n-1); -1 (the default) is a script's shot.
 extern int g_vrNativeBurst;

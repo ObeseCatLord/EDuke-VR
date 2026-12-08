@@ -52,12 +52,14 @@ Per display frame (`updateFanning`), in the gun's frame: metres from the weapon 
 | stays (anywhere near) | alt fire held (latched) | |
 | sweeps down across the hammer | alt fire let go: the volley at the locks (nothing locked: nothing, as in the game) | locks: off hand 0.8 / 50 ms and weapon hand 0.5 / 40 ms; nothing locked: off hand 0.25 / 30 ms |
 | moves away without a sweep | nothing locked: let go after 0.3 s (the hand comes down, nothing fires); locks: stays held until a sweep or a weapon change (letting go would fire; a weapon change drops the locks) | |
+| (skill 2 and up) nothing locked for `LOVERBOY_ALT_TIME` (20 tics) | the game puts its fan down by itself and keeps it down while alt stays held: VR lets go, and the next dwell above the hammer raises it again | |
 
 After a sweep, alt fire stays released for at least 3 game tics and the next fan needs the hand above the hammer again.
 In co-op the client runs no script for its own player (the server does): the server sends each client its fan globals
-every tic while it holds the Loverboy (`PACKET_VR_FANSTATE`, unreliable, 14 values), so the client's HUD shows the
-fanning hand and the fan crosshair. The client still never lets go on its own there (a lock made on the server may not
-have arrived yet), and the sweep's haptic is always the strong one.
+every tic while it holds the Loverboy, and after a weapon switch until they are back at rest (`PACKET_VR_FANSTATE`,
+unreliable, 14 values), so the client's HUD shows the fanning hand and the fan crosshair, and the client's decisions
+above (nothing locked, the game put the fan down) use the server's state, a tic or two late. The per-player copies are
+dropped on a new level, a disconnect, and for a player who joins, leaves or respawns.
 
 What VR changes in the game (decided by the game from the synced sample, so the server does it in co-op):
 
@@ -159,9 +161,9 @@ Co-op (dedicated server + bot):
   `locks=10839,10839`) and on the sweep fired the volley from the gun at it (`VR fan volley shot: player=1 ... target=10839
   health=53`, then 32), the script's turns dropped (`write dropped: player=1 ang=1154 state=-2`). The second cultist was
   not under the gun's path in that run (the start angle differs per run), so only one target was locked.
-- Run 2 (`mp2-*`, the gun scanned across both): one lock, which the game itself dropped again before the sweep (Ion Fury
-  unlocks an enemy that leaves the +-34 degree cone around where the player faces, here where the gun points); the empty
-  release fired nothing; the trigger shot fired on the server.
+- Run 2 (`mp2-*`, the gun scanned across both): one lock, which was gone again before the sweep (probably Ion Fury's own
+  unlock of an enemy outside the +-34 degree cone around where the player faces, here where the gun points, after the
+  scan swung past it; not verified); the empty release fired nothing; the trigger shot fired on the server.
 - Getting there: without `r_voxels 0` the client's samples were stale (placeholders) whenever they were sent, so the server
   saw no hand aim (fixed for the fan by keeping the last valid fan block and not blocking the held alt fire on a stale
   sample); with the bot nearer to the cultists than the VR player, the cultists checked the bot (Ion Fury's nearest-player
@@ -176,4 +178,24 @@ Co-op (dedicated server + bot):
   box=-0.043,0.042,-0.064..0.027,0.102,0.006` (the tag is 7 cm above and 3 cm ahead of the grip), the sweep through that
   box let go (`held 84 tics, locks=4`) and the volley hit the locked cultist (`target=8118 health=53`).
 
-Not tested: two locks in co-op in one run, a real headset (the dwell, the thresholds, the haptics), left-handed aiming, Windows and ARM builds.
+Final runs on the merged build (`work/fan/evidence3/`):
+
+- `fury-fan-skill.json` (single player, **skill 3**, Ion Fury models): the fan raised with nothing locked was put down by
+  the game after its lock window and VR let go (`VR fan hold: down (the game put its fan down)`); two trigger shots; two
+  cultists locked along the gun and swept: the volley's 4 shots went to both (`target=7388` 53 -> 3, `target=7465`),
+  ammo 88 -> 85 (this was not the planned "volley into a reload": only two of the three trigger presses fired, so the
+  volley ended exactly at the clip); `vr_fanning 2`: one sweep, one `VR fan press`, one shot (source=2: `tag_hammer`);
+  `vr_fanning 0`: a sweep fires nothing; VR Setup shows "Revolver fanning: Game's fan" (`vr-setup-menu-ui.png`).
+- `mp-fury-fan.json` (dedicated server + bot moved 5 m behind the VR player, which stays on the single-player spot):
+  on the server both cultists locked along the gun (`locks=10764,10764,2584,2584`); the sweep let go (`held 79 tics,
+  locks=4` on the client, from the server's synced copy); the volley: 3 shots into 2584 (health 53 -> 35 -> 14), the
+  other lock had dropped out (Ion Fury removes an enemy that leaves its cone) before its turn; the server's per-tic log
+  shows the view angle 1101 and horizon 91 unchanged through the volley while the script's turns (`ang=1055`, `1059`,
+  `horiz=101`) are dropped; the trigger fired after. The client showed the red fan crosshair while the fan was up.
+  Before the client used the server's synced state it let go every few tics in co-op: Ion Fury's `draw_pistol` (a
+  display event the client runs) zeroes its local `weapon1_alt`.
+
+Regression: `mp-melee-duke.json` (Duke co-op, dedicated server + bot) passes on wire v5: quick and selected kick, pipe bomb,
+hitscan from the VR client on the server.
+
+Not tested: a volley across a reload, a real headset (the dwell, the thresholds, the haptics), left-handed aiming, Windows and ARM builds.

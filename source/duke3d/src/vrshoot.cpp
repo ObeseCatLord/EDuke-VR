@@ -211,9 +211,11 @@ G_VRAkimboScope::G_VRAkimboScope(int playerNum, int tile)
 }
 G_VRAkimboScope::~G_VRAkimboScope() { if (player>=0) shots[player].offShot=false; }
 
+static void playerVarsForget(int player);   // co-op fan globals (below)
 void G_VRResetShot(int player, bool preserveMode)
 {
     if (unsigned(player)>=MAXPLAYERS) return;
+    playerVarsForget(player);
     bool const enabled=preserveMode && (shots[player].input.flags & VRShotEnabled);
     shots[player]={};
     if (enabled)
@@ -224,7 +226,7 @@ void G_VRResetShot(int player, bool preserveMode)
         shots[player].blocked=true;
     }
 }
-void G_VRResetShots() { for (auto &state:shots) state={}; }
+void G_VRResetShots() { for (auto &state:shots) state={}; playerVarsForget(-1); }
 bool G_VRShotEnabled(int player) { return unsigned(player)<MAXPLAYERS && (shots[player].input.flags & VRShotEnabled); }
 int G_VRShotThrowVelocity(int player)
 {
@@ -1034,6 +1036,16 @@ void playerVarsLoad(int player)
 }
 }
 
+// A player who left, joined or respawned starts from the reset values; -1: everyone (a new level, a disconnect).
+static void playerVarsForget(int player)
+{
+    auto &pv=playerVars;
+    if (player<0) { pv.owner=-1; for (auto &seeded:pv.seeded) seeded=false; return; }
+    if ((unsigned)player>=MAXPLAYERS) return;
+    pv.seeded[player]=false;
+    if (pv.owner==player) pv.owner=-1;   // the live values are that player's: never saved back for them
+}
+
 void G_VRPlayerVarsEnter(int playerNum)
 {
     if ((unsigned)playerNum>=MAXPLAYERS) return;
@@ -1082,6 +1094,12 @@ int G_VRPlayerVarsPack(int playerNum, uint8_t *out, int size)
     return int(values.size()*4);
 }
 
+static int32_t syncedState, syncedLocks; static uint32_t syncedAt; static bool syncedAny;
+bool G_VRPlayerVarsSynced(int &state, int &locks)
+{
+    if (!syncedAny || uint32_t(uint32_t(totalclock)-syncedAt)>60) return false;
+    state=syncedState; locks=syncedLocks; return true;
+}
 void G_VRPlayerVarsUnpack(uint8_t const *in, int size)
 {
     if (!playerVars.ready) playerVarsSetup();
@@ -1090,6 +1108,10 @@ void G_VRPlayerVarsUnpack(uint8_t const *in, int size)
     for (int id:pv.arrays) count+=aGameArrays[id].size;
     if (!count || size!=int(count*4)) return;
     auto at=[&](size_t i) { return int32_t(uint32_t(in[i*4])|uint32_t(in[i*4+1])<<8|uint32_t(in[i*4+2])<<16|uint32_t(in[i*4+3])<<24); };
+    syncedState=pv.vars.size()>1 ? at(1) : 0;   // weapon1_alt, the second name
+    syncedLocks=0;
+    for (size_t i=pv.vars.size()+1;i<count;++i) syncedLocks+=at(i)!=-1;
+    syncedAt=uint32_t(totalclock); syncedAny=true;
     bool const live=pv.owner==myconnectindex || (unsigned)pv.owner>=MAXPLAYERS;
     if (!live) playerVarsSave(myconnectindex);
     auto &v=pv.values[myconnectindex];
@@ -1107,4 +1129,17 @@ void G_VRPlayerVarsUnpack(uint8_t const *in, int size)
         for (int id:pv.arrays) for (int i=0;i<int(aGameArrays[id].size);++i) { intptr_t const x=at(k++); auto const *p=(uint8_t const *)&x; b.insert(b.end(),p,p+sizeof(x)); }
         pv.seeded[myconnectindex]=true;
     }
+}
+
+bool G_VRPlayerVarsResting(uint8_t const *in, int size)
+{
+    auto const &pv=playerVars;
+    int const vars=int(pv.vars.size());
+    for (int i=0;i*4+3<size;++i)
+    {
+        int32_t const v=int32_t(uint32_t(in[i*4])|uint32_t(in[i*4+1])<<8|uint32_t(in[i*4+2])<<16|uint32_t(in[i*4+3])<<24);
+        // press_alt and weapon1_alt (the first two names) at 0, the lock list empty (num_targets[0] is unused by the game)
+        if (i<vars ? (i<2 && v!=0) : (i>vars && v!=-1)) return false;
+    }
+    return true;
 }

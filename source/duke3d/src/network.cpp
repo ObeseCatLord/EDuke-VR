@@ -178,14 +178,20 @@ void Net_GetPackets(void)
             {
                 ENetPeer *peer = &g_netServer->peers[i];
                 int const player = int(intptr_t(peer->data));
-                if (peer->state != ENET_PEER_STATE_CONNECTED || (unsigned)player >= MAXPLAYERS || !g_player[player].ps
-                    || g_player[player].ps->curr_weapon != 1 || !FURY)
+                // While the player holds the Loverboy (slot 1), and until the values sent are all back at rest (a
+                // weapon switch with the fan up must not leave the fan crosshair on the client's other weapons).
+                static bool resting[MAXPLAYERS];
+                if (peer->state != ENET_PEER_STATE_CONNECTED || (unsigned)player >= MAXPLAYERS || !g_player[player].ps || !FURY
+                    || (g_player[player].ps->curr_weapon != 1 && resting[player]))
                     continue;
                 uint8_t packet[1 + 256];
                 packet[0] = PACKET_VR_FANSTATE;
                 int const length = G_VRPlayerVarsPack(player, packet + 1, 256);
                 if (length > 0)
+                {
                     Net_PeerSend(peer, CHAN_MOVE, enet_packet_create(packet, 1 + length, 0));
+                    resting[player] = G_VRPlayerVarsResting(packet + 1, length);
+                }
             }
         }
     }

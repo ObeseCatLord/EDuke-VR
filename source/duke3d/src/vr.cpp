@@ -1972,6 +1972,7 @@ struct FanState
     int count=0;
     // the game's own fan: hold its function from a dwell above the hammer to the sweep
     bool holding=false; double aboveSince=-1., awaySince=-1., holdSince=0.; int32_t holdClock=0, releasedClock=0;
+    bool fanSeenUp=false;   // the game's fan state rose during this hold (a drop back to 0 means the game put it down)
 } xrFan;
 constexpr float FanHandRadius=.03f;     // the off hand's palm edge around its grip point
 constexpr float FanAboveHeight=.30f;    // how far above the hammer a sweep may start
@@ -1990,8 +1991,9 @@ static int fanMode(VRGameProfile::Fan const &entry)
 // The local game's lock list holds a target (the haptic and letting go when empty; -1 = unknown).
 static int fanLocks(VRGameProfile::Fan const &entry)
 {
-    // A co-op client does not run its own player's script (the server does and sends no gamevars): unknown there.
-    if (entry.targets<0 || g_netClient) return -1;
+    // A co-op client runs no script for its own player: the server's copy (PACKET_VR_FANSTATE); none received: unknown.
+    if (entry.targets<0) return -1;
+    if (g_netClient) { int state, locks; return G_VRPlayerVarsSynced(state,locks) ? locks : -1; }
     auto const &array=aGameArrays[entry.targets];
     int count=0;
     for (int i=1;i<int(array.size) && i<7;++i) if (Gv_GetArrayValue(entry.targets,i)!=-1) ++count;
@@ -2206,9 +2208,23 @@ static uint64_t updateFanning(bool cursorOn)
         if (above) { if (xrFan.aboveSince<0.) xrFan.aboveSince=now; } else xrFan.aboveSince=-1.;
         if (!xrFan.holding && xrFan.aboveSince>=0. && now-xrFan.aboveSince>=FanDwell && int32_t(lockclock)-xrFan.releasedClock>=3*TICSPERFRAME)
         {
-            xrFan.holding=true; xrFan.holdSince=now; xrFan.holdClock=int32_t(lockclock); xrFan.awaySince=-1.;
+            xrFan.holding=true; xrFan.holdSince=now; xrFan.holdClock=int32_t(lockclock); xrFan.awaySince=-1.; xrFan.fanSeenUp=false;
             if (inputRuntime) inputRuntime->vibrate(unsigned(off),.15f,.02f);   // the fan is up
             if (test) LOG_F(INFO,"VR fan hold: up at=%.3f,%.3f,%.3f.",P.x,P.y,P.z);
+        }
+        if (xrFan.holding)
+        {
+            // The game puts its fan down by itself (Ion Fury, skill 2 and up: nothing locked within LOVERBOY_ALT_TIME
+            // tics) and keeps it down while alt fire stays held: let go, and a new dwell above the hammer raises it again.
+            auto const p2=g_player[myconnectindex].ps;
+            int state=(unsigned)entry->stateVar<(unsigned)g_gameVarCount ? Gv_GetVar(entry->stateVar,p2->i,myconnectindex) : 0;
+            if (g_netClient) { int locks; if (!G_VRPlayerVarsSynced(state,locks)) state=1; }   // unknown: never let go
+            if (state>0) xrFan.fanSeenUp=true;
+            else if (!state && xrFan.fanSeenUp && int32_t(lockclock)-xrFan.holdClock>=8*TICSPERFRAME)
+            {
+                xrFan.holding=false; xrFan.releasedClock=int32_t(lockclock); xrFan.aboveSince=-1.;
+                if (test) LOG_F(INFO,"VR fan hold: down (the game put its fan down).");
+            }
         }
         if (xrFan.holding)
         {
