@@ -111,7 +111,11 @@
   "mark": true
  },
  {
-  "wait": 1.5
+  "until": "VR weapon fire: player=0 weapon=2|OpenXR held model: weapon=2 .*hudframe=fire_",
+  "timeout": 40
+ },
+ {
+  "wait": 0.3
  },
  {
   "buttons": {
@@ -175,7 +179,11 @@
   "mark": true
  },
  {
-  "wait": 1.5
+  "until": "VR weapon fire: player=0 weapon=0|OpenXR held model: weapon=0 .*hudframe=fire_",
+  "timeout": 40
+ },
+ {
+  "wait": 0.3
  },
  {
   "buttons": {
@@ -219,7 +227,11 @@
   "mark": true
  },
  {
-  "wait": 2.0
+  "until": "VR weapon fire: player=0 weapon=7|OpenXR held model: weapon=7 .*hudframe=fire_",
+  "timeout": 40
+ },
+ {
+  "wait": 0.3
  },
  {
   "buttons": {
