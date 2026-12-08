@@ -297,7 +297,7 @@ class HandChoice(Scratch):
         self.assertEqual(self.chars(), 'duke,shelly')                  # the shipped contract: Shelly's hands
         hands.unlink()
         self.assertEqual(self.chars(), 'duke')                         # no _hands.py: Duke's
-        hands.write_text("HANDS = 'shelly'\n")
+        hands.write_text("HANDS = 'nobody'\n")
         self.assertEqual(self.chars(), 'duke')                         # named, but build_hands.py has no such character
         hands.write_text("HANDS = 'bombshell'\n")
         self.assertEqual(self.chars(), 'duke,bombshell')
