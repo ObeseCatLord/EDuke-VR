@@ -36,6 +36,30 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   x 89, is 11 voxels = 3.6 cm ahead of the spur's centre, x 100, i.e. just outside the box's front face at 3.5 cm;
   the cylinder swings out to the left on the reload frame only).
 
+**PART 3 ADDENDUM (after review; `ee071f2`..HEAD):**
+- **Bows now use `m.option(palm_offset=N)`** (build_weapons / build_recipes, shared): each palm point N voxels further
+  out from its own grip face, the LEFT one mirrored (the earlier `palm=` put both palm tags on the right of the riser,
+  so a left-handed hold had the riser outside its fist). versa_bow `palm_offset=7.0`, fist half 40 mm: string clear of
+  the shared hands by 13.8 mm / Wes's by 20.9 mm at rest, Wes's sleeve grazed 2 mm at fire_05, fire_06 / 07 past the
+  shell's end. DT bow `palm_offset=5.5`, half 42 mm: the knight's shell clear at rest (20 mm) and at every draw frame
+  (fire_05..07: 4.2 / 4.2 / 0.2 mm; DT frame indices 5-7, not AA's 4-6). Both hands seen in `preview.hold_sheet`
+  (`work/vx4/hs_versa_bow.png`, `hs_dt_bow.png`): fists closed, the riser in the curled fingers on the thumb side
+  (not centred in the palm: that is the price of clearing the string with yaw / roll 0). `bowshell.py` takes MOVF=<frame
+  index that shows the string drawn> and FRAME=<index>.
+- energy_saber's HUD map skips 10934 (its pickup tile); no HUD tile is claimed twice (AA 396 tiles, DT 140).
+- Without the AA install the seven full-resolution recipes raise RuntimeError, which build_recipes counts as skipped.
+- Holds of carbonite_rifle, annihilator and juicer re-seen with `--no-support`: closed fists on their grips.
+- **Pickup IoU (viewer, `/<pickup tile>`):** plasma 0.99, railgun 0.98, incinerator 0.99, disintegrator 0.93, penetrator
+  0.88, laser minigun 0.86, rolly 0.96, freezer_beam 0.75 (the added handle), chronolator 1.00, goop 1.00, carbonite
+  0.99, eviscerator 1.00, cluster 1.00, thermal 1.00, ice 0.95, circular_saw 0.87, chainsaw 0.80, versa_bow 0.47 and
+  spider_mine 0.44 (AA's own voxels against their sprites), juicer 0.57 and energy_saber 0.32 (their pickups are the
+  can / the hilt alone: deviations by design). DT: cannon 0.91, hammer 0.79, axe 0.78, buzzsaw 0.74, bow 0.73,
+  shadowblade 0.68, greatsword 0.54 (the swords are pitched -50 in the model, the sprites upright; outline glow peeled).
+- Not run: a from-nothing `--dt` pack build (only `--update dt/...` and `build_boot.py game=dt`).
+- Shared files touched this session (the mods branch has its own copies): `build_recipes.py` (AATRACE skip, release
+  gate for aa, palm_offset), `build_weapons.py` (palm_offset), `build_boot.py` (game=), `validate.py` (overlay boot),
+  `build_original_voxel_pack.py` (--dt).
+
 **SESSION OF 2026-12-08, PART 3 (models only, viewer `--hands dt:knight`, no lab): DEMON THRONE KNIGHT DONE.** Commits
 `3e0f8af`..`a3a9d0f` (+ this note). Build: `build_original_voxel_pack.py ... --dt "<install>/Demon Throne v3.03"` (or the
 WGR2 folder; sets EDUKE32_GAME_DT, adds set dt, builds `games/dt/vr_boot` with `build_boot.py game=dt`); `--update
