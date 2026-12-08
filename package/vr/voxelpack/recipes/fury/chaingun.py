@@ -2,8 +2,9 @@
 overlays 6035-6048). A heavy rotary gun. Ion Fury's own pickup voxel, which has no grip (HUD 6034 puts the free hand
 on the top handle and the trigger hand low at the rear, out of the picture): the rear grip is hand-modelled, a raked
 handle under the receiver's rear in the pickup's own dark metal (palette indices sampled from pickup 221). Casings
-leave the right flank behind the belt. The off hand stays at its controller for now (the top handle runs along the
-gun, which the support poses do not cover yet). No moving parts (the HUD's spinning barrels are overlays).
+leave the right flank behind the belt. The off hand: HUD 6034's top handle runs along the gun and the voxel has
+none, so a carry handle is hand-modelled on the receiver's top, the off hand round it palm down (support kind 'carry').
+No moving parts (the HUD's spinning barrels are overlays).
 """
 CONTRACT = 'chaingun'
 RELEASE = True      # done: see the ledger (spritematch, validate, hold checked offline)
@@ -22,4 +23,11 @@ def build(m):
         m.cyl('z', (126 + (z - 36) * 0.3, 0), 3.4, (z, z), 'cgmetal')
     for z in range(41, 56, 3):
         m.paint((125 + int((z - 36) * 0.3), 131 + int((z - 36) * 0.3)), (-4, 4), (z, z), 'cgmetal', shade=1)   # finger grooves
-    m.option(support_hold=False)
+    # the carry handle on top (HUD 6034 puts the off hand on it; the pickup voxel has none): a loop along the
+    # receiver's flat top in the same metal, the off hand palm down round its bar (support kind 'carry')
+    for x in (106, 107, 126, 127):
+        m.cyl('z', (x, 0), 1.3, (2, 9), 'cgmetal')                    # the two posts
+    m.cyl('x', (0, 2), 1.6, (105, 128), 'cgmetal')                     # the bar, 4.5 cm over the receiver
+    m.paint((109, 124), (-2, 2), (0, 1), 'cgmetal', shade=5)            # lit top of the bar
+    m.mark('support', x=(110, 122), y=(-2, 2), z=(0, 4))
+    m.option(support_hold=dict(kind='carry'))
