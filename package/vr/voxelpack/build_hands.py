@@ -769,9 +769,12 @@ def build_char(name, palette, wrist=False):
     for variant in variants:
         src = source(variant)
         res = build_side(src, name, palette)
+        # `left_from`: a look that differs on one hand only (AMC James's bionic right hand): the left hand is that
+        # other character's own (mirrored as usual)
+        res_left = build_side(src, CHARS[name]['left_from'], palette) if CHARS[name].get('left_from') else res
         for side in ('left', 'right'):
             stem = out_dir / f'vr_hand_{side}_shell{variant}'
-            info = write_side(res, side, stem)
+            info = write_side(res_left if side == 'left' else res, side, stem)
             key = side + variant
             rec['files'][key] = {ext: f'{rel}/{stem.name}.{ext}' for ext in ('md3', 'png', 'skin')}
             rec.setdefault('meshes', {})[key] = dict(info, voxels=res['tinfo'])

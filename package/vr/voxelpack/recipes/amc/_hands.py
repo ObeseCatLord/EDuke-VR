@@ -170,7 +170,7 @@ CHARACTERS = {
         pchar=None, label='Bombshell (AMC Squad)', rig='amc/hands/bombshell',
         look='a slender woman: black leather gloves to the wrist, a raised pale grey wrap over the wrist and lower '
              'forearm, bare tan forearm above it',
-        shape=dict(WOMAN),
+        shape=dict(WOMAN, palm_w=0.73, palm_back=0.73, palm_front=0.85, finger_w=0.71, thumb_w=0.73, wrist=0.76, forearm=0.63, elbow=0.97),  # measured, work/t/prof3.py: 12243 (K 12,35 -> W 122,62): palm 0.49 L, wrist / palm 0.78, the arm 0.5 L on / palm 0.84
         glove_end=None,
         paint=[dict(region='cuff', z=(0.010, 0.100)), dict(region='forearm', z=(0.100, 0.5))],
         offsets=[((0.010, 0.100), False, 0.002)],
@@ -203,7 +203,7 @@ CHARACTERS = {
     'amc_jane': dict(
         pchar=None, label='Jane (AMC Squad)', rig='amc/hands/jane',
         look='a slender woman: white-silver metal hands, a raised beige cuff ring with a domed rivet, a blue sleeve',
-        shape=dict(WOMAN, wrist=0.72, forearm=0.74, elbow=1.0),
+        shape=dict(WOMAN, palm_w=0.85, palm_back=0.85, palm_front=0.97, finger_w=0.83, thumb_w=0.85, wrist=0.75, forearm=1.3, elbow=1.0),  # measured, work/t/prof3.py: 15089 (K 5,45 -> W 105,50): palm 0.61 L, wrist / palm 0.77, the sleeve 0.5 L on / palm 1.97 (a puffed sleeve; taken as 1.30)
         glove_end=None,
         paint=[dict(region='stud', z=(0.012, 0.030), dorsal=True, x=(-0.009, 0.009)),
                dict(region='cuff', z=(-0.004, 0.048)), dict(region='forearm', z=(0.048, 0.5))],
@@ -254,7 +254,7 @@ CHARACTERS = {
     'amc_rosa': dict(
         pchar=None, label='Rosa (AMC Squad)', rig='amc/hands/rosa',
         look='a slender woman: pale bare fingers and knuckles, a black sleeve over the back of the hand and the forearm',
-        shape=dict(WOMAN, forearm=0.60),
+        shape=dict(WOMAN, palm_w=0.85, palm_back=0.85, palm_front=0.97, finger_w=0.83, thumb_w=0.85, wrist=0.75, forearm=0.6, elbow=0.97),  # measured, work/t/prof3.py: 32342 (sword cropped; K 88,190 -> W 180,210): wrist / palm 0.80 (her fist is turned toward the camera, so its thickness reads high: palm taken as 0.85; the forearm leaves the tile: Shelly-like 0.60)
         glove_end=None, bare_from='knuckle',
         paint=[dict(region='skin', z=(-0.20, -0.068))],
         offsets=[((-0.060, 0.30), False, 0.0015)],
@@ -268,7 +268,7 @@ CHARACTERS = {
     'amc_kagura': dict(
         pchar=None, label='Kagura (AMC Squad)', rig='amc/hands/kagura',
         look='a slender woman: silver armoured fingers, a black glove and long black sleeve',
-        shape=dict(WOMAN, forearm=0.60),
+        shape=dict(WOMAN, palm_w=0.82, palm_back=0.82, palm_front=0.94, finger_w=0.8, thumb_w=0.82, wrist=0.73, forearm=0.56, elbow=0.97),  # measured, work/t/prof3.py: 27294 (K 5,45 -> W 110,62): palm 0.55 L, wrist / palm 0.75, the arm 0.5 L on / palm 0.73
         glove_end=None, bare_from='knuckle',
         offsets=[((0.0, 0.30), False, 0.0015)],
         regions=dict(hand=((2, 2, 2), (6, 6, 6), (16, 14, 14), (30, 28, 28), (44, 40, 44)),
@@ -298,7 +298,7 @@ CHARACTERS = {
     'amc_cassandra': dict(
         pchar=None, label='Cassandra (AMC Squad)', rig='amc/hands/cassandra',
         look='a slender woman: bare brown skin, a raised double gold bangle (two rings, a dark groove between) at the wrist, a dark-blue sleeve',
-        shape=dict(WOMAN),
+        shape=dict(WOMAN, palm_w=0.7, palm_back=0.7, palm_front=0.82, finger_w=0.68, thumb_w=0.7, wrist=0.86, forearm=0.61, elbow=0.97),  # measured, work/t/prof3.py: 34037 (K 5,50 -> W 125,68): palm 0.47 L, wrist / palm 0.89, the sleeve 0.5 L on / palm 0.81
         glove_end=None,
         paint=[dict(region='seam', z=(0.034, 0.038)), dict(region='bangle', z=(0.022, 0.050)),
                dict(region='forearm', z=(0.060, 0.5))],
@@ -309,4 +309,102 @@ CHARACTERS = {
                      bangle=((145, 93, 60), (165, 115, 76), (190, 150, 108), (222, 198, 157), (238, 218, 178)),
                      seam=((70, 44, 26), (92, 60, 36), (112, 76, 46), (130, 90, 56), (148, 104, 66)),
                      forearm=((16, 20, 32), (24, 32, 52), (40, 52, 80), (52, 64, 101), (64, 80, 129)))),
+    # ---- alternate looks (CHAR_APP bits, set per episode in CODE/PLAYER/CHAR_APP.CON; each look's own tiles). Folder
+    # games/amc/hands/<character>_<look>; the engine picks it from the game's CHAR_APP (conditions in the ledger).
+    # James, bionic right hand (CHAR_APP & 1, not & 512; JAMES.CON): C_PISTOL_R 8991 is a blue steel robot hand and
+    # forearm, the left (C_PUNCH 5186, C_ARM_1 5182) stays his gloved hand: `left_from` James.
+    'amc_james_bionic': dict(
+        pchar=None, label='James, bionic arm (AMC Squad)', rig='amc/hands/james_bionic', left_from='amc_james',
+        look='right: a blue steel robot hand (darker articulated fingers, a dark joint ring at the wrist) and a blue '
+             'steel forearm; left: his black fingerless glove',
+        shape=dict(MAN, palm_w=1.0, finger_w=0.95, wrist=0.92, forearm=0.95),
+        glove_end=None, bare_from='knuckle',
+        paint=[dict(region='seam', z=(0.004, 0.016)), dict(region='forearm', z=(0.016, 0.5))],
+        offsets=[((-0.090, -0.020), True, 0.002), ((0.016, 0.30), False, 0.002)],
+        regions=dict(hand=((30, 38, 64), (48, 60, 98), (64, 80, 129), (80, 97, 149), (100, 122, 170)),
+                     skin=((20, 24, 40), (34, 42, 70), (48, 60, 98), (64, 80, 129), (84, 102, 150)),
+                     seam=((6, 6, 8), (12, 12, 20), (20, 24, 36), (28, 32, 52), (40, 48, 76)),
+                     forearm=((40, 52, 86), (58, 72, 116), (74, 92, 140), (92, 114, 164), (110, 134, 182)))),
+    # James, Abyssal armour (CHAR_APP & 512, wins over the bionic arm; JAMES.CON: C_PISTOL_R 8991, C_PUNCH 19827,
+    # C_ARM_1 19864): blue armoured gauntlets with dark claw tips over a ragged black sleeve (both hands).
+    'amc_james_abyssal': dict(
+        pchar=None, label='James, Abyssal armour (AMC Squad)', rig='amc/hands/james_abyssal',
+        look='blue armoured gauntlets with dark pointed fingertips, a raised dark cuff, a ragged black sleeve',
+        shape=dict(MAN, palm_w=1.0, wrist=1.0, forearm=1.05, elbow=1.0, tip=1.3),
+        glove_end=None,
+        paint=[dict(region='cuff', z=(0.0, 0.030)), dict(region='forearm', z=(0.030, 0.5))],
+        offsets=[((0.0, 0.030), False, 0.004), ((0.030, 0.30), False, 0.003)],
+        regions=dict(hand=((30, 38, 64), (40, 52, 80), (52, 64, 101), (64, 80, 129), (85, 105, 153)),
+                     nail=((6, 6, 8), (14, 14, 20), (22, 24, 34), (32, 34, 48), (44, 48, 66)),
+                     cuff=((8, 8, 10), (16, 16, 22), (24, 26, 36), (34, 36, 50), (46, 50, 70)),
+                     forearm=((4, 4, 4), (14, 12, 14), (24, 24, 24), (36, 32, 32), (48, 46, 40)))),
+    # Sang, Crusader (CHAR_APP & 2; SANG.CON: C_PISTOL_R 8994, C_PUNCH 23895, C_ARM_1 23850): dark brown skin, a white
+    # ring, a heavy red sleeve folded back at the cuff.
+    'amc_sang_crusader': dict(
+        pchar=None, label='Sang, Crusader (AMC Squad)', rig='amc/hands/sang_crusader',
+        look='dark brown bare hands, a heavy red sleeve with a raised folded cuff (the white ring of 23895 is left out: '
+             'paint rules cannot pick one finger)',
+        shape=dict(BARE_MAN, wrist=1.05, forearm=1.25, elbow=1.0),
+        glove_end=None,
+        paint=[dict(region='cuff', z=(0.016, 0.055)), dict(region='forearm', z=(0.055, 0.5))],
+        offsets=[((0.016, 0.055), False, 0.007), ((0.055, 0.30), False, 0.004)],
+        regions=dict(hand=((60, 34, 18), (76, 44, 24), (88, 50, 30), (100, 58, 34), (118, 72, 44)),
+                     nail=((100, 58, 34), (118, 72, 44), (136, 88, 56), (150, 102, 68), (164, 118, 82)),
+                     ring=((120, 116, 124), (160, 156, 164), (196, 192, 200), (220, 216, 224), (240, 238, 244)),
+                     cuff=((90, 18, 6), (120, 26, 10), (150, 36, 14), (172, 48, 20), (190, 64, 32)),
+                     forearm=((80, 16, 4), (110, 24, 8), (141, 32, 12), (165, 42, 16), (186, 56, 24)))),
+    # Merlijn, Berserker / Slayer suit (CHAR_APP & 4 or & 131072; MERLIJN.CON: C_PISTOL_R 32268, C_PUNCH 32260, C_ARM_1
+    # 15974): a darker charcoal plate gauntlet and vambrace, no bronze (32260).
+    'amc_merlijn_berserker': dict(
+        pchar=None, label='Merlijn, Berserker suit (AMC Squad)', rig='amc/hands/merlijn_berserker',
+        look='a charcoal steel plate gauntlet with a raised flared cuff, a charcoal vambrace with a plate edge',
+        shape=dict(palm_w=1.06, palm_back=1.12, finger_w=1.04, finger_back=1.08, thumb_w=1.04, wrist=1.15,
+                   forearm=1.28, elbow=1.0),
+        glove_end=None,
+        paint=[dict(region='seam', z=(0.034, 0.041)), dict(region='cuff', z=(0.0, 0.034))],
+        offsets=[((0.0, 0.034), False, 0.004), ((0.041, 0.30), False, 0.002), ((-0.09, -0.02), True, 0.002)],
+        regions=dict(hand=((6, 6, 6), (14, 14, 14), (24, 22, 24), (36, 34, 36), (56, 52, 56)),
+                     cuff=((8, 8, 8), (18, 18, 18), (30, 28, 30), (44, 42, 44), (66, 62, 66)),
+                     seam=((4, 4, 4), (8, 8, 8), (12, 12, 12), (18, 18, 18), (26, 26, 26)),
+                     forearm=((6, 6, 6), (14, 14, 14), (24, 22, 24), (36, 34, 36), (56, 52, 56)))),
+    # Highwire, SMART (CHAR_APP & 16, not on the prison level TIMEZONE 23; HIGHWIRE.CON: C_PISTOL_R 8990, C_PUNCH
+    # 16445, C_ARM_1 5915, drawn through arm_pal 11 (DISPLAY.CON EVENT_DISPLAYWEAPON): Micky's suit tiles turned olive):
+    # black gloves with a dark cuff, a thick olive suit sleeve.
+    'amc_highwire_smart': dict(
+        pchar=None, label='Highwire, SMART suit (AMC Squad)', rig='amc/hands/highwire_smart',
+        look='black gloves with a raised dark cuff, a thick olive suit sleeve',
+        shape=dict(MAN, wrist=1.08, forearm=1.18, elbow=1.0),
+        glove_end=0.030,
+        offsets=[((0.006, 0.030), False, 0.003), ((0.030, 0.30), False, 0.002)],
+        regions=dict(hand=((6, 6, 6), (14, 12, 10), (24, 24, 24), (40, 36, 40), (56, 52, 52)),
+                     cuff=((6, 6, 4), (12, 12, 8), (20, 16, 16), (32, 28, 28), (44, 40, 44)),
+                     forearm=((30, 30, 18), (48, 48, 28), (64, 68, 40), (80, 82, 48), (96, 100, 58)))),
+    # Rusty, "Slick" (CHAR_APP & 65536, episode 5 levels; RUSTY.CON: C_PISTOL_R 38237, C_PUNCH 38233, C_ARM_1 38253):
+    # black leather gloves to the wrist, a bare tan forearm.
+    'amc_rusty_slick': dict(
+        pchar=None, label='Rusty, Slick (AMC Squad)', rig='amc/hands/rusty_slick',
+        look='black leather gloves to the wrist with a slight cuff, a bare tan forearm',
+        shape=dict(BARE_MAN, wrist=0.92, forearm=0.88),
+        glove_end=0.018,
+        offsets=[((0.004, 0.018), False, 0.0015)],
+        regions=dict(hand=((6, 6, 6), (16, 12, 14), (30, 26, 26), (48, 44, 44), (72, 66, 66)),
+                     cuff=((6, 6, 6), (16, 12, 14), (30, 26, 26), (48, 44, 44), (72, 66, 66)),
+                     forearm=((120, 82, 54), (150, 110, 76), (176, 140, 106), (196, 162, 126), (212, 180, 146)))),
+    # Micky, SMART2 suit (CHAR_APP & 256; MICKY.CON: C_PISTOL_R 38325, C_PUNCH 38321, C_ARM_1 38343): black gloves, a
+    # raised silver wrist ring, a bulky blue armour sleeve with light-blue plates.
+    'amc_micky_smart2': dict(
+        pchar=None, label='Micky, SMART2 suit (AMC Squad)', rig='amc/hands/micky_smart2',
+        look='black gloves, a raised silver wrist ring, a bulky blue armour sleeve with raised light-blue plates on top',
+        shape=dict(MAN, wrist=1.10, forearm=1.25, elbow=1.0),
+        glove_end=None,
+        paint=[dict(region='cuff', z=(0.008, 0.032)),
+               dict(region='plate', z=(0.060, 0.110), dorsal=True, x=(-0.018, 0.018)),
+               dict(region='plate', z=(0.140, 0.190), dorsal=True, x=(-0.018, 0.018)),
+               dict(region='forearm', z=(0.032, 0.5))],
+        offsets=[((0.008, 0.032), False, 0.005), ((0.032, 0.30), False, 0.003),
+                 ((0.060, 0.110), True, 0.004, (-0.018, 0.018)), ((0.140, 0.190), True, 0.004, (-0.018, 0.018))],
+        regions=dict(hand=((4, 4, 4), (14, 12, 14), (28, 24, 22), (44, 38, 36), (60, 54, 52)),
+                     cuff=((90, 100, 120), (120, 130, 150), (150, 160, 178), (180, 186, 200), (206, 210, 222)),
+                     plate=((80, 104, 140), (106, 134, 172), (132, 160, 198), (152, 182, 214), (170, 200, 230)),
+                     forearm=((20, 28, 46), (32, 42, 72), (44, 56, 93), (62, 78, 124), (80, 97, 149)))),
 }
