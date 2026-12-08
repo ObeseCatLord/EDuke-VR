@@ -420,6 +420,48 @@ python3 tools/vr/software_xr_lab.py --deps $PWD/work/software-xr/deps --work-dir
    `make_github_release.py` and `make_personal_bundle.py` locally. So far only the `--voxel-prebuilt` path and
    the GitHub tool were run.
 
+## A.W.O.L. and AMC Squad models (branch `vr-voxel-awol`, worktree `../eduke32-vr-awol`; crash-recovery ledger, keep current)
+
+Own section of the A.W.O.L. / AMC modeller so merges with `voxel-original` stay easy. **Shared-tool changes: none so
+far** (everything is in `recipes/awol/`; scratch tools in `work/t/`, not committed).
+
+**Tag contract with the engine side (`vr-mod-support`, A.W.O.L. sights / ADS / PiP; the names of `dbed73e`):**
+
+- `tag_sight_rear`, `tag_sight_front`: from the recipe marks `sight_rear` / `sight_front`
+  (`build_weapons.py`: x / y = the mean of the mark's solid voxels, z = the TOP FACE of its highest voxel). The line
+  through the two tags IS the sight line: the eye on it sees the front post's top centred in the rear notch /
+  aperture. For a notch (Beretta, AK-47) the line runs over the rear posts' tops; for an aperture (MP5 drum, M4 A2
+  sight, SPAS-12 ghost ring) the hole is 1 voxel wide and 2 rows tall and the rear mark takes the ring's sides on the
+  hole's lower row, so the tag sits at the hole's CENTRE. Each gun is zeroed (`sight_zero_m`: the model is pitched so
+  the line meets the shot there; `metadata/assets/awol_<gun>.json` `sights.zero_m`, `zero_deg`, `dip_deg`).
+- `tag_scope` / `tag_scope_eye`: **no A.W.O.L. gun has one.** None has an optic in its art: the icons 5600-5606 and
+  every HUD tile show iron sights only (the RPG-7's "optic" at icon x 96-105 is its iron rear sight frame; HUD
+  5500-5538 draw no PGO-7). The hand-added PGO-7 of `dbed73e` is removed (it covered icon pixels on the visible
+  left side). `package/vr/games/awol/vrgame.txt` still says `scope 2.7`: inert, may be dropped. If a scoped weapon
+  comes (AMC Squad has scoped rifles), it gets `tag_scope` at the objective lens and `tag_scope_eye` at the eyepiece,
+  as `dbed73e`'s `updateScope` reads them.
+- `tag_casing` (ejection port, right side) on every A.W.O.L. gun that ejects (not the RPG-7 or knife).
+- **Muzzle flash:** the HUD-tile map can only key the flash on guns with a shot tile of their own (Beretta 5151 /
+  5161, MP5 5201 / 5203 / 5205 / 5211 / 5213 / 5215 -> `fire_01`). The SPAS-12, M4 and AK-47 draw the shot on their
+  idle tile (`w_count_corr` 0 adds nothing to `w_pic`), so the engine must trigger their flash from the shot itself.
+
+**State per gun (models only, checked with the model viewer `awol:<gun>`, `work/t/sightpic.py` = the exact sight
+picture from the voxels, `work/t/framediff.py` = what moves per MD3 frame):**
+
+| Gun | Recipe | Sights | Frames per HUD tile | Viewer (yaw / pitch / roll, pickup IoU) | RELEASE |
+| --- | --- | --- | --- | --- | --- |
+| Beretta | done, `3e95d89`+ | notch, post seen in it | slide, magazine | 0.0 / -0.3 / 0.0, 1.0 | not yet |
+| MP5 | rewritten | hooded post + drum aperture | cocking handle, magazine | 0.0 / -0.3 / 0.0, 0.99 | not yet |
+| SPAS-12 | rewritten | post + ghost ring between the folded stock's arms | pump | - | not yet |
+| M4 | rewritten | A2: post between ears + aperture, handle groove | magazine, charging handle | - | not yet |
+| AK-47 | rewritten | post between ears + U-notch | magazine, bolt handle (right side) | - | not yet |
+| RPG-7 | todo | | | | |
+| knife | todo | | | | |
+
+Working set-up: `work/vx/assets` (copy of `../eduke32-vr/work/vx/assets/voxel-original` + links), rebuild
+`work/t/upd.sh awol/<gun>[,..] [--no-holds]` (about a minute with the hold), view `work/t/mv.sh OUT awol:<gun>/<icon>
+[--frame hud:N]` (the mods worktree's viewer; it retries the occasional Xvfb "Cannot write display number" start).
+
 ## Done per game (what the 1.0 release may ship; keep this current)
 
 "Done" = spritematch at / above the reference, `validate.py` ok, hold checked offline (`holdaxis.py`: forearm

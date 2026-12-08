@@ -46,4 +46,4 @@ def build(m):
     G.poses(m, {1: {'slide': dict(move=(7, 0, 0))}, 3: {'slide': dict(move=(4, 0, 0))}, 4: {'slide': dict(move=(2, 0, 0))},
                 5: {'slide': dict(move=(7, 0, 0))},
                 6: {'mag': dict(move=(1, 0, 10))}, 7: {'mag': dict(hide=True)}, 8: {'mag': dict(move=(1, 0, 6))},
-                9: {'mag': dict(move=(0, 0, 2))}, 10: {'slide': dict(move=(7, 0, 0))}, 11: {'slide': dict(move=(3, 0, 0))}})
+                9: {'mag': dict(move=(0, 0, 2))}, 10: {'slide': dict(move=(7, 0, 0))}, 11: {'slide': dict(move=(3, 0, 0))}, 12: {}})
