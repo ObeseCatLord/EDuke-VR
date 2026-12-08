@@ -74,41 +74,55 @@ CHARS = {
     'duke': dict(pchar=0, label='Duke Nukem', look='bare, chunky tanned hands and forearms (AA Duke HUD)',
                  shape=dict(), regions=dict(hand=SKIN_DUKE, nail=NAIL_DUKE,
                                             forearm=SKIN_DUKE, cuff=SKIN_DUKE)),
+    # Alien Armageddon's characters: proportions measured on their AA HUD hands (armprof: widths across the
+    # wrist-knuckle axis in units of that length L; palm / wrist / forearm compared with Duke's shell, palm 0.96 L,
+    # wrist 0.80 L, forearm one L up 1.14 L) and five-step ramps: the 8/27/50/73/92 % brightness pixels of each region
+    # in those tiles (measured once; constants only, nothing of AA is read).
     'bombshell': dict(pchar=1, label='Bombshell (Shelly)',
-                      look='slender female hands: narrower palm and wrist, slim normal-length fingers; black leather '
-                           'gloves to the wrist with a grey seam on the back and a thin rolled cuff; bare tan forearm, '
-                           'smoothly tapered',
-                      shape=dict(palm_w=0.87, palm_back=0.82, palm_front=0.95, finger_w=0.84, finger_back=0.82,
-                                 finger_front=0.97, thumb_w=0.86, wrist=0.78, forearm=0.88,
+                      look='the same slender woman as Ion Fury\'s Shelly in her AA kit (HUD 7679, 7778, 7779): black '
+                           'leather gloves to the wrist with a grey seam on the back and a thin rolled cuff, a bare '
+                           'tan forearm, slim all the way to the elbow (7778: palm 0.93 L, wrist cuff 0.76 L, bare '
+                           'forearm by the wrist 0.49 L)',
+                      shape=dict(palm_w=0.80, palm_back=0.78, palm_front=0.90, finger_w=0.78, finger_back=0.80,
+                                 finger_front=0.92, thumb_w=0.80, wrist=0.70, forearm=0.62, elbow=0.85,
                                  bands=[(0.000, 0.016, 0.0)]),
-                      regions=dict(hand=((4, 4, 8), (14, 12, 14), (34, 32, 32)), seam=((56, 52, 48), (76, 72, 68), (96, 92, 88)),
-                                   cuff=((16, 12, 16), (40, 36, 36), (64, 60, 56)),
-                                   forearm=((166, 112, 76), (196, 146, 106), (214, 178, 141)))),
+                      regions=dict(hand=((8, 8, 8), (16, 14, 14), (24, 22, 20), (36, 32, 28), (56, 52, 48)),
+                                   seam=((40, 38, 36), (52, 48, 44), (64, 60, 56), (76, 72, 68), (96, 92, 88)),
+                                   cuff=((10, 10, 10), (20, 18, 18), (32, 28, 24), (44, 40, 36), (64, 60, 56)),
+                                   forearm=((141, 85, 56), (165, 109, 72), (182, 133, 97), (215, 152, 106), (238, 174, 141)))),
     'wes': dict(pchar=2, label='Wes',
-                look='big male hands in rough charcoal gloves; heavy dark coat sleeve with a folded cuff and two straps',
+                look='big male hands in rough charcoal gloves; heavy dark coat sleeve with a folded cuff and two straps '
+                     '(HUD 19456-19461: the gloves as wide as the coat cuff, the coat wider still)',
                 shape=dict(palm_w=1.06, palm_back=1.10, finger_w=1.06, finger_back=1.10, thumb_w=1.06, wrist=1.25,
                            forearm=1.40, bands=[(0.010, 0.040, 0.006), (0.075, 0.087, 0.003), (0.140, 0.152, 0.003)]),
-                regions=dict(hand=((16, 12, 16), (34, 32, 28), (64, 60, 56)), cuff=((24, 20, 20), (44, 40, 36), (68, 62, 56)),
-                             forearm=((20, 18, 18), (36, 34, 32), (60, 56, 52)), strap=((52, 44, 36), (76, 66, 54), (100, 88, 72)))),
+                regions=dict(hand=((10, 10, 6), (16, 16, 16), (32, 28, 24), (48, 44, 40), (72, 64, 56)),
+                             cuff=((12, 12, 10), (20, 18, 16), (36, 32, 28), (50, 46, 42), (70, 64, 56)),
+                             forearm=((10, 10, 8), (18, 16, 14), (30, 28, 24), (44, 40, 36), (64, 58, 52)),
+                             strap=((40, 30, 26), (48, 36, 32), (72, 60, 48), (89, 80, 80), (97, 85, 72)))),
     'mando': dict(pchar=3, label='Mando',
-                  look='armoured soldier: bulky dark charcoal tactical gloves with a raised dark-grey knuckle plate, blue '
-                       'armour sleeve moderately wider than the forearm with soft darker-blue folds',
-                  shape=dict(palm_w=1.08, palm_back=1.18, finger_w=1.08, finger_back=1.14, thumb_w=1.08, wrist=1.12,
-                             forearm=1.18, bands=[(0.000, 0.030, 0.004)],
+                  look='armoured soldier: bulky black tactical gloves with a raised dark-grey knuckle plate, a blue '
+                       'armour sleeve whose cuff is wider than the glove (HUD 20714: palm 0.89 L, the sleeve at the '
+                       'wrist 1.38 L), soft darker-blue folds',
+                  shape=dict(palm_w=1.08, palm_back=1.18, finger_w=1.08, finger_back=1.14, thumb_w=1.08, wrist=1.30,
+                             forearm=1.32, bands=[(0.000, 0.030, 0.004)],
                              folds=[(0.045, 0.007), (0.095, 0.007), (0.150, 0.007)]),
-                  regions=dict(hand=((14, 14, 16), (26, 26, 30), (46, 46, 52)), armour=((34, 36, 42), (48, 50, 58), (64, 66, 74)),
-                               plate_edge=((84, 86, 94), (96, 98, 106), (110, 112, 120)),
-                               cuff=((24, 32, 64), (36, 46, 90), (64, 84, 150)), forearm=((24, 32, 64), (36, 46, 90), (60, 78, 140)),
-                               fold=((16, 20, 44), (22, 28, 58), (32, 42, 84)))),
+                  regions=dict(hand=((8, 8, 8), (14, 12, 10), (20, 20, 20), (32, 32, 32), (48, 44, 40)),
+                               armour=((24, 24, 28), (34, 36, 42), (48, 50, 58), (58, 60, 68), (70, 72, 80)),
+                               plate_edge=((84, 86, 94), (90, 92, 100), (96, 98, 106), (104, 106, 114), (116, 118, 126)),
+                               cuff=((24, 32, 56), (32, 40, 76), (32, 44, 85), (40, 52, 97), (56, 68, 125)),
+                               forearm=((24, 32, 56), (32, 40, 76), (32, 44, 85), (40, 52, 97), (56, 68, 125)),
+                               fold=((16, 20, 40), (20, 26, 52), (24, 32, 60), (30, 38, 72), (40, 50, 90)))),
     'deanova': dict(pchar=4, label='Dea Nova',
-                    look='slim alien woman: long black opera gloves over the hand and wrist, lime-olive skin on the forearm, '
-                         'two stacked orange bangles',
-                    shape=dict(palm_w=0.88, palm_back=0.84, palm_front=0.95, finger_w=0.84, finger_back=0.84, finger_front=0.97,
-                               thumb_w=0.87, wrist=0.80, forearm=0.88,
+                    look='slim alien woman: long black opera gloves over the hand and wrist (flared at the wrist), '
+                         'lime-olive skin on the forearm, two stacked orange bangles (HUD 21973, 22004: palm 1.15 L, '
+                         'glove at the wrist 1.08 L)',
+                    shape=dict(palm_w=0.84, palm_back=0.82, palm_front=0.92, finger_w=0.80, finger_back=0.82,
+                               finger_front=0.94, thumb_w=0.82, wrist=0.78, forearm=0.80, elbow=0.90,
                                bands=[(0.068, 0.078, 0.005), (0.081, 0.091, 0.005)]),
-                    regions=dict(hand=((10, 10, 10), (22, 22, 22), (42, 44, 38)), cuff=((10, 10, 10), (22, 22, 22), (42, 44, 38)),
-                                 forearm=((72, 85, 44), (118, 148, 70), (153, 194, 97)),
-                                 bangle=((165, 80, 0), (214, 117, 48), (230, 150, 72)))),
+                    regions=dict(hand=((6, 6, 6), (16, 12, 16), (24, 24, 24), (32, 32, 32), (56, 52, 48)),
+                                 cuff=((6, 6, 6), (16, 12, 16), (24, 24, 24), (32, 32, 32), (56, 52, 48)),
+                                 forearm=((56, 64, 36), (109, 117, 64), (145, 174, 89), (153, 194, 97), (172, 212, 112)),
+                                 bangle=((165, 80, 0), (206, 105, 24), (214, 117, 48), (222, 133, 64), (255, 170, 72)))),
     # Ion Fury's Shelly (the game's own first-person arms, HUD 6983-6985 bare arm and the hands on every weapon,
     # e.g. 6912, 6006): navy-black fingerless gloves (the fingers and the thumb bare from their middle joint), a
     # brown leather strap round the wrist, a long dark navy sleeve. Colours: dark / median / light (10th / 50th /
