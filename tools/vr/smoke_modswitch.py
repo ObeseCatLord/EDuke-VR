@@ -165,7 +165,7 @@ def main():
         for inner in [start, *sorted(start.iterdir())]:
             if inner.is_dir() and any(f.suffix.lower() == '.grp' for f in inner.iterdir()):
                 start = inner; break
-        launch = ['bash', str(root / 'play-game.sh'), str(start), 'vr', '-usecwd', '-nologo', '-noautoload']
+        launch = ['bash', str(root / 'play-game.sh'), str(start.resolve()), 'vr', '-usecwd', '-nologo', '-noautoload']
     else:
         launch = ['bash', str(root / 'play.sh'), 'vr', '-usecwd', '-nologo', '-noautoload', *level]
     process = subprocess.Popen(launch,
@@ -334,7 +334,7 @@ def main():
         shot('mods-confirm')
         mark = len(text())
         trigger()
-        if args.fury_stub:
+        if args.fury_stub and re.search(args.target, 'Ion Fury'):
             prep = root / 'data/modswitch-prepare.log'
             ok = wait(lambda: prep.exists() and 'stub: building' in prep.read_text(errors='replace'), 60)
             result['prepare_log'] = prep.read_text(errors='replace') if prep.exists() else None

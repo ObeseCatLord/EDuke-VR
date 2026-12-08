@@ -11,7 +11,8 @@
 #          with Duke 3D content: maps, CON, DEF, ART, GRP or a zip/pk3 holding them).
 # engine   main = eduke32-vr (eduke32-vr.exe), amc = eduke32-vr-amc (AMC Squad's own engine build)
 # flags    comma list: cd = run from the game's folder (it keeps saves/progress there); single = each GRP listed once,
-#          however it is reached (Duke Nukem 3D itself); duke = a Duke 3D game (Duke's VR profile and model sets)
+#          however it is reached (Duke Nukem 3D itself); duke = a Duke 3D game (Duke's VR profile and model sets); atomic = {dukegrp} prefers a Duke 3D GRP
+#          that is not World Tour's (one in a folder without World Tour's EPISODE5BOSS.CON)
 # pack     VR model set: keep = the player's chosen Duke set (no -vrpack); none = -vrpack none (the game's own 2D
 #          weapons); built:NAME = -vrpack NAME when the prepare step left vrpacks/NAME.zip, else none
 # prepare  a "prepare|NAME|..." line below run before the game starts (Ion Fury's weapon models), or "-"
@@ -49,7 +50,7 @@ demonthrone|WGR2.grp|main|-|keep|-|tile:2492|Demon Throne|William Gee, Dan Gaski
 amc|AMCSQUAD.GRP|amc|cd|keep|-|tile:2493|The AMC Squad|James Stanfield and the AMC team|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/amc" -mx amc_vr_fixes.con -gamegrp AMCSQUAD.GRP
 awol|awol.grp|main|-|keep|-|tile:2493|A.W.O.L.|-|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/awol" -gamegrp awol.grp
 fury|fury.grp|main|-|built:voxel-fury|fury|tile:5463|Ion Fury|Voidpoint, 3D Realms|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/fury" -gamegrp fury.grp
-serioustc|DATA/SS3DCONS/SS3DVARS.CON|main|-|none|-|tile:2456|Serious Sam TC|Bruno Lombard|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/DATA" -j "{data}/games/serioustc" -h ss3ddefs.def {dukegrp}
+serioustc|DATA/SS3DCONS/SS3DVARS.CON|main|atomic|none|-|tile:2456|Serious Sam TC|Bruno Lombard|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/DATA" -j "{data}/games/serioustc" -h ss3ddefs.def {dukegrp}
 generic|*|main|duke|keep|-|file:preview.png,file:preview.jpg,file:screenshot.png,file:screenshot.jpg,tile:2493|-|-|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup {dukegrp} {content}
 #
 # prepare|NAME|requires|command|notice|env|failure notes

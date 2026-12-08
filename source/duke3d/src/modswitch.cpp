@@ -818,6 +818,11 @@ std::string dukeGrpFor(Entry const &e)
     }
     std::string const bundled = findCI(S.dataDir, "grp/DUKE3D.GRP");
     if (!bundled.empty()) return canon(bundled);
+    // A game that wants the Atomic Edition (flag "atomic": Serious Sam TC) takes a Duke 3D found away from World Tour's
+    // files first (the GRPs cannot be told apart by size; World Tour's folder can).
+    if (e.row >= 0 && S.rows[size_t(e.row)].flag("atomic"))
+        for (auto const &x : S.entries)
+            if (x.id == "duke3d" && !x.detectFile.empty() && findCI(x.dir, "EPISODE5BOSS.CON").empty()) return canon(x.detectFile);
     for (auto const &x : S.entries)
         if (x.id == "duke3d" && !x.detectFile.empty()) return canon(x.detectFile);
     for (auto const &x : S.entries)
