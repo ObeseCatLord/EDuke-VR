@@ -184,9 +184,9 @@ Captures and logs were deleted after these results were taken (disk).
     (flag 0).
   - `vr.cpp`: profile lines `list ...` and `weaponcard opaque`; `cursorUiUp()` also holds while a list is up; the
     trigger presses the list's SELECT instead of Fire only while a list is up; `akimbo ... pair` takes ranges;
-    test hook `xr_cheat N`. `player.cpp`: a `VR custom projectile` test log.
+    test hooks `xr_cheat N`, `xr_wheelpick ITEM`. `player.cpp`: a `VR custom projectile` test log.
 - Launchers: `eduke32-vr-play` (`--game` finds the TC by `DATA/SS3DCONS/SS3DVARS.CON`), `make_personal_bundle.py`
   (`play-game.sh` / `.bat`), `release_gate.py` refuses the TC's files (`ss3ddefs.def`, `SS3DCONS/`, `SERIOUS*.map`,
   `PLAY_TC.BAT`). `copy_games` ships `games/serioustc/vrgame.txt` with the other profiles.
-- Regression: `test_fury_launch.py` 21 tests OK; `eduke32-net` and `eduke32-xr-amc` (AMCSQUAD=1) build; stock Duke
+- Regression: `test_fury_launch.py` 21 tests OK; `eduke32-net` and `eduke32-xr-amc` (AMCSQUAD=1) build at the final commit; stock Duke
   scene below.
