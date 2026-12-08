@@ -8,6 +8,10 @@ left, a thumbhole trigger grip and a small rear grip, open exhaust. All original
 (parts/smart_launcher_*.vox, drawn by parts/src/smart_launcher.py); nothing pasted from AA's voxel or Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(56, 62), z=(18, 29)), support=dict(x=(46, 51), z=(18, 28)))
+
 
 def build(m):
     m.part('smart_launcher_front')

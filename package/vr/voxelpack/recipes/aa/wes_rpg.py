@@ -7,6 +7,10 @@ plate, the lower bar with the rear post, and the rear collar with an open exhaus
 (parts/wes_rpg_*.vox, drawn by parts/src/wes_rpg.py); nothing pasted from AA's voxel or Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(88, 96), z=(22, 36)))
+
 
 def build(m):
     m.part('wes_rpg_tube')

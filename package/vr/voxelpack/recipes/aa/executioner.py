@@ -7,6 +7,10 @@ of the pickup sprite looping under the gun. All original parts (parts/executione
 parts/src/executioner.py) at Voxel Duke's density; nothing pasted from AA's voxel or from Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(66, 73), z=(19, 30)))
+
 
 def build(m):
     m.part('executioner_barrels')
