@@ -522,6 +522,24 @@ and Voxel Duke's eight views attached). The image tool refused the shotgun's und
 | Demon Throne, AMC Squad | todo: no recipes. |
 | Ion Fury | unblocked: installed at `~/.local/share/Steam/steamapps/common/Ion Fury` (`fury.grp`, a zip). The port's profile (`package/vr/games/fury/vrgame.txt`) names resolve in its scripts and the launcher detects `fury.grp`; not launched in the lab; no recipes. Comes last. |
 
+### Sights and scopes: the engine's contract (branch `vr-mod-support`, 2026-12-08)
+
+Tags the engine reads on any held model (any game), in the MD3's own axes (+X forward, +Y right, +Z up):
+
+- `tag_sight_rear`: the centre of the rear notch (aperture) at the height of the sight line; `tag_sight_front`: the
+  top centre of the front post (bead). The line rear -> front is the sight line.
+- `tag_scope_eye`: the centre of the eyepiece's rear face; `tag_scope`: the centre of the objective lens. The line
+  eyepiece -> objective is the scope's axis: the reticle's centre lies on it (keep it parallel to the bore). The lens
+  picture is a 4.2 cm disc drawn at `tag_scope_eye`, facing the eye: leave the eyepiece's rear face open there.
+  Magnification: the game profile's `scope M` line (A.W.O.L.: `scope 2.7`).
+- Zero: the engine aims the shot at whatever the sights are on while an eye is on them (from the eye over the
+  front post, or along the scope's axis): a shot lands on the post / reticle centre at every range. A recipe's own
+  converging dip (`irons=` zero) is harmless (the correction is capped at 5 degrees).
+- Aim down sights: an eye within 3.5 cm of a sight line and 3-75 cm behind its start turns automatic ADS on, off
+  past 7 cm (`vr_ads 1`, VR Setup > Aim down sights: Automatic; `vr_ads 0` = Button, the left trigger). While the
+  game's ADS mode is on (A.W.O.L.'s `sighting`) the weapon is moved (not turned) so that the nearer sight line,
+  iron sights or scope, runs through the nearer eye (eye relief kept within 6-30 cm, a scope 5-10 cm).
+
 ### Sights (from the built models: `metadata/assets/*.json` `sights`, tags `tag_sight_rear` / `tag_sight_front`)
 
 | Weapon | Sight line above the bore | Sight radius (rear to front) | Off the bore | Voxel size | Zero | Eye relief |

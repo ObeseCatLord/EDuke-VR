@@ -602,7 +602,9 @@ static void P_PreFireHitscan(int spriteNum, int playerNum, picnum32_t projecTile
             }
         }
         int deltaZ=0, deltaAngle=0;
-        Proj_MaybeAddSpread(doSpread && (!accurateAim || aimSprite<0),&deltaZ,&deltaAngle,zRange,angRange);
+        // Aimed down the sights in VR: the shot goes where the sights are (no random spread for the local player).
+        bool const sighted=playerNum==myconnectindex && G_XRSightsAimed();
+        Proj_MaybeAddSpread(doSpread && !sighted && (!accurateAim || aimSprite<0),&deltaZ,&deltaAngle,zRange,angRange);
         hand->ray=P_HandHitscanRay(base,baseAngle,deltaZ,deltaAngle);
         if (hand->ray.x || hand->ray.y) *shootAng=getangle(hand->ray.x,hand->ray.y);
         // Native postfire uses its sign for ceiling/floor policy, including a
@@ -679,6 +681,9 @@ static int Proj_DoHitscan(int spriteNum, int32_t const cstatmask, const vec3_t *
         pSprite->cstat &= ~cstatmask;
         hitscan(srcVect,hand->sector,hand->ray.x,hand->ray.y,hand->ray.z,hitData,CLIPMASK1);
         pSprite->cstat=cstat;
+        if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+            LOG_F(INFO,"VR hand hitscan: from %d,%d,%d hit %d,%d,%d (sector %d wall %d sprite %d).",srcVect->x,srcVect->y,srcVect->z,
+                  hitData->x,hitData->y,hitData->z,hitData->sect,hitData->wall,hitData->sprite);
         return hitData->sect<0;
     }
     pSprite->cstat &= ~cstatmask;

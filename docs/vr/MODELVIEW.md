@@ -81,6 +81,11 @@ python3 tools/vr/modelview.py --pack PACK --out work/mv --weapons pistol,vacatio
     - `pickup`: the weapon alone from its left, muzzle left, at a 10 degree field of view.
     - `rear`: grip, thumb and forearm seen from behind.
     - `under`: the weapon seen from below.
+  - Down the sights (not in the default list): `sights` puts the eye on the sight line (`tag_sight_rear` ->
+    `tag_sight_front`) 25 cm behind the rear sight, `scope` on the scope's axis (`tag_scope_eye` -> `tag_scope`) 7
+    cm behind the eyepiece, both looking along the line with a 24 degree field of view; `sights:RELIEF:FOV` and
+    `scope:RELIEF:FOV` set their own. This is the sight picture the game shows when it brings the sights to the eye
+    (the lab gives the PiP lens picture and the shot). A model without those tags reports `view sights no ... tags`.
   - Custom views:
     - `head:X:Y:Z:YAW:PITCH:ROLL` sets a head pose in metres and degrees, as in `smoke_xr_scene.py`.
     - `orbit:YAW:PITCH:FOV:HANDS` sets an auto-framed view.

@@ -7,6 +7,7 @@ obj/
 /eduke32-net
 /eduke32-xr-next
 /eduke32-xr-amc-next
+/eduke32-xr-mv
 /source/vr/xr_smoke
 /source/vr/*.o
 /tools/vr/__pycache__/

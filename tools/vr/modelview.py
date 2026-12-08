@@ -77,6 +77,8 @@ LAB_NAMES = {'eye': 'fp'}   # lab capture names that differ
 LAB_FOV = [-0.74, 0.74, 0.78, -0.78]   # the lab's remote HMD (OpenXR angles, radians)
 # Auto-framed views: (yaw, pitch, vertical field of view in degrees, hands)
 ORBIT_VIEWS = {'pickup': (-90, 0, 10, 0), 'rear': (0, -12, 16, 1), 'under': (-30, 70, 16, 1)}
+# Down the sights: the eye on the sight line (iron sights) or the scope's axis, metres behind it, field of view.
+SIGHT_VIEWS = {'sights': ('sights', .25, 24), 'scope': ('scope', .07, 24)}
 DEFAULT_VIEWS = list(LAB_VIEWS) + list(ORBIT_VIEWS)
 # Hardware drivers (vendor-neutral libGL/libEGL dispatch is fine; the vendor libraries are not):
 # NVIDIA's GLX/EGL vendor libraries are libGLX_nvidia / libEGL_nvidia, hence '_nvidia'.
@@ -388,6 +390,12 @@ def spec_text(args, out_dir, items, width, height):
             for v in frame_views:
                 if v in LAB_VIEWS:
                     lines.append(f'view {v} head ' + ' '.join(map(str, moved(LAB_VIEWS[v]) + LAB_FOV)) + ' 1')
+                elif v in SIGHT_VIEWS:
+                    kind, relief, fov = SIGHT_VIEWS[v]
+                    lines.append(f'view {v} {kind} {relief} {fov} 1')
+                elif v.startswith(('sights:', 'scope:')) and len(v.split(':')) == 3:   # sights:RELIEF:FOV
+                    kind, relief, fov = v.split(':')
+                    lines.append(f'view {v.replace(":", "_")} {kind} {float(relief)} {float(fov)} 1')
                 elif v in ORBIT_VIEWS:
                     yaw, pitch, fov, hands = ORBIT_VIEWS[v]
                     lines.append(f'view {v} orbit {yaw} {pitch} {fov} {hands}')
@@ -398,7 +406,7 @@ def spec_text(args, out_dir, items, width, height):
                     yaw, pitch, fov, hands = (float(x) for x in v.split(':')[1:])
                     lines.append(f'view {v.replace(":", "_")} orbit {yaw} {pitch} {fov} {int(hands)}')
                 else:
-                    raise SystemExit(f'modelview: unknown view {v!r} (known: {", ".join(DEFAULT_VIEWS)})')
+                    raise SystemExit(f'modelview: unknown view {v!r} (known: {", ".join(DEFAULT_VIEWS + list(SIGHT_VIEWS))})')
     return '\n'.join(lines) + '\n'
 
 

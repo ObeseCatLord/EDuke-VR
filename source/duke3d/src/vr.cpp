@@ -148,6 +148,7 @@ static bool totalConversion() { return !(g_gameType & GAMEFLAG_DUKE); }
 struct VRGameProfile;
 static VRGameProfile const &gameProfile();
 static bool autoAdsActive;   // an eye is at the held weapon's sights (updateAutoAds)
+static bool adsButtonDown;   // the aim-down-sights button is held (vr_ads 0's way to aim)
 // The weapon and gadget wheels follow a VR game profile when the game has one (a total conversion,
 // or a Duke mod such as Alien Armageddon with more weapons than slots), else Duke's own weapons.
 static bool profileWheel();
@@ -1928,6 +1929,10 @@ static void publishInput()
     auto const &binds=gameProfile().binds;
     button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
     if (binds[VRGameProfile::BindLeftTrigger]>=0) button(!cursorOn && (down[0]&ButtonSelect),binds[VRGameProfile::BindLeftTrigger]);
+    // The aim-down-sights button (a control bound to the profile's ads function): brings the sights to the eye
+    // even with a weapon the game has no aiming mode for (A.W.O.L.'s RPG-7 and its scope).
+    adsButtonDown=!cursorOn && gameProfile().adsFunction>=0 && binds[VRGameProfile::BindLeftTrigger]==gameProfile().adsFunction
+        && (down[0]&ButtonSelect);
     // Automatic aim-down-sights (vr_ads 1): held while an eye is at the held weapon's sights (updateAutoAds).
     if (vr_ads && gameProfile().adsFunction>=0 && !cursorOn)
     {
@@ -2733,6 +2738,114 @@ static void heldModelTransform(Camera const &body, XrVector3f position, XrQuater
     }
 }
 
+// Sights (iron sights: the model's tag_sight_rear -> tag_sight_front; a scope: tag_scope_eye, the eyepiece ->
+// tag_scope, the objective). Measured on the hand's own pose (before any aim-down-sights move): which eye is
+// nearest which sight line, how far off it and how far behind its start. While a game's aim-down-sights mode
+// is on (profile `ads FUNCTION VAR`, A.W.O.L.'s `sighting`) the held weapon is brought to that eye: moved
+// (never turned, so it still points where the hand points) until the line passes through the eye, eased in
+// over about 0.1 s. While an eye is on the sights the shot goes from the muzzle to the point the eye sees over
+// the front post (iron sights) or under the reticle's centre (a scope's axis): zeroed at whatever the sights
+// are on, so a shot lands on the post at any range.
+struct SightPick { bool valid=false, scope=false; float perp=1e9f, behind=0.f; XrVector3f eye{}, start{}, through{}, dir{}; };
+static struct SightState
+{
+    SightPick pick;                 // this frame, the hand's own pose
+    bool onLine=false;              // an eye is on the sight line (hysteresis: on within 3.5 cm, off past 7 cm)
+    bool snap=false;                // the weapon is brought to the eye (the game's aim-down-sights mode)
+    float blend=0.f;                // 0..1 eased snap
+    double last=0.;
+    XrVector3f target{};            // the move at full snap (tracking space, metres)
+    int model=-1, hand=-1;
+    uint32_t frame=0;               // g_frameCounter of the last update (the held weapon was placed)
+} sights;
+
+static bool gameAdsOn()
+{
+    auto const &profile=gameProfile();
+    auto const p=g_player[myconnectindex].ps;
+    if (profile.adsFunction<0 || !profile.adsState[0] || !p || (unsigned)p->i>=MAXSPRITES) return false;
+    return Gv_GetVarByLabel(profile.adsState,0,p->i,myconnectindex)!=0;
+}
+
+static SightPick pickSight(int model, XrVector3f grip, XrQuaternionf aim, vec3f_t const &palm)
+{
+    SightPick best;
+    if (model<0 || !rawInput.headValid || !validPose(rawInput.headPose)) return best;
+    auto const &head=rawInput.headPose;
+    XrVector3f const right=rotate(head.orientation,{1,0,0});
+    char const *const lines[2][2]={{"tag_sight_rear","tag_sight_front"},{"tag_scope_eye","tag_scope"}};
+    for (int line=0;line<2;++line)
+    {
+        vec3f_t a, b;
+        if (!md3_gettagposition(model,lines[line][0],&a) || !md3_gettagposition(model,lines[line][1],&b)) continue;
+        XrVector3f const s=heldMuzzlePosition(grip,aim,a,palm), t=heldMuzzlePosition(grip,aim,b,palm);
+        XrVector3f dir={t.x-s.x,t.y-s.y,t.z-s.z};
+        float const length=std::sqrt(dot(dir,dir));
+        if (!(length>.01f)) continue;
+        dir={dir.x/length,dir.y/length,dir.z/length};
+        for (int eye=-1;eye<=1;eye+=2)
+        {
+            XrVector3f const e={head.position.x+right.x*.032f*eye,head.position.y+right.y*.032f*eye,head.position.z+right.z*.032f*eye};
+            XrVector3f const rel={e.x-s.x,e.y-s.y,e.z-s.z};
+            float const along=dot(rel,dir);
+            XrVector3f const off={rel.x-dir.x*along,rel.y-dir.y*along,rel.z-dir.z*along};
+            float const perp=std::sqrt(dot(off,off));
+            if (-along>0.f && perp<best.perp)
+            {
+                best.valid=true; best.scope=line==1; best.perp=perp; best.behind=-along;
+                best.eye=e; best.start=s; best.through=t; best.dir=dir;
+            }
+        }
+    }
+    return best;
+}
+
+// The move that brings the sights to the eye for this hand's held model (zero unless the game aims down the sights).
+} // namespace
+// The local player's shot is aimed by the sights (no random spread then: sights put it on the post).
+bool G_XRSightsAimed()
+{
+    return sights.pick.valid && sights.model>=0 && g_frameCounter-sights.frame<=2 && (sights.onLine || sights.blend>.5f)
+        && G_XRModelsEnabled();
+}
+namespace
+{
+
+static XrVector3f sightShift(int hand, int model, XrVector3f grip, XrQuaternionf aim, vec3f_t const &palm)
+{
+    if (hand!=aimHand()) return {0,0,0};
+    auto const pick=pickSight(model,grip,aim,palm);
+    if (sights.model!=model || sights.hand!=hand) { sights=SightState{}; sights.model=model; sights.hand=hand; }
+    bool const was=sights.onLine;
+    sights.pick=pick;
+    sights.frame=g_frameCounter;
+    sights.onLine=pick.valid && (!was ? pick.perp<.035f && pick.behind>.03f && pick.behind<.75f
+                                      : pick.perp<.07f && pick.behind<.9f);
+    // Only a game with an aiming mode (profile `ads`): while the mode is on, while its button is held, or (Automatic)
+    // while an eye is on the sights of a weapon the game has no mode for.
+    bool snap=pick.valid && gameProfile().adsFunction>=0 && (gameAdsOn() || adsButtonDown || (vr_ads && sights.onLine));
+    XrVector3f target{};
+    if (snap)
+    {
+        float const relief=std::max(pick.scope ? .05f : .06f,std::min(pick.scope ? .10f : .30f,pick.behind));
+        target={pick.eye.x+pick.dir.x*relief-pick.start.x,pick.eye.y+pick.dir.y*relief-pick.start.y,
+                pick.eye.z+pick.dir.z*relief-pick.start.z};
+        snap=dot(target,target)<.45f*.45f;
+    }
+    double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+    float const dt=sights.last>0. ? float(std::min(now-sights.last,.1)) : 0.f;
+    sights.last=now;
+    if (snap) sights.target=target;
+    sights.blend=std::max(0.f,std::min(1.f,sights.blend+(snap ? dt : -dt)/.12f));
+    if (snap!=sights.snap && sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+        LOG_F(INFO,"OpenXR sights to the eye: %s (%s, eye %.3f m off the line, %.3f m behind it, move %.3f m = %.4f,%.4f,%.4f tracking).",
+              snap ? "on" : "off",pick.scope ? "scope" : "iron sights",pick.perp,pick.behind,std::sqrt(dot(sights.target,sights.target)),
+              sights.target.x,sights.target.y,sights.target.z);
+    sights.snap=snap;
+    float const k=sights.blend*sights.blend*(3.f-2.f*sights.blend);
+    return {sights.target.x*k,sights.target.y*k,sights.target.z*k};
+}
+
 // Stable palette-zero metadata is shared by native input and local visuals.
 // Texture availability, HUD counters and material state never choose a muzzle.
 bool weaponMuzzle(XRWeaponFamily family, int hand, int &model, vec3f_t &muzzle, vec3f_t &palm, XrVector3f &position)
@@ -2746,6 +2859,8 @@ bool weaponMuzzle(XRWeaponFamily family, int hand, int &model, vec3f_t &muzzle, 
         && ((family!=XRWeaponFamily::StockHeld && family!=XRWeaponFamily::HudMapped)
             || !md3_gettagposition(model,"tag_grip",&palm))) { heldReject("weaponMuzzle#3"); return false; }
     position=heldMuzzlePosition(input.gripPose.position,input.aimPose.orientation,muzzle,palm);
+    auto const shift=sightShift(hand,model,input.gripPose.position,input.aimPose.orientation,palm);
+    position={position.x+shift.x,position.y+shift.y,position.z+shift.z};
     return std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z);
 }
 
@@ -3581,47 +3696,15 @@ static void updateAutoAds(Camera const &body, WorldModelSample const *held)
             }
         }
     }
-    if (vr_ads && gameProfile().adsFunction>=0 && held && rawInput.headValid && validPose(rawInput.headPose)
-        && md3_gettagposition(held->context.modelid,"tag_sight_rear",&rear)
-        && md3_gettagposition(held->context.modelid,"tag_sight_front",&front))
+    // The eye against the sights, measured on the hand's own pose (sightShift): the weapon brought to the eye does
+    // not hold the mode on by itself.
+    if (vr_ads && gameProfile().adsFunction>=0 && held && sights.model==held->context.modelid && sights.pick.valid)
     {
-        TrackingToBuild const build(body);
-        // Build position of a model point, in metres relative to the body (z is 16 times finer in Build).
-        float unit=0.f;
-        for (unsigned k=0;k<1;++k)
-            unit=std::sqrt(held->basis[0].x*held->basis[0].x+held->basis[0].y*held->basis[0].y
-                           +held->basis[0].z*held->basis[0].z/256.f)*64.f;   // Build units per metre
-        auto const point=[&](vec3f_t const &tag) {
-            float const local[3]={tag.x-held->pivot.x,tag.y-held->pivot.y,tag.z-held->pivot.z};
-            XrVector3f p={float(held->root.x-body.pos.x),float(held->root.y-body.pos.y),float(held->root.z-body.pos.z)};
-            for (unsigned k=0;k<3;++k) { p.x+=held->basis[k].x*local[k]; p.y+=held->basis[k].y*local[k]; p.z+=held->basis[k].z*local[k]; }
-            return XrVector3f{p.x/unit,p.y/unit,p.z/(16.f*unit)};
-        };
-        XrVector3f const r=point(rear), f=point(front);
-        XrVector3f axis={f.x-r.x,f.y-r.y,f.z-r.z};
-        float const length=std::sqrt(dot(axis,axis));
-        if (unit>0.f && length>.01f)
-        {
-            axis={axis.x/length,axis.y/length,axis.z/length};
-            auto const &head=rawInput.headPose;
-            XrVector3f const right=rotate(head.orientation,{1,0,0});
-            for (int eye=-1;eye<=1;eye+=2)
-            {
-                XrVector3f const e={head.position.x+right.x*.032f*eye-origin.x,head.position.y+right.y*.032f*eye-origin.y,
-                                    head.position.z+right.z*.032f*eye-origin.z};
-                auto const d=build.offset(e);
-                XrVector3f const rel={d.x/unit-r.x,d.y/unit-r.y,d.z/(16.f*unit)-r.z};
-                float const along=dot(rel,axis);
-                XrVector3f const off={rel.x-axis.x*along,rel.y-axis.y*along,rel.z-axis.z*along};
-                float const perp=std::sqrt(dot(off,off));
-                if (perp<best) { best=perp; behind=-along; }
-            }
-            known=true;
-        }
+        known=true;
+        best=sights.pick.perp;
+        behind=sights.pick.behind;
     }
-    if (!known) autoAdsActive=false;
-    else if (!was) autoAdsActive=best<.035f && behind>.03f && behind<.75f;
-    else autoAdsActive=best<.07f && behind>0.f && behind<.9f;
+    autoAdsActive=known && sights.onLine;
     if (known && sdlayer_getenv_cached("EDUKE32_XR_TEST_ADS"))
     {
         static unsigned frames;
@@ -3789,11 +3872,10 @@ namespace
 // Picture-in-picture scopes. A model with a scope carries two tags: tag_scope (the objective lens: where the
 // view is taken from) and tag_scope_eye (the eyepiece: where the picture is shown). While an eye is behind the
 // eyepiece the world is drawn from the objective, magnified, into a small lens tile (the software renderer, as
-// for a camera monitor), with a reticle whose centre is where the shot goes at 50 m; the tile is shown as a disc
+// for a camera monitor), with a reticle whose centre is where the shot goes; the tile is shown as a disc
 // on the eyepiece. The view is that of the previous frame's weapon pose.
 constexpr int ScopeTileSize=64;            // pixels across the lens picture
 constexpr float ScopeLensMetres=.042f;     // a 64 pixel tile at the smallest sprite scale
-constexpr float ScopeZeroMetres=50.f;
 struct ScopeView { bool active=false; vec3_t camera{}; fix16_t angle=0, horizon=0; int16_t sector=-1; int32_t range=65536; uint32_t frame=0; };
 static ScopeView scopeView;
 static void updateScope(Camera const &body, WorldModelSample const *held, std::vector<tspritetype> &sprites)
@@ -3829,10 +3911,9 @@ static void updateScope(Camera const &body, WorldModelSample const *held, std::v
     float const aside=std::sqrt(dot(off,off));
     // Either eye can be at the lens: the head's centre within a cone behind the eyepiece.
     if (!(behind>.01f && behind<.6f && aside<.06f+behind*.3f)) return;
-    // The view: from the objective towards the point the bore meets at the zero range.
-    float const ahead=ScopeZeroMetres*64.f;
-    float const to[3]={float(held->root.x)+held->basis[0].x*ahead-from[0],float(held->root.y)+held->basis[0].y*ahead-from[1],
-                       float(held->root.z)+held->basis[0].z*ahead-from[2]};
+    // The view: from the objective along the scope's own axis (eyepiece to objective). The shot goes to what the
+    // reticle's centre is on (G_XRUpdateShotInput), so the scope needs no zero range of its own.
+    float const to[3]={axis.x*unit,axis.y*unit,-axis.z*16.f*unit};
     float const flat=std::sqrt(to[0]*to[0]+to[1]*to[1]);
     if (!(flat>1.f)) return;
     scopeView.camera={int32_t(std::lround(from[0])),int32_t(std::lround(from[1])),int32_t(std::lround(from[2]))};
@@ -5660,6 +5741,8 @@ struct MvView
 {
     std::string name;
     bool orbit=false, hands=true;
+    int sights=0;          // 1: down the iron sights, 2: through the scope's eyepiece (the eye on the line, relief behind it)
+    float relief=.25f, sightsFov=30.f;
     float head[6]{};
     float fov[4]{-.74f,.74f,.78f,-.78f};   // OpenXR angles (radians): left, right, up, down
     float orbitYaw=0.f, orbitPitch=0.f, orbitFov=12.f;
@@ -5745,6 +5828,13 @@ static bool mvReadSpec(char const *path, MvSpec &spec, std::string &error)
             v.name=name;
             if (!Bstrcmp(kind,"head"))
                 good=std::sscanf(line,"%*s %*s %*s %f %f %f %f %f %f %f %f %f %f %d",h,h+1,h+2,h+3,h+4,h+5,f,f+1,f+2,f+3,&hands)==11;
+            else if (!Bstrcmp(kind,"sights") || !Bstrcmp(kind,"scope"))
+            {
+                // view NAME sights|scope RELIEF FOV_DEGREES HANDS: the eye on the sight line (scope: its axis), RELIEF
+                // metres behind the rear sight (the eyepiece), looking along it.
+                v.sights=kind[1]=='i' ? 1 : 2;
+                good=std::sscanf(line,"%*s %*s %*s %f %f %d",&v.relief,&v.sightsFov,&hands)==3;
+            }
             else if (!Bstrcmp(kind,"orbit"))
             {
                 v.orbit=true;
@@ -6032,7 +6122,7 @@ static int mvRun(char const *specPath)
         held.pivot=muzzle; held.sector=0;
         std::fprintf(report,"palm_tag %s\n",palmTag);
         static char const *const tagNames[]={"tag_muzzle","tag_grip","tag_palm_right","tag_palm_left","tag_support",
-                                             "tag_sight_rear","tag_sight_front","tag_scope","tag_casing"};
+                                             "tag_sight_rear","tag_sight_front","tag_scope","tag_scope_eye","tag_casing"};
         for (auto name:tagNames)
         {
             vec3f_t t;
@@ -6158,7 +6248,25 @@ static int mvRun(char const *specPath)
             XrPosef head;
             float fov[4];
             float eyeOffset=0.f;
-            if (v.orbit)
+            if (v.sights)
+            {
+                vec3f_t a, b;
+                bool const scope=v.sights==2;
+                if (!md3_gettagposition(held.context.modelid,scope ? "tag_scope_eye" : "tag_sight_rear",&a)
+                    || !md3_gettagposition(held.context.modelid,scope ? "tag_scope" : "tag_sight_front",&b))
+                {
+                    std::fprintf(report,"view %s no %s tags\n",v.name.c_str(),scope ? "tag_scope_eye / tag_scope" : "tag_sight_rear / tag_sight_front");
+                    continue;
+                }
+                XrVector3f const s0=heldMuzzlePosition(grip.position,grip.orientation,a,palm), s1=heldMuzzlePosition(grip.position,grip.orientation,b,palm);
+                XrVector3f const d=mvUnit({s1.x-s0.x,s1.y-s0.y,s1.z-s0.z});
+                float const pose[6]={s0.x-d.x*v.relief,s0.y-d.y*v.relief,s0.z-d.z*v.relief,
+                                     mvDegrees(std::atan2(-d.x,-d.z)),mvDegrees(std::asin(std::max(-1.f,std::min(1.f,d.y)))),0};
+                head=mvPose(pose);
+                float const t=std::tan(v.sightsFov*Pi/360.f), tH=t*float(xdim)/float(ydim);
+                fov[0]=-std::atan(tH); fov[1]=std::atan(tH); fov[2]=std::atan(t); fov[3]=-std::atan(t);
+            }
+            else if (v.orbit)
             {
                 // Physical (east, south, down) -> tracking (right, up, back) for this body camera (angle 0: east forward).
                 auto const toTracking=[](XrVector3f p) { return XrVector3f{p.y,-p.z,-p.x}; };
@@ -6531,7 +6639,61 @@ void G_XRUpdateShotInput()
             auto const look=rotate(multiply(tracking,rawInput.headPose.orientation),{0,0,-1});
             float const head[3]={-look.z*co-look.x*si,-look.z*si+look.x*co,-look.y};
             float const offsets[3]={(-local.z*co-local.x*si)*UnitsPerMetre,(-local.z*si+local.x*co)*UnitsPerMetre,-local.y*ZUnitsPerMetre};
-            float const direction[3]={-forward.z*co-forward.x*si,-forward.z*si+forward.x*co,-forward.y};
+            float direction[3]={-forward.z*co-forward.x*si,-forward.z*si+forward.x*co,-forward.y};
+            // An eye on the sights (or the weapon brought to it): the shot goes from the muzzle to what the sights
+            // are on (sightAim).
+            if (family!=XRWeaponFamily::Unsupported && model>=0 && sights.model==model && sights.hand==hand
+                && (sights.onLine || sights.blend>.5f) && sights.pick.valid)
+            {
+                auto const toBuild=[&](XrVector3f v) {   // tracking position -> Build offset from the player (z in z units)
+                    auto const l=rotate(tracking,{v.x-origin.x,v.y-origin.y,v.z-origin.z});
+                    return XrVector3f{(-l.z*co-l.x*si)*UnitsPerMetre,(-l.z*si+l.x*co)*UnitsPerMetre,-l.y*ZUnitsPerMetre};
+                };
+                float const k=sights.blend*sights.blend*(3.f-2.f*sights.blend);
+                XrVector3f const move={sights.target.x*k,sights.target.y*k,sights.target.z*k};
+                auto const &pick=sights.pick;
+                // Iron sights: from the eye over the front post. A scope: along its axis from the eyepiece.
+                XrVector3f const from=pick.scope ? XrVector3f{pick.start.x+move.x,pick.start.y+move.y,pick.start.z+move.z} : pick.eye;
+                XrVector3f const over=pick.scope ? XrVector3f{pick.through.x+move.x,pick.through.y+move.y,pick.through.z+move.z}
+                                                 : XrVector3f{pick.through.x+move.x,pick.through.y+move.y,pick.through.z+move.z};
+                auto const a=toBuild(from), b=toBuild(over);
+                float const ray[3]={b.x-a.x,b.y-a.y,(b.z-a.z)/16.f};   // z back to Build xy units for the length
+                float const len=std::sqrt(ray[0]*ray[0]+ray[1]*ray[1]+ray[2]*ray[2]);
+                vec3_t const anchor={p->pos.x,p->pos.y,p->pos.z+p->pyoff};
+                vec3_t start={anchor.x+int32_t(std::lround(a.x)),anchor.y+int32_t(std::lround(a.y)),anchor.z+int32_t(std::lround(a.z))};
+                int16_t sect=p->cursectnum;
+                if (len>1.f && (unsigned)sect<(unsigned)numsectors)
+                {
+                    updatesectorz(start.x,start.y,start.z,&sect);
+                    float const scale=16384.f/len;
+                    vec3f_t hitAt;
+                    float const far=100.f*UnitsPerMetre/len;   // nothing hit within reach: 100 m along the line
+                    hitAt={float(start.x)+ray[0]*far,float(start.y)+ray[1]*far,float(start.z)+ray[2]*16.f*far};
+                    if (sect>=0)
+                    {
+                        hitdata_t hit{};
+                        hitscan(&start,sect,int32_t(std::lround(ray[0]*scale)),int32_t(std::lround(ray[1]*scale)),
+                                int32_t(std::lround(ray[2]*16.f*scale)),&hit,CLIPMASK1);
+                        if (hit.sect>=0) hitAt={float(hit.x),float(hit.y),float(hit.z)};
+                    }
+                    float const muzzleAt[3]={float(anchor.x)+offsets[0],float(anchor.y)+offsets[1],float(anchor.z)+offsets[2]};
+                    float const d[3]={(hitAt.x-muzzleAt[0])/UnitsPerMetre,(hitAt.y-muzzleAt[1])/UnitsPerMetre,(hitAt.z-muzzleAt[2])/ZUnitsPerMetre};
+                    float const dl=std::sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);
+                    // Only a correction toward the sights (a few degrees), never a shot turned somewhere else.
+                    if (dl>.05f && d[0]/dl*direction[0]+d[1]/dl*direction[1]+d[2]/dl*direction[2]>std::cos(5.f*Pi/180.f))
+                    {
+                        for (int i=0;i<3;++i) direction[i]=d[i]/dl;
+                        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_ADS"))
+                        {
+                            static unsigned logged;
+                            if (p->kickback_pic==1 || !(logged++%60))
+                                LOG_F(INFO,"OpenXR sight aim: %s, target %.2f m away at %d,%d,%d, shot turned %.3f degrees.",
+                                      pick.scope ? "scope axis" : "eye over the front post",dl,int(hitAt.x),int(hitAt.y),int(hitAt.z),
+                                      std::acos(std::min(1.f,d[0]/dl*(-forward.z*co-forward.x*si)+d[1]/dl*(-forward.z*si+forward.x*co)-d[2]/dl*forward.y))*180.f/Pi);
+                        }
+                    }
+                }
+            }
             // A held model without its muzzle tags aims from the hand (position is then the
             // controller's) rather than refusing every shot with that weapon.
             static_cast<void>(calibrated);
