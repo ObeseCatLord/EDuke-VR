@@ -1428,9 +1428,58 @@ std::vector<Source> sourcesFor(Entry const &e)
     return out;
 }
 
+// The picture fitted into 320x200 (letterboxed, area-averaged), in RGB.
+Rgb fitted(Rgb const &img)
+{
+    Rgb out;
+    out.w = 320; out.h = 200;
+    out.px.assign(320 * 200 * 3, 0);
+    double const scale = std::min(320.0 / img.w, 200.0 / img.h);
+    int const w = std::max(1, std::min(320, int(img.w * scale))), h = std::max(1, std::min(200, int(img.h * scale)));
+    int const x0 = (320 - w) / 2, y0 = (200 - h) / 2;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x)
+        {
+            int const sx0 = int(x / scale), sy0 = int(y / scale);
+            int const sx1 = std::max(sx0 + 1, std::min(img.w, int((x + 1) / scale))), sy1 = std::max(sy0 + 1, std::min(img.h, int((y + 1) / scale)));
+            unsigned c[3] = {}, n = 0;
+            for (int sy = sy0; sy < sy1 && sy < img.h; ++sy)
+                for (int sx = sx0; sx < sx1 && sx < img.w; ++sx, ++n)
+                    for (int k = 0; k < 3; ++k) c[k] += img.px[(size_t(sy) * size_t(img.w) + size_t(sx)) * 3 + size_t(k)];
+            if (n) for (int k = 0; k < 3; ++k) out.px[(size_t(y0 + y) * 320 + size_t(x0 + x)) * 3 + size_t(k)] = uint8_t(c[k] / n);
+        }
+    return out;
+}
+
+// Pictures already made, kept as 320x200 RGB in data/local/previews/ (a GRP's compressed ART can take a second to
+// read; the menu should not wait for it on every visit).
+std::string previewCache(Entry const &e)
+{
+    struct stat st;
+    long long const size = statPath(e.detectFile.empty() ? e.file : e.detectFile, st) ? (long long)st.st_size : 0;
+    std::string const key = keyOf(e) + "|" + S.rows[size_t(e.row)].preview + "|" + std::to_string(size);
+    unsigned long long hash = 1469598103934665603ull;
+    for (char c : key) hash = (hash ^ (unsigned char)c) * 1099511628211ull;
+    char name[32];
+    std::snprintf(name, sizeof(name), "%016llx.rgb", hash);
+    return joinPath(joinPath(S.dataDir, "local/previews"), name);
+}
+
 bool makePreview(Entry const &e, uint8_t *dst)
 {
     Row const &r = S.rows[size_t(e.row)];
+    std::string const cache = previewCache(e);
+    {
+        std::string const bytes = readText(cache, 320 * 200 * 3 + 1);
+        if (bytes.size() == 320 * 200 * 3)
+        {
+            Rgb img;
+            img.w = 320; img.h = 200;
+            img.px.assign(bytes.begin(), bytes.end());
+            toPreview(img, dst);
+            return true;
+        }
+    }
     std::vector<Source> sources;
     bool sourcesMade = false;
     for (auto hint : split(r.preview, ','))
@@ -1455,7 +1504,14 @@ bool makePreview(Entry const &e, uint8_t *dst)
             LOG_F(INFO, "Mods: preview of %s: tile %d (%dx%d) from its data.", e.name.c_str(), tile, img.w, img.h);
         }
         else continue;
-        toPreview(img, dst);
+        Rgb const fit = fitted(img);
+        toPreview(fit, dst);
+#ifdef _WIN32
+        _mkdir(joinPath(S.dataDir, "local").c_str()); _mkdir(dirName(cache).c_str());
+#else
+        mkdir(joinPath(S.dataDir, "local").c_str(), 0755); mkdir(dirName(cache).c_str(), 0755);
+#endif
+        if (FILE *f = std::fopen(cache.c_str(), "wb")) { std::fwrite(fit.px.data(), 1, fit.px.size(), f); std::fclose(f); }
         return true;
     }
     std::memset(dst, paletteGetClosestColor(0, 0, 0), 320 * 200);
