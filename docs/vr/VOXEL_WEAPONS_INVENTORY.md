@@ -460,9 +460,16 @@ picture from the voxels, `work/t/framediff.py` = what moves per MD3 frame):**
 
 Every recipe is `RELEASE = True` on the offline bar (viewer numbers above, `validate.py` ok, every `zero_deg` -
 `dip_deg` < 0.001 deg, `work/t/sightpic.py`: the front post is the first voxel seen through the rear sight on the
-line and nothing stands on the line, `framediff.py`: only the named part moves, the knife nothing). Not proven in
-game yet (coordinator's final run). Short / known: the AK-47 and M4 stocks touch the top of the straight forearm a
-little (the rule's straight wrist with a stock that drops below the grip's top), the RPG-7's heat shield likewise;
+line and nothing stands on the line, `framediff.py`: only the named part moves, the knife nothing). Rule 1 from the voxels (`work/t/sidecheck.py`: the outermost
+left-side voxel of every (x, z) against the icon pixel): 0 missing, 0 extra, 0 colour differences on all seven (the
+viewer's 0.99-0.998 IoU is its render, not the shape). Not proven in game yet (coordinator's final run).
+Short / known: **stocks over the straight forearm**: with the wrist straight (bore parallel to the forearm, the
+user's rule) the AK-47's and M4's stocks, whose undersides drop below the grip's top, overlap the top of the forearm
+by about 1-3 cm from the wrist back (`work/mv/stk/f.png`, side and front views); a real shooter's wrist bends down
+from the grip. A decision for the user: keep the straight wrist (overlap) or allow a wrist pitch on stocked guns;
+the same holds for every stocked AMC gun. The RPG-7's heat shield sits on the forearm likewise. **SPAS-12 pump:** the
+off hand's support is on the pump, which runs 6.5 cm back on the pump tiles: the closed hand stays put (hands never
+move), so the pump slides through it;
 the muzzle flash cannot be keyed by HUD tile on the SPAS-12, M4, AK-47 and RPG-7 (shot drawn on the idle tile); the
 knife sheet's colour check is 5.6 / 255 (guard strip, lighting), the others <= 0.9. Sheets (scratch):
 `work/sheets/awol/<gun>.png` (references, Blender turntable in bwrap, HUD angle, colour check); viewer renders
