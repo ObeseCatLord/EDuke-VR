@@ -61,6 +61,51 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   `support_glock` / `support_wes_uzi` poses dropped from the dev tree. (7) A.W.O.L. (out of 1.0): its holds were
   re-solved in the dev tree with the current defaults (yaw 0.0, pitch -0.3..0.0, thumb 26-33 mm past centre on all 7);
   not looked at in the viewer.
+- **Shelly's hands, her own shape (user feedback "too bulky, Duke reskin"; `5896495`):** only the widths of the
+  shared skeleton's shell change (so every hold and support pose stays valid, numbers unchanged): palm 0.80, fingers
+  0.78, wrist 0.73, forearm 0.67 of Duke's (Duke's shell in units of its wrist-knuckle length L = 94 mm: palm 0.96 L,
+  wrist 0.80 L, forearm one L up 1.14 L; hers now 0.86 / 0.64 / 0.77 L, volume 57 % of Duke's), measured against her
+  HUD arms (6943 palm on, 6984 side on, `work/vx3/armprof.py`, `shellprof.py`). Painted like the voxel weapons:
+  five-step ramps sampled from her HUD tiles per region (glove, bare skin, nails, strap, sleeve, sleeve folds, glove
+  stitching), and every character's hands (Duke included) are now mottled one ramp step per voxel. Proof:
+  `work/sheets/hands/shelly_vs_duke_fury.png` (Shelly vs Duke on the Loverboy and Penetrator, her HUD sprites
+  below), `shelly_grips_fury.png` (grip close-ups: fingers round the grip, thumb over, straight wrist).
+- **Duke's hands painted (base ships in 1.0):** the pack without Voxel Duke used a flat three-colour skin in clean
+  bands; now a five-step ramp sampled from his own HUD hands (DUKE3D.GRP 2563-2565, 2570-2572; constants) and the
+  same per-voxel mottle. Shape unchanged (the v7 shell). Proof `work/sheets/hands/duke_painting.png` (before / now /
+  his HUD hands). The dev tree's `exports/eduke32/hands` holds the new shells; the release pack needs a rebuild.
+- **Hands, second user pass (2026-12-08): slender women, no speckle.** Shelly, Bombshell and Dea Nova (the women)
+  now: wrist 47 mm wide (Dea 49) x 27-28 mm 2.5 cm past the wrist joint, forearm 58 / 65 / 67 mm (Dea 61 / 67 / 69)
+  at 10 / 15 / 20 cm, depth 43 / 49 / 51 mm (an oval), palm about 68 mm (was Shelly 55 / 68 / 72 / 70 mm, Duke 76 /
+  107 / 122 / 128 mm); factors palm 0.76, fingers 0.74, wrist 0.63, forearm 0.54, elbow 0.97 (Dea 0.78 / 0.76 /
+  0.65 / 0.56). Checked against the forearm-to-hand ratio of her HUD arm (6943 palm on: the sleeve by the wrist is
+  0.81 of the palm; 68 mm x 0.81 = 55 mm). Voxel size: the builder already takes the finest that fits the vertex
+  cap: 2.75 mm for the women (Duke 3.25, Wes / Mando 3.5), 17-24 voxels across a forearm. Painting: the mottle is
+  gone for every character; smooth form shading only (a continuous position on the five-step ramp from the light
+  and a broad occlusion term, interpolated between the steps), painted details only from the regions (stitching,
+  straps, cuffs, folds, nails, bangles); the faint forearm rings were the shading normals following the voxel steps
+  (now from a 3-voxel smoothed shape). Holds unchanged (shared skeleton); `shelly_grips_fury.png` shows the fingers
+  round the grips. All sheets in `work/sheets/hands/` re-rendered (`work/vx3/allhands.sh`, `handsheets.py`).
+- **Hands per character (user's expansion; `9bbc652`, `a0e0125` and the A.W.O.L. / Demon Throne commit):** every
+  hand is now form-shaded (light from the thumb side and over the back, from the smoothed voxel shape; broad
+  occlusion in the creases), no mottle (second pass, above), with five-step ramps sampled from that character's own HUD
+  hands (constants measured once; nothing of any game is read). Proportions per character from its HUD hands
+  (`work/vx3/armprof.py`), as width factors on the shared skeleton (holds and supports stay valid):
+  Shelly (Ion Fury; forearm tapered toward the elbow, near-black sleeve with folds), Bombshell (AA: slim, black
+  gloves, bare tan forearm), Wes, Mando (armour cuff wider than the glove), Dea Nova (AA), the Demon Throne hero
+  (`dt`: his HUD hands are Duke's drawings in black gloves, so Duke's proportions; bare tan forearm;
+  `games/dt/hands`), A.W.O.L.'s soldier (`awol`: brown skin, a lean forearm; `games/awol/hands`,
+  `recipes/awol/_hands.py HANDS = 'awol'`). Proof sheets, each beside its HUD art, in `work/sheets/hands/`:
+  `shelly_vs_duke_fury.png`, `shelly_grips_fury.png`, `duke_painting.png`, `aa_bombshell.png`, `aa_wes.png`,
+  `aa_mando.png`, `aa_deanova.png`, `awol.png`, `dt.png` (viewer renders with that hand set swapped in:
+  `work/vx3/mkchar.sh`, `mkgame.sh`). Wiring: Ion Fury via `_hands.py` (engine branch); A.W.O.L. / Demon Throne
+  hands are picked up by the engine branch's `build_vr_def.py` default `games/<game>/hands` (not on this branch);
+  the AA characters' `characters/<name>/hands` were already the AA rig's (`charshell` lines).
+  **Not done: AMC Squad** (17 playable characters: Bombshell, Cultist, Geoffrey, Highwire, James, Jane, Kagura, Maartn,
+  Merlijn, Micky, Mikko, Rosa, Rusty, Sang, Snowfall, Wheaton, Zaxtor; `CODE/WEAP_DISP/WEP_<NAME>.CON`, art in
+  `AMCART.GRP`, extracted for reading to `work/vx3/amc-art`; James's bare-arm melee tile 5186 is a black glove and a
+  dark sleeve; most characters' arms are inside their weapon tiles). The port has no AMC Squad recipes, overlay or
+  per-character hand slot yet, so nothing would draw them.
 - **Ion Fury:** Shelly's hands (`build_hands.py chars=shelly` -> `games/fury/hands`; a from-nothing pack build runs
   `chars=all`, which includes `shelly`, so every built pack carries them: constants only, nothing read from fury.grp, record `metadata/assets/fury_hands.json`;
   navy-black fingerless gloves, bare tan fingers and thumb from the middle joint, brown wrist strap, dark navy sleeve;
@@ -83,9 +128,12 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   outside its contract's muzzle-flash frames (Loverboy fire_10, Penetrator fire_06-08: the engine agent's fire_02 /
   fire_04 report is fixed by these). Disperser: the drum's four shell tubes turn about the bore on the shot (HUD
   5957-5961, 15 deg a tile, frames 5-10) and while the shells go in (5969-5975, frames 11-16). Chaingun: the six
-  barrels spin with the barrel overlays 6035-6040 (60/7 deg a step, frames 1, 2, 5, 8, 11, 12; 6041 closes the cycle
-  at rest); the belt overlays 6042-6048 stay at rest. Electrifryer: the shaft twirls round the side handle on
-  6988-6992 (45, 90, 135, 180 = the guard along under the forearm, 270), forward again for the jab 6993. Ion Bow: the
+  barrels spin with the barrel overlays 6036-6041 (60/7 deg a step, frames 1, 2, 5, 8, 11, 12); 6035 is rest (Ion
+  Fury draws it while idle too: the engine agent's lab run); the belt overlays 6042-6048 stay at rest. Electrifryer: the shaft twirls round the side handle on
+  6988-6992 (45, 90, 135, 180 = the guard along under the forearm, 270), forward again for the jab 6993; the strike
+  (button melee) overlays 6971-6981 sweep it in from the right (90, 68, 47, 35, 22 deg: the overlay's drawn length
+  = 320 px * sin(turn)), ahead on 6976-6978, through to the left (-26, -10) on 6979-6981 (frames 8-24; the VR swing
+  melee will supersede this, the mapping stays right for button melee). Proof `work/sheets/fury/_strike_idle.png`. Ion Bow: the
   string (two halves pivoting on the limb tips) snaps straight on 6061 and is drawn back over 6062-6067. Bowling Bomb:
   the fuse-lighting tiles 6932-6937 are mapped to the bomb (it is what is being lit); from 6935 a fullbright spark
   burns at the fuse's free end (part `spark`, hidden inside the ball at rest; NOTE for any such trick: KVX voxels are

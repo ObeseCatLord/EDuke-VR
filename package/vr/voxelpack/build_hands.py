@@ -66,46 +66,82 @@ U = 64.0                             # model units per metre
 # Colours: chosen by looking at / measuring AA 5.66's first-person HUD hand sprites (Duke 2564/2565/2571,
 # Bombshell 7679/7778/7779, Wes 19456/19459/19461, Mando 20711/20713/20714, Dea Nova 21973/22004), then
 # snapped to the Duke Nukem 3D palette. Only these constants are used; the builder never reads AA.
-SKIN_DUKE = ((141, 85, 56), (174, 121, 84), (196, 156, 116))
+# Duke: a five-step skin ramp, the 8/27/50/73/92 % brightness skin pixels of his own HUD hands (DUKE3D.GRP 2563-2565
+# open hand, 2570-2572 fist on the detonator; measured once, constants only), used when the pack has no Voxel Duke
+SKIN_DUKE = ((121, 68, 44), (153, 101, 68), (174, 125, 89), (186, 145, 105), (206, 174, 129))
+NAIL_DUKE = ((174, 125, 89), (186, 145, 105), (200, 165, 125), (212, 180, 140), (224, 196, 160))
 CHARS = {
     'duke': dict(pchar=0, label='Duke Nukem', look='bare, chunky tanned hands and forearms (AA Duke HUD)',
-                 shape=dict(), regions=dict(hand=SKIN_DUKE, nail=((180, 140, 104), (204, 170, 132), (222, 190, 150)),
+                 shape=dict(), regions=dict(hand=SKIN_DUKE, nail=NAIL_DUKE,
                                             forearm=SKIN_DUKE, cuff=SKIN_DUKE)),
+    # Alien Armageddon's characters: proportions measured on their AA HUD hands (armprof: widths across the
+    # wrist-knuckle axis in units of that length L; palm / wrist / forearm compared with Duke's shell, palm 0.96 L,
+    # wrist 0.80 L, forearm one L up 1.14 L) and five-step ramps: the 8/27/50/73/92 % brightness pixels of each region
+    # in those tiles (measured once; constants only, nothing of AA is read).
     'bombshell': dict(pchar=1, label='Bombshell (Shelly)',
-                      look='slender female hands: narrower palm and wrist, slim normal-length fingers; black leather '
-                           'gloves to the wrist with a grey seam on the back and a thin rolled cuff; bare tan forearm, '
-                           'smoothly tapered',
-                      shape=dict(palm_w=0.87, palm_back=0.82, palm_front=0.95, finger_w=0.84, finger_back=0.82,
-                                 finger_front=0.97, thumb_w=0.86, wrist=0.78, forearm=0.88,
+                      look='the same slender woman as Ion Fury\'s Shelly in her AA kit (HUD 7679, 7778, 7779): black '
+                           'leather gloves to the wrist with a grey seam on the back and a thin rolled cuff, a bare '
+                           'tan forearm, slim all the way to the elbow (7778: palm 0.93 L, wrist cuff 0.76 L, bare '
+                           'forearm by the wrist 0.49 L)',
+                      shape=dict(palm_w=0.76, palm_back=0.76, palm_front=0.88, finger_w=0.74, finger_back=0.78,
+                                 finger_front=0.90, thumb_w=0.76, wrist=0.63, forearm=0.54, elbow=0.97,
                                  bands=[(0.000, 0.016, 0.0)]),
-                      regions=dict(hand=((4, 4, 8), (14, 12, 14), (34, 32, 32)), seam=((56, 52, 48), (76, 72, 68), (96, 92, 88)),
-                                   cuff=((16, 12, 16), (40, 36, 36), (64, 60, 56)),
-                                   forearm=((166, 112, 76), (196, 146, 106), (214, 178, 141)))),
+                      regions=dict(hand=((8, 8, 8), (16, 14, 14), (24, 22, 20), (36, 32, 28), (56, 52, 48)),
+                                   seam=((40, 38, 36), (52, 48, 44), (64, 60, 56), (76, 72, 68), (96, 92, 88)),
+                                   cuff=((10, 10, 10), (20, 18, 18), (32, 28, 24), (44, 40, 36), (64, 60, 56)),
+                                   forearm=((141, 85, 56), (165, 109, 72), (182, 133, 97), (215, 152, 106), (238, 174, 141)))),
     'wes': dict(pchar=2, label='Wes',
-                look='big male hands in rough charcoal gloves; heavy dark coat sleeve with a folded cuff and two straps',
+                look='big male hands in rough charcoal gloves; heavy dark coat sleeve with a folded cuff and two straps '
+                     '(HUD 19456-19461: the gloves as wide as the coat cuff, the coat wider still)',
                 shape=dict(palm_w=1.06, palm_back=1.10, finger_w=1.06, finger_back=1.10, thumb_w=1.06, wrist=1.25,
                            forearm=1.40, bands=[(0.010, 0.040, 0.006), (0.075, 0.087, 0.003), (0.140, 0.152, 0.003)]),
-                regions=dict(hand=((16, 12, 16), (34, 32, 28), (64, 60, 56)), cuff=((24, 20, 20), (44, 40, 36), (68, 62, 56)),
-                             forearm=((20, 18, 18), (36, 34, 32), (60, 56, 52)), strap=((52, 44, 36), (76, 66, 54), (100, 88, 72)))),
+                regions=dict(hand=((10, 10, 6), (16, 16, 16), (32, 28, 24), (48, 44, 40), (72, 64, 56)),
+                             cuff=((12, 12, 10), (20, 18, 16), (36, 32, 28), (50, 46, 42), (70, 64, 56)),
+                             forearm=((10, 10, 8), (18, 16, 14), (30, 28, 24), (44, 40, 36), (64, 58, 52)),
+                             strap=((40, 30, 26), (48, 36, 32), (72, 60, 48), (89, 80, 80), (97, 85, 72)))),
     'mando': dict(pchar=3, label='Mando',
-                  look='armoured soldier: bulky dark charcoal tactical gloves with a raised dark-grey knuckle plate, blue '
-                       'armour sleeve moderately wider than the forearm with soft darker-blue folds',
-                  shape=dict(palm_w=1.08, palm_back=1.18, finger_w=1.08, finger_back=1.14, thumb_w=1.08, wrist=1.12,
-                             forearm=1.18, bands=[(0.000, 0.030, 0.004)],
+                  look='armoured soldier: bulky black tactical gloves with a raised dark-grey knuckle plate, a blue '
+                       'armour sleeve whose cuff is wider than the glove (HUD 20714: palm 0.89 L, the sleeve at the '
+                       'wrist 1.38 L), soft darker-blue folds',
+                  shape=dict(palm_w=1.08, palm_back=1.18, finger_w=1.08, finger_back=1.14, thumb_w=1.08, wrist=1.30,
+                             forearm=1.32, bands=[(0.000, 0.030, 0.004)],
                              folds=[(0.045, 0.007), (0.095, 0.007), (0.150, 0.007)]),
-                  regions=dict(hand=((14, 14, 16), (26, 26, 30), (46, 46, 52)), armour=((34, 36, 42), (48, 50, 58), (64, 66, 74)),
-                               plate_edge=((84, 86, 94), (96, 98, 106), (110, 112, 120)),
-                               cuff=((24, 32, 64), (36, 46, 90), (64, 84, 150)), forearm=((24, 32, 64), (36, 46, 90), (60, 78, 140)),
-                               fold=((16, 20, 44), (22, 28, 58), (32, 42, 84)))),
+                  regions=dict(hand=((8, 8, 8), (14, 12, 10), (20, 20, 20), (32, 32, 32), (48, 44, 40)),
+                               armour=((24, 24, 28), (34, 36, 42), (48, 50, 58), (58, 60, 68), (70, 72, 80)),
+                               plate_edge=((84, 86, 94), (90, 92, 100), (96, 98, 106), (104, 106, 114), (116, 118, 126)),
+                               cuff=((24, 32, 56), (32, 40, 76), (32, 44, 85), (40, 52, 97), (56, 68, 125)),
+                               forearm=((24, 32, 56), (32, 40, 76), (32, 44, 85), (40, 52, 97), (56, 68, 125)),
+                               fold=((16, 20, 40), (20, 26, 52), (24, 32, 60), (30, 38, 72), (40, 50, 90)))),
     'deanova': dict(pchar=4, label='Dea Nova',
-                    look='slim alien woman: long black opera gloves over the hand and wrist, lime-olive skin on the forearm, '
-                         'two stacked orange bangles',
-                    shape=dict(palm_w=0.88, palm_back=0.84, palm_front=0.95, finger_w=0.84, finger_back=0.84, finger_front=0.97,
-                               thumb_w=0.87, wrist=0.80, forearm=0.88,
+                    look='slim alien woman: long black opera gloves over the hand and wrist (flared at the wrist), '
+                         'lime-olive skin on the forearm, two stacked orange bangles (HUD 21973, 22004: palm 1.15 L, '
+                         'glove at the wrist 1.08 L)',
+                    shape=dict(palm_w=0.78, palm_back=0.78, palm_front=0.90, finger_w=0.76, finger_back=0.80,
+                               finger_front=0.92, thumb_w=0.78, wrist=0.65, forearm=0.56, elbow=0.97,
                                bands=[(0.068, 0.078, 0.005), (0.081, 0.091, 0.005)]),
-                    regions=dict(hand=((10, 10, 10), (22, 22, 22), (42, 44, 38)), cuff=((10, 10, 10), (22, 22, 22), (42, 44, 38)),
-                                 forearm=((72, 85, 44), (118, 148, 70), (153, 194, 97)),
-                                 bangle=((165, 80, 0), (214, 117, 48), (230, 150, 72)))),
+                    regions=dict(hand=((6, 6, 6), (16, 12, 16), (24, 24, 24), (32, 32, 32), (56, 52, 48)),
+                                 cuff=((6, 6, 6), (16, 12, 16), (24, 24, 24), (32, 32, 32), (56, 52, 48)),
+                                 forearm=((56, 64, 36), (109, 117, 64), (145, 174, 89), (153, 194, 97), (172, 212, 112)),
+                                 bangle=((165, 80, 0), (206, 105, 24), (214, 117, 48), (222, 133, 64), (255, 170, 72)))),
+    # Demon Throne's hero (HUD 2563-2565, 2570-2572, 2617-2619 of the mod's WGR2 art): his HUD hands are Duke's own
+    # hand drawings in black leather gloves (2564 matches Duke's 2564 outline), with a bare, muscular tan forearm
+    # (2617), so Duke's proportions; the gloves to just past the wrist. Ramps sampled there (constants only).
+    'dt': dict(pchar=None, label='Demon Throne hero',
+               look="Duke's proportions in black leather gloves to the wrist, a bare muscular tan forearm",
+               shape=dict(bands=[(0.000, 0.012, 0.0)]),
+               regions=dict(hand=((4, 4, 4), (12, 12, 20), (24, 24, 24), (36, 32, 32), (48, 44, 48)),
+                            cuff=((4, 4, 4), (12, 12, 20), (24, 24, 24), (36, 32, 32), (48, 44, 48)),
+                            forearm=((113, 64, 40), (153, 101, 68), (170, 117, 80), (186, 145, 105), (206, 174, 129)))),
+    # A.W.O.L.'s soldier (HUD 5120 knife hand, 5130, 5160 pistol hands of awol.grp): bare brown hands and forearms; a
+    # lean male hand, the forearm narrowing into the wrist without Duke's bulk (5120, side on: wrist 0.71 L of the
+    # wrist-knuckle length, the forearm by the wrist 0.47 L). Skin ramp sampled there (constants only).
+    'awol': dict(pchar=None, label="A.W.O.L.'s soldier",
+                 look='bare brown hands and forearms, a lean male hand and a forearm slimmer than Duke\'s',
+                 shape=dict(palm_w=0.95, finger_w=0.95, thumb_w=0.95, wrist=0.92, forearm=0.86, elbow=0.95),
+                 regions=dict(hand=((60, 32, 20), (85, 48, 28), (105, 60, 36), (121, 68, 44), (145, 93, 60)),
+                              nail=((105, 60, 36), (121, 68, 44), (140, 88, 58), (155, 104, 72), (172, 124, 90)),
+                              forearm=((60, 32, 20), (85, 48, 28), (105, 60, 36), (121, 68, 44), (145, 93, 60)),
+                              cuff=((60, 32, 20), (85, 48, 28), (105, 60, 36), (121, 68, 44), (145, 93, 60)))),
     # Ion Fury's Shelly (the game's own first-person arms, HUD 6983-6985 bare arm and the hands on every weapon,
     # e.g. 6912, 6006): navy-black fingerless gloves (the fingers and the thumb bare from their middle joint), a
     # brown leather strap round the wrist, a long dark navy sleeve. Colours: dark / median / light (10th / 50th /
@@ -113,19 +149,33 @@ CHARS = {
     # once (2026-12-07); only these constants are used, nothing of Ion Fury is read or shipped. The rig is
     # Ion Fury's own (exports/eduke32/games/fury/hands), not an Alien Armageddon character.
     'shelly': dict(pchar=None, label='Shelly (Ion Fury)',
-                   look='slender female hands in navy-black fingerless gloves (bare tan fingers and thumb from the '
-                        'middle joint), a brown leather wrist strap, a long dark navy sleeve over the forearm',
-                   shape=dict(palm_w=0.87, palm_back=0.84, palm_front=0.95, finger_w=0.84, finger_back=0.84,
-                              finger_front=0.97, thumb_w=0.86, wrist=0.84, forearm=0.95,
-                              bands=[(0.004, 0.024, 0.0)]),
-                   regions=dict(hand=((8, 8, 8), (22, 20, 28), (48, 44, 59)),
-                                skin=((141, 83, 57), (173, 117, 85), (205, 167, 146)),
-                                nail=((173, 117, 85), (196, 146, 116), (214, 175, 150)),
-                                cuff=((52, 23, 13), (74, 36, 20), (107, 55, 35)),
-                                forearm=((8, 8, 8), (15, 14, 16), (41, 37, 52)))),
+                   look='a slender woman (her own proportions, not Duke scaled): narrow palm and slim fingers, a slim '
+                        'wrist and forearm; navy-black fingerless gloves (bare tan fingers and thumb from the middle '
+                        'joint) with stitched seams, a brown leather wrist strap, a long dark navy sleeve with folds',
+                   # Proportions: Duke's shell (the v7 source) measures, in units of the wrist-to-knuckle length L
+                   # (94 mm): palm 0.96 L wide, wrist 0.80 x 0.47 L, forearm one L up 1.14 x 0.96 L. Her HUD arms
+                   # (6943 palm on, 6984 side on; widths across the arm axis in L of the same sprite) give palm /
+                   # wrist 1.16-1.3, forearm one L up / wrist 1.3-1.5 (6984 is foreshortened toward the camera), and
+                   # her hand reads clearly narrower than Duke's HUD hand (2563-2565: palm about 1.2 L). Targets:
+                   # palm 72 mm (0.80 of Duke's), wrist 55 x 34 mm (0.73), forearm 72 x 60 mm (0.67), fingers 0.78
+                   # (a woman's 50th percentile hand breadth 76 mm, wrist width 54 mm, forearm about 75 mm). Only
+                   # widths change: the skeleton, hence every hold and support pose, is shared.
+                   shape=dict(palm_w=0.76, palm_back=0.76, palm_front=0.88, finger_w=0.74, finger_back=0.78,
+                              finger_front=0.90, thumb_w=0.76, wrist=0.63, forearm=0.54, elbow=0.97,
+                              bands=[(0.004, 0.024, 0.0)],
+                              folds=[(0.050, 0.006), (0.085, 0.006), (0.120, 0.007), (0.160, 0.007)]),
+                   # five-step ramps (dark .. light): the 8/27/50/73/92 % brightness pixels of each region in her HUD
+                   # tiles 6940-6943 and 6983-6985 (measured once; constants only, nothing of Ion Fury is read)
+                   regions=dict(hand=((10, 10, 12), (15, 14, 16), (22, 20, 28), (30, 27, 41), (48, 44, 59)),
+                                skin=((131, 73, 49), (141, 83, 57), (162, 104, 74), (173, 117, 85), (199, 153, 117)),
+                                nail=((162, 104, 74), (173, 117, 85), (188, 135, 101), (199, 153, 117), (214, 175, 150)),
+                                cuff=((52, 23, 13), (63, 29, 17), (74, 36, 20), (95, 49, 29), (107, 63, 45)),
+                                seam=((22, 21, 28), (28, 26, 35), (36, 34, 44), (44, 41, 54), (56, 52, 68)),
+                                forearm=((6, 6, 6), (8, 8, 8), (11, 11, 12), (15, 14, 17), (26, 24, 33)),
+                                fold=((4, 4, 4), (5, 5, 5), (7, 7, 7), (9, 9, 10), (14, 13, 16)))),
 }
-GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024)   # m past the wrist joint
-GAME_RIGS = dict(shelly='fury')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
+GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024, dt=0.012, awol=None)   # m past the wrist joint
+GAME_RIGS = dict(shelly='fury', dt='dt', awol='awol')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
 
 
 # ------------------------------------------------------------------ source
@@ -176,9 +226,12 @@ def reshape_local(j, l, sh):
         wr = sh.get('wrist', fa)
         u = np.clip(z / (0.12 * U), 0, 1)           # wrist -> forearm: a smooth taper over 12 cm
         girth = wr + (fa - wr) * u * u * (3 - 2 * u)
+        if 'elbow' in sh:                          # a further taper toward the elbow (4 -> 20 cm past the wrist): a
+            girth = girth * (1 + (sh['elbow'] - 1) * np.clip((z / U - 0.04) / 0.16, 0, 1))   # slim forearm all the way
         sx = pw * (1 - t) + girth * t
-        back = sh.get('palm_back', 1.0) * (1 - t) + girth * t
-        front = sh.get('palm_front', 1.0) * (1 - t) + girth * t
+        flat = 1 + (sh.get('flat', 1.0) - 1) * t      # the forearm's depth against its width (an oval, flatter than wide)
+        back = sh.get('palm_back', 1.0) * (1 - t) + girth * flat * t
+        front = sh.get('palm_front', 1.0) * (1 - t) + girth * flat * t
         x2 = x * sx
         y2 = np.where(y > 0, y * back, y * front)
         return np.stack([x2, y2, z], 1)
@@ -246,12 +299,18 @@ def cell_region(src, joints, jw, pts, name):
                 out[i] = 'plate_edge' if z < -0.096 else 'armour'      # knuckle plate, light front edge
             elif name == 'bombshell' and y > 0.004 and abs(x + 0.002) < 0.0035 and -0.085 < z < -0.012:
                 out[i] = 'seam'
+            elif name == 'shelly' and y > 0.004 and ((abs(x + 0.004) < 0.0025 and -0.07 < z < -0.01) or
+                                                     abs(z + 0.072) < 0.0022 or abs(z + 0.03) < 0.0018):
+                out[i] = 'seam'                    # the glove's stitching: down the back, across the knuckles and wrist
             else:
                 out[i] = 'hand'
             continue
         band = next((k for k, (z0, z1, h) in enumerate(bands) if z0 <= z <= z1), None)
         if name == 'shelly' and band is not None:
             out[i] = 'cuff'                        # the brown wrist strap
+        elif name == 'shelly' and any(abs(z - (zf + 0.005 * np.sin(2 * np.arctan2(x, y) + 1.7 * k))) < w / 2
+                                      for k, (zf, w) in enumerate(CHARS[name]['shape'].get('folds', []))):
+            out[i] = 'fold'                        # the sleeve's soft folds (HUD 6984 / 6941)
         elif name == 'deanova' and band is not None:
             out[i] = 'bangle'
         elif name == 'wes' and band is not None and band > 0:
@@ -268,31 +327,41 @@ def cell_region(src, joints, jw, pts, name):
     return out.astype(str)
 
 
-LIGHT = np.array([0.25, 1.0, -0.35]) / np.linalg.norm([0.25, 1.0, -0.35])   # bind frame: back of hand, toward the tips
+# bind frame: light from the thumb side (-x: up when the hand holds a gun, the forearm's crest), over the back of
+# the hand (+y) and a little toward the tips: lit crests on top, dark undersides, as the voxel weapons are lit
+LIGHT = np.array([-0.75, 0.6, -0.25]) / np.linalg.norm([-0.75, 0.6, -0.25])
 
 
 GLOSS = dict(bombshell=(104, 100, 100), deanova=(80, 80, 76), wes=(76, 72, 66), shelly=(64, 60, 80))   # leather highlights
 
 
-def colours(regions, cell_idx, normals, name, palette):
-    """Clean shading bands, no dither: five steps from each region's ramp (dark, dark-mid, mid, mid-light,
-    light) chosen by the baked light (surface normal against a light over the back of the hand and toward
-    the tips); glossy glove leather gets a highlight band where the light hits it squarely."""
+def colours(regions, cell_idx, normals, name, palette, cavity=None):
+    """Smooth form shading, no mottle: the baked light (surface normal against a light from the thumb side, i.e. from
+    above when the hand holds a gun, and over the back of the hand) minus a broad occlusion term (creases, between the
+    fingers, under the knuckles) gives a continuous position on each region's five-step ramp (dark .. light), and the
+    colour is interpolated between the ramp's steps before it is snapped to the palette. Painted details come only from
+    the regions (stitching, straps, cuffs, folds, nails); glossy glove leather gets a highlight where the light hits it
+    squarely."""
     reg = CHARS[name]['regions']
     lam = normals @ LIGHT
-    band = np.digitize(lam, [-0.45, -0.1, 0.3, 0.65])
+    if cavity is not None:
+        lam = lam - 1.4 * (np.asarray(cavity) - 0.5)
+    pos = np.clip((lam + 0.75) / 1.5, 0.0, 1.0) * 4.0          # 0 = darkest step .. 4 = lightest
     rgb = np.zeros((len(regions), 3), np.uint8)
     for r in set(regions):
         ramp = reg.get(r, reg['hand'])
-        if len(ramp) == 5:                         # five explicit band colours (Duke: from Voxel Duke's skin)
-            steps = np.array(ramp, np.uint8)
+        if len(ramp) == 5:
+            steps = np.array(ramp, float)
         else:
             d, m_, l_ = (np.array(c, float) for c in ramp)
-            steps = np.array([d, (d + m_) / 2, m_, (m_ + l_) / 2, l_]).round().astype(np.uint8)
+            steps = np.array([d, (d + m_) / 2, m_, (m_ + l_) / 2, l_])
         sel = regions == r
-        rgb[sel] = steps[band[sel]]
+        q = pos[sel]
+        i0 = np.minimum(np.floor(q).astype(int), 3)
+        f = (q - i0)[:, None]
+        rgb[sel] = np.round(steps[i0] * (1 - f) + steps[i0 + 1] * f).astype(np.uint8)
         if r == 'hand' and name in GLOSS:
-            g = sel & (lam > 0.97)           # only where the leather turns into the light: streaks
+            g = sel & (lam > 0.97)
             rgb[g] = GLOSS[name]
     return palette[nearest_index(rgb, palette)]
 
@@ -303,7 +372,7 @@ OFFSETS = {   # (region in the wrist frame: z range m, dorsal only, offset m alo
     'wes': [((0.008, 0.040), False, 0.004)],
     'mando': [((-0.100, -0.068), True, 0.004), ((0.000, 0.030), False, 0.003)],
     'deanova': [((0.066, 0.093), False, 0.004)],
-    'shelly': [((0.004, 0.024), False, 0.002), ((0.024, 0.30), False, 0.003)],     # wrist strap, sleeve
+    'shelly': [((0.004, 0.024), False, 0.0015), ((0.024, 0.30), False, 0.0015)],   # wrist strap, sleeve
 }
 
 
@@ -500,7 +569,14 @@ def voxel_hand(src, P, tris, name, palette, s_mm):
     _, nc = cKDTree(sp).query(centres)
     regions = cell_region(src, joints, sw[nc], centres, name)
     rgb = np.zeros(solid.shape + (3,), np.uint8)
-    rgb[tuple(cells.T)] = colours(regions, cells, sn[nc], name, palette)
+    from scipy import ndimage as _nd
+    occ = _nd.gaussian_filter(solid.astype(np.float32), 3.5)[tuple(cells.T)]   # local fill: > 0.5 in a crease (broad,
+    #                                                       so the voxel steps of a tapering forearm do not band it)
+    # shading normals from the smoothed voxel shape (the source mesh's sparse rings band a forearm in stripes)
+    f = _nd.gaussian_filter(solid.astype(np.float32), 3.0)
+    gn = -np.stack([g[tuple(cells.T)] for g in np.gradient(f)], 1)
+    gn /= np.linalg.norm(gn, axis=1, keepdims=True) + 1e-9
+    rgb[tuple(cells.T)] = colours(regions, cells, gn, name, palette, cavity=occ)
     A3 = np.zeros((3, 4))
     A3[0, 0] = A3[1, 1] = A3[2, 2] = s_u
     A3[:, 3] = lo
