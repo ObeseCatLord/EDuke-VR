@@ -40,7 +40,7 @@ def build(m):
                    marks=dict(grip=dict(x=(0, 6), y=(-3, 3), z=(-7, 7)), support=dict(x=(37, 41), y=(-2, 2), z=(-3, 3)),
                               muzzle=dict(x=(0, 2), z=(-3, 3))),
                    grip_axis=(0.0, 1.0), support_hold=dict(kind='peg'),
-                   hold=dict(fist=dict(half=0.033)),
+                   hold=dict(fist=dict(half=0.040)),
                    note='a bow: the fist on the riser grip with the riser on the thumb side of the fist so the string passes beside the forearm, the off hand on the string behind it (HUD 8930-8937)',
                    parts=[('string_u', (36, 42), (-3, 3), (-64, 0)), ('string_l', (36, 42), (-3, 3), (1, 66))],
                    hud=[(8930, 8937), (19280, 19287)],
@@ -52,8 +52,9 @@ def build(m):
     # An archer's hold (the user's rule for bows, 2026-12-08): the riser lies across the fingers on the thumb side of
     # the fist, so the bow's plane (and its string) passes BESIDE the forearm, not through it. Rolling the hand about
     # the bore cannot do that (the string's nocking point is on the bore line behind the grip, the forearm runs along
-    # it): the palm point is set 5.5 voxels (3 cm) right of the riser's right face and the nominal handle widened
-    # (half 33 mm) so the fingers still close round the riser's far face. The forearm stays straight (yaw / pitch /
-    # roll 0). Checked with work/vx4/bowshell.py (string against the posed shells): rest 11.7 mm clear of Duke's /
-    # 18.1 mm of Wes's forearm; fire_05 grazes Wes's sleeve by 4 mm; fire_06 / 07 draw past the shell's end.
-    m.option(palm=(3, -3.5 - 5.5, 0))
+    # it): each palm point is set 7 voxels (3.8 cm) out from the riser's face (palm_offset: the right palm to the right,
+    # the left palm to the left) and the nominal handle widened (half 40 mm) so the fingers still close round the
+    # riser's far face. The forearm stays straight (yaw / pitch /
+    # roll 0). Checked with work/vx4/bowshell.py (string against the posed shells): rest 13.8 mm clear of the shared
+    # hands / 20.9 mm of Wes's; fire_05 grazes Wes's sleeve by 2 mm; fire_06 / 07 draw past the shell's end.
+    m.option(palm_offset=7.0)      # each palm 7 voxels (3.8 cm) out from its face, mirrored for the left hand

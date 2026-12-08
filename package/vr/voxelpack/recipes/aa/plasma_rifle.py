@@ -120,5 +120,5 @@ def build(m):
                    marks=dict(grip=dict(x=(89, 101), y=(-3, 3), z=(30, 45)), trigger=dict(x=(85, 87), z=(27, 31)),
                               support=dict(x=(40, 70), z=(21, 27)), muzzle=dict(x=(6, 9), z=(3, 12))),
                    grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(10420, 10422)]):
-        raise ValueError('plasma_rifle: needs the Alien Armageddon install (AA voxel 10423_plasma_rifle)')
+        raise RuntimeError('plasma_rifle: needs the Alien Armageddon install (AA voxel 10423_plasma_rifle)')
     m.option(flash_colours=((255, 235, 255), (230, 40, 230)))

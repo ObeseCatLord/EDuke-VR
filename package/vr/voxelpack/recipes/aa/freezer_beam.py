@@ -133,5 +133,5 @@ def build(m):
     if not A.aavox(m, AAVOX, after=grip,
                    marks=dict(support=dict(x=(40, 62), z=(27, 31)), muzzle=dict(x=(0, 3), z=(8, 22))),
                    grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(10395, 10396)]):
-        raise ValueError('freezer_beam: needs the Alien Armageddon install (AA voxel 8956_freezer_upgrade)')
+        raise RuntimeError('freezer_beam: needs the Alien Armageddon install (AA voxel 8956_freezer_upgrade)')
     m.option(flash_colours=((235, 250, 255), (90, 160, 255)))

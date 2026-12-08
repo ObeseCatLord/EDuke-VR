@@ -141,5 +141,5 @@ def build(m):
                               support=dict(x=(78, 98), z=(25, 31)), muzzle=dict(x=(0, 2), z=(17, 24)),
                               casing=dict(x=(92, 104), y=(-7, -4), z=(16, 22))),
                    grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(8187, 8190), (19907, 19908)]):
-        raise ValueError('penetrator: needs the Alien Armageddon install (AA voxel 8186_sniper)')
+        raise RuntimeError('penetrator: needs the Alien Armageddon install (AA voxel 8186_sniper)')
     m.option(flash_colours=((255, 250, 220), (255, 170, 60)))

@@ -44,9 +44,8 @@ def build(m):
                  muzzle=dict(x=(36, 39), z=(40, 44)), support=dict(x=(51, 53), z=(42, 50)), support_hold=dict(kind='peg'),
                  parts=[('string_u', (51, 53), (-1, 2), (-14, int(nock))), ('string_l', (51, 53), (-1, 2), (int(nock) + 1, 106))],
                  frames=[(6763, 6763, 5), (6764, 6764, 6), (6765, 6765, 7)], poses={5: draw(6), 6: draw(12), 7: draw(18)},
-                 hold=dict(fist=dict(half=0.045)),
+                 hold=dict(fist=dict(half=0.042)),
                  note='a bow: the riser on the thumb side of the fist so the string passes beside the forearm, '
                       'the off hand on the string behind it (HUD 6760-6767)'):
         return
-    # the archer's hold: the palm point 6 voxels (5.3 cm: the knight's vambrace is thick) right of the riser's right face (y -0.5)
-    m.option(scale_axis=2, flash=False, palm=(39.5, -6.5, 49.5))
+    m.option(scale_axis=2, flash=False, palm_offset=5.5)     # each palm 5.5 voxels (4.9 cm) out from its face, mirrored per hand

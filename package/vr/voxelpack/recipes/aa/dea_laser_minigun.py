@@ -92,5 +92,5 @@ def build(m):
                    parts=[('barrels', (0, 30), (-7, 6), (11, 24))],
                    hud=[(21934, 21937)], frames=[(21935, 21935, 5), (21936, 21936, 6), (21937, 21937, 7)],
                    poses={5: spin(30.0), 6: spin(60.0), 7: spin(90.0)}):
-        raise ValueError('dea_laser_minigun: needs the Alien Armageddon install (AA voxel dea_chaingun)')
+        raise RuntimeError('dea_laser_minigun: needs the Alien Armageddon install (AA voxel dea_chaingun)')
     m.option(flash_colours=((235, 245, 255), (90, 150, 255)))

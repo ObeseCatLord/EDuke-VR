@@ -120,5 +120,5 @@ def build(m):
                    marks=dict(grip=dict(x=(101, 112), y=(-3, 3), z=(35, 50)), trigger=dict(x=(96, 98), z=(33, 37)),
                               support=dict(x=(35, 60), z=(29, 35)), muzzle=dict(x=(0, 2), z=(14, 22))),
                    grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(21190, 21197)]):
-        raise ValueError('disintegrator: needs the Alien Armageddon install (AA voxel 21188_mando_desintegr)')
+        raise RuntimeError('disintegrator: needs the Alien Armageddon install (AA voxel 21188_mando_desintegr)')
     m.option(flash_colours=((255, 245, 210), (255, 140, 30)))

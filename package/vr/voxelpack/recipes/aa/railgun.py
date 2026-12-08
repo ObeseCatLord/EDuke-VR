@@ -113,5 +113,5 @@ def build(m):
                    marks=dict(grip=dict(x=(46, 52), y=(-2, 2), z=(15, 22)), trigger=dict(x=(44, 45), z=(15, 17)),
                               support=dict(x=(12, 30), z=(13, 17)), muzzle=dict(x=(0, 2), z=(7, 13))),
                    grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(5335, 5339)]):
-        raise ValueError('railgun: needs the Alien Armageddon install (AA voxel 5329_railgunstriker)')
+        raise RuntimeError('railgun: needs the Alien Armageddon install (AA voxel 5329_railgunstriker)')
     m.option(flash_colours=((240, 250, 255), (70, 120, 255)))

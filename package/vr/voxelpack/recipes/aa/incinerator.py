@@ -114,5 +114,5 @@ def build(m):
                    marks=dict(grip=dict(x=(41, 47), y=(-2, 2), z=(14, 21)), trigger=dict(x=(39, 40), z=(14, 16)),
                               support=dict(x=(22, 31), z=(14, 17)), muzzle=dict(x=(0, 2), z=(5, 11))),
                    grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(7792, 7792), (10399, 10399)]):
-        raise ValueError('incinerator: needs the Alien Armageddon install (AA voxel 7791_Incinerator)')
+        raise RuntimeError('incinerator: needs the Alien Armageddon install (AA voxel 7791_Incinerator)')
     m.option(flash_colours=((255, 245, 190), (255, 110, 20)))

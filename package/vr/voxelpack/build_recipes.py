@@ -309,7 +309,7 @@ def build(set_, name, pal=None, vox_dir=None):
         if key in marks:
             spec[key] = marks[key]
     spec['support'] = marks.get('support', 'v6')
-    for key in ('handlebar', 'grip_axis', 'upright', 'scale_axis', 'pitch_deg', 'sight_zero_m'):
+    for key in ('handlebar', 'grip_axis', 'upright', 'scale_axis', 'pitch_deg', 'sight_zero_m', 'palm_offset'):
         if key in opt:
             spec[key] = opt[key]
     if opt.get('muzzle') == 'v6':
