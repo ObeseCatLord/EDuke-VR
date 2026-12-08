@@ -149,8 +149,9 @@ static bool aaGame()
 
 static FILE *openPackFile(char const *name);
 
-// Games built on EDuke32 that are not Duke (Ion Fury, Demon Throne, AMC Squad): no Duke flag.
-static bool totalConversion() { return !(g_gameType & GAMEFLAG_DUKE); }
+// Games built on EDuke32 that are not Duke (Ion Fury, Demon Throne, AMC Squad): no Duke flag; or a total conversion
+// that runs on Duke's own GRP with its own art and weapons (g_dukeConversion: Serious Sam TC).
+static bool totalConversion() { return !(g_gameType & GAMEFLAG_DUKE) || g_dukeConversion; }
 // Another game built on EDuke32 proper (Ion Fury, A.W.O.L., Demon Throne, AMC Squad), never a Duke add-on such as
 // Alien Armageddon (which may run without the Duke flag): its slot 0 is its own weapon and its 2D weapon sprites
 // draw its characters' arms.
@@ -225,6 +226,20 @@ static bool profileWheel();
 //                                    cursor too. Turning and look input are zeroed meanwhile (the game's
 //                                    script adds them to the cursor), and the trigger is Fire (the click)
 //                                    and never a hand shot.
+//   list UP DOWN SELECT when VAR [is V | ...] [when VAR ...]
+//                                    the game draws a full-screen LIST it walks with keys (Serious Sam TC's NETRICSA:
+//                                    one entry highlighted, moved by Move_Forward / Move_Backward, chosen with Open).
+//                                    While any `when` holds (and no native menu is up) the menu laser shows on the UI
+//                                    panel; moving the beam up or down over it by a step (6% of the panel's height)
+//                                    presses UP or DOWN once (stock function names), as does a left-stick flick, and the
+//                                    trigger presses SELECT instead of firing. Turning and look input are zeroed meanwhile
+//                                    (the game reads look changes as list moves). The first line whose gates hold is used.
+//   list var VAR MIN MAX SELECT when ...
+//                                    the same for a choice the game keeps in gamevar VAR (Serious Sam TC's avatar choice:
+//                                    its keys 1-6 only set NETTIEAVATARTYPE): a step down adds one, up takes one (MIN..MAX).
+//   weaponcard opaque                the 2D weapon card in the hand (a weapon without a model) is cropped to the opaque
+//                                    pixels of the game's HUD sprites (ART), centred over the hand, instead of the
+//                                    sprites' whole rectangles (Serious Sam TC draws its guns in a corner of 1024-px tiles).
 //   casing TILE [TILE...]           projectiles the game's scripts shoot from the player as spent shell casings
 //                                    (Ion Fury: A_SHELL1): a fresh one of the local player leaves the held
 //                                    model's ejection port (tag_casing), as Duke's casings do.
@@ -356,7 +371,11 @@ struct VRGameProfile
     int cursorX=-1, cursorY=-1;        // cursor XVAR YVAR when ...: the game's own UI cursor gamevars
     std::vector<RestGate> cursorGates; // any one true: the cursor UI is up
     bool cursorPixels=false;           // cursor ... pixels: XVAR/YVAR are whole 320x200 pixels, not 16.16
+    // list UP DOWN SELECT when ... / list var VAR MIN MAX SELECT when ...: a key-driven full-screen list
+    struct List { int up=-1, down=-1, select=-1, var=-1, min=0, max=0; std::vector<RestGate> gates; };
+    std::vector<List> lists;
     std::vector<RestGate> screenGates; // screen when ...: any one true: a full-screen screen is up
+    bool cardOpaque=false;     // weaponcard opaque: the 2D weapon card is cropped to the sprites' opaque pixels
     float restWristBand=0.f;   // wristhud rest Y: EVENT_DISPLAYREST sprites below Y (screen fraction) go to the wrists
     std::vector<int> crosshairTiles;   // crosshair TILE...: reticle ART the game draws itself, replayed at the aim point
     std::vector<int> casingTiles;      // casing TILE...: shell casings the game's scripts shoot from the player
@@ -590,6 +609,35 @@ static VRGameProfile const &gameProfile()
             }
             else LOG_F(WARNING,"vrgame.txt: cursor line ignored (unknown gamevar or no condition).");
         }
+        else if (!Bstrcasecmp(word,"weaponcard"))
+        {
+            // weaponcard opaque: the 2D weapon card (a weapon without a model) holds only the opaque pixels of the
+            // game's HUD sprites, centred over the hand (a game that draws its weapon in a corner of a big
+            // transparent canvas); without it the card is the sprites' whole rectangles.
+            char const *mode=next();
+            if (mode && !Bstrcasecmp(mode,"opaque")) profile.cardOpaque=true;
+            else LOG_F(WARNING,"vrgame.txt: weaponcard %s ignored.",mode ? mode : "");
+        }
+        else if (!Bstrcasecmp(word,"list"))
+        {
+            // list UP DOWN SELECT when VAR [is V | not V ...] [when VAR ...]
+            // list var VAR MIN MAX SELECT when ...
+            VRGameProfile::List list;
+            char const *first=next();
+            bool good=first!=nullptr;
+            if (first && !Bstrcasecmp(first,"var"))
+            {
+                char const *name=next();
+                list.var=name ? hash_find(&h_gamevars,name) : -1;
+                list.min=profileValue(next()); list.max=profileValue(next());
+                good=list.var>=0 && list.max>=list.min;
+            }
+            else { list.up=stockGameFunction(first); list.down=stockGameFunction(next()); good=list.up>=0 && list.down>=0; }
+            list.select=stockGameFunction(next());
+            parseGates("when","list when",list.gates);
+            if (good && list.select>=0 && !list.gates.empty() && profile.lists.size()<8) profile.lists.push_back(list);
+            else LOG_F(WARNING,"vrgame.txt: list line ignored (unknown game function or gamevar, or no condition).");
+        }
         else if (!Bstrcasecmp(word,"gadget"))
         {
             char const *itemName=next();
@@ -741,13 +789,9 @@ static VRGameProfile const &gameProfile()
                 }
                 else if (!Bstrcasecmp(option,"pair"))
                 {
-                    // pair TILE... (last on the line): HUD tiles showing both guns in one image
+                    // pair TILE... (last on the line): HUD tiles showing both guns in one image (each also A,B or A-B)
                     while (char const *tile=next())
-                    {
-                        int const t=profileValue(tile);
-                        if ((unsigned)t<MAXTILES) entry.pairTiles.push_back(t);
-                        else { LOG_F(WARNING,"vrgame.txt: akimbo pair: unknown tile %s.",tile); good=false; }
-                    }
+                        if (!profileList(tile,entry.pairTiles)) { LOG_F(WARNING,"vrgame.txt: akimbo pair: unknown tile %s.",tile); good=false; }
                 }
                 else
                 {
@@ -3003,6 +3047,19 @@ static bool menuPointerPressed;
 // The game's own UI cursor (vrgame.txt "cursor", a total conversion or a Duke mod such as Alien
 // Armageddon): up while one of its `when` gamevars holds, in game and
 // with no native menu. Gamevars read from the local player's sprite.
+// The game's own key-driven list screen (vrgame.txt "list": Serious Sam TC's NETRICSA) that is up, if any.
+static VRGameProfile::List const *listUi()
+{
+    if (!vr_menupointer) return nullptr;
+    auto const p=g_player[myconnectindex].ps;
+    if (!p || (unsigned)p->i>=MAXSPRITES || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || screenpeek!=myconnectindex)
+        return nullptr;
+    for (auto const &list:gameProfile().lists)
+        for (auto const &gate:list.gates)
+            if (gateHolds(gate,p->i,myconnectindex)) return &list;
+    return nullptr;
+}
+static bool listUiUp() { return listUi()!=nullptr; }
 static bool cursorUiUp()
 {
     if (!vr_menupointer) return false;
@@ -3010,11 +3067,15 @@ static bool cursorUiUp()
     if (!p || (unsigned)p->i>=MAXSPRITES || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || screenpeek!=myconnectindex)
         return false;
     auto const &profile=gameProfile();
-    if (profile.cursorGates.empty()) return false;
     for (auto const &gate:profile.cursorGates)
         if (gateHolds(gate,p->i,myconnectindex)) return true;
-    return false;
+    return listUiUp();
 }
+// List screens: the pending UP (+1) / DOWN (-1) presses the laser and the left stick made, played one at a time as a
+// short press and a release (the game moves its highlight once per press).
+static int listPending;
+static double listPulseAt=-1.;
+static int listPulseDir;
 // A full-screen UI is up over the game (a menu, the console, the game's own cursor screen or a
 // full-screen screen named by vrgame.txt `wristhud rest ... unless`): the runtime floats it in front
 // like the flat menus instead of locking it to the head like the HUD.
@@ -3059,6 +3120,29 @@ static bool updateMenuPointer(uint32_t const down[2])
     runtime->setMenuPointer(true,h.aimPose);
     float u, v;
     bool const trigger=down[menuPointerHand] & ButtonSelect;
+    if (cursor && listUiUp())
+    {
+        // A key-driven list: the beam's vertical moves over the panel step through it (UP / DOWN presses, made in
+        // the button mapping), the trigger is SELECT.
+        if (menuPointerPressed) { g_mouseClickState=MOUSE_RELEASED; menuPointerPressed=false; }
+        g_mouseExternal=false;
+        static float anchor=-1.f;
+        constexpr float step=.06f;
+        if (runtime->menuPointerHit(u,v))
+        {
+            if (anchor<0.f) anchor=v;
+            while (v<anchor-step && listPending<6) { ++listPending; anchor-=step; }
+            while (v>anchor+step && listPending>-6) { --listPending; anchor+=step; }
+        }
+        else anchor=-1.f;
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MENU_POINTER"))
+        {
+            static double last;
+            double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+            if (now-last>.5) { last=now; LOG_F(INFO,"VR list: active=1 v=%.3f pending=%d",anchor<0.f ? -1.f : v,listPending); }
+        }
+        return false;
+    }
     if (cursor)
     {
         // The game's cursor: the trigger is Fire (set with the other buttons), the position goes to its gamevars.
@@ -3368,7 +3452,41 @@ static void publishInput()
     // The game's own cursor: the pointing hand's trigger (either hand) is the click, i.e. Fire, and kicks nothing.
     // A profile's `bind CONTROL GAMEFUNC` (-1: none) replaces that control's function below.
     auto const &binds=gameProfile().binds;
-    button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
+    auto const *const list=cursorOn ? listUi() : nullptr;
+    bool const listOn=list!=nullptr;
+    if (listOn)
+    {
+        // A key-driven list (profile `list`): the trigger chooses, the beam / a left-stick flick step through it.
+        button(down[menuPointerHand]&ButtonSelect,list->select);
+        static bool flickArmed=true;
+        float const sy=rawInput.hands[0].stickActive ? rawInput.hands[0].stick.y : 0.f;
+        if (flickArmed && std::fabs(sy)>.7f) { listPending+=sy>0.f ? 1 : -1; flickArmed=false; }
+        else if (std::fabs(sy)<.3f) flickArmed=true;
+        double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+        // Each press is held 0.12 s and released 0.12 s (several game tics each, whatever the frame rate).
+        if (listPulseAt>=0. && now-listPulseAt>=.24) listPulseAt=-1.;
+        if (list->var>=0)
+        {
+            // A choice kept in a gamevar: each step moves it by one (down adds), clamped to MIN..MAX.
+            auto const p=g_player[myconnectindex].ps;
+            if (listPending && (unsigned)p->i<MAXSPRITES)
+            {
+                int const value=clamp(Gv_GetVar(list->var,p->i,myconnectindex)-listPending,list->min,list->max);
+                Gv_SetVar(list->var,value,p->i,myconnectindex);
+                if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MENU_POINTER")) LOG_F(INFO,"VR list: choice %d.",value);
+            }
+            listPending=0;
+        }
+        if (listPulseAt<0. && listPending)
+        {
+            listPulseDir=listPending>0 ? 1 : -1; listPending-=listPulseDir; listPulseAt=now;
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MENU_POINTER"))
+                LOG_F(INFO,"VR list: press %s.",listPulseDir>0 ? "up" : "down");
+        }
+        if (listPulseAt>=0. && now-listPulseAt<.12) button(true,listPulseDir>0 ? list->up : list->down);
+    }
+    else { listPending=0; listPulseAt=-1.; }
+    if (!listOn) button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
     // Akimbo (docs/vr/AKIMBO.md): each hand's trigger fires (the game fires the pair its own way).
     // With `Left trigger: Alt fire` (vr_lefttrigger 1) the left trigger keeps alt fire (Ion Fury raises and lowers its
     // second SMG with it), unless the weapon's line names the left gun's own key (`trigger FUNC`).
@@ -9128,6 +9246,8 @@ bool G_XRBeginWeapon()
     handModelReceipt.hideNative=nativeWeaponHidden();
     weaponCardBounds=SpriteBounds{};
     polymost_xrSpriteBounds=weaponCardSprite;
+    // `weaponcard opaque`: the card holds the weapon's opaque pixels only, centred over the hand.
+    polymost_xrSpriteBoundsOpaque=gameProfile().cardOpaque;
     akimboCardsBegin();
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
     {
@@ -9157,6 +9277,7 @@ void G_XREndWeapon(bool captured)
     if (!weaponCardBounds.empty() || (akimboCardsArmed && akimboCardsCaptured())) { weaponSpriteSeen=true; weaponSpriteFrame=g_frameCounter; }
     else weaponSpriteSeen=false;
     polymost_xrSpriteBounds=nullptr;
+    polymost_xrSpriteBoundsOpaque=false;
     // Akimbo without a model: a card in each hand. Its replay is what the HUD-tile model map sees this frame (still
     // inside the weapon segment), so it runs before the map's prediction is updated below (a mapped tile turns the
     // cards back into models).
@@ -10225,6 +10346,28 @@ static void runConsoleRequest()
                 p->gotweapon|=1<<weapon;
                 P_AddAmmo(p,weapon,p->max_ammo_amount[weapon]);
             }
+            continue;
+        }
+        if (!command.compare(0,13,"xr_wheelpick "))
+        {
+            // Test hook: what committing weapon wheel slice ITEM does (a profile line's item is 1000 + its index):
+            // the wheel presses its key until that weapon / variant is in hand.
+            int const item=std::atoi(command.c_str()+13);
+            double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+            wheel.target=item; wheel.deadline=now+(itemEntry(item) ? 4.0 : 1.5); wheel.pressUntil=wheel.waitUntil=0; wheel.lastCurrent=-2;
+            LOG_F(INFO,"OpenXR weapon wheel: commit weapon=%d current=%d (test).",item,g_player[myconnectindex].ps->curr_weapon);
+            continue;
+        }
+        if (!command.compare(0,9,"xr_cheat "))
+        {
+            // Test hook: a cheat by its number (cheats.h CHEAT_*) through the game's EVENT_ACTIVATECHEAT only, for a
+            // game whose scripts implement its cheats there (Serious Sam TC: 21 gives every weapon and sets its own
+            // weapon gamevars, which xr_weapons does not).
+            int const cheat=std::atoi(command.c_str()+9);
+            auto const p=g_player[myconnectindex].ps;
+            if (p && (unsigned)p->i<MAXSPRITES && VM_HaveEvent(EVENT_ACTIVATECHEAT))
+                LOG_F(INFO,"OpenXR test cheat %d: the game returned %d.",cheat,
+                      VM_OnEventWithReturn(EVENT_ACTIVATECHEAT,p->i,myconnectindex,cheat));
             continue;
         }
         if (!command.compare(0,11,"xr_profile "))

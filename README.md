@@ -95,6 +95,12 @@ A.W.O.L. v1.3 (the folder with `awol.grp`) also runs this way, on the normal eng
 (ADS mode, subtitles, text speed, particles, weather, 3D models) are in Options > Game Setup.
 In VR its right stick click reloads, the left trigger aims down sights and the right grip sprints.
 
+Serious Sam: The Build Engine Encounter (Bruno Lombard's total conversion, its `SERIOUSTC` folder with your Duke 3D
+Atomic `DUKE3D.GRP` copied into it, as its setup says) also runs this way. EDuke VR ships none of its files.
+In VR its weapons are its own 2D art held in your hand (it has no 3D weapon models), the two Schofields are one per
+hand, left X/Y open/close NETRICSA (laser up/down steps through it, trigger chooses) and the right stick click is the
+TC's own sniper zoom / flashlight key (its zoom only hides the rifle in VR).
+
 Use `desktop` instead of `vr` to play on a normal screen.
 
 ## Co-op

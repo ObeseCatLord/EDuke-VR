@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Release gate: no Ion Fury data in a release.
+"""Release gate: no Ion Fury data (and none of the Serious Sam TC's files) in a release.
 
     release_gate.py PATH...      (folders, .zip, .tar.gz archives; exits 1 and lists what it found)
 
@@ -14,6 +14,9 @@ zips inside them (model sets and their game overlays), for:
     parts of any game but the free mods in FREE_GAME_VOXELS: Demon Throne).
 The code that builds them (voxelpack/recipes/fury/*.py, build_fury_pack.py) and Ion Fury's VR profile
 (games/fury/vrgame.txt: tile names, no art) are allowed.
+Serious Sam: The Build Engine Encounter is a strictly non-commercial mod with third-party game art: the port uses the
+player's installed copy only, so its scripts, DEF, maps and launch files are refused too (ss3ddefs.def, SS3DCONS/,
+SERIOUS*.map, PLAY_TC.BAT); its VR profile (games/serioustc/vrgame.txt) is allowed.
 """
 import io
 import json
@@ -24,11 +27,15 @@ import zipfile
 from pathlib import Path
 
 ALLOWED = (re.compile(r'(^|/)voxelpack/recipes/fury/[^/]+\.py$'), re.compile(r'(^|/)games/fury/[^/]+\.(txt|con|md)$'),
+           re.compile(r'(^|/)games/serioustc/[^/]+\.(txt|md)$'),
            re.compile(r'(^|/)build_fury_pack\.py$'))
 NAMES = (re.compile(r'(^|/)fury\.grp$'), re.compile(r'\.kvx$'), re.compile(r'(^|/)voxel-fury(\.zip|\.built|\.failed|/|$)'),
          re.compile(r'(^|/)\.?voxel-fury\.build(/|$)'), re.compile(r'(^|/)vr_fury_[^/]*$'), re.compile(r'(^|/)gamecache(/|$)'),
          re.compile(r'(^|/)vrpack/addons/fury(\.zip|/|$)'), re.compile(r'(^|/)exports/eduke32/games/fury(/|$)'),
-         re.compile(r'(^|/)vr_hand_(left|right)_shell_fury\.'))
+         re.compile(r'(^|/)vr_hand_(left|right)_shell_fury\.'),
+         # Serious Sam TC (lower-cased paths)
+         re.compile(r'(^|/)ss3ddefs\.def$'), re.compile(r'(^|/)ss3dcons(/|$)'), re.compile(r'(^|/)serious[0-9][^/]*\.map$'),
+         re.compile(r'(^|/)play_tc\.bat$'))
 
 # Free mods whose own voxels may be shipped in models made from them (like Alien Armageddon's, which its records
 # mark uses_aa_voxels): Demon Throne (WGR2/michaelvoxels). Every other game's voxels (Ion Fury's) never ship.
@@ -107,7 +114,7 @@ def main():
     for path in sys.argv[1:]:
         scan(path, found)
     for item in found:
-        print('release_gate: Ion Fury data:', item, file=sys.stderr)
+        print('release_gate: game data that must not ship (Ion Fury, Serious Sam TC):', item, file=sys.stderr)
     return 1 if found else 0
 
 

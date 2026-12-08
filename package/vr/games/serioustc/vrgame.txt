@@ -1,0 +1,96 @@
+# Serious Sam: The Build Engine Encounter (Bruno Lombard's total conversion of Duke 3D, "public test version 2026",
+# EDuke32 r10669) in VR: weapon and gadget wheels, akimbo Schofields, controls (package/vr/eduke32-vr-play --game).
+# Findings, file:line citations and lab results: docs/vr/SERIOUSTC.md. CON paths are in the TC's folder
+# (GAME.CON, USER.CON, DATA/SS3DCONS/*.CON).
+#
+# The TC runs on Duke's DUKE3D.GRP with its own scripts and art; the engine knows it by DATA/SS3DCONS/SS3DVARS.CON
+# (g_dukeConversion): no Duke model set loads, its custom projectiles leave the hand, this profile drives the wheels.
+# It has NO 3D weapon or hand models (its DEF's 106 `model` blocks are all level props): every weapon is the TC's own
+# 2D HUD art (Sam's gloved hands included), drawn on a card in the hand (docs/vr/AKIMBO.md "Sprites").
+#
+# Weapon slots (WEAPHUD.con EVENT_DISPLAYWEAPON 1804-2030, WEAPDISPL.CON 2400-2684). Several Serious Sam weapons share
+# a Duke slot; the slot's key toggles between them (weaponNswitchstate, WEAPHUD.con 478, 621, 740, 1489; the variant is
+# a gamevar, owned while GOT... is 1). `is VAR V` tells the wheel which one is in hand (it presses the key until it is).
+#   key 1  slot 0 (KNEE)        Serious sneaker kick
+#   key 2  slot 1 (PISTOL)      Schofield .45 / two Schofields (DBPISTOLSSELECTED; GOTDBPISTOLS)
+#   key 3  slot 2 (SHOTGUN)     12 gauge pump shotgun / double barrel coach gun (DBSHOTGUNSELECTED; GOTNORMALSHOTGUN, GOTDBSHOTGUN)
+#   key 4  slot 3 (CHAINGUN)    M1-A2 Thompson / XM214-A minigun (MINIGUNSELECTED; GOTTOMMYGUN, GOTMINIGUN)
+#   key 5  slot 4 (RPG)         XPML21 rocket launcher
+#   key 6  slot 5 (HANDBOMB)    Serious Bomb (slot 10 HANDREMOTE: its detonator)
+#   key 7  slot 6 (SHRINKER)    XL2 lasergun; slot 11 (GROW) RAPTOR sniper rifle (the engine's own key 7 toggle)
+#   key 8  slot 7 (DEVISTATOR)  XOP flamethrower
+#   key 9  slot 8 (TRIPBOMB)    Nharre's Nightmare (secret weapon)
+#   key 10 slot 9 (FREEZE)      SBC cannon / plasma thrower (SBCCANNONSELECTED; GOTSBCCANNON, GOTPLASMAGUN)
+# Icons: the TC's own weapon pictures (its "weapon icons" HUD mode, EVENT_DISPLAYWEAPON 1815-1860), and for the
+# variants that have none there, the side view of their pickup sprite (16 rotations, frame 4: COLTWEAPON 6650,
+# SSDBSHOTGUN 6684, SSMINIGUN 6716).
+# The card: the TC draws each gun in one corner of a 1024-px transparent tile (the Schofield's pixels are x 686-953 of
+# 1024, y 379-650 of 650, at the screen's right edge), so the card is cropped to the opaque pixels and that is what sits
+# over the hand (else the whole screen-wide rectangle is centred on the hand and the gun hangs 30-45 cm to its right).
+weaponcard opaque
+
+weapon 0 none noammo                                                      # Serious sneaker kick (no icon: the wheel shows key 1)
+weapon 1 6663 key 2 is DBPISTOLSSELECTED 0                                # Schofield .45
+weapon 1 6654 key 2 is DBPISTOLSSELECTED 1 owned GOTDBPISTOLS 1           # two Schofields
+weapon 2 6680 key 3 is DBSHOTGUNSELECTED 0 owned GOTNORMALSHOTGUN 1       # pump shotgun
+weapon 2 6688 key 3 is DBSHOTGUNSELECTED 1 owned GOTDBSHOTGUN 1           # double barrel coach gun
+weapon 3 6712 key 4 is MINIGUNSELECTED 0 owned GOTTOMMYGUN 1              # Thompson
+weapon 3 6720 key 4 is MINIGUNSELECTED 1 owned GOTMINIGUN 1               # minigun
+weapon 4 6744 key 5                                                       # rocket launcher
+weapon 5 47 key 6                                                         # Serious Bomb
+weapon 6 6760 key 7                                                       # XL2 lasergun
+weapon 11 7660 key 7                                                      # RAPTOR sniper rifle
+weapon 7 7676 key 8                                                       # XOP flamethrower (pickup SSFLAMEGUN 7672, side view)
+weapon 8 9709 key 9                                                       # Nharre's Nightmare
+weapon 9 6768 key 10 is SBCCANNONSELECTED 1 owned GOTSBCCANNON 1          # SBC cannon
+weapon 9 12575 key 10 is SBCCANNONSELECTED 0 owned GOTPLASMAGUN 1         # plasma thrower
+
+# Gadgets: the Serious artifacts are Duke's own inventory slots under their stock keys (GAME.CON 2203-2483, 3050;
+# ITEMS.CON 2279-2320; renamed in SS3DDEFS.CON 2974-2981): health (FIRSTAID, MedKit), Serious speed (STEROIDS,
+# Steroids), Holosam (HOLODUKE, Holo_Duke), Serious wings (JETPACK, Jetpack), Serious eyes (HEATSENSOR, NightVision).
+gadget 9 FIRSTAID MedKit 100
+gadget 0 STEROIDS Steroids 400
+gadget 3 HOLODUKE Holo_Duke 2400
+gadget 4 JETPACK Jetpack 1600
+gadget 7 HEATSENSOR NightVision 1200
+
+# Controls. The TC renamed stock functions (SS3DDEFS.CON 2960-2981): Look_Up opens NETRICSA (its in-game data menu,
+# EVENT_LOOKUP, NETTIE.CON 5893), Look_Down closes it (EVENT_LOOKDOWN), TurnAround is the RAPTOR's zoom / the
+# flashlight (EVENT_TURNAROUND, WEAPHUD.con 4374), Holster_Weapon hides Sam's HUD head (EVENT_HOLSTER).
+#   left X (Index: left A)   Look_Up    = open NETRICSA
+#   left Y (Index: left B)   Look_Down  = close NETRICSA (Previous/Next weapon leave X/Y: use the weapon wheel)
+#   right stick click        TurnAround = sniper zoom / flashlight
+bind left_primary Look_Up
+bind left_secondary Look_Down
+bind right_stickclick TurnAround
+action Holster_Weapon none SAM HEAD HUD
+
+# Akimbo (VR Setup > Akimbo guns: Both hands, docs/vr/AKIMBO.md): the two Schofields (slot 1 while DBPISTOLSSELECTED 1).
+# Fire fires the right revolver as the engine's shot (WEAPON1 FireDelay 2, dbpistols_display WEAPDISPL.CON 2430) and
+# the left one as the script's `shootvar WEAPON1_SHOOTS` at kickback 11 (GAME.CON 5738-5752); their HUD frames
+# (draw_dbpistols, WEAPHUD.con 420-470, tiles 6479-6508) are ONE image with both guns: frame 2 (tile 6480) flashes the
+# right gun, frame 11 (6485) the left one. So the script's shot is the left (off) hand's, and those tiles are cut
+# between the guns into one card per hand (`pair`).
+akimbo 1 script when DBPISTOLSSELECTED 1 pair 6479-6508
+
+# NETRICSA, the avatar choice of the intro and the TC's cutscenes / end screens are full-screen screens it draws itself:
+# they float in front like the menus (NETTIE.CON 2402 menucode: menutoggle; NETTIEINTROPROFILVAR; camerasprite;
+# secretendofgamemessage; D6CURSEDGAME, EFFECTORS.CON 3025+).
+screen when menutoggle not 0 when NETTIEINTROPROFILVAR 1 when camerasprite not -1 when secretendofgamemessage 1 when D6CURSEDGAME above 0
+
+# NETRICSA is a key-driven list (NETTIE.CON 2402-2470 menucode: Move_Forward / Move_Backward, or a look up / down,
+# move the highlighted entry one step per press; Open chooses it; the TC zeroes walking while it is up). `list`: the
+# menu laser points at it, moving the beam up or down steps through the entries (as the mouse does on a flat screen; it
+# is relative stepping, not pointing at an entry), the trigger chooses, a left-stick flick steps too; head look no
+# longer moves the highlight. Left Y (Look_Down) closes it, as its own exit key.
+# The intro's avatar choice (INTRO3.map, NETTIEINTROPROFILVAR 1, EFFECTORS.CON 103) is not that list: its keys 1-6 only
+# set NETTIEAVATARTYPE 0-5 (EVENT_WEAPKEY1-6, WEAPHUD.con 2477+; drawn by NETTIE.CON 2970+) and Look_Down accepts it
+# (EVENT_LOOKDOWN, NETTIE.CON 5920). So beam / stick steps change NETTIEAVATARTYPE and the trigger presses Look_Down.
+list var NETTIEAVATARTYPE 0 5 Look_Down when NETTIEINTROPROFILVAR is 1
+list Move_Forward Move_Backward Open when menutoggle not 0
+
+# Wrist HUD: health, armour and ammo are the native status bar's (already split onto the wrists). Sam's animated head
+# and the power-up icons are the TC's own, drawn in EVENT_DISPLAYREST at the bottom of the screen (WEAPHUD.con 5560-5610:
+# y 180-185 of 200): below 0.8 they go onto the wrists too instead of floating in front of you. Its other screens stay
+# whole (the `unless` gates: NETRICSA, the avatar choice, camera scenes, the secret ending, D-6.GRO's cursed screens).
+wristhud rest 0.8 unless menutoggle not 0 unless NETTIEINTROPROFILVAR is 1 unless camerasprite not -1 unless secretendofgamemessage is 1 unless D6CURSEDGAME above 0

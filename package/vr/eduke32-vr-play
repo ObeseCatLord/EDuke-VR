@@ -16,7 +16,9 @@
 # Stock Duke: pass --grp (or run where DUKE3D.GRP is found natively).
 # Alien Armageddon 5.66: pass --aa with the install directory; the shipped
 # eduke32_vr_aa566.con compatibility entry is selected automatically.
-# Other games built on EDuke32 (Ion Fury, Demon Throne, AMC Squad, A.W.O.L.): pass --game with the install directory.
+# Other games built on EDuke32 (Ion Fury, Demon Throne, AMC Squad, A.W.O.L., Serious Sam: The Build Engine Encounter):
+# pass --game with the install directory. Serious Sam TC runs on Duke's DUKE3D.GRP (Atomic 1.5): put it in the TC's
+# folder as its setup says, or pass --grp.
 # AMC Squad (a folder holding AMCSQUAD.GRP) needs its own engine build, eduke32-xr-amc, found next to
 # eduke32-xr (--binary-amc or EDUKE32_VR_BINARY_AMC name another); the game runs from its folder, as it
 # keeps savegames and progress there, so use a writable copy.
@@ -92,19 +94,30 @@ done
 # holding this checkout or release tree), three folders down, links followed.
 if [[ -n $pick || -n $list_games ]]; then
     [[ -n $games_dir ]] || games_dir=$(cd -P "$repo/.." && pwd)
-    mapfile -t found_games < <(find -L "$games_dir" -maxdepth 4 \( -path "$repo" -o -name .git -o -name 'duke-vr-assets' \) -prune -o -type f \
+    mapfile -t found_games < <(find -L "$games_dir" -maxdepth 6 \( -path "$repo" -o -name .git -o -name 'duke-vr-assets' -o -path "$games_dir/data" \
+        -o -path "$games_dir/linux" -o -path "$games_dir/linux-arm64" -o -path "$games_dir/windows" -o -path "$games_dir/voxelbuilder" \) -prune -o -type f \
         \( -iname fury.grp -o -iname WGR2.grp -o -iname AMCSQUAD.GRP -o -iname awol.grp -o -iname AA.grp -o -iname DUKE3D.GRP \
-        -o -iname vacation.grp -o -iname dukedc.grp -o -iname nwinter.grp \) -print 2>/dev/null | sort)
+        -o -iname vacation.grp -o -iname dukedc.grp -o -iname nwinter.grp -o -iname SS3DVARS.CON \) -print 2>/dev/null \
+        | while IFS= read -r f; do   # Serious Sam TC: its folder (FOLDER/DATA/SS3DCONS/SS3DVARS.CON); its own DUKE3D.GRP is no Duke entry
+            case "$(basename "$f" | tr '[:upper:]' '[:lower:]')" in
+                ss3dvars.con) [[ $(basename "$(dirname "$f")" | tr '[:upper:]' '[:lower:]') == ss3dcons ]] && echo "$f" ;;
+                duke3d.grp) [[ -f $(dirname "$f")/DATA/SS3DCONS/SS3DVARS.CON ]] || echo "$f" ;;
+                *) echo "$f" ;;
+            esac
+        done | sort)
     game_label() {
         case "$(basename "$1" | tr '[:upper:]' '[:lower:]')" in
             duke3d.grp) echo "Duke Nukem 3D" ;; vacation.grp) echo "Duke Nukem 3D: Life's a Beach" ;;
             dukedc.grp) echo "Duke Nukem 3D: Duke It Out in D.C." ;; nwinter.grp) echo "Duke Nukem 3D: Nuclear Winter" ;;
             aa.grp) echo "Alien Armageddon" ;; wgr2.grp) echo "Demon Throne" ;; amcsquad.grp) echo "AMC Squad" ;;
-            awol.grp) echo "A.W.O.L." ;; fury.grp) echo "Ion Fury" ;;
+            awol.grp) echo "A.W.O.L." ;; fury.grp) echo "Ion Fury" ;; ss3dvars.con) echo "Serious Sam: The Build Engine Encounter" ;;
         esac
     }
     ((${#found_games[@]})) || { echo "eduke32-vr-play: no games found in $games_dir" >&2; exit 2; }
-    for i in "${!found_games[@]}"; do printf '%2d) %s (%s)\n' $((i + 1)) "$(game_label "${found_games[i]}")" "${found_games[i]#"$games_dir"/}"; done
+    for i in "${!found_games[@]}"; do
+        where=${found_games[i]#"$games_dir"/}; where=${where%/DATA/SS3DCONS/*}
+        printf '%2d) %s (%s)\n' $((i + 1)) "$(game_label "${found_games[i]}")" "$where"
+    done
     [[ -n $list_games ]] && exit 0
     [[ -n $pick_n ]] || read -rp "Play which game (number)? " pick_n || exit 1
     [[ $pick_n =~ ^[0-9]+$ ]] && ((pick_n >= 1 && pick_n <= ${#found_games[@]})) || { echo "eduke32-vr-play: no game $pick_n" >&2; exit 2; }
@@ -118,6 +131,7 @@ if [[ -n $pick || -n $list_games ]]; then
             args+=(-j "$picked_dir" -grp "$(basename "$picked")")
             [[ $(basename "$picked" | tr '[:upper:]' '[:lower:]') == nwinter.grp ]] && args+=(-x NWINTER.CON) ;;
         aa.grp) aa=$picked_dir; [[ -n $grp || -z $base_grp ]] || grp=$base_grp ;;
+        ss3dvars.con) game=$(cd -P "$picked_dir/../.." && pwd); [[ -n $grp || -z $base_grp ]] || grp=$base_grp ;;
         *) game=$picked_dir ;;
     esac
     echo "eduke32-vr-play: $(game_label "$picked") (${picked#"$games_dir"/})" >&2
@@ -130,12 +144,25 @@ if [[ -n $game ]]; then
         found=$(find "$game" -maxdepth 1 -iname "$candidate" -print -quit)
         [[ -n $found ]] && { game_grp=$(basename "$found"); break; }
     done
+    # Serious Sam: The Build Engine Encounter (a total conversion of Duke 3D: loose GAME.CON, ART and DATA/ in its
+    # folder, on Duke's own DUKE3D.GRP, which its install puts in that folder; else --grp).
+    if [[ -z $game_grp && -f $game/DATA/SS3DCONS/SS3DVARS.CON ]]; then
+        game_grp=serioustc
+        if [[ -z $grp ]]; then
+            found=$(find "$game" -maxdepth 1 -iname duke3d.grp -print -quit)
+            [[ -n $found ]] && grp=$(realpath "$found")
+        fi
+        [[ -n $grp ]] || { echo "eduke32-vr-play: Serious Sam TC needs Duke Nukem 3D's DUKE3D.GRP (Atomic Edition 1.5): copy it into $game, as its own setup says, or pass --grp" >&2; exit 1; }
+    fi
     case "${game_grp,,}" in
         fury.grp) game_id=fury ;;
         wgr2.grp) game_id=demonthrone; game_dirs=("$game/WGR2") ;;   # its scripts include files from WGR2/
         amcsquad.grp) game_id=amc ;;
         awol.grp) game_id=awol ;;   # the engine treats it as a standalone game (its CRC), with awol.con / awol.def
-        *) echo "eduke32-vr-play: no supported game found in $game (Ion Fury, Demon Throne, AMC Squad, A.W.O.L.)" >&2; exit 1 ;;
+        # Its scripts and art in the folder and DATA/ (PLAY_TC.BAT: -jDATA -hss3ddefs.def); its own 2D weapons (it has
+        # no 3D weapon models), no Duke model set (the engine leaves it out: DATA/SS3DCONS/SS3DVARS.CON).
+        serioustc) game_id=serioustc; game_dirs=("$game/DATA"); game_grp="" ;;
+        *) echo "eduke32-vr-play: no supported game found in $game (Ion Fury, Demon Throne, AMC Squad, A.W.O.L., Serious Sam TC)" >&2; exit 1 ;;
     esac
     # A.W.O.L., Demon Throne, AMC Squad: the model set's overlay for that game (its weapons and its characters' hands;
     # the game loads it when it finds the game's data, else no models); Ion Fury: its own set, built here from its
@@ -272,7 +299,8 @@ PY
         [[ -d $here/games/$game_id ]] && cmd+=(-j "$here/games/$game_id")
         # AMC Squad: compatibility fixes for AMC's own scripts (games/amc/amc_vr_fixes.con).
         [[ $game_id == amc && -f $here/games/amc/amc_vr_fixes.con ]] && cmd+=(-mx amc_vr_fixes.con)
-        cmd+=(-gamegrp "$game_grp")
+        [[ $game_id == serioustc ]] && cmd+=(-h ss3ddefs.def)
+        [[ -n $game_grp ]] && cmd+=(-gamegrp "$game_grp")
     elif [[ -n $aa ]]; then
         cmd+=(-j "$aa" -j "$here/aa566" -g "$aa/AA.grp" -x eduke32_vr_aa566.con)
     elif [[ ${EDUKE32_VR_HITFEEDBACK:-1} != 0 && -f $here/mods/hitfeedback/hitfeedback.con ]]; then

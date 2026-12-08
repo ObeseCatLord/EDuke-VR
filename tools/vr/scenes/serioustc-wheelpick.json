@@ -1,0 +1,138 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+],
+"left": [
+-0.2,
+1.3,
+-0.35,
+0,
+-5,
+0
+],
+"right": [
+0.15,
+1.33,
+-0.38,
+0,
+-3,
+0
+]
+}
+},
+{
+"wait": 8
+},
+{
+"console": "god"
+},
+{
+"console": "xr_cheat 21"
+},
+{
+"console": "xr_weapons"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_wheelpick 1001"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1002"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1005"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1006"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1004"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1003"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1014"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1013"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1010"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"console": "xr_wheelpick 1009"
+},
+{
+"wait": 9
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
+},
+{
+"capture": "wheel-last"
+}
+]

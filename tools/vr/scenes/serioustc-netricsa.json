@@ -1,0 +1,275 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"left": [
+-0.25,
+1.25,
+-0.35,
+0,
+-10,
+0
+],
+"right": [
+0.2,
+1.4,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 8
+},
+{
+"console": "god"
+},
+{
+"console": "xr_press Look_Up 0.3"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"capture": "net-open"
+},
+{
+"pose": {
+"right": [
+0.2,
+1.4,
+-0.3,
+0,
+-4,
+0
+]
+}
+},
+{
+"wait": 1.5
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"pose": {
+"right": [
+0.2,
+1.4,
+-0.3,
+0,
+-8,
+0
+]
+}
+},
+{
+"wait": 1.5
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"pose": {
+"right": [
+0.2,
+1.4,
+-0.3,
+0,
+-12,
+0
+]
+}
+},
+{
+"wait": 1.5
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"pose": {
+"right": [
+0.2,
+1.4,
+-0.3,
+0,
+-16,
+0
+]
+}
+},
+{
+"wait": 1.5
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"capture": "net-down"
+},
+{
+"pose": {
+"right": [
+0.2,
+1.4,
+-0.3,
+0,
+-8,
+0
+]
+}
+},
+{
+"wait": 1.5
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"capture": "net-up"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+15,
+0
+]
+}
+},
+{
+"wait": 1.5
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+]
+}
+},
+{
+"wait": 1.5
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.5
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"capture": "net-chosen"
+},
+{
+"buttons": {
+"left": {
+"thumbstick": [
+0,
+-1
+]
+}
+}
+},
+{
+"wait": 0.6
+},
+{
+"buttons": {
+"left": {
+"thumbstick": [
+0,
+0
+]
+}
+}
+},
+{
+"wait": 1.5
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"buttons": {
+"left": {
+"b_click": 1
+}
+}
+},
+{
+"wait": 0.5
+},
+{
+"buttons": {
+"left": {
+"b_click": 0
+}
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_var menutoggle menuitem"
+},
+{
+"capture": "net-closed"
+}
+]

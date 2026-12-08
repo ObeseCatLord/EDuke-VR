@@ -1,0 +1,845 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+],
+"left": [
+-0.2,
+1.3,
+-0.35,
+0,
+-5,
+0
+],
+"right": [
+0.15,
+1.33,
+-0.38,
+0,
+-3,
+0
+]
+}
+},
+{
+"wait": 8
+},
+{
+"console": "god"
+},
+{
+"console": "xr_cheat 21"
+},
+{
+"console": "xr_weapons"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_press Weapon_1 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w0-kick"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.5
+},
+{
+"capture": "w0-kick-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_2 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"pose": {
+"left": [
+-0.3,
+1.3,
+-0.35,
+10,
+-5,
+0
+],
+"right": [
+0.3,
+1.3,
+-0.35,
+-10,
+-5,
+0
+]
+}
+},
+{
+"wait": 2
+},
+{
+"capture": "w1-dualcolt"
+},
+{
+"console": "xr_crosshair xh-ss-dual"
+},
+{
+"wait": 3
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "w1-dualcolt-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_2 0.6"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+],
+"left": [
+-0.2,
+1.3,
+-0.35,
+0,
+-5,
+0
+],
+"right": [
+0.15,
+1.33,
+-0.38,
+0,
+-3,
+0
+]
+}
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w1-colt"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.8
+},
+{
+"capture": "w1-colt-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_3 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w2-dbshotgun"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.8
+},
+{
+"capture": "w2-dbshotgun-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_3 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w2-shotgun"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.8
+},
+{
+"capture": "w2-shotgun-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_4 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w3-minigun"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 1.5
+},
+{
+"capture": "w3-minigun-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_4 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w3-tommygun"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.8
+},
+{
+"capture": "w3-tommygun-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_5 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w4-rpg"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.8
+},
+{
+"capture": "w4-rpg-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_7 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w6-laser"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.8
+},
+{
+"capture": "w6-laser-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_7 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w11-sniper"
+},
+{
+"console": "xr_press TurnAround 0.3"
+},
+{
+"wait": 3
+},
+{
+"console": "xr_var USESCOPE"
+},
+{
+"capture": "w11-sniper-zoom"
+},
+{
+"console": "xr_press TurnAround 0.3"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_press TurnAround 0.3"
+},
+{
+"wait": 2
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.8
+},
+{
+"capture": "w11-sniper-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_8 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w7-flamegun"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 1.5
+},
+{
+"capture": "w7-flamegun-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_9 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w8-nharre"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 1.0
+},
+{
+"capture": "w8-nharre-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_10 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w9-cannon"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 1.0
+},
+{
+"capture": "w9-cannon-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"wait": 3
+},
+{
+"console": "xr_press Weapon_10 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w9-plasma"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 1.0
+},
+{
+"capture": "w9-plasma-fire"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+{
+"wait": 2.5
+},
+{
+"console": "xr_press Weapon_6 0.6"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED USESCOPE"
+},
+{
+"capture": "w5-bomb"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+{
+"wait": 0.5
+},
+{
+"swing": {
+"hand": "right",
+"from": [
+0.3,
+1.5,
+0.1,
+-10,
+30,
+0
+],
+"to": [
+0.3,
+1.4,
+-0.5,
+-10,
+0,
+0
+],
+"time": 0.2,
+"release": true,
+"hold": 0.8
+}
+},
+{
+"wait": 1.5
+},
+{
+"capture": "w5-bomb-thrown"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+],
+"left": [
+-0.2,
+1.3,
+-0.35,
+0,
+-5,
+0
+],
+"right": [
+0.15,
+1.33,
+-0.38,
+0,
+-3,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"buttons": {
+"right": {
+"trackpad_touch": 1
+}
+}
+},
+{
+"wait": 2
+},
+{
+"capture": "wheel"
+},
+{
+"buttons": {
+"right": {
+"trackpad_touch": 0
+}
+}
+},
+{
+"wait": 2
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-30,
+0
+],
+"left": [
+-0.02,
+1.38,
+-0.28,
+-70,
+0,
+0
+],
+"right": [
+0.25,
+1.1,
+-0.2,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2
+},
+{
+"capture": "wrist-left"
+},
+{
+"pose": {
+"left": [
+-0.25,
+1.1,
+-0.2,
+0,
+0,
+0
+],
+"right": [
+0.02,
+1.38,
+-0.28,
+70,
+0,
+0
+]
+}
+},
+{
+"wait": 2
+},
+{
+"capture": "wrist-right"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+],
+"left": [
+-0.2,
+1.3,
+-0.35,
+0,
+-5,
+0
+],
+"right": [
+0.15,
+1.33,
+-0.38,
+0,
+-3,
+0
+]
+}
+},
+{
+"wait": 1
+}
+]

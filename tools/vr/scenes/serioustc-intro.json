@@ -1,0 +1,132 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"left": [
+-0.25,
+1.25,
+-0.35,
+0,
+-10,
+0
+],
+"right": [
+0.2,
+1.4,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"capture": "intro-00"
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"capture": "intro-03"
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"capture": "intro-06"
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"capture": "intro-09"
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+},
+{
+"capture": "intro-12"
+},
+{
+"console": "xr_var NETTIEINTROPROFILVAR NETTIEAVATARTYPE menutoggle camerasprite nomenu"
+},
+{
+"wait": 6
+}
+]
