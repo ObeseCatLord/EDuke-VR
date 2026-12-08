@@ -69,10 +69,10 @@ on your wrists, the weapon wheel shows their weapons, and your shots leave from 
 
 **Easiest: put EDuke VR and your game and mod folders in one folder.** For example, unpack EDuke VR into
 `Games/EDuke VR/` and put (or link) `alien_armageddon_566/`, `demon_throne_303/`, `amcsquad_522/`, `awol/`, your
-Ion Fury folder and your Duke Nukem 3D folder (with `DUKE3D.GRP` and any add-on GRPs) inside it. Then run
-`./play-game.sh` or `play-game.bat` with no arguments. It lists every game it finds in that folder and its
-subfolders: Duke Nukem 3D and its add-ons, Alien Armageddon, Demon Throne, AMC Squad, A.W.O.L. and Ion Fury.
-Type a number to play. `./play-game.sh 3 desktop` starts game 3 directly, and `--list` only lists them.
+Ion Fury folder and your Duke Nukem 3D folder (with `DUKE3D.GRP` and any add-on GRPs) inside it. In the game, the main menu's
+**Mods** entry lists every game and mod it finds there (Duke Nukem 3D and its add-ons, Alien Armageddon, Demon
+Throne, AMC Squad, A.W.O.L., Ion Fury, Serious Sam TC, user maps and mods) and switches to the one you pick. From a
+terminal, `./play-game.sh` or `play-game.bat` with no arguments shows the same list. Type a number to play. `./play-game.sh 3 desktop` starts game 3 directly, and `--list` only lists them.
 
 You can also run a game from its install folder:
 

@@ -345,9 +345,9 @@ turns it on and off too.
 ## Other EDuke32 games (Ion Fury, Demon Throne, AMC Squad, A.W.O.L., Serious Sam TC)
 
 **All games in one folder:** put the release and your game and mod folders in one folder (links are
-followed). `play-game.sh` / `play-game.bat` with no arguments lists every game found there and in its subfolders
-(Duke Nukem 3D GRPs and the add-ons Life's a Beach, Duke It Out in D.C. and Nuclear Winter, Alien Armageddon,
-Demon Throne, AMC Squad, A.W.O.L., Ion Fury) and starts the one whose number you type; `play-game.sh N [vr|desktop]`
+followed). The main menu's **Mods** entry lists every game and mod found there (and in folders you add, and installed copies)
+and switches to one; `play-game.sh` / `play-game.bat` with no arguments prints the same list (the game's own
+`eduke32-vr -modlist`, from `data/games.txt`) and starts the one whose number you type (`-modstart N`); `play-game.sh N [vr|desktop]`
 starts number N, `--list` only lists, `--dry-run` prints what would start. From source, `eduke32-vr-play --pick`
 does the same for the folder that holds the checkout (`--games-dir DIR` for another).
 
