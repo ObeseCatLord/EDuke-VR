@@ -11661,7 +11661,6 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         if (shieldShown) handFistMode[shieldHand()&1]=2;
         if (fistMode() && !wheel.open && aimHand()>=0 && !G_VRCursorActive() && !(g_player[myconnectindex].ps->gm & MODE_MENU))
             handFistMode[aimHand()]=1;
-        fistHandFrame=handFistMode[0]==1 || handFistMode[1]==1 ? g_frameCounter : fistHandFrame;
         // Test hook: sight pictures without the hand that holds the weapon (only while it is aimed down the sights).
         bool const holdingTestHidden=sdlayer_getenv_cached("EDUKE32_XR_TEST_HIDE_HELD_HAND") && G_XRSightsAimed();
         for (unsigned hand=0;hand<2 && good && !fixtureTest;++hand)
@@ -11683,6 +11682,8 @@ bool G_XRDrawRooms(int32_t smoothRatio)
             if (prepareGripModel(grips[hand],hand,body,runtime))
             { models[modelCount++]=&grips[hand]; gripMask|=1u<<hand; }
         }
+        // The bare-hand weapon's 2D art is dropped only while its VR hand was really drawn (not with models off).
+        for (unsigned hand=0;hand<2;++hand) if (handFistMode[hand]==1 && handJoints[hand].valid) fistHandFrame=g_frameCounter;
         if (good && !fixtureTest) { prepareWheel(wheel,segments,body,runtime); prepareWheel(gadgetWheel,segments,body,runtime); }
         HandSegmentSample tipWad;
         if (good && !fixtureTest && prepareTipWad(tipWad,body)) segments.push_back(tipWad);

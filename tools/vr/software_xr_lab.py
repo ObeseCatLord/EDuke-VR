@@ -26,6 +26,13 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Iterable
+import resource as _resource
+# No core dumps from anything this tool starts: lab teardown crashes wrote 100+ MB cores each into
+# /var/lib/systemd/coredump and filled the disk. Children inherit the limit (systemd-coredump honours it).
+try:
+    _resource.setrlimit(_resource.RLIMIT_CORE, (0, 0))
+except (ValueError, OSError):
+    pass
 
 
 EXPECTED_SHA256 = "e14837dfe51c29d8bdb29422b40daaafc2291908c4a6349a0e63addd09fa546b"

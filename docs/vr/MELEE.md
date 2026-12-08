@@ -304,11 +304,23 @@ last one, a test hook, keeps the boot at full extension 3 s after a kick so the 
   `barbshield=0`. Health stayed 100 in both halves (the monster fired once in 30 s), so "not blocked when lowered" is
   the game's own state (no blocker, `barbshield` 0), not a measured hit. Punches from the right hand at an evil knight
   frozen 300 units ahead: a slow swing (2.4 m/s against full 3.04) was aimed at the target in the swept volume and
-  scaled `damage=17->11`, with a bonk on the right hand; a hard one (6 m/s) `16->20`. (The lab sets `character 1`
-  with `xr_setvar`, which leaves the gunslinger's WEAPON0 KNEE configured, so the logged shot tile is 2521; a real
-  character switch gives PUNCHPROJ, the same path.) Knight's quick kick (left trigger): his armoured boot drawn
+  scaled `damage=17->11`, with a bonk on the right hand; a hard one (6 m/s) `16->20`. (This scene sets `character 1`
+  with `xr_setvar`, which leaves the gunslinger's WEAPON0 = KNEE, tile 2521; see dt-shield2 for the knight's own
+  PUNCHPROJ.) Knight's quick kick (left trigger): his armoured boot drawn
   (`OpenXR kick boot: ... counter=1`, capture). Gunslinger (`character 0`): the selected kick on the right trigger
   and his quick kick both show his boot (captures), the 2D kick art not drawn.
+- `dt-shield2.json` (Swing, passed; WEAPON0 set to the knight's PUNCHPROJ / flags 256 / FireDelay 6 as his character
+  state does, no god mode, an evil knight spawned 450 units ahead and left to fight): shield raised 14 s: 7 hits
+  blocked (`VR shield block` with BLOCK sounds, a haptic each), health 100 -> 80 (what got through: his melee strikes
+  and the game's half damage; the blocker stops projectiles and hitscans in front); the shield turned 40 degrees: the
+  game's blocker turned with it (`VR shield actor: ... angle=1830 body=10`); lowered: `barbshield=0`, no block events
+  (health 61 -> 56 in that 14 s: the monster's attacks vary, so the health figures are no clean comparison). Punch
+  with the right fist at a frozen evil knight: `VR melee aim: ... target=... picnum=8448 front=1536`, `VR melee damage:
+  tile=8832 (PUNCHPROJ) ... damage=31->39`, bonk. Hammer swung while the shield was up: `VR shield guard: down (the
+  weapon hand attacks)` on the swing's first frame and the hammer struck as a melee weapon (KNEE hits, scaled), no
+  throw.
+- `dt-shield-nomodels.json`: with `--cvar vr_models=0` no VR hands are drawn, so the game's 2D shield and fist stay
+  (the 2D fist is dropped only while the VR hand is drawn as the weapon); with models, the fists and the 3D shield.
 - `dt-shield-button.json` (`--cvar vr_melee=0`, passed): the fists still a fist and the shield still worn; the
   trigger punches (`VR weapon fire: weapon=0`), alt fire by button raises the game's shield (`barbshield=6`, three
   blocked hits detected), the knight's boot shown on a quick kick.
