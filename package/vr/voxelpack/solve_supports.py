@@ -12,6 +12,8 @@ it out, and the off hand is then drawn at its own controller). The off hand clos
   cradle  a part along the barrel (a pump, a fore-end, the underside of a body): held from below, palm up, the
           thumb toward the muzzle, the forearm turned toward the rear (`wrist_back_deg`, default 40)
   peg     an upright part (a fore grip, a peg): held like a pistol grip, the palm on its outer side
+  carry   a carry handle along the top of the weapon (the Ion Fury Chaingun's): palm down on top of it, the
+          fingers round its far side, the forearm coming in from the off hand's side (named by the recipe only)
 
 Other keys of `support_hold` go to the solver (`fist=dict(r=, half=)`, `slide_up`, `wrap_deg`, ...). Both sides are
 written (`left`: the support hand of a right-handed player; `right`: of a left-handed one) into
@@ -71,6 +73,9 @@ def solve_side(tris, support, kind, cfg, side):
     elif kind == 'cradle':
         ray, axis = np.array([0, 0, -1.0]), np.array([1.0, 0, 0])
         cfg.setdefault('dorsal', [0.0, 0.0, -1.0]); cfg.setdefault('wrist_back_deg', 40.0); cfg.setdefault('wrap_deg', 0.0)
+    elif kind == 'carry':                   # the bar's axis toward the rear, so the forearm comes in from the hand's own side
+        ray, axis = np.array([0, 0, 1.0]), np.array([-1.0, 0, 0])
+        cfg.setdefault('dorsal', [0.0, 0.0, 1.0]); cfg.setdefault('wrap_deg', 0.0)
     else:
         ray, axis = np.array([0, 0, 1.0]), np.array([0, 1.0, 0])
         cfg.setdefault('dorsal', [0.0, 0.0, 1.0]); cfg.setdefault('wrap_deg', 0.0)

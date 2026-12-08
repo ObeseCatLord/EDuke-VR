@@ -11,6 +11,110 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
 ## Handoff note (state at the commit that carries this note; read this first on a restart)
 
+**For the Ion Fury engine agent (`vr-fury-models`), names fixed by the model side (2026-12-07 evening):**
+
+- **Shelly's hands** (rig `shelly`, `build_hands.py chars=shelly`): the pack's
+  `exports/eduke32/games/fury/hands/vr_hand_{left,right}_shell.{md3,png,skin}`, the same skeleton, skin format and
+  frame `bind` as Duke's `exports/eduke32/hands/vr_hand_*_shell.*` (so every hold / support pose applies unchanged).
+  **How they are picked up (the engine agent's contract on `vr-fury-models`, checked 2026-12-07):**
+  `recipes/fury/_hands.py` says `HANDS = 'shelly'` (commit `12622df`); `build_fury_pack.hand_chars()` reads it with its
+  regex and finds `'shelly':` in `build_hands.py`, so it runs `build_hands.py chars=duke,shelly` (tested into a scratch
+  stage: writes Duke's `exports/eduke32/hands/*` and Shelly's `exports/eduke32/games/fury/hands/*`, records
+  `duke_hands.json` / `fury_hands.json`); pack.json gets no `game_hands` (that is only set for
+  `characters/<char>/hands`, which Shelly does not use), so `build_vr_def.py` takes its default
+  `games/fury/hands` for the fury overlay (`vr_hand_<side>_shell_fury`). The main voxel-original pack also carries
+  them (`build_original_voxel_pack.py` runs `build_hands.py chars=all`, which includes `shelly`; constants only).
+- **Loverboy hammer**: MD3 tag `tag_hammer` on `games/fury/loverboy.md3` (also `tags_m.tag_hammer` in
+  `metadata/assets/fury_loverboy.json`), at the hammer spur on the rear top of the frame behind the cylinder, on
+  voxels that never move (present in every frame). Done (`2359ea5`): `m.mark('hammer', x=(98, 102), y=(-1, 1), z=(3, 6))`
+  in `recipes/fury/loverboy.py` (the spur's own voxels: a 3-voxel fin rising to z 3 at x 98-102 of the 121-long voxel),
+  written out by the kit as `tag_hammer` (`build_weapons.POINT_MARKS` now has `hammer`; any recipe's `hammer` mark
+  becomes that tag, the same in every frame). Built: `tag_hammer` = (-0.024, 0.000, +0.014) m in the MD3's axes
+  (same units / axes as `tag_grip` = (-0.053, +0.008, -0.058); +X forward, +Y right, +Z up): 2.9 cm ahead of and
+  7.2 cm above the grip tag, 0.7 cm above the bore. The vr-fanning engine side's 7 x 6 x 7 cm box round it covers the
+  spur and the frame top behind the cylinder (0.40 m over 121 voxels = 3.3 mm a voxel: the cylinder's rear face,
+  x 89, is 11 voxels = 3.6 cm ahead of the spur's centre, x 100, i.e. just outside the box's front face at 3.5 cm;
+  the cylinder swings out to the left on the reload frame only).
+
+**SESSION OF 2026-12-07 EVENING (models only, model viewer, no lab; read this first).** Commits `18627a3`..HEAD.
+
+- **Alien Armageddon holds re-solved** (`build_recipes.py`: AA families default to `fist={}` unless the recipe names a
+  hold mode / handlebar / palm; all 58 solved families rebuilt with `--aa`, the solve took ~4 min with `jobs=14`, the
+  ~95 min figure is stale). Viewer / `holdaxis.py` on `work/vx/assets`: every gun yaw 0.0, pitch -0.3 (Glock was
+  -33.7 / 6.7), roll 0.0; thumb past the grip's centre on all (Glock 48 mm; lowest: nuke launcher 14.8, railgun 20.0,
+  goop gun 20.3, bowling-ball-like holds); dea_claw keeps roll 90 (handlebar), mando_wrist its worn hold. The
+  automatic trace (`auto_trace_aa`) put the grip on the butt / a magazine on 15 families: recipe `AUTO_MARKS`
+  (grip / support / grip_axis in the traced sprite's pixels) now sets them by hand (bmfg, carbonite_rifle,
+  dea_crossbow, duke_combat_shotgun, mando_rpg, penetrator, shelly_rpg, smart_launcher, wes_rpg, wes_scar,
+  executioner, eviscerator, mando_wstem8, wes_benelli, duke_atomic_double), seen in the viewer (`work/vx3/aa-fix-*.png`,
+  sprite + boxes `work/vx3/g1..g9.png`, tool `work/vx3/gripdbg.py`).
+  **Alien Armageddon: what is short (the set is NOT done):** (1) 50 families are generic-depth sprite traces (a
+  chamfered box, no hand-set cross-sections, no top / underside detail), not "built from AA's own voxels" as the
+  user's 1.0 condition says; (2) `spritematch.py` has no AA support, so no score; (3) no moving parts / HUD-tile frames;
+  (4) off-hand supports: the builder skips aa_*, but `solve_supports.py` (no names) solved `support_<family>` for the
+  AA families with a support mark (fists, reach thumb 55-57 mm) in the dev tree; not looked at one by one; (5) the viewer draws Duke's hands for every AA character
+  (the AA character hands are paused); (6) no real grip in the sprite for blade_launcher, commgun, bmfg (a peg under
+  the rear), duke_minigun, double_d, versa_bow (the fist sits on a limb tip): the fist sits on a body edge;
+  mando_wrist (worn) and dea_claw (handlebar) keep their own modes: mando_wrist's hand stays open (finger reach
+  -2.1 mm). Glock and wes_uzi also got `AUTO_MARKS` (the trace took the Glock's stock butt and an Uzi edge; the
+  Glock's fist is now on its pistol grip, viewer `work/vx3/aa-fix2.png`), 17 families in all; stale
+  `support_glock` / `support_wes_uzi` poses dropped from the dev tree. (7) A.W.O.L. (out of 1.0): its holds were
+  re-solved in the dev tree with the current defaults (yaw 0.0, pitch -0.3..0.0, thumb 26-33 mm past centre on all 7);
+  not looked at in the viewer.
+- **Ion Fury:** Shelly's hands (`build_hands.py chars=shelly` -> `games/fury/hands`; a from-nothing pack build runs
+  `chars=all`, which includes `shelly`, so every built pack carries them: constants only, nothing read from fury.grp, record `metadata/assets/fury_hands.json`;
+  navy-black fingerless gloves, bare tan fingers and thumb from the middle joint, brown wrist strap, dark navy sleeve;
+  colours measured once from HUD 6983-6985, constants only). Seen in the viewer by swapping them into a scratch tree
+  (`work/vx3/mkshelly.sh`, `work/vx3/shelly1.png`, `fury2-a.png`). The engine side must load them (names above).
+  Loverboy `tag_hammer` (hammer spur, voxels x 98-102, z 3-6; MD3 tag at -0.024 / 0 / +0.014 m: the viewer's .txt lists
+  only its known tags, the MD3 and `tags_m` have it). New recipes `fury/bowlingbomb` (232_BOMB, HUD 6938-6941, fist
+  r = half = 4.5 cm round the ball: thumb 11.6 mm past centre) and `fury/clusterpuck` (222_LAM stood on edge, HUD
+  5777-5781 / 5783-5786, the fist round the rear of the rim: thumb 47.3 mm). Chaingun: hand-modelled carry handle
+  on the receiver (x 105-128), support kind `carry` (new in `solve_supports.py`: palm down on a fore-aft bar, the
+  forearm from the hand's own side, as HUD 6034). Penetrator: the off hand on the magazine (peg) now
+  `wrist_pitch_deg=-30` (the forearm runs down-back clear of the gun; level it lay along the left side, +30 ran
+  through the gun); it stays at the magazine through the reload (the magazine drops out of it on 6013-6020).
+  **Bug fixed:** `_gun.gun` wrote overlapping HUD ranges ("later lines win") but the map took the first, so every
+  reload tile showed `rest`; now non-overlapping (`hud_ranges`). Reload poses moved to frames without the muzzle
+  flash (Loverboy cylinder `fire_10`, Penetrator magazine `fire_06`-`08`). Viewer `--frame hud:N`
+  (`work/vx3/frames.png`): 6918 / 6925 -> fire_10 (cylinder out), 6013 / 6017 / 6021 -> fire_06 / 07 / 08 (magazine
+  down / gone / going in); measure yaw 0.0 pitch 0.0 (Loverboy) / 0.3 (Penetrator) identical on every frame: only the
+  part moves. **Per-tile animation of the rest (later the same evening, coordinator's list):** every frame used is
+  outside its contract's muzzle-flash frames (Loverboy fire_10, Penetrator fire_06-08: the engine agent's fire_02 /
+  fire_04 report is fixed by these). Disperser: the drum's four shell tubes turn about the bore on the shot (HUD
+  5957-5961, 15 deg a tile, frames 5-10) and while the shells go in (5969-5975, frames 11-16). Chaingun: the six
+  barrels spin with the barrel overlays 6035-6040 (60/7 deg a step, frames 1, 2, 5, 8, 11, 12; 6041 closes the cycle
+  at rest); the belt overlays 6042-6048 stay at rest. Electrifryer: the shaft twirls round the side handle on
+  6988-6992 (45, 90, 135, 180 = the guard along under the forearm, 270), forward again for the jab 6993. Ion Bow: the
+  string (two halves pivoting on the limb tips) snaps straight on 6061 and is drawn back over 6062-6067. Bowling Bomb:
+  the fuse-lighting tiles 6932-6937 are mapped to the bomb (it is what is being lit); from 6935 a fullbright spark
+  burns at the fuse's free end (part `spark`, hidden inside the ball at rest; NOTE for any such trick: KVX voxels are
+  hollow shells and the exporter gives interior cells the nearest voxel's part, so a hidden part needs a solid block
+  of the body round it, else the interior round it moves too). Not animated, with the reason: Clusterpuck (nothing on
+  the puck moves in HUD 5776-5788), grenade launcher (no HUD tiles of its own: Ion Fury fires its grenades from the
+  Disperser's HUD). Proof (model viewer, Shelly's hands): `work/sheets/fury/_frames.png` (20 tiles; the measure line
+  is the same on every frame of a weapon: the hands never move), `_frames_offline.png` (Chaingun from the front,
+  Ion Bow from above), `_frames_disperser.png` (the drum from the front and the side). The Chaingun's barrel
+  overlays are drawn together with the base tile 6034: the engine side must let the overlay tile pick the frame.
+  Still unmapped (the game's 2D art shows): 6942-6943 / 5782 / 5787 (the empty hand after a throw); no second (forearm) strap on Shelly's sleeve (HUD 6941 has one).
+
+- **Base + expansions, 1.0 sheets re-rendered from the current models (checked: base + vacation rebuilt from HEAD into
+  a scratch copy `--no-holds`, every MD3 md5-identical to the dev tree's) with the model viewer** (dev tree
+  `work/vx/assets`, its base / Life's a Beach / Ion Fury / A.W.O.L. holds and every support re-solved from HEAD
+  first: they were stale, e.g. the pistol without the palm sink): `work/sheets/1.0/_inhand_base.png`,
+  `_inhand_vacation.png` (player | right | left), `_wrist_base.png`, `_wrist_vacation.png` (top | right | behind |
+  player), `_thumbs.png` (lab thumb view | rear, every base and LaB weapon), `_thumbs_close.png` (the two missing
+  close-ups: the base chaingun's raised grip from behind-left above / front-left / above, the thumb over the grip's
+  left side and its tip under the grip head; the Poison Shooter's side handle, off hand, from below-left with the
+  thumb curled under the bar and from above-left); renders in `work/vx3/mv-10`, `mv-thumbs3`, `mv-thumbs4`; the
+  1.0c sheets moved to `work/sheets/1.0/old-1.0c/`; `work/sheets/1.0/vacation_chaingun.png` is now the 1.0b
+  (current) model sheet. Support poses are drawn in these sheets (the lab captures had none). Viewer numbers (=
+  `holdaxis.py`): every base / LaB rear-grip gun yaw 0.0, pitch -0.3..+0.5, roll 0.0, dy -2.0..-5.0 cm (pistol -2.8,
+  chaingun -3.9, RPG -4.5 with finger reach 55.7 mm); freezer / Incinerator / LaB shrinker / expander roll 90 by
+  design; thumb past the grip's centre 20-44 mm on every fist hold (pipe bomb 20.1) except the LaB pineapple's open
+  hold (-49.1, by design: a fist clips into it). `_twohand_base.png` and `_sights_shot.png` are still the lab ones
+  (1.0c). Composer: `work/vx3/sheet10.py`.
+
 **The base game + official expansions set has been taken through its pass (2026-12-07) and the work is STOPPED
 there for the user's release decision.** What was done, what passed and what is still short of the bar is in
 "Checks" below (the table and "Known gaps"). The user cuts the release; do not push, tag or upload.
@@ -87,7 +191,8 @@ the thumb on the base chaingun's raised grip, the off-hand thumb on the Poison S
 **Ion Fury in the viewer** (`fury:<name>/<pickup>`, `work/mv-fury`, from the dev assets): yaw 0.0 and pitch <= 0.3 on
 all seven, pickup IoU 0.99-1.00 (Chaingun 0.68: the game's voxel differs from its sprite and has the added grip;
 Electrifryer 0.79 likewise). The Penetrator's off hand on the magazine (peg) lays its forearm along the gun's left
-side: look again. Ion Fury still draws Duke's hands (no Shelly hands yet). **Open questions for the user:** shipping
+side: look again. Ion Fury still draws Duke's hands (no Shelly hands yet). **Open questions for the user (ANSWERED 2026-12-07: Ion Fury models are built at launch from the player's own
+fury.grp, no Ion Fury art shipped):** shipping
 models built from Ion Fury's own voxels (`make_release.py --fury` is opt-in until answered; nothing marks such a
 pack non-redistributable); the engine's `FURY` early returns (`player.cpp`) that keep the held models from showing
 in the game (no source edits in this pass). A.W.O.L. and AA holds are still the old canted ones (viewer: AA Glock yaw
@@ -278,9 +383,10 @@ A.W.O.L. stays out until its sights / scope are proven.
 | --- | --- | --- | --- |
 | Duke Nukem 3D (`recipes/base/`) | all 12: pistol, shotgun, chaingun, RPG, pipe bomb, shrinker, expander, devastator, trip bomb, freezer, Incinerator (World Tour), detonator; Mighty Foot | - | always (`make_release.py --voxel-sets base,vacation`, the default) |
 | Life's a Beach (`recipes/vacation/`) | all 10 + sandal foot | - | always (same) |
-| Ion Fury (`recipes/fury/`) | Loverboy, Penetrator, Disperser, grenade launcher (231), Chaingun, Ion Bow, Electrifryer: Ion Fury's OWN pickup voxels (fury.grp `voxels/*.kvx`, read from the player's install at build time, the user's rule) with moving parts on the HUD tiles (Loverboy cylinder, Penetrator magazine), casing ports (Penetrator, Chaingun), holds yaw 0 / pitch <= 0.3 / thumb wrapped, supports on the fore grips / magazine; the Chaingun has a hand-modelled rear grip (the voxel has none) and no off-hand pose yet | Clusterpuck (222_LAM) and Bowling Bomb (232_BOMB): voxels exist, thrown items, no hold type for them yet; Shelly's hands; the Chaingun's off hand on its top handle | `make_release.py --fury <Ion Fury folder>` (default `~/.local/share/Steam/steamapps/common/Ion Fury`; left out when `fury.grp` is missing). A release build (`--release`) takes only recipes with `RELEASE = True` (`build_recipes.recipes`), so unfinished ones never ship. In game the held models also need the engine's `FURY` early returns removed (`P_XRWeaponFamily` / `P_XRWeaponBaseReady`, `player.cpp`): NOT done (no source edits in this pass) |
+| Ion Fury (`recipes/fury/`) | all 9: Electrifryer, Loverboy, Disperser, Penetrator, Chaingun, Bowling Bomb, grenade launcher (231), Ion Bow, Clusterpuck: Ion Fury's OWN pickup voxels (fury.grp `voxels/*.kvx`, read from the player's install at build time, the user's rule: no Ion Fury art shipped) with moving parts on the HUD tiles (Loverboy cylinder on frame fire_10, Penetrator magazine on fire_06-08, Disperser drum, Chaingun barrel spin, Electrifryer shaft twirl, Ion Bow string, Bowling Bomb fuse spark; none on the Clusterpuck / grenade launcher: frames without the muzzle flash; HUD-tile ranges without overlaps), casing ports (Penetrator, Chaingun), Loverboy `tag_hammer`, holds yaw 0 / pitch <= 0.3 / thumb past the grip's centre (model viewer), supports: Disperser / grenade launcher fore grips, Penetrator magazine (forearm down-back 30 deg), Chaingun hand-modelled carry handle (kind `carry`, palm down, forearm from the left as HUD 6034); the Chaingun's rear grip and carry handle are hand-modelled (the voxel has neither). Shelly's own hands (rig `shelly`, `games/fury/hands`) | in game: the engine side (`vr-fury-models`) must load Shelly's hands for the overlay and remove the `FURY` early returns | `make_release.py --fury <Ion Fury folder>` builds them at launch / build time from the player's fury.grp; a release build takes only `RELEASE = True` recipes (all 9 say so) |
 | A.W.O.L. (`recipes/awol/`) | - (sights / scope unproven) | all 7 | `make_release.py --awol <folder>`, but no recipe says `RELEASE = True`, so a release build leaves them all out even when the folder is found |
-| Alien Armageddon (`recipes/aa/`) | - (not to the bar) | all | only with `--aa <folder>` (not passed for 1.0) |
+| Alien Armageddon (`recipes/aa/`) | - (not to the bar; holds fixed 2026-12-07 evening: every family a closed fist, yaw 0 / pitch -0.3..0.5 / thumb past the grip's centre, the trigger hand on the pistol grip / stock wrist; except
+mando_wrist (worn, open hand) and dea_claw (handlebar)) | all 66: see "Alien Armageddon: what is short" in the handoff note | only with `--aa <folder>` (not passed for 1.0) |
 | Demon Throne, AMC Squad | - | no recipes | - |
 
 ## Voxel (original) pack: state (branch `voxel-original`)

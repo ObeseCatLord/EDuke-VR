@@ -11,6 +11,10 @@ All original parts (parts/glock_*.vox, drawn by parts/src/glock.py); proportions
 (0.21 m); with the stock the model is 0.36 m long, as the old automatic build had it.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip set by hand on the pistol grip, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(27, 36), z=(16, 33)), support=None)
+
 
 def build(m):
     m.part('glock_gun')

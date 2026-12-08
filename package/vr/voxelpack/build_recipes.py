@@ -257,6 +257,20 @@ def auto_trace_aa(m, name, aa_root):
         m.mark('grip', x=(int(W * 0.72), W - 1), z=(int(H * 0.3), H - 1))
     m.mark('muzzle', x=(0, 2))
     m.option(grip_axis=(0.2, 1.0), hold_note='traced with a generic depth and an automatic grip: to be set by hand')
+    # the recipe's AUTO_MARKS overrides the automatic marks, in the traced sprite's pixels (after the turn above):
+    # {'grip': dict(x=, z=), 'support': dict(x=, z=) or None (no support), 'trigger': dict(x=, z=)}; the automatic
+    # grip is the rearmost hanging run, which on a stocked gun is the butt (the user's rule wants the pistol grip)
+    over = getattr(load('aa', name), 'AUTO_MARKS', None) if (RECIPES / 'aa' / f'{name}.py').is_file() else None
+    for key, box in (over or {}).items():
+        if key == 'grip_axis':
+            continue
+        if box is None:
+            m.marks.pop(key, None)
+        else:
+            m.mark(key, **box)
+    if over and 'grip' in over:
+        m.option(hold_note='traced with a generic depth; grip set by hand on the sprite (AUTO_MARKS)',
+                 **({'grip_axis': tuple(over['grip_axis'])} if 'grip_axis' in over else {}))
     return True
 
 
@@ -326,6 +340,12 @@ def build(set_, name, pal=None, vox_dir=None):
                hold=dict(rec.get('hold') or {}, name={'base': name, 'aa': name}.get(set_, f'{set_}_{name}'),
                          **opt.get('hold', {})))
     if set_ == 'aa':
+        # Alien Armageddon holds are closed fists on the grip (the user's rule: a straight wrist, the thumb round
+        # the grip opposite the fingers), as every base / Life's a Beach / Ion Fury gun; a recipe's own hold mode
+        # (worn, handlebar, palm) is kept
+        h = rec['hold']
+        if not any(k in h for k in ('fist', 'worn')) and not opt.get('handlebar') and opt.get('palm') is None:
+            h['fist'] = {}
         import build_aa
         rec.update(kind='recipe', motion_frames=sorted(con['con']['motion']), effect_frames=con['con']['flash'],
                    hud_tiles=build_aa.hud_tiles(name, {}))

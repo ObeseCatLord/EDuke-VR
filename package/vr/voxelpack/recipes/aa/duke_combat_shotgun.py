@@ -7,6 +7,10 @@ parts/src/aa_combat_shotgun.py); AA's pickup voxel 8909_Atom_sht was used as ref
 turns to noise next to the stock shotgun), nothing from Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(48, 58), z=(20, 34)), support=None)
+
 TREFOIL = ['..ggg..',
            '.kkgkk.',
            'gkkgkkg',

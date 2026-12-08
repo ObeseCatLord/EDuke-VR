@@ -9,6 +9,10 @@ pickup voxel (19673_uzi) is twice as fine and turns to mush when halved, so it w
 proportions. Nothing from AA's voxels or Voxel Duke is in the model.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip set by hand on the pistol grip, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(37, 46), z=(18, 33)), support=None)
+
 
 def build(m):
     m.part('wes_uzi_body')

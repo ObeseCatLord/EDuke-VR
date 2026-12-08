@@ -1,7 +1,9 @@
 """Ion Fury's Electrifryer (weapon 0; voxel 209_BATON of fury.grp, 126 x 10 x 35; HUD 6983-6996). A shock tonfa: a
 long striped shaft with a side handle standing up from it. Ion Fury's own pickup voxel. Held as HUD 6987 holds it:
-the fist round the side handle, the shaft along under the fist, its long end forward (the shocks leave its tip). No
-swing animation (the immersive melee is the engine's).
+the fist round the side handle, the shaft along under the fist, its long end forward (the shocks leave its tip). The
+shaft is the moving part: it twirls round the handle as HUD 6988-6992 show (45, 90, 135 degrees, then 180: the long
+end back along under the forearm, the tonfa's guard, then 270), and is forward again for the jab of 6993; the fist
+never moves. (The immersive melee itself is the engine's.)
 """
 CONTRACT = 'pistol'
 RELEASE = True      # done: see the ledger (spritematch, validate, hold checked offline)
@@ -14,5 +16,9 @@ def build(m):
     G.gun(m, '209_BATON', length_m=0.62, hud=[(6986, 6996)],
           grip=dict(x=(84, 92), y=(-3, 3), z=(3, 20)), grip_axis=(0.0, 1.0), hold=dict(fist={}, slide_up=-0.025),   # the fist down on the shaft
           muzzle=dict(x=(0, 2), z=(22, 31)),
-          note='a tonfa: the fist round its side handle, the shaft under the fist pointing forward')
+          note='a tonfa: the fist round its side handle, the shaft under the fist pointing forward',
+          parts=[('shaft', (0, 125), (-5, 5), (23, 34))],
+          frames=[(6988, 6988, 1), (6989, 6989, 2), (6990, 6990, 3), (6991, 6991, 4), (6992, 6992, 6)])
+    spin = lambda deg: {'shaft': dict(rot=('z', deg, (88.0, 0.0, 28.0)))}
+    G.poses(m, {1: spin(45), 2: spin(90), 3: spin(135), 4: spin(180), 6: spin(270)})
     m.option(flash=False)

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Voxel hands: the generic Duke shells and one pair per Alien Armageddon character.
 
-python3 -I build_hands.py [chars=duke|all|duke,bombshell,...] [wrist=1]
+python3 -I build_hands.py [chars=duke|all|duke,bombshell,...|shelly] [wrist=1]
+
+chars=shelly: Ion Fury's Shelly, the hands of the Ion Fury overlay (exports/eduke32/games/fury/hands, record
+metadata/assets/fury_hands.json).
 
 The Alien Armageddon characters are experimental and paused (build_voxel_pack.py --aa-experimental).
 
@@ -103,8 +106,26 @@ CHARS = {
                     regions=dict(hand=((10, 10, 10), (22, 22, 22), (42, 44, 38)), cuff=((10, 10, 10), (22, 22, 22), (42, 44, 38)),
                                  forearm=((72, 85, 44), (118, 148, 70), (153, 194, 97)),
                                  bangle=((165, 80, 0), (214, 117, 48), (230, 150, 72)))),
+    # Ion Fury's Shelly (the game's own first-person arms, HUD 6983-6985 bare arm and the hands on every weapon,
+    # e.g. 6912, 6006): navy-black fingerless gloves (the fingers and the thumb bare from their middle joint), a
+    # brown leather strap round the wrist, a long dark navy sleeve. Colours: dark / median / light (10th / 50th /
+    # 90th brightness percentile) of those regions' pixels in tiles 6983-6985 of the player's fury.grp, measured
+    # once (2026-12-07); only these constants are used, nothing of Ion Fury is read or shipped. The rig is
+    # Ion Fury's own (exports/eduke32/games/fury/hands), not an Alien Armageddon character.
+    'shelly': dict(pchar=None, label='Shelly (Ion Fury)',
+                   look='slender female hands in navy-black fingerless gloves (bare tan fingers and thumb from the '
+                        'middle joint), a brown leather wrist strap, a long dark navy sleeve over the forearm',
+                   shape=dict(palm_w=0.87, palm_back=0.84, palm_front=0.95, finger_w=0.84, finger_back=0.84,
+                              finger_front=0.97, thumb_w=0.86, wrist=0.84, forearm=0.95,
+                              bands=[(0.004, 0.024, 0.0)]),
+                   regions=dict(hand=((8, 8, 8), (22, 20, 28), (48, 44, 59)),
+                                skin=((141, 83, 57), (173, 117, 85), (205, 167, 146)),
+                                nail=((173, 117, 85), (196, 146, 116), (214, 175, 150)),
+                                cuff=((52, 23, 13), (74, 36, 20), (107, 55, 35)),
+                                forearm=((8, 8, 8), (15, 14, 16), (41, 37, 52)))),
 }
-GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050)   # m past the wrist joint
+GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024)   # m past the wrist joint
+GAME_RIGS = dict(shelly='fury')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
 
 
 # ------------------------------------------------------------------ source
@@ -215,6 +236,8 @@ def cell_region(src, joints, jw, pts, name):
             l = R.T @ (pts[i] - t) / U
             if j in DISTAL and l[1] > 0.002 and l[2] < -0.012 and 'nail' in reg:
                 out[i] = 'nail'
+            elif 'skin' in reg and j not in PROXIMAL and j != 2:
+                out[i] = 'skin'                    # fingerless gloves: bare from the middle joint
             else:
                 out[i] = 'hand'
             continue
@@ -227,7 +250,9 @@ def cell_region(src, joints, jw, pts, name):
                 out[i] = 'hand'
             continue
         band = next((k for k, (z0, z1, h) in enumerate(bands) if z0 <= z <= z1), None)
-        if name == 'deanova' and band is not None:
+        if name == 'shelly' and band is not None:
+            out[i] = 'cuff'                        # the brown wrist strap
+        elif name == 'deanova' and band is not None:
             out[i] = 'bangle'
         elif name == 'wes' and band is not None and band > 0:
             out[i] = 'strap'
@@ -236,6 +261,8 @@ def cell_region(src, joints, jw, pts, name):
             out[i] = 'fold'                        # soft wavy folds in the sleeve
         elif glove_end is not None and z <= glove_end:
             out[i] = 'cuff' if (z > glove_end - 0.012 or name == 'bombshell') else 'hand'
+            if name == 'shelly':
+                out[i] = 'hand' if z < 0.004 else 'forearm'
         else:
             out[i] = 'forearm'
     return out.astype(str)
@@ -244,7 +271,7 @@ def cell_region(src, joints, jw, pts, name):
 LIGHT = np.array([0.25, 1.0, -0.35]) / np.linalg.norm([0.25, 1.0, -0.35])   # bind frame: back of hand, toward the tips
 
 
-GLOSS = dict(bombshell=(104, 100, 100), deanova=(80, 80, 76), wes=(76, 72, 66))   # leather highlights
+GLOSS = dict(bombshell=(104, 100, 100), deanova=(80, 80, 76), wes=(76, 72, 66), shelly=(64, 60, 80))   # leather highlights
 
 
 def colours(regions, cell_idx, normals, name, palette):
@@ -276,6 +303,7 @@ OFFSETS = {   # (region in the wrist frame: z range m, dorsal only, offset m alo
     'wes': [((0.008, 0.040), False, 0.004)],
     'mando': [((-0.100, -0.068), True, 0.004), ((0.000, 0.030), False, 0.003)],
     'deanova': [((0.066, 0.093), False, 0.004)],
+    'shelly': [((0.004, 0.024), False, 0.002), ((0.024, 0.30), False, 0.003)],     # wrist strap, sleeve
 }
 
 
@@ -631,7 +659,8 @@ def build_char(name, palette, wrist=False):
                source='v7-original/exports/eduke32/hands/vr_hand_right_shell (shape, skin joints)')
     if look:
         rec['voxel_duke'] = look                 # which Voxel Duke voxels and palette indices were used
-    out_dir = EXP / 'hands' if name == 'duke' else EXP / 'characters' / name / 'hands'
+    out_dir = EXP / 'hands' if name == 'duke' else \
+        EXP / 'games' / GAME_RIGS[name] / 'hands' if name in GAME_RIGS else EXP / 'characters' / name / 'hands'
     rel = out_dir.relative_to(ROOT).as_posix()
     rec['hands'] = f'{rel}/vr_hand_{{side}}_shell'
     rec['files'] = {}
@@ -664,8 +693,11 @@ def main():
         palette = kitpalette.palette()
     data = {n: build_char(n, palette, wrist=args.get('wrist') == '1') for n in names}
     (ROOT / 'metadata' / 'assets').mkdir(parents=True, exist_ok=True)
-    (ROOT / 'metadata' / 'assets' / 'duke_hands.json').write_text(json.dumps(data['duke'], indent=1))
-    if any(n != 'duke' for n in names):
+    for n in [n for n in names if n in GAME_RIGS]:          # another game's own hands: their own record
+        (ROOT / 'metadata' / 'assets' / f'{GAME_RIGS[n]}_hands.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
+    if 'duke' in data:
+        (ROOT / 'metadata' / 'assets' / 'duke_hands.json').write_text(json.dumps(data['duke'], indent=1))
+    if any(n != 'duke' for n in data):
         path = ROOT / 'metadata' / 'characters.json'
         path.write_text(json.dumps({k: data[k] for k in CHARS if k in data}, indent=1))
 

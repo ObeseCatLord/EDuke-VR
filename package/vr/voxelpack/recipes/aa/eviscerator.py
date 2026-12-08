@@ -9,6 +9,10 @@ the loop (the loop is drawn larger than the pickup's, so that a hand fits it). A
 Duke or AA's voxels.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(99, 107), z=(10, 26)))
+
 
 def build(m):
     m.part('eviscerator_body')

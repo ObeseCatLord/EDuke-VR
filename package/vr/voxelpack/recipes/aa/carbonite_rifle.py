@@ -12,6 +12,10 @@ All original parts (parts/carbonite_rifle_*.vox, drawn by parts/src/carbonite_ri
 voxels or Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(42, 52), z=(24, 40)))
+
 
 def build(m):
     m.part('carbonite_rifle_receiver')

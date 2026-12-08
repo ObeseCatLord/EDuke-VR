@@ -116,7 +116,7 @@ def main():
         run('build_boot.py', [], stage, env, 'modelling the Mighty Foot')
         if 'vacation' in sets.split(',') and any((stage / 'exports/eduke32/addons/vacation').glob('*.md3')):
             run('build_boot.py', ['addon=vacation'], stage, env, "modelling Life's a Beach's sandal foot")
-        run('build_hands.py', ['chars=all'], stage, env, 'voxelising the hands (Duke and the Alien Armageddon characters)')
+        run('build_hands.py', ['chars=all'], stage, env, "voxelising the hands (Duke, the Alien Armageddon characters, Ion Fury's Shelly)")
     print(''.join(line + '\n' for line in out.splitlines() if 'skipped' in line), end='')
     if not args.no_holds:
         metas = {p.stem: json.loads(p.read_text()) for p in (stage / 'metadata/assets').glob('*.json')}
