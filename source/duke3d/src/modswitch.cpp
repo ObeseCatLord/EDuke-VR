@@ -381,7 +381,7 @@ void loadTable()
         if (trim(line).empty() || trim(line)[0] == '#') continue;
         auto const f = split(line, '|');
         auto const field = [&](size_t i) { std::string v = i < f.size() ? trim(f[i]) : std::string(); return v == "-" ? std::string() : v; };
-        if (f.size() >= 8 && iequals(trim(f[0]), "prepare"))
+        if (f.size() >= 7 && iequals(trim(f[0]), "prepare"))
         {
             Prepare p;
             p.name = field(1); p.needs = field(2); p.command = field(3); p.notice = field(4); p.env = field(5); p.notes = field(6);

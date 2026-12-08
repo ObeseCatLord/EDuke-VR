@@ -299,7 +299,8 @@ def main():
             down = stick(-1.0)
             up = stick(1.0)
             result['flick'] = {'before': first, 'after_down': down, 'after_up': up}
-            note('right-stick flick pages the list', down is not None and first is not None and down > first and up is not None and up < down)
+            note('right-stick flick pages the list', down is not None and first is not None and up is not None
+                 and (down - first == 6 or down == len(listed) + 1) and down - up == 6)
         index = next((i for i, m in enumerate(listed) if re.search(args.target, m[1])), None)
         note(f'target {args.target} listed', index is not None, index=index)
         found = seek(706, index + 2, .78)

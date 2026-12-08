@@ -3520,7 +3520,9 @@ static void publishInput()
     menu.b_advance=(down[0]|down[1])&(menuPointing ? ButtonPrimary : (ButtonSelect|ButtonPrimary));
     menu.b_return=(down[0]|down[1])&ButtonSecondary;
     menu.b_escape=(down[0]|down[1])&ButtonMenu;
-    auto const nav=std::hypot(move.x,move.y) > .6f ? move : turn;
+    // The right stick also moves through menus, except in a long list it pages (the Mods menu: G_XRMenuPageFlick).
+    bool const stickPages=(g_player[myconnectindex].ps->gm & MODE_MENU) && g_currentMenu==MENU_MODS;
+    auto const nav=std::hypot(move.x,move.y) > .6f || stickPages ? move : turn;
     if (std::max(std::fabs(nav.x),std::fabs(nav.y)) > .6f)
         menu.dir=std::fabs(nav.y) >= std::fabs(nav.x) ? (nav.y > 0 ? dir_Up : dir_Down) : (nav.x > 0 ? dir_Right : dir_Left);
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_BINDS"))
