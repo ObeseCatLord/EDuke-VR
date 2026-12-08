@@ -128,7 +128,7 @@ CHARS = {
                    # (a woman's 50th percentile hand breadth 76 mm, wrist width 54 mm, forearm about 75 mm). Only
                    # widths change: the skeleton, hence every hold and support pose, is shared.
                    shape=dict(palm_w=0.80, palm_back=0.78, palm_front=0.90, finger_w=0.78, finger_back=0.80,
-                              finger_front=0.92, thumb_w=0.80, wrist=0.73, forearm=0.67,
+                              finger_front=0.92, thumb_w=0.80, wrist=0.73, forearm=0.67, elbow=0.82,
                               bands=[(0.004, 0.024, 0.0)],
                               folds=[(0.050, 0.006), (0.085, 0.006), (0.120, 0.007), (0.160, 0.007)]),
                    # five-step ramps (dark .. light): the 8/27/50/73/92 % brightness pixels of each region in her HUD
@@ -137,9 +137,9 @@ CHARS = {
                                 skin=((131, 73, 49), (141, 83, 57), (162, 104, 74), (173, 117, 85), (199, 153, 117)),
                                 nail=((162, 104, 74), (173, 117, 85), (188, 135, 101), (199, 153, 117), (214, 175, 150)),
                                 cuff=((52, 23, 13), (63, 29, 17), (74, 36, 20), (95, 49, 29), (107, 63, 45)),
-                                seam=((36, 34, 44), (46, 43, 56), (56, 52, 68), (66, 62, 80), (80, 76, 94)),
-                                forearm=((8, 8, 8), (12, 12, 13), (17, 16, 20), (24, 22, 32), (38, 35, 48)),
-                                fold=((6, 6, 6), (8, 8, 8), (11, 11, 12), (15, 14, 16), (22, 20, 28)))),
+                                seam=((22, 21, 28), (28, 26, 35), (36, 34, 44), (44, 41, 54), (56, 52, 68)),
+                                forearm=((6, 6, 6), (8, 8, 8), (11, 11, 12), (15, 14, 17), (26, 24, 33)),
+                                fold=((4, 4, 4), (5, 5, 5), (7, 7, 7), (9, 9, 10), (14, 13, 16)))),
 }
 GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024)   # m past the wrist joint
 GAME_RIGS = dict(shelly='fury')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
@@ -193,6 +193,8 @@ def reshape_local(j, l, sh):
         wr = sh.get('wrist', fa)
         u = np.clip(z / (0.12 * U), 0, 1)           # wrist -> forearm: a smooth taper over 12 cm
         girth = wr + (fa - wr) * u * u * (3 - 2 * u)
+        if 'elbow' in sh:                          # a further taper toward the elbow (4 -> 20 cm past the wrist): a
+            girth = girth * (1 + (sh['elbow'] - 1) * np.clip((z / U - 0.04) / 0.16, 0, 1))   # slim forearm all the way
         sx = pw * (1 - t) + girth * t
         back = sh.get('palm_back', 1.0) * (1 - t) + girth * t
         front = sh.get('palm_front', 1.0) * (1 - t) + girth * t
@@ -291,24 +293,28 @@ def cell_region(src, joints, jw, pts, name):
     return out.astype(str)
 
 
-LIGHT = np.array([0.25, 1.0, -0.35]) / np.linalg.norm([0.25, 1.0, -0.35])   # bind frame: back of hand, toward the tips
+# bind frame: light from the thumb side (-x: up when the hand holds a gun, the forearm's crest), over the back of
+# the hand (+y) and a little toward the tips: lit crests on top, dark undersides, as the voxel weapons are lit
+LIGHT = np.array([-0.75, 0.6, -0.25]) / np.linalg.norm([-0.75, 0.6, -0.25])
 
 
 GLOSS = dict(bombshell=(104, 100, 100), deanova=(80, 80, 76), wes=(76, 72, 66), shelly=(64, 60, 80))   # leather highlights
 
 
-def colours(regions, cell_idx, normals, name, palette):
+def colours(regions, cell_idx, normals, name, palette, cavity=None):
     """Five steps from each region's ramp (dark, dark-mid, mid, mid-light, light) chosen by the baked light
     and mottled one step per voxel (surface normal against a light over the back of the hand and toward
     the tips); glossy glove leather gets a highlight band where the light hits it squarely."""
     reg = CHARS[name]['regions']
     lam = normals @ LIGHT
-    band = np.digitize(lam, [-0.45, -0.1, 0.3, 0.65])
-    # mottle, as the voxel weapons are painted (Voxel Duke's style): a fixed per-voxel jitter of one ramp step (about a sixth
-    # of the voxels darker, a tenth lighter), from a hash of the cell, so the shading is not flat bands
-    c = np.asarray(cell_idx, np.int64)
+    if cavity is not None:                         # ambient occlusion: creases between fingers, under the knuckles
+        lam = lam - 1.6 * (np.asarray(cavity) - 0.5)   # and at the wrist darker, convex edges lighter
+    band = np.digitize(lam, [-0.5, -0.15, 0.25, 0.6])
+    # a light mottle under the form shading (Voxel Duke's style, kept subtle): one ramp step on 2 x 2 x 2 blocks,
+    # about a tenth darker and a twentieth lighter, from a hash of the block
+    c = np.asarray(cell_idx, np.int64) // 2
     h = (c[:, 0] * 73856093 ^ c[:, 1] * 19349663 ^ c[:, 2] * 83492791) % 97
-    band = np.clip(band - (h < 17) + (h > 88), 0, 4)
+    band = np.clip(band - (h < 10) + (h > 92), 0, 4)
     rgb = np.zeros((len(regions), 3), np.uint8)
     for r in set(regions):
         ramp = reg.get(r, reg['hand'])
@@ -528,7 +534,14 @@ def voxel_hand(src, P, tris, name, palette, s_mm):
     _, nc = cKDTree(sp).query(centres)
     regions = cell_region(src, joints, sw[nc], centres, name)
     rgb = np.zeros(solid.shape + (3,), np.uint8)
-    rgb[tuple(cells.T)] = colours(regions, cells, sn[nc], name, palette)
+    from scipy import ndimage as _nd
+    occ = _nd.gaussian_filter(solid.astype(np.float32), 2.6)[tuple(cells.T)]   # local fill: > 0.5 in a crease (broad,
+    #                                                       so the voxel steps of a tapering forearm do not band it)
+    # shading normals from the smoothed voxel shape (the source mesh's sparse rings band a forearm in stripes)
+    f = _nd.gaussian_filter(solid.astype(np.float32), 2.2)
+    gn = -np.stack([g[tuple(cells.T)] for g in np.gradient(f)], 1)
+    gn /= np.linalg.norm(gn, axis=1, keepdims=True) + 1e-9
+    rgb[tuple(cells.T)] = colours(regions, cells, gn, name, palette, cavity=occ)
     A3 = np.zeros((3, 4))
     A3[0, 0] = A3[1, 1] = A3[2, 2] = s_u
     A3[:, 3] = lo
