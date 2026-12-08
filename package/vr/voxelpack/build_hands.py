@@ -132,6 +132,19 @@ CHARS = {
                regions=dict(hand=((4, 4, 4), (12, 12, 20), (24, 24, 24), (36, 32, 32), (48, 44, 48)),
                             cuff=((4, 4, 4), (12, 12, 20), (24, 24, 24), (36, 32, 32), (48, 44, 48)),
                             forearm=((113, 64, 40), (153, 101, 68), (170, 117, 80), (186, 145, 105), (206, 174, 129)))),
+    # Demon Throne's second hero, the knight (character 1; HUD 6746 / 6782 / 6898 / 9141 of the mod's WGR2 art): spiked
+    # dark-steel gauntlets with a knuckle plate and a steel vambrace to mid-forearm, the bare tan forearm above it; an
+    # armoured hand, bulkier than the gunslinger's. Steel ramp sampled from those tiles (constants only); the skin is
+    # the gunslinger's. Built into games/dt/hands/knight (HAND_SUBDIR).
+    'dt_knight': dict(pchar=None, label='Demon Throne knight',
+                      look='dark-steel spiked gauntlets with a knuckle plate, a steel vambrace to mid-forearm, the bare '
+                           'tan forearm above it',
+                      shape=dict(palm_w=1.08, palm_back=1.16, finger_w=1.06, finger_back=1.10, thumb_w=1.06, wrist=1.22,
+                                 forearm=1.16),
+                      regions=dict(hand=((12, 12, 14), (24, 22, 26), (40, 38, 42), (62, 58, 62), (96, 90, 96)),
+                                   cuff=((30, 28, 32), (50, 48, 52), (76, 72, 76), (108, 102, 108), (150, 142, 150)),
+                                   armour=((18, 18, 20), (34, 32, 36), (56, 52, 56), (84, 80, 84), (124, 116, 122)),
+                                   forearm=((113, 64, 40), (153, 101, 68), (170, 117, 80), (186, 145, 105), (206, 174, 129)))),
     # A.W.O.L.'s soldier (HUD 5120 knife hand, 5130, 5160 pistol hands of awol.grp): bare brown hands and forearms; a
     # lean male hand, the forearm narrowing into the wrist without Duke's bulk (5120, side on: wrist 0.71 L of the
     # wrist-knuckle length, the forearm by the wrist 0.47 L). Skin ramp sampled there (constants only).
@@ -174,13 +187,15 @@ CHARS = {
                                 forearm=((6, 6, 6), (8, 8, 8), (11, 11, 12), (15, 14, 17), (26, 24, 33)),
                                 fold=((4, 4, 4), (5, 5, 5), (7, 7, 7), (9, 9, 10), (14, 13, 16)))),
 }
-GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024, dt=0.012, awol=None)   # m past the wrist joint
-GAME_RIGS = dict(shelly='fury', dt='dt', awol='awol')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
+GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024, dt=0.012, awol=None,
+                 dt_knight=0.112)   # m past the wrist joint
+GAME_RIGS = dict(shelly='fury', dt='dt', awol='awol', dt_knight='dt')   # characters that are another game's own hands: exports/eduke32/games/<game>/hands
+HAND_SUBDIR = dict(dt_knight='knight')      # a game character's own hands: games/<game>/hands/<character> (the game's shared ones stay)
 # The forearm (2 cm past the wrist on) is voxelised in 2x2x2 blocks to save vertices; a character listed here keeps
 # single voxels there and smooths the shell's occupancy along the forearm first (sigma in voxels), so its bare
 # forearm's outline tapers without the 2-voxel terraces and the source rings' bumps (the Demon Throne hero:
 # the user's review of 2026-12-08, "the forearm outline shows slight steps").
-FOREARM_SMOOTH = dict(dt=1.6)
+FOREARM_SMOOTH = dict(dt=1.6, dt_knight=1.6)
 
 
 # ------------------------------------------------------------------ source
@@ -300,7 +315,9 @@ def cell_region(src, joints, jw, pts, name):
                 out[i] = 'hand'
             continue
         if z < 0:
-            if name == 'mando' and y > 0.004 and -0.10 < z < -0.07:
+            if name == 'dt_knight' and y > 0.004 and -0.10 < z < -0.07:
+                out[i] = 'cuff' if z < -0.096 else 'armour'        # the knuckle plate, a light front edge
+            elif name == 'mando' and y > 0.004 and -0.10 < z < -0.07:
                 out[i] = 'plate_edge' if z < -0.096 else 'armour'      # knuckle plate, light front edge
             elif name == 'bombshell' and y > 0.004 and abs(x + 0.002) < 0.0035 and -0.085 < z < -0.012:
                 out[i] = 'seam'
@@ -402,6 +419,9 @@ RELIEF = {
     'deanova': [dict(z=(0.068, 0.078), h=5.0), dict(z=(0.081, 0.091), h=5.0),    # the two orange bangles
                 dict(z=(0.045, 0.050), h=1.5)],                                  # the opera glove's top hem
     'dt': [dict(z=(0.000, 0.012), h=2.0)],                                       # the glove cuff
+    'dt_knight': [dict(z=(0.100, 0.112), h=3.0),                                 # the vambrace's rolled top rim
+                  dict(z=(0.000, 0.010), h=2.0),                                 # the gauntlet's wrist ridge
+                  dict(z=(-0.10, -0.07), dorsal=True, h=3.0)],                   # the knuckle plate
 }
 
 
@@ -809,6 +829,8 @@ def build_char(name, palette, wrist=False):
         rec['voxel_duke'] = look                 # which Voxel Duke voxels and palette indices were used
     out_dir = EXP / 'hands' if name == 'duke' else \
         EXP / 'games' / GAME_RIGS[name] / 'hands' if name in GAME_RIGS else EXP / 'characters' / name / 'hands'
+    if name in HAND_SUBDIR:
+        out_dir = out_dir / HAND_SUBDIR[name]
     rel = out_dir.relative_to(ROOT).as_posix()
     rec['hands'] = f'{rel}/vr_hand_{{side}}_shell'
     rec['files'] = {}
@@ -842,7 +864,8 @@ def main():
     data = {n: build_char(n, palette, wrist=args.get('wrist') == '1') for n in names}
     (ROOT / 'metadata' / 'assets').mkdir(parents=True, exist_ok=True)
     for n in [n for n in names if n in GAME_RIGS]:          # another game's own hands: their own record
-        (ROOT / 'metadata' / 'assets' / f'{GAME_RIGS[n]}_hands.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
+        stem = f'{GAME_RIGS[n]}_{HAND_SUBDIR[n]}_hands' if n in HAND_SUBDIR else f'{GAME_RIGS[n]}_hands'
+        (ROOT / 'metadata' / 'assets' / f'{stem}.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
     if 'duke' in data:
         (ROOT / 'metadata' / 'assets' / 'duke_hands.json').write_text(json.dumps(data['duke'], indent=1))
     if any(n != 'duke' for n in data):
