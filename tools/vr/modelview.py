@@ -94,6 +94,8 @@ def parse():
     p.add_argument('--size', default='1280x800', help='image size (the lab captures are 1280x800)')
     p.add_argument('--shade', type=int, default=0, help='model shade (the game uses the player sector\'s, up to 24)')
     p.add_argument('--trigger', type=float, default=0.0, help='trigger pull 0..1 (index finger curl)')
+    p.add_argument('--offset', default='0,0,0', help='X,Y,Z metres added to the controller and every lab head pose '
+                   '(moves the whole scene by less than a Build unit: the game rounds positions to whole units)')
     p.add_argument('--no-support', action='store_true', help='no off-hand support grip on two-handed models')
     p.add_argument('--offhand', action='store_true', help='draw the off hand relaxed at the lab\'s controller spot '
                    'when it does not support the weapon (as the lab captures show it)')
@@ -128,6 +130,8 @@ def weapon_list(text):
 def prepare_pack(args, root):
     """-> (pack name, seconds). Pack files land in OUT/.mv/root/vrpacks (bound into the sandbox)."""
     vrpacks = root / 'vrpacks'
+    if vrpacks.is_symlink() or vrpacks.is_file():
+        vrpacks.unlink()
     if vrpacks.exists():
         shutil.rmtree(vrpacks)
     vrpacks.mkdir(parents=True)
@@ -165,20 +169,19 @@ def sandbox_command(out, extra_ro):
 
 
 def run_once(args, out):
-    root = out / '.mv' / 'root'
-    root.mkdir(parents=True, exist_ok=True)
-    pack_name, build_seconds = prepare_pack(args, root)
     inputs = [p.resolve() for p in (args.pack, args.assets, args.grp, args.binary) if p]
     inner = [sys.executable, '-I', str(Path(__file__).resolve()), '--_inside', '--out', str(out)]
-    for key in ('weapons', 'views', 'size', 'shade', 'trigger', 'timeout'):
-        inner += [f'--{key}', str(getattr(args, key))]
+    for key in ('weapons', 'views', 'size', 'shade', 'trigger', 'timeout', 'offset', 'pack_dir'):
+        inner.append(f'--{key.replace("_", "-")}={getattr(args, key)}')   # '=': values may start with '-'
+    # The pack is built (--assets) or linked inside the sandbox, where only OUT is writable.
+    inner += ['--assets', str(args.assets.resolve())] if args.assets else ['--pack', str(args.pack.resolve())]
     for f in args.frame:
         inner += ['--frame', f]
     for c in args.compare:
         s, _, d = c.partition('=')
         inner += ['--compare', f'{s}={Path(d).resolve()}']
         inputs.append(Path(d).resolve())
-    inner += ['--grp', str(args.grp.resolve()), '--binary', str(args.binary.resolve()), '--pack', pack_name]
+    inner += ['--grp', str(args.grp.resolve()), '--binary', str(args.binary.resolve())]
     inner += [flag for flag, on in (('--no-support', args.no_support), ('--offhand', args.offhand),
                                     ('--keep-ppm', args.keep_ppm)) if on]
     start = time.monotonic()
@@ -186,10 +189,10 @@ def run_once(args, out):
     summary_path = out / 'summary.json'
     if summary_path.exists():
         summary = json.loads(summary_path.read_text())
-        summary['pack_build_seconds'] = round(build_seconds, 2)
-        summary['wall_seconds_with_sandbox'] = round(time.monotonic() - start + build_seconds, 2)
+        summary['wall_seconds_with_sandbox'] = round(time.monotonic() - start, 2)
         summary_path.write_text(json.dumps(summary, indent=1))
-        print(f'modelview: {summary["wall_seconds_with_sandbox"]:.1f} s in all (pack build {build_seconds:.1f} s) -> {out}', flush=True)
+        print(f'modelview: {summary["wall_seconds_with_sandbox"]:.1f} s in all (pack build '
+              f'{summary.get("pack_build_seconds", 0):.1f} s) -> {out}', flush=True)
     return result.returncode
 
 
@@ -217,7 +220,13 @@ def outside(args):
         raise SystemExit('modelview: needs bwrap and Xvfb')
     weapon_list(args.weapons)   # validate early
     out = args.out.resolve()
+    if ' ' in str(out):
+        raise SystemExit('modelview: the output path must not contain spaces')
+    if out.is_dir() and any(out.iterdir()) and not (out / '.mv').is_dir():
+        raise SystemExit(f'modelview: {out} is not empty and not an earlier modelview output (it would overwrite '
+                         'files named like the views, e.g. lab captures): give a new or empty folder')
     out.mkdir(parents=True, exist_ok=True)
+    (out / '.mv').mkdir(exist_ok=True)
     code = run_once(args, out)
     if not args.watch:
         return code
@@ -294,25 +303,29 @@ def spec_text(args, out_dir, items, width, height):
     lines = [f'size {width} {height}', f'out {out_dir}', 'map modelview.map', f'shade {args.shade}', 'hand 1',
              'eye left', 'ipd 0.063', f'key {KEY[0]} {KEY[1]} {KEY[2]}']
     views = [v.strip() for v in args.views.split(',') if v.strip()]
+    shift = [float(v) for v in args.offset.split(',')]
+    if len(shift) != 3:
+        raise SystemExit('modelview: --offset takes X,Y,Z')
+    moved = lambda pose: [pose[0] + shift[0], pose[1] + shift[1], pose[2] + shift[2]] + list(pose[3:])  # noqa: E731
     for item in items:
         frames = [('rest', item['label'], views)] + [(f, f'{item["label"]}@{f}', [v for v in ('eye', 'side') if v in views] or ['eye'])
                                                       for f in args.frame]
         for frame, label, frame_views in frames:
-            lines += [f'weapon {label} {item["tile"]} {frame}', 'grip ' + ' '.join(map(str, GRIP)),
+            lines += [f'weapon {label} {item["tile"]} {frame}', 'grip ' + ' '.join(map(str, moved(GRIP))),
                       f'support {0 if args.no_support else 1}', f'trigger {args.trigger}']
             if args.offhand:
-                lines.append('offhand ' + ' '.join(map(str, OFFHAND)))
+                lines.append('offhand ' + ' '.join(map(str, moved(OFFHAND))))
             if item['sprite'] >= 0 and frame == 'rest' and 'pickup' in frame_views:
                 lines.append(f'sprite {item["sprite"]}')
             for v in frame_views:
                 if v in LAB_VIEWS:
-                    lines.append(f'view {v} head ' + ' '.join(map(str, LAB_VIEWS[v] + LAB_FOV)) + ' 1')
+                    lines.append(f'view {v} head ' + ' '.join(map(str, moved(LAB_VIEWS[v]) + LAB_FOV)) + ' 1')
                 elif v in ORBIT_VIEWS:
                     yaw, pitch, fov, hands = ORBIT_VIEWS[v]
                     lines.append(f'view {v} orbit {yaw} {pitch} {fov} {hands}')
                 elif v.startswith('head:') and len(v.split(':')) == 7:   # head:X:Y:Z:YAW:PITCH:ROLL, the lab's eye
                     pose = [float(x) for x in v.split(':')[1:]]
-                    lines.append(f'view {v.replace(":", "_")} head ' + ' '.join(map(str, pose + LAB_FOV)) + ' 1')
+                    lines.append(f'view {v.replace(":", "_")} head ' + ' '.join(map(str, moved(pose) + LAB_FOV)) + ' 1')
                 elif v.startswith('orbit:') and len(v.split(':')) == 5:   # orbit:YAW:PITCH:FOV:HANDS
                     yaw, pitch, fov, hands = (float(x) for x in v.split(':')[1:])
                     lines.append(f'view {v.replace(":", "_")} orbit {yaw} {pitch} {fov} {int(hands)}')
@@ -369,7 +382,7 @@ def run_set(args, out, set_name, items, display, width, height, procs):
            **SOFTWARE_GL, 'EDUKE32_TEST_PRIVATE_WINDOW': '1', 'EDUKE32_XR_MODELS': '1'}
     command = [str(args.binary), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm',
                '-j', str(out / '.mv' / 'root'), '-j', str(work / 'grp'), '-j', str(work), '-gamegrp', grp.name, *extra,
-               '-vrpack', args.pack, '-vrmodelview', str(work / 'spec.txt')]
+               '-vrpack', args.pack_name, '-vrmodelview', str(work / 'spec.txt')]
     log = (work / 'game.log').open('w')
     proc = subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
     procs.append(proc)
@@ -384,6 +397,8 @@ def read_report(path):
         key, _, rest = line.partition(' ')
         if key == 'view':
             report.setdefault('views', {})[rest.split(' ', 1)[0]] = rest.split(' ', 1)[1] if ' ' in rest else ''
+        elif key in report and key.endswith('_from'):   # one line per tag
+            report[key] += '; ' + rest
         else:
             report[key] = rest
     return report
@@ -477,17 +492,18 @@ def compare(ours, solid, lab_png, out_png):
     ys, xs = np.nonzero(solid)
     if not len(xs):
         return {'error': 'empty render'}
-    # Only the silhouette's neighbourhood matters (and keeps the 81 shifts quick).
-    y0, y1, x0, x1 = max(0, ys.min() - 8), ys.max() + 9, max(0, xs.min() - 8), xs.max() + 9
+    # Only the silhouette's neighbourhood matters (and keeps the 289 shifts quick).
+    y0, y1, x0, x1 = max(0, ys.min() - 12), ys.max() + 13, max(0, xs.min() - 12), xs.max() + 13
     full_lab, full_mine, full_solid = lab, mine, solid
     lab, mine, solid = lab[y0:y1, x0:x1], mine[y0:y1, x0:x1], solid[y0:y1, x0:x1]
     inner = solid.copy()
     inner[:, 1:] &= solid[:, :-1]; inner[:, :-1] &= solid[:, 1:]; inner[1:] &= solid[:-1]; inner[:-1] &= solid[1:]
     results = {}
-    for dy in range(-4, 5):
-        for dx in range(-4, 5):
-            shifted = np.roll(np.roll(lab, dy, 0), dx, 1)
-            a, b = mine[inner], shifted[inner]
+    iy, ix = np.nonzero(inner)
+    a = mine[iy, ix]
+    for dy in range(-8, 9):
+        for dx in range(-8, 9):   # the lab image moved by (dy, dx): pixel (y, x) shows lab (y-dy, x-dx)
+            b = lab[np.clip(iy - dy, 0, lab.shape[0] - 1), np.clip(ix - dx, 0, lab.shape[1] - 1)]
             gain = (a * b).sum(0) / np.maximum(1, (a * a).sum(0))
             results[(dy, dx)] = float(np.abs(a * gain - b).mean())
     best = min(results, key=results.get)
@@ -501,7 +517,8 @@ def compare(ours, solid, lab_png, out_png):
     return {'pixels': int(solid.sum()), 'mean_abs_diff_at_0': round(results[(0, 0)], 2),
             'best_shift_yx': list(best), 'mean_abs_diff_best': round(results[best], 2),
             'gain_rgb': [round(float(g), 3) for g in gain],
-            'mean_abs_diff_shift_4px': round(sum(results[k] for k in results if max(map(abs, k)) == 4) / 32, 2)}
+            'mean_abs_diff_shift_4px': round(sum(results[k] for k in results if max(map(abs, k)) == 4) / 32, 2),
+            'mean_abs_diff_shift_8px': round(sum(results[k] for k in results if max(map(abs, k)) == 8) / 64, 2)}
 
 
 def sheet(label, pngs, numbers, path):
@@ -538,6 +555,7 @@ def inside(args):
     compare_dirs = dict(c.split('=', 1) for c in args.compare)
     work0 = out / '.mv'
     work0.mkdir(parents=True, exist_ok=True)
+    args.pack_name, build_seconds = prepare_pack(args, work0 / 'root')
     for item in items:   # no stale views or reports from an earlier run
         for old in list(out.glob(f'{item["label"]}-*')) + list(out.glob(f'{item["label"]}.*')) + list(out.glob(f'{item["label"]}@*')):
             old.unlink()
@@ -615,6 +633,7 @@ def inside(args):
                 sheet(label, pngs, numbers, out / f"{label}.png")
             summary['weapons'][label] = entry
     summary['render_seconds'] = round(render_seconds, 2)
+    summary['pack_build_seconds'] = round(build_seconds, 2)
     summary['total_seconds_inside'] = round(time.monotonic() - start, 2)
     (out / 'summary.json').write_text(json.dumps(summary, indent=1))
     for label, entry in summary['weapons'].items():

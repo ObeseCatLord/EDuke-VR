@@ -52,6 +52,13 @@ python3 tools/vr/modelview.py --pack PACK --out work/mv --weapons pistol,vacatio
 - `--shade N` sets the model shade. The game uses the player sector's shade, capped at 24.
 - `--size WxH` sets the image size. The default is 1280x800, the lab capture size.
 - `--watch` renders again whenever the pack folder, or the asset pack directory, changes.
+- `--offset X,Y,Z` moves the controller and every lab head pose together, in metres (see below).
+- OUT must be a new or empty folder, or an earlier modelview output: the tool refuses any other folder,
+  because it replaces files named like the views (lab capture folders use the same names).
+- With `--assets`, the pack is built inside the sandbox, where only OUT is writable, so the asset tree
+  cannot be changed by the tool.
+- `--frame fire_NN` for a counter the model does not author shows the nearest earlier authored
+  `fire_NN`, as the game holds it; the report says `frame fire_04 4 held for fire_05`.
 
 Output in OUT:
 
@@ -60,7 +67,7 @@ Output in OUT:
 | `<weapon>-<view>.png` | one image per view |
 | `<weapon>.png` | a sheet of all views with the numbers |
 | `<weapon>-pickup-vs-sprite.png` | the level model, turned to the pickup sprite's angle, beside the sprite |
-| `<weapon>-<view>-vs-lab.png` | with `--compare`: lab, viewer and their difference inside the model's silhouette |
+| `<weapon>-<view>-vs-lab.png` | with `--compare`: lab, viewer and their difference inside the model's silhouette (`--compare` adds about 2 s per view) |
 | `<weapon>.txt` | the engine's report: frame names, the frame used, every tag in metres (model axes: +X forward, +Y right, +Z up), bounds, hold and support pose names, measurements, per-view time |
 | `summary.json` | everything above plus timings and the game logs |
 
@@ -77,7 +84,7 @@ signs are those of `package/vr/voxelpack/holdaxis.py`, and the results agree wit
 | `measure pitch` | the forearm against the bore seen from the side |
 | `measure roll` | the back of the hand about the forearm. 0 means it faces right. |
 | `measure dy`, `measure dz` | the wrist's offset from the muzzle-height bore line, in metres. Positive dy is left of the bore; positive dz is above it. |
-| `palm_from TAG` | where the palm joint sits relative to the grip tags (`tag_palm_right`, `tag_grip`), in mm along the bore, to the left and up. It shows where the grip point lies inside the hand. |
+| `palm_from TAG` | the palm joint's offset from the grip tags (`tag_palm_right`, `tag_grip`), in mm along the bore, to the left and up. It is an offset, not a test that the tag lies inside the hand mesh: e.g. pistol -13 / -26 / 0 means the palm joint is 13 mm behind and 26 mm right of `tag_palm_right` (the hand's own thickness). |
 | `support_palm_from tag_support` | the same for the off hand against `tag_support` |
 | `pickup vs sprite` | silhouette IoU of the `pickup` render against the pickup ART tile, at the sprite's size. The best turn and side are searched, and the sprite's turn is reported; for example, the pistol pickup is drawn turned 8 degrees. The traced base models score 1.00, as `spritematch.py` reports. The Poison Shooter is modelled after the HUD, so it scores lower by design. |
 
@@ -114,24 +121,31 @@ The engine mode starts no OpenXR session; `EDUKE32_XR` is unset, as in `--deskto
 ## Match against the lab
 
 The viewer ran with `--no-support --compare base=work/shots/rb --compare vacation=work/shots/rv` on the
-1.0 release pack, which is the same build as those lab captures. Inside the viewer's silhouette the lab
-pixels are the same model. One brightness gain per channel is fitted for the level's shade and fog. The
-table gives the mean absolute difference (0-255) at no shift and at the best shift within 4 px. The last
-column is for comparison: the same measure with the lab image shifted 4 px.
+1.0 release pack (`work/release-1.0c/.../vrpacks/voxel-original.zip`). Its pistol, shotgun, chaingun, hand
+shell and Poison Shooter MD3s are byte-identical (md5) to `work/voxrel-assets`, the lab's asset tree.
+Inside the viewer's silhouette the lab pixels are the same model; one brightness gain per channel is
+fitted for the level's shade and fog. The table gives the mean absolute difference (0-255) at no shift,
+at the best shift searched within +-8 px, and with the lab image 4 px off (for scale). All 24 views:
 
-| weapon / view | at 0 px | best shift (y, x) | 4 px off |
-|---|---|---|---|
-| pistol eye (`fp`) | 6.8 | 0, 2: 3.0 | 12.5 |
-| pistol back | 1.2 | 0, 1: 1.2 | 9.8 |
-| pistol top | 3.3 | 1, 0: 2.6 | 19.2 |
-| shotgun side | 4.7 | 0, 1: 4.6 | 18.8 |
-| chaingun side | 3.3 | 0, -2: 1.7 | 9.7 |
-| Poison Shooter (vacation chaingun) eye | 5.4 | 0, 2: 3.3 | 11.2 |
-| Poison Shooter top | 2.3 | 0, 0: 2.3 | 14.5 |
+| weapon | eye (`fp`) | side | top | left | thumb | back |
+|---|---|---|---|---|---|---|
+| pistol | 6.8; 0,2: 3.0; 12.2 | 3.6; 0,1: 3.6; 12.1 | 3.3; 1,0: 2.6; 19.2 | 6.4; 0,-3: 2.3; 15.2 | 7.7; 0,-6: 3.3; 12.4 | 1.2; 0,1: 1.2; 9.8 |
+| shotgun | 11.7; 0,3: 6.5; 15.4 | 4.7; 0,1: 4.6; 18.7 | 6.9; -1,-1: 3.8; 15.5 | 4.5; 0,-1: 4.4; 20.1 | 4.3; 2,0: 3.7; 8.0 | 1.6; 0,1: 0.7; 10.4 |
+| chaingun | 6.4; 1,1: 5.8; 12.3 | 3.3; 0,-2: 1.6; 9.6 | 11.9; -1,-5: 2.5; 14.7 | 4.1; 0,-1: 3.7; 10.7 | 6.7; 1,-1: 6.4; 9.0 | 4.6; 0,-3: 1.1; 9.7 |
+| Poison Shooter | 5.4; 0,2: 3.3; 11.0 | 2.3; -1,-1: 1.7; 8.4 | 2.3; 0,0: 2.3; 14.2 | 4.5; 1,-2: 3.3; 9.1 | 4.6; 1,-3: 4.3; 6.6 | 3.5; 0,-2: 1.4; 9.7 |
 
-The two renders agree to within 1-3 px at 1280 x 800, which is about 1.3 mm at the hand. That is half a
-Build unit: the game rounds model and eye positions to whole Build units (2.6 mm), and the lab's player
-stood at other sub-unit positions.
+(cell: diff at 0 px; best shift y,x: diff there; diff 4 px off)
+
+Every best shift is within 0-6 px at 1280 x 800 (none at the edge of the search). The largest are the
+close views (thumb 23 cm, top), where 6 px is about 2 mm. That is the size of the game's own position
+rounding: model roots and eyes are whole Build units (2.6 mm horizontally). The lab's player stood at
+other sub-unit positions, so the rounding falls differently. `--offset X,Y,Z` moves the head and
+controller together by less than a unit, which changes only that rounding. A 3 x 3 sweep (0 / 0.87 /
+1.74 mm in x and z, pistol and shotgun, 12 views) moved individual residuals by up to 5 px, e.g. pistol
+thumb 6 -> 3 -> 8 px and shotgun eye 3 -> 0 px. The best phase brought 10 of 12 views to 0-1 px, but no
+phase zeroed all of them: the pistol's `left` view kept 3 px in every phase. The remainder is consistent
+with the FOV (taken from a two-decimal lab log line) and the guessed 63 mm IPD. The geometry (placement,
+hold, hand shell) is the game's.
 
 These things differ from the lab by design:
 
