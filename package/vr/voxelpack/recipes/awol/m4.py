@@ -14,6 +14,7 @@ carry the muzzle flash; recoil base + 1..4; reload reloadcount / 2: 1-7 -> 5370-
   (14 down); fire_08 5380: going in (5 down); 5381-5383 seated; fire_09 5384-5386: the charging handle pulled
   (9 voxels = 5 cm); 5387-5388 rest.
 Casings (CASING_RIFLE) leave the ejection port on the upper receiver's right."""
+RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'shotgun'
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path

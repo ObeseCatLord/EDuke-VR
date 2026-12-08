@@ -17,6 +17,7 @@ by sideflag; empty 5158 / 5168; reload 5170 + reloadcount / 2):
   fire_10 5186-5189: the slide pulled back by the off hand; fire_11 5190: running forward; 5191-5195 rest.
 Casings leave the ejection port on the slide's right (CASING_PISTL, state shelleject).
 """
+RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'pistol'
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path

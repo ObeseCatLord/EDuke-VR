@@ -13,6 +13,7 @@ carry the muzzle flash; recoil w_count_corr 1 -> base + 1 / 3, 2 -> base + 2 / 4
   gone; fire_07 5430: the new one below; fire_08 5431: rocking in; fire_09 5432: nearly seated; fire_10 5438-5440:
   the bolt handle pulled back; the rest at rest.
 Casings (CASING_RIFLE) leave the ejection port on the receiver's right."""
+RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'shotgun'
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
@@ -42,11 +43,12 @@ def build(m):
     m.box((5, 10), (-1, -1), (0, 3), None); m.box((5, 10), (1, 1), (0, 3), None)
     # rear leaf: 5 wide, a one-voxel U-notch in its top row
     m.box((64, 66), (-9, -3), (0, 0), None); m.box((64, 66), (3, 9), (0, 0), None); m.box((64, 66), (0, 0), (0, 0), None)
+    m.box((67, 161), (0, 0), (0, 0), None)        # behind the leaf the line runs over the receiver: nothing on it
     m.mark('sight_front', x=(7, 8), y=(0, 0), z=(0, 0))
     m.mark('sight_rear', x=(64, 66), y=(-1, 1), z=(0, 0))
     m.option(sight_zero_m=50)
     # the bolt carrier's handle on the right (hidden side): a stub out of the receiver
-    m.box((80, 83), (-6, -4), (7, 8), 'steel', shade=4)
+    m.box((80, 83), (-6, -4), (7, 8), 'steel', shade=2)
     m.assign('bolt', (79, 84), (-6, -4), (6, 9))
     m.assign('mag', (64, 92), (-9, 9), (16, 47))
     G.poses(m, {5: {'mag': dict(move=(-3, 0, 5))}, 6: {'mag': dict(hide=True)}, 7: {'mag': dict(move=(-4, 0, 14))},

@@ -448,15 +448,25 @@ far** (everything is in `recipes/awol/`; scratch tools in `work/t/`, not committ
 **State per gun (models only, checked with the model viewer `awol:<gun>`, `work/t/sightpic.py` = the exact sight
 picture from the voxels, `work/t/framediff.py` = what moves per MD3 frame):**
 
-| Gun | Recipe | Sights | Frames per HUD tile | Viewer (yaw / pitch / roll, pickup IoU) | RELEASE |
-| --- | --- | --- | --- | --- | --- |
-| Beretta | done, `3e95d89`+ | notch, post seen in it | slide, magazine | 0.0 / -0.3 / 0.0, 1.0 | not yet |
-| MP5 | rewritten | hooded post + drum aperture | cocking handle, magazine | 0.0 / -0.3 / 0.0, 0.99 | not yet |
-| SPAS-12 | rewritten | post + ghost ring between the folded stock's arms | pump | - | not yet |
-| M4 | rewritten | A2: post between ears + aperture, handle groove | magazine, charging handle | - | not yet |
-| AK-47 | rewritten | post between ears + U-notch | magazine, bolt handle (right side) | - | not yet |
-| RPG-7 | todo | | | | |
-| knife | todo | | | | |
+| Gun | Sights (sight radius, line over the bore, zero) | Frames per HUD tile (what moves) | Viewer yaw / pitch / roll, pickup IoU; holdaxis thumb | RELEASE |
+| --- | --- | --- | --- | --- |
+| Beretta | notch 1 vox in a 5-wide blade, post 1 vox (15.3 cm, 1.7 cm, 15 m) | slide (shot, recoil, empty lock, racking), magazine (drop, gone, in) | 0.0 / -0.3 / 0.0, 1.00; 41.8 mm | True |
+| MP5 | hooded post + drum aperture 1x2 (37.1 cm, 4.7 cm, 25 m) | flash on the shot tiles, cocking handle back / slapped, magazine | 0.0 / -0.3 / 0.0, 0.99; 43.1 mm | True |
+| SPAS-12 | post + ghost ring 1x2 between the folded stock's arms (54.7 cm, 3.6 cm, 25 m) | pump half / full back | 0.0 / -0.3 / 0.0, 0.998; 39.4 mm | True |
+| M4 | A2: post between ears + aperture 1x2, carry-handle groove (40.4 cm, 5.6 cm, 50 m) | magazine, charging handle | 0.0 / -0.3 / 0.0, 0.998; 43.6 mm | True |
+| AK-47 | post between ears + U-notch in a 5-wide leaf (31.2 cm, 5.2 cm, 50 m) | bolt handle (right side, recoil and racking), magazine rocked out / in | 0.0 / -0.3 / 0.0, 0.998; 43.3 mm | True |
+| RPG-7 | post between the frame's ears + loop aperture 1x2 (26.5 cm, 4.8 cm, 100 m) | rocket gone after the shot, pushed in on the reload | 0.0 / -0.3 / 0.0, 0.995; 45.2 mm (forward trigger grip: exception) | True |
+| knife | - | none (fixed blade) | 0.0 / 0.0 / 0.0 (blade up out of the fist: exception), 0.998; 36.1 mm | True |
+
+Every recipe is `RELEASE = True` on the offline bar (viewer numbers above, `validate.py` ok, every `zero_deg` -
+`dip_deg` < 0.001 deg, `work/t/sightpic.py`: the front post is the first voxel seen through the rear sight on the
+line and nothing stands on the line, `framediff.py`: only the named part moves, the knife nothing). Not proven in
+game yet (coordinator's final run). Short / known: the AK-47 and M4 stocks touch the top of the straight forearm a
+little (the rule's straight wrist with a stock that drops below the grip's top), the RPG-7's heat shield likewise;
+the muzzle flash cannot be keyed by HUD tile on the SPAS-12, M4, AK-47 and RPG-7 (shot drawn on the idle tile); the
+knife sheet's colour check is 5.6 / 255 (guard strip, lighting), the others <= 0.9. Sheets (scratch):
+`work/sheets/awol/<gun>.png` (references, Blender turntable in bwrap, HUD angle, colour check); viewer renders
+`work/mv/all1`, frames `work/mv/bf`, `mp1`, `ak2`; sight pictures `work/t/sp_all.png`.
 
 Working set-up: `work/vx/assets` (copy of `../eduke32-vr/work/vx/assets/voxel-original` + links), rebuild
 `work/t/upd.sh awol/<gun>[,..] [--no-holds]` (about a minute with the hold), view `work/t/mv.sh OUT awol:<gun>/<icon>

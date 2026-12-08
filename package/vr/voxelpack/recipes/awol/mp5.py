@@ -13,6 +13,7 @@ flash, corr 1 = base + 2 / 4 / 6; reload 5220 + reloadcount / 2):
   coming out (6 down), fire_07 5235-5248: gone, fire_08 5249: the new one below the well (12 down), fire_09 5250:
   going in (4 down), fire_10 5251-5254: seated, the handle still back; 5255-5266: the handle slapped forward (rest).
 Casings leave the ejection port on the receiver's right (CASING_PISTL)."""
+RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'shotgun'
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
