@@ -42,7 +42,7 @@ its own animation frames (firing, reload, the kick) and Sam's hands. The Duke mo
 suppresses them for this game: "VR model pack ... has no overlay for this game"), so neither Duke's hands nor Duke's
 models appear, whatever set is chosen. The solid-pickup fallback (`vr_fatsprites`) needs a model set's hand rig, so it
 does not apply here. There are no sights to line up and no scope to picture-in-picture (the RAPTOR's zoom is a
-full-screen 2D overlay, below). The fast model viewer has nothing to load for this mod (no models), so no `ss:` set was
+zoom that the TC shows by hiding the rifle and the crosshair, with no scope picture: below). The fast model viewer has nothing to load for this mod (no models), so no `ss:` set was
 added to it.
 
 ## Weapons (slots, keys, variants)
@@ -70,7 +70,9 @@ There is **no knife** in this TC: its only melee weapon is the kick (slot 0) and
 
 All in `package/vr/games/serioustc/vrgame.txt` (comments cite the CON) unless noted.
 
-- **Weapons in the hand.** The TC's own HUD frames on a card in the weapon hand (see above); shots leave the hand: the
+- **Weapons in the hand.** The TC's own HUD frames on a card in the weapon hand (see above), cropped to their opaque
+  pixels (new profile line `weaponcard opaque`: the TC draws each gun in a corner of a 1024-px transparent tile, so the
+  whole rectangle centred on the hand left the gun 30-45 cm to its right); shots leave the hand: the
   native hitscans (Schofields, shotguns, Thompson, minigun) as for Duke, and its custom projectiles (lasergun,
   flamethrower, cannon, plasma, sniper, Nharre) now too (`G_VRCustomHandShots`, `vrshoot.cpp`: a Duke-data conversion
   counts as a total conversion).
@@ -99,8 +101,10 @@ All in `package/vr/games/serioustc/vrgame.txt` (comments cite the CON) unless no
   New profile line `list UP DOWN SELECT when ...` (`vr.cpp`): while it is up, the panel floats in front, the menu laser
   shows on it, **moving the beam up or down steps through the entries** (one step per 6 % of the panel's height, as the
   mouse does on a flat screen; it is relative, not "point at the entry"), the **trigger chooses**, a left-stick flick
-  steps too, and head look / turning are zeroed (otherwise every head nod moved the highlight). The intro's avatar
-  choice (NETTIEINTROPROFILVAR) is the same list.
+  steps too, and head look / turning are zeroed (otherwise every head nod moved the highlight).
+- **The intro's avatar choice** (INTRO3, NETTIEINTROPROFILVAR) is not that list: its keys 1-6 only set
+  NETTIEAVATARTYPE and Look_Down accepts it. Profile `list var NETTIEAVATARTYPE 0 5 Look_Down`: beam / stick steps
+  change the choice, the trigger accepts.
 - **Screens:** NETRICSA, the avatar choice, its camera cutscenes (`camerasprite`), the secret ending message and the
   D-6.GRO "cursed" screens float in front (`screen when ...`).
 - **Crosshair:** the engine's own (2523, the TC only hides it in some states: `EVENT_DISPLAYCROSSHAIR`,
@@ -118,12 +122,66 @@ All in `package/vr/games/serioustc/vrgame.txt` (comments cite the CON) unless no
 
 ## Lab results
 
-RESULTS
+All in the Linux software-XR lab (`tools/vr/software_xr_lab.py`, private Xvfb/Monado/llvmpipe, under the shared lab
+lock), `smoke_xr_scene.py --game SERIOUSTC --grp DUKE3D.GRP (Atomic 1.5) --pack voxel --cvar r_precache=0`, level
+`2,1` (CUSTOM GAME, Temple of Hatshepsut) unless noted; weapons from the TC's own cheat (`xr_cheat 21`, its
+"DNWEAPONS": every weapon and its GOT/SELECTED gamevars) plus `xr_weapons` for ammo. Scenes `tools/vr/scenes/serioustc-*.json`.
+Captures and logs were deleted after these results were taken (disk).
+
+| What | Scene | Result |
+|---|---|---|
+| Startup | any | "Total conversion on Duke's data: Serious Sam ...", "VR model pack "voxel" has no overlay for this game: not used"; 0 CON errors and 0 missing files (before the case fix: 10 CON errors, then SIGSEGV; 35 missing `DUMMYPLAYER\` hightiles). |
+| Akimbo Schofields | `serioustc-akimbo`, `-weapons` | Card sprites split per frame (`tile=6479 split=320`, sides 0 and 1); shots alternate `gun=right hand=weapon` offset 132,-134 direction 10976,-30742 and `gun=left hand=off` offset -134,-132 direction -11352,-30605 (mirror images, 3 pairs per trigger hold); each revolver moves with its own hand; the left one flashes on frame 6485. |
+| Two crosshairs | `serioustc-weapons` (`xr_crosshair`) | The crosshair segment changed two separate spots of the left eye, x 249-253 and 388-389 (640-px eye): one crosshair per gun. They are tiny (the TC's crosshair at its own scale). |
+| Every weapon held | `serioustc-weapons`, `-projectiles`, `-colt` | Each key reached its weapon and each variant toggle worked (kick, two Schofields -> one, coach gun -> pump, minigun -> Thompson, RPG, lasergun -> RAPTOR, flamethrower, Nharre, SBC cannon -> plasma thrower, Serious Bomb). Captures show each one's own HUD art in the hand: Sam's leg for the kick, the revolvers, the shotguns with Sam's gloved hand, the minigun and the flamethrower firing, the RAPTOR with its laser sight, the huge cannon barrel, the plasma thrower. The single Schofield first hung 30-45 cm right of the hand (its pixels sit in the corner of a 1024-px tile); with `weaponcard opaque` it sits in the hand. |
+| Shots from the hand | same | Native hitscans: "VR hand hitscan: from 4919,24432,-2166" (the hand, not the eye at z -3808); RPG "VR native projectile" from the hand; every TC projectile "VR custom projectile ... origin=4919,24432,-2166": SSGREENLASER 6636/6641, SBCPROJ 6646, plasma 12574, SSFLAMEGUNPROJ 7065 (20). |
+| Kick hit | `serioustc-kick` | A Gnaar spawned 1 m ahead (`xr_spawn 5429 420`); trigger: "VR head kick: ... target=6671 inRange=1" twice; it is gone in the next capture. Left trigger: the quick kick with Sam's red sneaker. |
+| Serious Bomb throw | `serioustc-weapons` | Hold trigger, swing, release: "VR physical throw sample speedUnits=4" -> "VR native pipebomb ... mode=2" from the hand; the bomb lies 3 m ahead, the detonator in hand. |
+| NETRICSA | `serioustc-netricsa` | Left X opens it (menutoggle 1, the panel floats); beam down 4 steps: menuitem 0 -> 4; up 2 -> 2; head pitched +-15 degrees: stays 2; trigger: Open -> "inventory data files" page (menutoggle 4); left-stick flick: 23 -> 24; left Y: closed (menutoggle 0). |
+| Avatar choice (intro) | `serioustc-intro`, `-avatar` (`--level 1,3`) | Camera scenes, then the avatar screen at ~27 s (NETTIEINTROPROFILVAR 1, floating, list active); beam down two steps: "VR list: choice 1", "choice 2"; trigger: NETRICSA_EXIT_MENU -> screen closed with avatar 2 kept; the camera scenes go on (camerasprite 21 -> 22) with left-grip presses. |
+| Wheels, wrists | `serioustc-weapons`, `-projectiles` | Weapon wheel opened with 14 slots and the TC's icons (no item picked in the lab). Wrist HUD: the native numbers split (health/armour left, ammo right); with `wristhud rest 0.8` Sam's head moves next to the ammo on the right wrist ("rest HUD: band=0.80 left=empty right=drawn"). |
+| Sniper zoom | `serioustc-weapons` | Right stick click: USESCOPE 1 (the TC's quote "SNIPER SCOPE ZOOM"); the TC then hides the rifle and the crosshair and draws no scope picture (its ZOOMHD tile 7635 is defined but never drawn by its scripts). |
+| Stock Duke regression | `duke-regress-serioustc` (World Tour GRP, E1L1, voxel pack) | Unchanged: the Voxel Duke set loads, the held pistol with the VR hands ("OpenXR held model: weapon=1 family=1"), its shot from the hand ("VR hand hitscan"), the shell, the shotgun model, the menu laser hovers and clicks native menu entries (the "abort this game?" prompt). |
+| World Tour GRP | `serioustc-akimbo` with the Steam World Tour `DUKE3D.GRP` | Starts and plays the same (TC detected, the akimbo Schofields fire right/left from their hands, cards in each hand, the single Schofield in the hand). The TC's manual asks for Atomic 1.5; nothing different was seen in this run. |
+| Lab teardown | stock Duke and World Tour runs | Both logged "Caught signal: SIGSEGV" only after "Fatal IO error ... on X server :105" at the scene's end: the harness stops the launcher, the lab then removes Xvfb under the still-running game. Not a game crash (the scenes had passed). |
+| Title menus | `serioustc-title` (`--level title`) | The TC's restyled main menu floats; the laser hovers its entries as the beam moves (entry 4, 5, 6 logged), the trigger clicks (entry 6 opened the quit prompt, menu 500). |
 
 ## Not done / not working
 
-NOTDONE
+- **No 3D models, so no 3D hold, sights or scope PiP** (none exist; making them was ruled out). The VR Setup option
+  "Weapons without a model" (`vr_fatsprites`) does nothing here: solid pickups need a model set's hand rig, and no set
+  loads on this game; every weapon is the 2D card either way. `vr_models` has nothing to switch.
+- **The NETRICSA laser steps, it does not point:** moving the beam up/down by 6 % of the panel moves the highlight one
+  entry; where the dot is does not pick the entry under it (the TC's list has no cursor or entry positions to aim at).
+- **Sniper zoom in VR:** the TC's zoom hides the rifle and the crosshair and shows nothing in exchange (no FOV change in
+  VR); it only raises the bullet's damage. Right stick click still toggles it (and the flashlight on other weapons).
+- **Crosshairs are small** (the TC's own 2523 at its scale; `crosshairscale` in the game's options enlarges them).
+- **Cards stick out:** big TC weapons (the SBC cannon, the flamethrower) are large cards, as on the flat screen.
+- **Untested:** the full START GAME intro from INTRO1 (INTRO3 and its avatar choice were run), the weapon wheel actually picking a variant (`is` lines: only opened), the gadget wheel, the `LOGO.ivf`
+  movie skip (labs start with `-nologo`), `play-game.sh` / `.bat` (syntax checked only; the launcher `eduke32-vr-play`
+  ran every lab), the Use dot, the Nharre card (empty at its capture, mid-fire), a real headset, Windows.
+- **Multiplayer:** not done. The TC keeps its weapon state in global gamevars (`var DBPISTOLSSELECTED 0 0`,
+  `GOTMINIGUN`, `menutoggle`... in `SS3DVARS.CON`, flags 0 = shared by all players), its manual has no multiplayer, and
+  Duke's co-op would mix every player's arsenal; so single player only.
+- Lab weapon switches pressed during a long fire cycle (Nharre: 3 s) were ignored by the TC (it switches only at
+  `weaponcount 0`), as on a flat screen.
 
 ## Merge notes
 
-MERGE
+- Branch `vr-serioustc` from `vr-mod-support` f32e130. No NETVERSION change (no wire format changed).
+- **Shared engine changes:**
+  - `source/build/src/vfs.cpp` `findfrompath`: after every exact / lower / upper try failed, a per-component
+    case-insensitive lookup (with `\` as a separator), non-Windows only, directory listings cached. Affects every game
+    on Linux, only for files that were not found before.
+  - `source/build/src/polymost.cpp`: `polymost_xrSpriteBoundsOpaque` (off unless a profile says `weaponcard opaque`).
+  - `common.cpp` `G_DetectDukeConversion` / `g_dukeConversion` (`common_game.h`), used by `G_LoadVRPack`,
+    `totalConversion()` (vr.cpp) and `G_VRCustomHandShots` (vrshoot.cpp). Duke, its add-ons and AA are unchanged
+    (flag 0).
+  - `vr.cpp`: profile lines `list ...` and `weaponcard opaque`; `cursorUiUp()` also holds while a list is up; the
+    trigger presses the list's SELECT instead of Fire only while a list is up; `akimbo ... pair` takes ranges;
+    test hook `xr_cheat N`. `player.cpp`: a `VR custom projectile` test log.
+- Launchers: `eduke32-vr-play` (`--game` finds the TC by `DATA/SS3DCONS/SS3DVARS.CON`), `make_personal_bundle.py`
+  (`play-game.sh` / `.bat`), `release_gate.py` refuses the TC's files (`ss3ddefs.def`, `SS3DCONS/`, `SERIOUS*.map`,
+  `PLAY_TC.BAT`). `copy_games` ships `games/serioustc/vrgame.txt` with the other profiles.
+- Regression: `test_fury_launch.py` 21 tests OK; `eduke32-net` and `eduke32-xr-amc` (AMCSQUAD=1) build; stock Duke
+  scene below.
