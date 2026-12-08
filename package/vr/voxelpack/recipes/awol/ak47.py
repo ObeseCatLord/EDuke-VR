@@ -13,6 +13,10 @@ carry the muzzle flash; recoil w_count_corr 1 -> base + 1 / 3, 2 -> base + 2 / 4
   gone; fire_07 5430: the new one below; fire_08 5431: rocking in; fire_09 5432: nearly seated; fire_10 5438-5440:
   the bolt handle pulled back; the rest at rest.
 Casings (CASING_RIFLE) leave the ejection port on the receiver's right."""
+# Wrist pitch (coordinator's decision 2026-12-08 for stocked long guns): yaw / roll stay 0, the wrist pitches as on a
+# real pistol grip so the forearm clears the stock: the grip's rake measured on the icon (work/t/rake.py: the
+# grip's mid line 12 deg from vertical), the knuckle line along it and the forearm down-back by the same angle.
+WRIST_PITCH = -12.0
 RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'shotgun'
 from importlib.util import spec_from_file_location, module_from_spec
@@ -36,6 +40,7 @@ def build(m):
                   (5412, 5412, 12), (5414, 5414, 12), (5417, 5417, 12), (5419, 5419, 12),
                   (5422, 5422, 5), (5423, 5429, 6), (5430, 5430, 7), (5431, 5431, 8), (5432, 5432, 9), (5438, 5440, 10)],
           length_m=0.88, hud=[(5410, 5452)],
+          grip_axis=(0.21, 1.0), hold=dict(fist={}, wrist_pitch_deg=WRIST_PITCH),
           grip=dict(x=(108, 118), y=(-4, 4), z=(20, 33)), trigger=dict(x=(101, 102), z=(16, 19)), muzzle=dict(x=(0, 2), z=(7, 10)),
           support=dict(x=(46, 68), z=(9, 14)), support_hold=dict(kind='cradle', wrist_back_deg=70.0),
           casing=dict(x=(84, 94), y=(-4, -3), z=(5, 9)))
