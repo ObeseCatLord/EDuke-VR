@@ -10,13 +10,18 @@ caps, the grip with trigger and guard, the yellow edge lines of the cover. Nothi
 files.
 """
 
+RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer
 AAVOX = 'dea_chaingun'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
 
 CY = -0.5                                             # the gun is 12 voxels wide: y -6 .. 5
 
 
-def build(m):
+def resampled(m):
+    """The previous model: AA's voxel resampled to Voxel Duke density plus kit primitives (kept for reference)."""
     m.material('lit', [92, 95, 65, 67, 69, 71, 73])
     m.aa('dea_chaingun', at=(0, -6, 0), downsample=2)
     # barrel cluster: a round steel bundle with dark grooves between the barrels, bright rings, lit emitters
@@ -69,3 +74,23 @@ def build(m):
     A.animate(m, hud=[(21934, 21939)], frames=[(21935, 21935, 5), (21936, 21936, 6)],
               poses={5: {'barrels': dict(rot=('x', 30.0, (0.0, -0.5, 8.5)))}, 6: {'barrels': dict(rot=('x', 60.0, (0.0, -0.5, 8.5)))}})
     m.mark('muzzle', x=(0, 2), y=(-5, 4), z=(4, 13))
+
+
+def build(m):
+    # AA's own pickup voxel at FULL resolution (146 x 23 x 50; it was 2x2x2 blocks plus kit primitives, kept as
+    # resampled()): the ribbed barrel cage with lit emitters (x 0-34 round y -1 / z 17), the blue / orange / yellow
+    # cover, the big blue drum slung under the front (the off hand cradles it), the raked pistol grip x 92-108 with
+    # the trigger ahead, the orange stock.
+    # HUD (weapons_hud.CON draw_dea_weapons, CHAINGUN_WEAPON): 21934 idle, 21935 spinning up, 21936 / 21937 spinning
+    # and firing (21938 / 21939 the heat overlays, not the gun). The barrel cage turns 30 / 60 / 90 degrees on
+    # 21935-21937 (fire_05..07); the hands never move. No casing (laser).
+    spin = lambda a: {'barrels': dict(rot=('x', a, (0.0, -1.0, 17.0)))}
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(92, 106), y=(-3, 3), z=(30, 46)), trigger=dict(x=(88, 90), z=(30, 34)),
+                              support=dict(x=(38, 64), z=(40, 48)), muzzle=dict(x=(0, 2), z=(8, 26))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'),
+                   parts=[('barrels', (0, 30), (-7, 6), (11, 24))],
+                   hud=[(21934, 21937)], frames=[(21935, 21935, 5), (21936, 21936, 6), (21937, 21937, 7)],
+                   poses={5: spin(30.0), 6: spin(60.0), 7: spin(90.0)}):
+        raise ValueError('dea_laser_minigun: needs the Alien Armageddon install (AA voxel dea_chaingun)')
+    m.option(flash_colours=((235, 245, 255), (90, 150, 255)))

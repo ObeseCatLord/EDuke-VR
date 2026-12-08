@@ -8,7 +8,11 @@ the muzzle brake, the scope (bell, tube, rings, turrets, lit eyepiece), the ribb
 trigger guard and trigger. Nothing from Voxel Duke.
 """
 
+RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer
 AAVOX = '8186_sniper'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
 
 # The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
@@ -59,7 +63,8 @@ def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=No
 C = 3.5                                                   # the model's centre line (y)
 
 
-def build(m):
+def resampled(m):
+    """The previous model: AA's voxel resampled to Voxel Duke density plus kit primitives (kept for reference)."""
     _aa_scaled(m, '8186_sniper', 1, 2)
     m.material('pen_glow', [86, 89, 92, 95, 65, 68, 71])
     # barrel: a round tube with a lit blue strip along each side, and the boxy muzzle brake with its port
@@ -122,4 +127,19 @@ def build(m):
     m.mark('muzzle', x=(0, 2), z=(8, 13))
     m.mark('support', x=(24, 42), z=(12, 17))
     m.mark('casing', x=(45, 52), y=(-1, 0), z=(6, 10))           # the ejection port on the right of the receiver
+    m.option(flash_colours=((255, 250, 220), (255, 170, 60)))
+
+
+def build(m):
+    # AA's own pickup voxel at full resolution (176 x 15 x 47): the long barrel, the scope on top, the receiver with
+    # the ejection port on its right, the raked pistol grip x 114-124 with the trigger ahead, the stock with its
+    # monopod block behind (not a grip); the off hand under the receiver's front.
+    # HUD (weapons_hud.CON penetrator, 8187-8190 Duke / Shelly idle and firing, 19907 / 19908 Wes; 8191 the scope
+    # overlay is not the gun): no moving part shows (the bolt is never drawn open), all at rest.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(114, 124), y=(-3, 3), z=(31, 45)), trigger=dict(x=(110, 112), z=(29, 33)),
+                              support=dict(x=(78, 98), z=(25, 31)), muzzle=dict(x=(0, 2), z=(17, 24)),
+                              casing=dict(x=(92, 104), y=(-7, -4), z=(16, 22))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(8187, 8190), (19907, 19908)]):
+        raise ValueError('penetrator: needs the Alien Armageddon install (AA voxel 8186_sniper)')
     m.option(flash_colours=((255, 250, 220), (255, 170, 60)))

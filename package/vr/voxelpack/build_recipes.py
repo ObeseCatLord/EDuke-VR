@@ -188,7 +188,8 @@ def model(set_, name, pal=None):
         m.game_voxels = game_voxels(set_)
     # an AA recipe built from AA's own voxels (`AAVOX`, recipes/aa/_aavox.py) skips the sprite trace when the AA
     # install is there (the user's rule: AA's own voxels where AA has them, the pickup sprite traced only where not)
-    own_voxel = set_ == 'aa' and aa_root is not None and getattr(mod, 'AAVOX', None)
+    # (`AATRACE = <tile>`: a recipe that traces AA's pickup sprite itself with hand-set parts, _aavox.trace)
+    own_voxel = set_ == 'aa' and aa_root is not None and (getattr(mod, 'AAVOX', None) or getattr(mod, 'AATRACE', None))
     if not (set_ == 'aa' and not own_voxel and auto_trace_aa(m, name, aa_root)):
         mod.build(m)
     if 'grip' not in m.marks:

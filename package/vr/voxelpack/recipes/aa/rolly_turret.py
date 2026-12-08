@@ -8,6 +8,7 @@ primitives at half its resolution: all original (parts/rolly_turret_shell.vox, d
 parts/src/rolly_turret.py); nothing from AA's voxel or Voxel Duke.
 """
 
+RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, held by the rear cone (HUD 7725)
 AAVOX = '7727_turret'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
 from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
 from pathlib import Path as _P
@@ -23,5 +24,12 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX, downsample=2):
-        by_hand(m)
+    # AA's own pickup voxel at full resolution (84 x 57 x 57): the grey keg of two grooved cones, the tan collars, the
+    # chevron band round the middle, the olive lens in each end cap. HUD 7725 shows it held in the gloved fist by its
+    # rear cone, the keg pointing ahead: the fist closes round the rear cone (x 66-80); thrown, no off hand.
+    # HUD: 7725 (Shelly) and 7776 held; 7726 the empty hand after the throw is not the turret. No moving part.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(66, 80), y=(-12, 12), z=(16, 40)), support=None, muzzle=dict(x=(0, 2))),
+                   grip_axis=(0.0, 1.0), hud=[(7725, 7725), (7776, 7776)]):
+        return by_hand(m)
+    m.option(flash=False)

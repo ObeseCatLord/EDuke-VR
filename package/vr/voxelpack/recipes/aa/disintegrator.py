@@ -9,7 +9,11 @@ the lit sight screen and readout, the lit orange chevrons, coil and sphere band,
 for a hand), trigger guard and trigger. Nothing from Voxel Duke.
 """
 
+RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer
 AAVOX = '21188_mando_desintegr'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
 
 
@@ -56,7 +60,8 @@ def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=No
 C = 8                                                     # the model's centre line (y)
 
 
-def build(m):
+def resampled(m):
+    """The previous model: AA's voxel resampled to Voxel Duke density plus kit primitives (kept for reference)."""
     _aa_scaled(m, '21188_mando_desintegr', 3, 5)
     m.material('dis_lit', [193, 195, 197, 199, 201, 203, 206])
     # barrel: a round tube with a collar and a bore glowing orange
@@ -103,4 +108,17 @@ def build(m):
     m.mark('trigger', x=(57, 58), z=(19, 21))
     m.mark('muzzle', x=(0, 2), z=(8, 15))
     m.mark('support', x=(22, 40), z=(16, 21))
+    m.option(flash_colours=((255, 245, 210), (255, 140, 30)))
+
+
+def build(m):
+    # AA's own pickup voxel at full resolution (154 x 28 x 52): the long barrel with its underslung tube (x 34-60, z
+    # 29-35: the off hand), the round receiver, the raked pistol grip x 101-112 under it with the trigger ahead, the
+    # skeleton stock behind. HUD (weapons_hud.CON displaydesintegrator, 21190-21195 the gun idle / charging / firing,
+    # 21196 / 21197 the sight brought up): no moving part shows, every tile is the model at rest. No casing (beam).
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(101, 112), y=(-3, 3), z=(35, 50)), trigger=dict(x=(96, 98), z=(33, 37)),
+                              support=dict(x=(35, 60), z=(29, 35)), muzzle=dict(x=(0, 2), z=(14, 22))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(21190, 21197)]):
+        raise ValueError('disintegrator: needs the Alien Armageddon install (AA voxel 21188_mando_desintegr)')
     m.option(flash_colours=((255, 245, 210), (255, 140, 30)))

@@ -7,7 +7,11 @@ lit blue eyepiece, mounts), the round muzzle with its bore, the pistol grip (wid
 trigger guard and trigger. Nothing from Voxel Duke.
 """
 
+RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer
 AAVOX = '5329_railgunstriker'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
 
 
@@ -54,7 +58,8 @@ def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=No
 C = 5                                                     # the model's centre line (y)
 
 
-def build(m):
+def resampled(m):
+    """The previous model: AA's voxel resampled to Voxel Duke density plus kit primitives (kept for reference)."""
     _aa_scaled(m, '5329_railgunstriker', 5, 4)
     # scope: bell, tube, eyepiece with the lit blue lens, rings, turret, two mounts
     m.box((10, 44), (0, 10), (-3, 6), None)
@@ -96,4 +101,17 @@ def build(m):
     m.mark('trigger', x=(53, 54), z=(19, 21))
     m.mark('muzzle', x=(0, 2), z=(9, 16))
     m.mark('support', x=(14, 34), z=(17, 23))
+    m.option(flash_colours=((240, 250, 255), (70, 120, 255)))
+
+
+def build(m):
+    # AA's own pickup voxel at full resolution (79 x 9 x 23, coarser than the rest: AA's own density): the scope with
+    # its blue eyepiece on top, the faceted body, the small pistol grip x 47-51 with the trigger ahead, the slab stock.
+    # HUD (weapons_hud.CON displayrailgun, RAILGUNIDLE 5335): 5336-5338 the recoil while firing (the whole gun moves:
+    # the hands never move, so the model stays at rest), 5339 the gun brought up to the scope. All at rest. No casing.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(46, 52), y=(-2, 2), z=(15, 22)), trigger=dict(x=(44, 45), z=(15, 17)),
+                              support=dict(x=(12, 30), z=(13, 17)), muzzle=dict(x=(0, 2), z=(7, 13))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(5335, 5339)]):
+        raise ValueError('railgun: needs the Alien Armageddon install (AA voxel 5329_railgunstriker)')
     m.option(flash_colours=((240, 250, 255), (70, 120, 255)))

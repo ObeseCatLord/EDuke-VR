@@ -191,3 +191,23 @@ def aavox(m, kvx, length_m=None, crop=None, downsample=None, marks=None, grip_ax
     m.option(**opt)
     animate(m, hud, frames, poses)
     return True
+
+
+def trace(m, tile, parts, flip=False):
+    """A family with no AA voxel (the user's rule: the pickup sprite traced where AA has no voxel): AA's pickup sprite
+    `tile` (read from the player's install, cropped to its opaque pixels) traced by Model.trace with the recipe's
+    hand-set cross-sections `parts` (in the cropped sprite's pixels; flip=True for a sprite whose muzzle is on the
+    right). The recipe says `AATRACE = tile` so build_recipes skips the generic auto trace. False without the AA
+    install (the recipe's by_hand() is used then)."""
+    if getattr(m, 'aa_root', None) is None:
+        return False
+    import aaart
+    art = aaart.Art(m.aa_root)
+    img = art.tile(tile)
+    if img is None:
+        return False
+    op = img != 255
+    ys, xs = np.nonzero(op)
+    m.palette = art.palette
+    m.tiles = {tile: img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]}
+    return m.trace(tile, parts, flip=flip)
