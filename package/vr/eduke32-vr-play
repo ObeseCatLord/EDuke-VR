@@ -94,6 +94,20 @@ done
 # holding this checkout or release tree), three folders down, links followed.
 if [[ -n $pick || -n $list_games ]]; then
     [[ -n $games_dir ]] || games_dir=$(cd -P "$repo/.." && pwd)
+fi
+# A release unpacked in the games folder (data/games.txt there): the game lists and starts the games itself, with the
+# same table and scan as its in-game Mods menu (-modlist / -modstart N).
+if [[ ( -n $pick || -n $list_games ) && -f $games_dir/data/games.txt ]]; then
+    export EDUKE32_VR_GAMES_TABLE="$games_dir/data/games.txt"
+    listing=$("$binary" -modlist 2>/dev/null) || true
+    grep -E '^ *[0-9]+\) ' <<<"$listing" || { echo "eduke32-vr-play: no games found in $games_dir" >&2; exit 2; }
+    [[ -n $list_games ]] && exit 0
+    [[ -n $pick_n ]] || read -rp "Play which game (number)? " pick_n || exit 1
+    grep -qE "^ *$pick_n\) " <<<"$listing" || { echo "eduke32-vr-play: no game $pick_n" >&2; exit 2; }
+    [[ -n $dry_run ]] && { awk -v n="$pick_n" '$1 == n")" {p=1; print; next} /^ *[0-9]+\) / {p=0} p' <<<"$listing" >&2; exit 0; }
+    args+=(-modstart "$pick_n"); pick="" list_games=""
+fi
+if [[ -n $pick || -n $list_games ]]; then
     mapfile -t found_games < <(find -L "$games_dir" -maxdepth 6 \( -path "$repo" -o -name .git -o -name 'duke-vr-assets' -o -path "$games_dir/data" \
         -o -path "$games_dir/linux" -o -path "$games_dir/linux-arm64" -o -path "$games_dir/windows" -o -path "$games_dir/voxelbuilder" \) -prune -o -type f \
         \( -iname fury.grp -o -iname WGR2.grp -o -iname AMCSQUAD.GRP -o -iname awol.grp -o -iname AA.grp -o -iname DUKE3D.GRP \

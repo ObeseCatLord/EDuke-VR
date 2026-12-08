@@ -197,71 +197,23 @@ dry_run=""; list_only=""
 while [[ ${1:-} == --dry-run || ${1:-} == --list ]]; do
     [[ $1 == --dry-run ]] && dry_run=1 || list_only=1; shift
 done
-# Every game under this folder (games next to the release, up to three folders down; data/ and the builds skipped).
-discover() {
-    find -L "$here" -maxdepth 6 \( -path "$here/data" -o -path "$here/linux" -o -path "$here/linux-arm64" \
-        -o -path "$here/windows" -o -path "$here/voxelbuilder" -o -path "$here/licenses" \) -prune -o -type f \
-        \( -iname fury.grp -o -iname WGR2.grp -o -iname AMCSQUAD.GRP -o -iname awol.grp -o -iname AA.grp \
-        -o -iname DUKE3D.GRP -o -iname vacation.grp -o -iname dukedc.grp -o -iname nwinter.grp -o -iname SS3DVARS.CON \) -print 2>/dev/null \
-        | while IFS= read -r f; do
-            # Serious Sam TC: its folder (FOLDER/DATA/SS3DCONS/SS3DVARS.CON) stands for the game; its own DUKE3D.GRP is no Duke entry.
-            case "$(basename "$f" | tr '[:upper:]' '[:lower:]')" in
-                ss3dvars.con) [[ $(basename "$(dirname "$f")" | tr '[:upper:]' '[:lower:]') == ss3dcons ]] && echo "$f" ;;
-                duke3d.grp) [[ -f $(dirname "$f")/DATA/SS3DCONS/SS3DVARS.CON ]] || echo "$f" ;;
-                *) echo "$f" ;;
-            esac
-        done | sort
-}
-label() {   # label GRP_PATH: what the picker shows
-    local rel=${1#"$here"/}
-    case "$(basename "$1" | tr '[:upper:]' '[:lower:]')" in
-        duke3d.grp) echo "Duke Nukem 3D ($rel)" ;;
-        vacation.grp) echo "Duke Nukem 3D: Life's a Beach ($rel)" ;;
-        dukedc.grp) echo "Duke Nukem 3D: Duke It Out in D.C. ($rel)" ;;
-        nwinter.grp) echo "Duke Nukem 3D: Nuclear Winter ($rel)" ;;
-        aa.grp) echo "Alien Armageddon ($rel)" ;;
-        wgr2.grp) echo "Demon Throne ($rel)" ;;
-        amcsquad.grp) echo "AMC Squad ($rel)" ;;
-        awol.grp) echo "A.W.O.L. ($rel)" ;;
-        fury.grp) echo "Ion Fury ($rel)" ;;
-        ss3dvars.con) rel=${rel%/DATA/SS3DCONS/*}; echo "Serious Sam: The Build Engine Encounter ($rel)" ;;
-    esac
-}
-mapfile -t games < <(discover)
-# Duke Nukem 3D found here (no data/grp): the add-ons and Alien Armageddon use it. Only the GRP is exposed (a
-# private folder with a link to it), so loose files beside it (World Tour's GAME.CON, maps/) do not override it.
-if [[ ${#grp[@]} -eq 0 ]]; then
-    for g in "${games[@]}"; do
-        if [[ $(basename "$g" | tr '[:upper:]' '[:lower:]') == duke3d.grp ]]; then   # (a Serious Sam TC folder's own is not listed)
-            mkdir -p "$data/local/grp"; ln -sfn "$g" "$data/local/grp/DUKE3D.GRP"
-            grp=(-j "$data/local/grp" -gamegrp DUKE3D.GRP); break
-        fi
-    done
-fi
+# The picker: the game itself lists the games it finds (data/games.txt, the same table and scan as the in-game Mods
+# menu: this folder and its subfolders, folders added in the menu, installed copies) and starts the one picked.
 if [[ -n $list_only || -z ${1:-} || ${1:-} =~ ^[0-9]+$ ]]; then
-    ((${#games[@]})) || { echo "play-game: no games found in $here (put your game folders next to play-game.sh)" >&2; exit 2; }
-    for i in "${!games[@]}"; do printf '%2d) %s\n' $((i + 1)) "$(label "${games[i]}")"; done
+    listing=$("$bin/eduke32-vr" -modlist 2>/dev/null) || true
+    numbered=$(grep -E '^ *[0-9]+\) ' <<<"$listing" || true)
+    [[ -n $numbered ]] || { echo "play-game: no games found (put your game folders next to play-game.sh)" >&2; exit 2; }
+    echo "$numbered"
     [[ -n $list_only ]] && exit 0
     choice=${1:-}; [[ -n $choice ]] && shift
     if [[ -z $choice ]]; then read -rp "Play which game (number)? " choice || exit 1; fi
-    [[ $choice =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#games[@]})) || { echo "play-game: no game $choice" >&2; exit 2; }
-    picked=${games[choice - 1]}
+    grep -qE "^ *$choice\) " <<<"$numbered" 2>/dev/null || { echo "play-game: no game $choice" >&2; exit 2; }
     mode=${1:-vr}; [[ $# -gt 0 ]] && shift
-    case "$(basename "$picked" | tr '[:upper:]' '[:lower:]')" in
-        duke3d.grp)
-            mkdir -p "$data/local/grp"; ln -sfn "$picked" "$data/local/grp/DUKE3D.GRP"
-            set -- "$mode" -j "$data/local/grp" -gamegrp DUKE3D.GRP "$@"; game_cmd=duke ;;
-        vacation.grp|dukedc.grp|nwinter.grp)
-            addon=(-j "$(dirname "$picked")" -grp "$(basename "$picked")")
-            [[ $(basename "$picked" | tr '[:upper:]' '[:lower:]') == nwinter.grp ]] && addon+=(-x NWINTER.CON)
-            set -- "$mode" "${grp[@]}" "${addon[@]}" "$@"; game_cmd=duke ;;
-        ss3dvars.con) set -- "$(dirname "$(dirname "$(dirname "$picked")")")" "$mode" "$@"; game_cmd="" ;;
-        *) set -- "$(dirname "$picked")" "$mode" "$@"; game_cmd="" ;;
-    esac
-    if [[ -n $game_cmd ]]; then
-        [[ -n $dry_run ]] && { echo "play-game: would start $(label "$picked") in $1 mode: $bin/$exe -j $data ${*:2}"; exit 0; }
-        run "$@"; exit
+    if [[ -n $dry_run ]]; then
+        echo "play-game: would start, in $mode mode:"; awk -v n="$choice" '$1 == n")" {p=1; print; next} /^ *[0-9]+\) / {p=0} p' <<<"$listing"
+        exit 0
     fi
+    run "$mode" -modstart "$choice" "$@"; exit
 fi
 dir=${1:?usage: play-game.sh [GAME_FOLDER|NUMBER] [vr|desktop]}; mode=${2:-vr}; shift $(( $# >= 2 ? 2 : 1 ))
 dir=$(cd -P "$dir" && pwd)   # a linked folder: its real path (find does not enter a link given as its start)
@@ -295,7 +247,7 @@ case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
         exe=eduke32-vr-amc; game=(-j "$dir" -j "$data/games/amc"); [[ -f $data/games/amc/amc_vr_fixes.con ]] && game+=(-mx amc_vr_fixes.con); game_models=1 ;;
     *) echo "play-game: no supported game in $dir (Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp, Serious Sam TC: DATA/SS3DCONS)" >&2; exit 2 ;;
 esac
-dry "$(label "$found")" "${game[@]}" -gamegrp "$(basename "$found")"
+dry "$(basename "$found")" "${game[@]}" -gamegrp "$(basename "$found")"
 [[ $exe == eduke32-vr-amc ]] && cd "$dir"
 other_game=1
 run "$mode" "${game[@]}" -gamegrp "$(basename "$found")" "$@"
@@ -564,43 +516,29 @@ if /i "%~1"=="--list" (set "LISTONLY=1" & shift & goto args)
 set "G=%~1"
 set "M=%~2"
 if "%M%"=="" set "M=vr"
-set /a N=0
-for /f "delims=" %%f in ('dir /s /b /a-d "!HERE!*.grp" 2^>nul') do call :addgame "%%f"
-for /f "delims=" %%f in ('dir /s /b /a-d "!HERE!SS3DVARS.CON" 2^>nul') do call :addgame "%%f"
-if not defined GRP if defined DUKEGRP set GRP=-j "!DUKEGRP:~0,-1!" -gamegrp DUKE3D.GRP
-set "PICKED="
+rem The picker: the game itself lists the games it finds (data\games.txt, the same table and scan as the in-game
+rem Mods menu) and starts the one picked.
 if defined LISTONLY goto pick
 if "!G!"=="" goto pick
-rem A number picks from the list (GAMEn is set only for the numbers listed).
-if defined GAME!G! goto pick
+set "NUMERIC=1"
+for /f "delims=0123456789" %%c in ("!G!") do set "NUMERIC="
+if defined NUMERIC goto pick
 goto folder
 :pick
-if !N!==0 (echo play-game: no games found in !HERE! ^(put your game folders next to play-game.bat^) & exit /b 2)
-for /l %%i in (1,1,!N!) do echo  %%i^) !LABEL%%i!
-if defined LISTONLY exit /b 0
+set "ML=%TEMP%\eduke-vr-modlist-%RANDOM%.txt"
+"!EXE!" -modlist > "!ML!" 2>nul
+findstr /r /c:"^ *[0-9][0-9]*) " "!ML!" > "!ML!.n"
+for %%z in ("!ML!.n") do if %%~zz==0 (echo play-game: no games found ^(put your game folders next to play-game.bat^) & del "!ML!" "!ML!.n" & exit /b 2)
+type "!ML!.n"
+if defined LISTONLY (del "!ML!" "!ML!.n" & exit /b 0)
 set "CH=!G!"
 if "!CH!"=="" set /p "CH=Play which game (number)? "
-set "PICKED="
-if defined GAME!CH! call set "PICKED=%%GAME!CH!%%"
-if not defined PICKED (echo play-game: no game !CH! & exit /b 2)
-for %%i in ("!PICKED!") do (set "PN=%%~nxi" & set "PD=%%~dpi")
-set "PD=!PD:~0,-1!"
-rem Serious Sam TC: the folder holding DATA\SS3DCONS\SS3DVARS.CON.
-if /i "!PN!"=="SS3DVARS.CON" (
-    for %%a in ("!PD!\..\..") do set "G=%%~fa"
-    goto folder
-)
-set "XARGS="
-if /i "!PN!"=="DUKE3D.GRP" set XARGS=-j "!PD!" -gamegrp DUKE3D.GRP
-if /i "!PN!"=="vacation.grp" set XARGS=!GRP! -j "!PD!" -grp vacation.grp
-if /i "!PN!"=="dukedc.grp" set XARGS=!GRP! -j "!PD!" -grp dukedc.grp
-if /i "!PN!"=="nwinter.grp" set XARGS=!GRP! -j "!PD!" -grp nwinter.grp -x NWINTER.CON
-if defined XARGS (
-    if defined DRY (echo play-game: would start !PICKED! in !M! mode: "!EXE!" !XARGS! & exit /b 0)
-    call :run %M%
-    exit /b
-)
-set "G=!PD!"
+findstr /r /c:"^ *!CH!) " "!ML!.n" >nul || (echo play-game: no game !CH! & del "!ML!" "!ML!.n" & exit /b 2)
+if defined DRY (echo play-game: would start game !CH! in !M! mode: & findstr /r /c:"^ *!CH!) " "!ML!.n" & del "!ML!" "!ML!.n" & exit /b 0)
+del "!ML!" "!ML!.n"
+set XARGS=-modstart !CH!
+call :run %M%
+exit /b
 :folder
 if "!G!"=="" (echo usage: play-game.bat [GAME_FOLDER^|NUMBER] [vr^|desktop] & exit /b 2)
 for %%i in ("!G!") do set "G=%%~fi"
@@ -641,33 +579,6 @@ set "OTHERGAME=1"
 call :run %M%
 exit /b
 
-rem :addgame PATH   one GRP found under this folder: a game to offer (the release's own folders skipped)
-:addgame
-set "F=%~1"
-set "NX=%~nx1"
-set "REL=!F!"
-call set "REL=%%REL:!HERE!=%%"
-if /i "!REL:~0,5!"=="data\" exit /b
-if /i "!REL:~0,8!"=="windows\" exit /b
-if /i "!REL:~0,13!"=="voxelbuilder\" exit /b
-set "L="
-rem A Serious Sam TC folder's own DUKE3D.GRP is the TC's, not a Duke entry.
-if /i "!NX!"=="DUKE3D.GRP" if exist "%~dp1DATA\SS3DCONS\SS3DVARS.CON" exit /b
-if /i "!NX!"=="SS3DVARS.CON" set "L=Serious Sam: The Build Engine Encounter"
-if /i "!NX!"=="DUKE3D.GRP" (set "L=Duke Nukem 3D" & if not defined DUKEGRP set "DUKEGRP=%~dp1")
-if /i "!NX!"=="vacation.grp" set "L=Duke Nukem 3D: Life's a Beach"
-if /i "!NX!"=="dukedc.grp" set "L=Duke Nukem 3D: Duke It Out in D.C."
-if /i "!NX!"=="nwinter.grp" set "L=Duke Nukem 3D: Nuclear Winter"
-if /i "!NX!"=="AA.grp" set "L=Alien Armageddon"
-if /i "!NX!"=="WGR2.grp" set "L=Demon Throne"
-if /i "!NX!"=="AMCSQUAD.GRP" set "L=AMC Squad"
-if /i "!NX!"=="awol.grp" set "L=A.W.O.L."
-if /i "!NX!"=="fury.grp" set "L=Ion Fury"
-if not defined L exit /b
-set /a N+=1
-set "GAME!N!=!F!"
-set "LABEL!N!=!L! (!REL!)"
-exit /b
 ''')
 
 BAT_JOIN_ANY = bat(r'''rem join.bat HOST[:PORT] [vr|desktop]   join a multiplayer server (default port 23513)
