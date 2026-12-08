@@ -26,6 +26,8 @@
 #          {dukegrp}   Duke 3D's GRP: -gamegrp DUKE3D.GRP when it is in {dir}, else -j DIR -gamegrp DUKE3D.GRP
 #                      for data/grp/, else a link to the Duke GRP found by the scan in data/local/grp/ (only the
 #                      GRP is exposed, not loose files beside it)
+#          {linkgrp}   this game's own GRP through the data/local/grp/ link (Duke 3D itself: World Tour's loose
+#                      GAME.CON and maps beside its GRP stay out)
 #          {localdata} -j {data}/local/duke3d -mh vr-local.def when data/local/duke3d/vr-local.def exists
 #          {hitfeedback} -j {data}/mods/hitfeedback -mx hitfeedback.con when it exists and EDUKE32_VR_HITFEEDBACK
 #                      is not 0 (the generic rule leaves it out for content with its own CON)
@@ -37,7 +39,7 @@
 # Lines starting with "#" and empty lines are ignored. Order matters: the scan tries rows top to bottom and a folder
 # matching a row is not searched further down; Duke's add-ons share a folder with DUKE3D.GRP, so they all match.
 #
-duke3d|DUKE3D.GRP|main|duke,single|keep|-|tile:2493|Duke Nukem 3D|3D Realms|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup {dukegrp}
+duke3d|DUKE3D.GRP|main|duke,single|keep|-|tile:2493|Duke Nukem 3D|3D Realms|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup {linkgrp}
 worldtour|DUKE3D.GRP+EPISODE5BOSS.CON|main|duke|keep|-|tile:2493|Duke 3D: World Tour|Gearbox Software, Nerve Software|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" -j "{dir}/maps" -gamegrp DUKE3D.GRP
 dukedc|DUKEDC.GRP|main|duke|keep|-|tile:2493|Duke It Out in D.C.|Sunstorm Interactive|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp dukedc.grp
 vacation|VACATION.GRP|main|duke|keep|-|tile:3281|Duke Caribbean|Sunstorm Interactive|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp vacation.grp
