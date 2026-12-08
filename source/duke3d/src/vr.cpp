@@ -214,6 +214,9 @@ static bool profileWheel();
 //                                    cursor too. Turning and look input are zeroed meanwhile (the game's
 //                                    script adds them to the cursor), and the trigger is Fire (the click)
 //                                    and never a hand shot.
+//   casing TILE [TILE...]           projectiles the game's scripts shoot from the player as spent shell casings
+//                                    (Ion Fury: A_SHELL1): a fresh one of the local player leaves the held
+//                                    model's ejection port (tag_casing), as Duke's casings do.
 //   screen when VAR [is V | ...] [when VAR ...]
 //                                    other full-screen screens the game draws over play without a
 //                                    cursor (a title, a cutscene card): while any `when` holds they float
@@ -242,6 +245,7 @@ struct VRGameProfile
     std::vector<RestGate> screenGates; // screen when ...: any one true: a full-screen screen is up
     float restWristBand=0.f;   // wristhud rest Y: EVENT_DISPLAYREST sprites below Y (screen fraction) go to the wrists
     std::vector<int> crosshairTiles;   // crosshair TILE...: reticle ART the game draws itself, replayed at the aim point
+    std::vector<int> casingTiles;      // casing TILE...: shell casings the game's scripts shoot from the player
     float crosshairScale=1.f;          // crosshair ... scale N: replayed bigger by N about the screen centre
     bool present=false;
 };
@@ -408,6 +412,17 @@ static VRGameProfile const &gameProfile()
                 int const tile=profileValue(token);
                 if ((unsigned)tile<MAXTILES && profile.crosshairTiles.size()<16) profile.crosshairTiles.push_back(tile);
                 else LOG_F(WARNING,"vrgame.txt: crosshair %s ignored (unknown tile).",token);
+            }
+        }
+        else if (!Bstrcasecmp(word,"casing"))
+        {
+            // casing TILE...: the projectile(s) the game's scripts shoot from the player as ejected shell casings
+            // (Ion Fury: A_SHELL1). Drawn from the held model's ejection port (tag_casing) like Duke's.
+            while (char const *token=next())
+            {
+                int const tile=profileValue(token);
+                if ((unsigned)tile<MAXTILES && profile.casingTiles.size()<8) profile.casingTiles.push_back(tile);
+                else LOG_F(WARNING,"vrgame.txt: casing %s ignored (unknown tile).",token);
             }
         }
         else if (!Bstrcasecmp(word,"screen"))
@@ -688,6 +703,10 @@ std::vector<ModelSet> const &modelSets()
     static std::vector<ModelSet> sets=[]() {
         std::vector<ModelSet> list;
         auto add=[&](std::string name, std::string title) {
+            // The Ion Fury set (built from the player's fury.grp, build_fury_pack.py) has only Ion Fury's weapons, and
+            // Duke's sets none of them: Ion Fury lists only its own, the Duke games every other.
+            bool const furySet=!Bstrcasecmp(name.c_str(),"voxel-fury");
+            if (furySet!=bool(FURY)) return;
             for (auto const &set:list) if (!Bstrcasecmp(set.name.c_str(),name.c_str())) return;
             list.push_back({name,title});
         };
@@ -3563,6 +3582,39 @@ static void updateCasingPort(WorldModelSample const *held)
 }
 struct CasingTrack { int sprite=-1; int32_t born=0; int lastXvel=0; float from[3]{}; CasingPort port; };
 static std::vector<CasingTrack> casingTracks;
+// Casings of another game the local player just shot (vrgame.txt "casing"): sprite, totalclock when shot.
+struct NotedCasing { int sprite; int32_t at; };
+static std::vector<NotedCasing> notedCasings;
+static bool takeNotedCasing(int spriteNum, int32_t now)
+{
+    bool found=false;
+    for (size_t k=0;k<notedCasings.size();)
+    {
+        auto const &c=notedCasings[k];
+        bool const stale=now-c.at>60 || now<c.at;   // half a second: a casing shot out of view is left as it is
+        if (c.sprite==spriteNum && !stale) found=true;
+        if (c.sprite==spriteNum || stale) { notedCasings[k]=notedCasings.back(); notedCasings.pop_back(); continue; }
+        ++k;
+    }
+    return found;
+}
+}
+
+void G_XRNoteCasing(int playerNum, int tile, int spriteNum)
+{
+    if (playerNum!=myconnectindex || (unsigned)spriteNum>=MAXSPRITES) return;
+    auto const &tiles=gameProfile().casingTiles;
+    if (std::find(tiles.begin(),tiles.end(),tile)==tiles.end()) return;
+    if (notedCasings.size()>=32) notedCasings.erase(notedCasings.begin());
+    notedCasings.push_back({spriteNum,(int32_t)totalclock});
+}
+
+void G_XRProfileCasingSprite(int spriteNum, tspritetype *t)
+{
+    if ((notedCasings.empty() && casingTracks.empty()) || (unsigned)spriteNum>=MAXSPRITES) return;
+    auto const &tiles=gameProfile().casingTiles;
+    if (std::find(tiles.begin(),tiles.end(),int(sprite[spriteNum].picnum))!=tiles.end())
+        G_XRShellSprite(spriteNum,t);
 }
 
 void G_XRShellSprite(int spriteNum, tspritetype *t)
@@ -3587,7 +3639,9 @@ void G_XRShellSprite(int spriteNum, tspritetype *t)
         // Fresh from the local player: the first tics of its flight (it leaves at 20 or 30, 32 faster from a
         // chaingun, slowing by one a tic, and has hardly begun to fall).
         int const v=s.xvel;
-        bool const fresh=s.zvel<180 && ((v>=17 && v<=20) || (v>=27 && v<=30) || (v>=49 && v<=52) || (v>=59 && v<=62));
+        // Duke's: by their launch speeds. Another game's (vrgame.txt "casing"): noted when the player shot them.
+        bool const fresh=takeNotedCasing(spriteNum,now)
+            || (s.zvel<180 && ((v>=17 && v<=20) || (v>=27 && v<=30) || (v>=49 && v<=52) || (v>=59 && v<=62)));
         if (!casingPort.valid || s.owner!=p->i || !fresh || casingTracks.size()>=64) return;
         casingTracks.push_back({});
         track=&casingTracks.back();

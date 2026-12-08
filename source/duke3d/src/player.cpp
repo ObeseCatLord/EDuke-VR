@@ -2071,9 +2071,16 @@ int A_ShootWithZvel(int const spriteNum, picnum32_t const projecTile, int const 
 #ifdef EDUKE32_STANDALONE
     return A_CheckSpriteTileFlags(projecTile, SFLAG_PROJECTILE) ? A_ShootCustom(spriteNum, projecTile, shootAng, &startPos) : -1;
 #else
-    return A_CheckSpriteTileFlags(projecTile, SFLAG_PROJECTILE)
+    int const shot = A_CheckSpriteTileFlags(projecTile, SFLAG_PROJECTILE)
            ? A_ShootCustom(spriteNum, projecTile, shootAng, &startPos)
            : !FURY ? A_ShootHardcoded(spriteNum, projecTile, shootAng, startPos, pSprite, playerNum, pPlayer) : -1;
+#ifdef USE_OPENXR
+    // A game whose scripts shoot their shell casings (Ion Fury: eshoot A_SHELL1; vrgame.txt "casing"): the
+    // held model's ejection port takes them.
+    if (playerNum >= 0 && shot >= 0)
+        G_XRNoteCasing(playerNum, projecTile, shot);
+#endif
+    return shot;
 #endif
 }
 
@@ -2587,7 +2594,9 @@ static int P_DisplayAccess(int accessShade)
 static bool P_XRWeaponBaseReady(int weapon, unsigned maxCounter, uint8_t feature)
 {
     auto const p=g_player[myconnectindex].ps;
-    if (!p || FURY || NAM_WW2GI || screenpeek!=myconnectindex || ud.recstat
+    // Ion Fury too: its weapons are HUD-mapped models (the pack's game overlay, built on the player's machine
+    // from fury.grp), each frame keyed on the HUD tile the game's own scripts draw.
+    if (!p || NAM_WW2GI || screenpeek!=myconnectindex || ud.recstat
         || ud.show_help || ud.overhead_on || ud.camerasprite>=0 || ud.drawweapon!=1
         || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || p->newowner>=0 || p->over_shoulder_on
         || p->dead_flag || (unsigned)p->i>=MAXSPRITES || sprite[p->i].extra<=0
@@ -2609,7 +2618,10 @@ XRWeaponFamily P_XRWeaponFamily()
 {
 #ifndef EDUKE32_STANDALONE
     auto const p=g_player[myconnectindex].ps;
-    if (FURY || NAM_WW2GI || !p || unsigned(p->i)>=MAXSPRITES || !G_XRModelsEnabled()) return XRWeaponFamily::Unsupported;
+    if (NAM_WW2GI || !p || unsigned(p->i)>=MAXSPRITES || !G_XRModelsEnabled()) return XRWeaponFamily::Unsupported;
+    // Ion Fury has no native family (its weapon slots are not Duke's: slot 1 is the Loverboy): its held models
+    // are all HUD-mapped (effectiveWeaponFamily, vr.cpp), so it stays Unsupported here.
+    if (FURY) return XRWeaponFamily::Unsupported;
     int const weapon=p->curr_weapon;
     bool const stockDisplay=DUKE && !VM_HaveEvent(EVENT_DISPLAYROOMSEND) && !VM_HaveEvent(EVENT_DISPLAYREST)
         && !VM_HaveEvent(EVENT_DISPLAYWEAPON) && !VM_HaveEvent(EVENT_DRAWWEAPON);

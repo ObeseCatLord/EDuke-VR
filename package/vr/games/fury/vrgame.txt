@@ -12,3 +12,6 @@ weapon 7 I_PLASMACROSSBOW        # Ion Bow
 weapon 8 P_PUCK_PLACED           # Clusterpuck
 # Medkits: firstaid_amount, used with the MedKit key (Ion Fury carries up to MEDKIT_MAXAMOUNT).
 gadget 0 I_MEDKIT MedKit MEDKIT_MAXAMOUNT
+# Spent casings: the scripts shoot A_SHELL1 from the player (weapons.con); with a held model they leave its
+# ejection port (the Penetrator's and the Chaingun's tag_casing).
+casing A_SHELL1

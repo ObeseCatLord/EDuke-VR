@@ -4185,6 +4185,9 @@ void G_DoSpriteAnimations(int32_t ourx, int32_t oury, int32_t ourz, int32_t oura
             t->z -= mulscale16(65536-smoothratio,pSprite->z-actor[i].bpos.z);
         }
 
+#ifdef USE_OPENXR
+        G_XRProfileCasingSprite(i, t);
+#endif
         const int32_t sect = pSprite->sectnum;
 
         curframe = AC_CURFRAME(actor[i].t_data);
