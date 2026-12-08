@@ -38,5 +38,6 @@ def build(m):
     m.mark('muzzle', x=(0, 2))
     # pitched 50 degrees point-up (as wes_blade) so the hilt lies in the fist like a raked grip, the blade forward
     # and up as the HUD carries it
-    m.option(flash=False, pitch_deg=-50.0, support_hold=False)          # one-handed: the off hand stays free
+    m.option(flash=False, pitch_deg=-50.0, support_hold=False,          # one-handed: the off hand stays free
+             hold_note='one-handed sword: no off-hand support (tag_support is only the default point)')
     A.animate(m, hud=[(10928, 10933), (10935, 10939), (10940, 10945), (20705, 20710)])   # 10934 is the pickup
