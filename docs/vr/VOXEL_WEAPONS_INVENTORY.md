@@ -526,6 +526,27 @@ Merlijn 32268 or 8992, Highwire 8990 / 5961, Sang 8994 / 23895, Rusty 38237 or 8
 8990 or 16621, Snowfall 8996, Rosa 9000 / 32342, Kagura 27300 / 27294, Wheaton 35920 / 35925 (several characters
 switch tiles with suits: read the CHAR file's branches).
 
+**AMC weapons: how to continue (handoff, 2026-12-08, head after James's default loadout).** Per gun: (1) the
+character's default WEAPON_TILE per slot = the last `else` branch of `setarray WEAPON_TILE[slot]` in
+CODE/PLAYER/CHAR/<NAME>.CON; the draw state per slot from `display_<char>_weapons` in CODE/WEAP_DISP/WEP_<CHAR>.CON
+(the last `else` / default branch); (2) the HUD tiles: grep the draw state for `rotatesprite ... <tile>` and
+`set tilenum`, sheet them with `ARTDIR=../amcart SC=1 python3 work/t/handsheet.py OUT.png label:t1,t2 ...`; (3) the
+picture's mask (ASCII dump, see any recipe's docstring for x/z ranges), `work/t/rake.py TILE x0 x1 z0 z1` for the grip
+angle; (4) a recipe in `recipes/amc/<char>_<gun>.py` after `james_mp7` / `james_m4_masterkey` (irons cut from the
+picture's top row, or hand-built aperture / reflex as in `james_m4_masterkey` / `james_xm8`, scope marks `scope` /
+`scope_eye` as in `james_aug`, thrown items as `james_pipebomb` / `james_proxbomb` with a whole-item part hidden),
+`m.animate('all', {1: {}, 2: {}})` for a flash frame with nothing moving (`'all'` cannot hide); (5) build
+`work/t/upd_amc.sh amc/<name>` (add `--no-holds` for shape-only changes), check `work/t/sidecheck.py amc/<name>=TILE`,
+`work/t/sightpic.py OUT.png amc/<name>`, `work/t/framediff.py <md3>`, `python3 -I holdaxis.py names=amc_<name>`,
+`python3 -I validate.py` (then read `metadata/validation.json` `games/amc/<name>` errors), viewer
+`work/t/mv.sh OUT amc:<name>/<picture> --hands amc:<char>` (side / eye / left views; `--views sights,scope`);
+(6) stocked guns: wrist pitch = the grip's rake, or the least pitch that clears the stock (coordinator 2026-12-08);
+(7) RELEASE = True, ledger row, commit; delete the viewer output dir after looking (disk is nearly full).
+Pitfalls met: a trigger / casing mark on transparent pixels or outside the section's half-width fails the build
+(`zero-size array`) or validate (`not a point`); a commit right after a failed python edit carries the file unfinished.
+**Next:** the other characters' default loadouts (the coordinator: most-played characters first), then James's
+alternatives; report per character.
+
 | AMC item | State |
 | --- | --- |
 | `amc/_gun.py` | done: trace from the loadout picture, HUD-tile map, picture colours restored on cut sights (`side_colours`) |
