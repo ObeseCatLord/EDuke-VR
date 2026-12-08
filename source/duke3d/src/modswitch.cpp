@@ -854,6 +854,43 @@ bool hasCon(std::string const &dir)
     return false;
 }
 
+// A custom content folder made for DOS or Windows names its files in any case (Shaky Grounds' "USER.con"), while
+// the game asks for "USER.CON", and Linux file names are case-sensitive: the folder is played through a folder of
+// links holding each of its files under its own name, in capitals and in small letters (data/local/content/).
+// Windows needs none (the folder itself).
+std::string caseOverlay(std::string const &dir)
+{
+#ifdef _WIN32
+    return dir;
+#else
+    std::string name = baseName(dir);
+    for (auto &c : name) if (!std::isalnum((unsigned char)c)) c = '_';
+    unsigned hash = 5381;
+    for (char c : dir) hash = hash * 33 + (unsigned char)c;
+    std::string const root = joinPath(S.dataDir, "local/content");
+    mkdir(joinPath(S.dataDir, "local").c_str(), 0755);
+    mkdir(root.c_str(), 0755);
+    char suffix[16];
+    std::snprintf(suffix, sizeof(suffix), "-%08x", hash);
+    std::string const overlay = joinPath(root, name + suffix);
+    mkdir(overlay.c_str(), 0755);
+    if (!isDir(overlay)) return dir;
+    for (auto const &n : listDir(overlay)) unlink(joinPath(overlay, n).c_str());   // links only
+    std::string upper = "", low = "";
+    for (auto const &n : listDir(dir))
+    {
+        upper = n; low = n;
+        for (auto &c : upper) c = char(std::toupper((unsigned char)c));
+        for (auto &c : low) c = char(std::tolower((unsigned char)c));
+        std::string const target = joinPath(dir, n);
+        for (auto const &alias : { n, upper, low })
+            if (symlink(target.c_str(), joinPath(overlay, alias).c_str()) != 0 && errno != EEXIST)
+                return dir;
+    }
+    return overlay;
+#endif
+}
+
 // Expands one template word. dry: no side effects (no link made); the GRP then appears as its own path.
 void expandWord(Entry const &e, Row const &r, std::string const &w, std::string const &packArg, bool dry, Strings &out)
 {
@@ -899,7 +936,7 @@ void expandWord(Entry const &e, Row const &r, std::string const &w, std::string 
             else { out.push_back("-g"); out.push_back(e.file); }
             return;
         }
-        out.push_back("-j"); out.push_back(e.dir);
+        out.push_back("-j"); out.push_back(dry ? e.dir : caseOverlay(e.dir));
         Strings cons, defs;
         bool stockCon = false;
         for (auto const &n : listDir(e.dir))
