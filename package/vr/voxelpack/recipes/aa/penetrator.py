@@ -121,4 +121,5 @@ def build(m):
     m.mark('trigger', x=(54, 55), z=(13, 16))
     m.mark('muzzle', x=(0, 2), z=(8, 13))
     m.mark('support', x=(24, 42), z=(12, 17))
+    m.mark('casing', x=(45, 52), y=(-1, 0), z=(6, 10))           # the ejection port on the right of the receiver
     m.option(flash_colours=((255, 250, 220), (255, 170, 60)))

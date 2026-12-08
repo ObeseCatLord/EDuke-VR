@@ -28,5 +28,16 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel (115 x 11 x 50), the long-slide heavy pistol: slide x 0-108 / z 0-12, grip x 87-109 /
+    # z 25-49, the magazine's base at its foot.
+    # HUD (weapons_hud.CON draw_shelly_weapons, PISTOL_WEAPON with the upgrade): 10378 idle, 10379 shot, 10380-10382
+    # the recovery, 10383 the reload (the gun swung off and back). Frames: fire_05 slide back (10379), fire_06 half
+    # back (10380), fire_07 the magazine out (10383); the hands never move.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(88, 108), y=(-4, 4), z=(26, 48)), support=None, trigger=dict(x=(73, 77), z=(21, 27)),
+                              muzzle=dict(x=(0, 2), z=(1, 9)), casing=dict(x=(80, 90), y=(-6, -5), z=(2, 8))),
+                   grip_axis=(0.3, 1.0),
+                   parts=[('slide', (0, 110), (-6, 6), (0, 12)), ('mag', (88, 108), (-6, 6), (42, 49))],
+                   hud=[(10378, 10383)], frames=[(10379, 10379, 5), (10380, 10380, 6), (10383, 10383, 7)],
+                   poses={5: {'slide': dict(move=(6, 0, 0))}, 6: {'slide': dict(move=(3, 0, 0))}, 7: {'mag': dict(hide=True)}}):
         by_hand(m)

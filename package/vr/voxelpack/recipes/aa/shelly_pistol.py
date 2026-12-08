@@ -22,5 +22,16 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel (80 x 12 x 46), a Desert Eagle: slide x 0-78 / z 0-12, grip x 54-75 / z 22-45 behind
+    # the trigger guard, the magazine's base at the grip's foot.
+    # HUD (weapons_hud.CON draw_shelly_weapons, PISTOL_WEAPON): 7680 idle, 7681 shot (counters 2-3), 7682-7684 the
+    # recovery (4, 5, 6), 7685 the reload (10-34, the gun swung off and back by the free hand). Frames: fire_05 the
+    # slide back (7681), fire_06 half back (7682), fire_07 the magazine out (7685); the hands never move.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(55, 74), y=(-4, 4), z=(23, 44)), support=None, trigger=dict(x=(44, 47), z=(19, 25)),
+                              muzzle=dict(x=(0, 2), z=(1, 9)), casing=dict(x=(48, 58), y=(-6, -5), z=(2, 7))),
+                   grip_axis=(0.3, 1.0),
+                   parts=[('slide', (0, 79), (-6, 6), (0, 12)), ('mag', (55, 74), (-6, 6), (38, 45))],
+                   hud=[(7680, 7685)], frames=[(7681, 7681, 5), (7682, 7682, 6), (7685, 7685, 7)],
+                   poses={5: {'slide': dict(move=(5, 0, 0))}, 6: {'slide': dict(move=(2, 0, 0))}, 7: {'mag': dict(hide=True)}}):
         by_hand(m)

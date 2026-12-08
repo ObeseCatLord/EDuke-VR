@@ -20,3 +20,9 @@ def build(m):
     m.mark('trigger', x=(25, 26), z=(12, 14))
     m.mark('muzzle', x=(0, 2), z=(2, 8))
     m.option(flash_colours=((235, 255, 190), (120, 220, 60)))
+    # HUD (weapons_hud.CON draw_dea_weapons, PISTOL_WEAPON): 21970 idle, 21971 shot, 21972-21983 the reload with the
+    # gun turned and a cell clipped in by the free hand: nothing on the gun moves, every tile is `rest`.
+    from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+    from pathlib import Path as _P
+    _s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+    A.animate(m, hud=[(21970, 21972), (21974, 21983)])

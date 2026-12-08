@@ -38,5 +38,13 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX, marks={'grip': {'x': (64, 74), 'z': (14, 21)}}):
+    # AA's own pickup voxel (102 x 12 x 24), the blaster rifle: the short grip in its ring guard (x 64-74, z 13-22),
+    # the folded stock behind, the barrel shroud where the off hand holds it.
+    # HUD (weapons_hud.CON draw_mando_weapons, SHOTGUN_WEAPON upgraded): 20681 idle, 20682 shot, 20683-20689 the
+    # cell changed with the gun raised and turned (counters 7-27): the whole gun moves, nothing on it, so every tile
+    # is `rest`. No casing (energy).
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(64, 74), y=(-4, 4), z=(12, 22)), trigger=dict(x=(60, 62), z=(13, 16)),
+                              support=dict(x=(25, 50), y=(-4, 4), z=(9, 14)), muzzle=dict(x=(0, 2), z=(2, 10))),
+                   grip_axis=(0.25, 1.0), support_hold=dict(kind='cradle'), hud=[(20681, 20689)]):
         by_hand(m)

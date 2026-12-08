@@ -24,5 +24,17 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel (136 x 12 x 34), a pump shotgun with a rear pistol grip: the ribbed pump x 30-75 under the
+    # barrel, the receiver behind it, the raked grip at the rear (x 121-135, z 15-33).
+    # HUD (weapons_hud.CON draw_shelly_weapons, SHOTGUN_WEAPON): 7700 idle, 7705 / 7706 shot, 7701-7704 the pump
+    # worked back and forward (7703 / 7704 at its rearmost) and the shell reload. Frames: fire_07 / 08 / 09 the pump
+    # 3 / 6 / 9 voxels back (7701 / 7702 / 7703-7704); the hands never move.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(122, 135), y=(-4, 4), z=(16, 33)), trigger=dict(x=(112, 115), z=(13, 17)),
+                              support=dict(x=(38, 68), y=(-5, 5), z=(8, 14)), muzzle=dict(x=(0, 2), z=(1, 7)),
+                              casing=dict(x=(80, 90), y=(-6, -5), z=(3, 8))),
+                   grip_axis=(0.45, 1.0), support_hold=dict(kind='cradle'),
+                   parts=[('pump', (30, 76), (-6, 6), (7, 15))],
+                   hud=[(7700, 7706)], frames=[(7701, 7701, 7), (7702, 7702, 8), (7703, 7704, 9)],
+                   poses={7: {'pump': dict(move=(3, 0, 0))}, 8: {'pump': dict(move=(6, 0, 0))}, 9: {'pump': dict(move=(9, 0, 0))}}):
         by_hand(m)

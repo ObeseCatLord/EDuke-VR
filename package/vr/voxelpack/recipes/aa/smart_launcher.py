@@ -32,5 +32,12 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel (139 x 23 x 47): the olive fore grip under the muzzle end (x 3-11), the raked pistol grip
+    # in its guard under the middle (x 46-58, z 27-45), the long tube and scope over the shoulder behind.
+    # HUD (weapons_hud.CON draw_newrpg, 9966-9974): the launcher idle / fired / reloading and its scope; nothing on
+    # it moves, every tile is `rest`. No casing.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(46, 58), y=(-5, 5), z=(27, 45)), trigger=dict(x=(40, 43), z=(27, 31)),
+                              support=dict(x=(3, 11), y=(-5, 5), z=(25, 41)), muzzle=dict(x=(0, 2), z=(3, 25))),
+                   grip_axis=(0.2, 1.0), support_hold=dict(kind='peg'), hud=[(9966, 9974)]):
         by_hand(m)

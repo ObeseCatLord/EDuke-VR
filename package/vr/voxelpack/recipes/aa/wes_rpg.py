@@ -30,5 +30,15 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel (147 x 23 x 36), an RPG-7: the white warhead at the front (x 3-30), the tube, the front
+    # grip (x 32-52, the off hand) and the rear pistol grip (x 84-94) under it.
+    # HUD (weapons_hud.CON draw_wes_weapons, RPG_WEAPON): 19697 idle (19699 empty), 19698 shot, 19699-19703 the
+    # tube empty while the new rocket is fetched (counters 8-31), 19704-19706 it slides in, 19707 / 19708 the sight.
+    # Frames: fire_07 the warhead gone (19698-19703); the hands never move. No casing.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(85, 94), y=(-4, 4), z=(22, 35)), trigger=dict(x=(80, 83), z=(22, 26)),
+                              support=dict(x=(34, 50), y=(-4, 4), z=(21, 32)), muzzle=dict(x=(0, 2), z=(4, 18))),
+                   grip_axis=(0.2, 1.0), support_hold=dict(kind='peg'),
+                   parts=[('warhead', (0, 30), (-12, 12), (0, 22))],
+                   hud=[(19697, 19708)], frames=[(19698, 19703, 7)], poses={7: {'warhead': dict(hide=True)}}):
         by_hand(m)

@@ -125,16 +125,16 @@ def animate(m, hud=(), frames=(), poses=None):
 
 
 def aavox(m, kvx, length_m=None, crop=None, downsample=None, marks=None, grip_axis=(0.2, 1.0), hold=None,
-          hud=(), frames=(), poses=None, parts=(), note=None, support_hold=None, after=None, at=(0, 0, 0)):
+          hud=(), frames=(), poses=None, parts=(), note=None, support_hold=None, after=None, at=(0, 0, 0), orient=None, flip=()):
     if getattr(m, 'aa_root', None) is None:
         return False
     try:
-        m.aa(kvx, box=crop, downsample=downsample, at=at)
+        m.aa(kvx, box=crop, downsample=downsample, at=at, orient=orient, flip=flip)
     except ValueError:                           # bigger than the working volume (a bow, a launcher): 2x2x2 blocks
         m.record.pop() if m.record and m.record[-1].get('kind') == 'aa_voxel' else None
         downsample = 2
         m.occ[:] = False
-        m.aa(kvx, box=crop, downsample=downsample, at=at)
+        m.aa(kvx, box=crop, downsample=downsample, at=at, orient=orient, flip=flip)
     # centre across the width: shift so the occupied y range is symmetric about 0
     idx = _side(m)
     y0, y1 = idx[:, 1].min(), idx[:, 1].max()
@@ -142,7 +142,7 @@ def aavox(m, kvx, length_m=None, crop=None, downsample=None, marks=None, grip_ax
         m.occ[:] = False
         m.record.pop()                         # the first paste is replaced by the centred one
         # re-paste centred (Model has no shift; paste again at an offset)
-        m.aa(kvx, box=crop, downsample=downsample, at=(at[0], at[1] - int((y0 + y1) // 2), at[2]))
+        m.aa(kvx, box=crop, downsample=downsample, at=(at[0], at[1] - int((y0 + y1) // 2), at[2]), orient=orient, flip=flip)
         idx = _side(m)
     x0, z0 = idx[:, 0].min(), idx[:, 2].min()
     X, Z = idx[:, 0].max() - x0 + 1, idx[:, 2].max() - z0 + 1

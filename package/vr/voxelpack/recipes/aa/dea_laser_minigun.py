@@ -59,4 +59,13 @@ def build(m):
     m.mark('trigger', x=(44, 44), z=(15, 17))
     m.mark('support', x=(19, 32), y=(-6, 5), z=(20, 24))
     m.option(flash_colours=((235, 245, 255), (90, 150, 255)))
+    # HUD (weapons_hud.CON draw_dea_weapons, CHAINGUN_WEAPON): 21934 idle, 21935 spinning up, 21936 spinning and
+    # firing (21938 / 21939 and 22015 the heat overlays). The barrel cage (x 0-17 round y -0.5 / z 8.5) turns 30 / 60
+    # degrees on 21935 / 21936 (fire_05 / 06); the hands never move. No casing (laser).
+    from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+    from pathlib import Path as _P
+    _s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+    m.assign('barrels', (0, 17), (-6, 5), (2, 14))
+    A.animate(m, hud=[(21934, 21939)], frames=[(21935, 21935, 5), (21936, 21936, 6)],
+              poses={5: {'barrels': dict(rot=('x', 30.0, (0.0, -0.5, 8.5)))}, 6: {'barrels': dict(rot=('x', 60.0, (0.0, -0.5, 8.5)))}})
     m.mark('muzzle', x=(0, 2), y=(-5, 4), z=(4, 13))

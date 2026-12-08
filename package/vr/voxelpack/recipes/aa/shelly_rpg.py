@@ -32,5 +32,15 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel lies on its side and back to front: rolled a quarter turn about the bore so its grip
+    # hangs down as the pickup sprite 7714 shows it, and turned end for end so the bulbous warhead is at the front as
+    # in HUD 7715. Then: the warhead (x 0-8), the tube, the trigger unit under it (x 27-39, z 22-29), the long rear
+    # of the tube over the shoulder; the off hand under the front of the tube.
+    # HUD (weapons_hud.CON draw_shelly_weapons, RPG_WEAPON): 7715 / 7716 / 7717 the launcher with its read-out lit for
+    # the rocket type or empty, 7718 the rocket slid in on the reload (drawn apart from the launcher): nothing on the
+    # launcher moves, every tile is `rest`. No casing.
+    if not A.aavox(m, AAVOX, orient='xzy', flip=(0, 2),
+                   marks=dict(grip=dict(x=(27, 39), y=(3, 8), z=(22, 29)),
+                              support=dict(x=(9, 24), y=(-5, 5), z=(16, 21)), muzzle=dict(x=(0, 2), z=(9, 20))),
+                   grip_axis=(0.25, 1.0), support_hold=dict(kind='cradle'), hud=[(7715, 7718)]):
         by_hand(m)

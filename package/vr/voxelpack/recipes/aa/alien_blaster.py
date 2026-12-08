@@ -31,5 +31,11 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel (63 x 8 x 37): the curved handle behind the trigger (x 48-60, z 14-34); the automatic
+    # choice took the whole lower loop.
+    # HUD (weapons_hud.CON displaylaserpistol): each character's idle / shot tiles light up; nothing moves (`rest`).
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(47, 60), y=(-4, 4), z=(14, 34)), support=None, trigger=dict(x=(37, 41), z=(18, 24)),
+                              muzzle=dict(x=(0, 2), z=(2, 14))),
+                   grip_axis=(0.35, 1.0)):
         by_hand(m)
