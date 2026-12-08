@@ -74,6 +74,15 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   bands; now a five-step ramp sampled from his own HUD hands (DUKE3D.GRP 2563-2565, 2570-2572; constants) and the
   same per-voxel mottle. Shape unchanged (the v7 shell). Proof `work/sheets/hands/duke_painting.png` (before / now /
   his HUD hands). The dev tree's `exports/eduke32/hands` holds the new shells; the release pack needs a rebuild.
+- **Hands, third pass: sculpted details (`build_hands.RELIEF`, shared tool change).** Voxels added proud of the
+  surface after voxelising (the source shell's sparse rings left no vertices for the old normal offsets to move):
+  Shelly's brown wrist strap (2.5 mm), sleeve hem and four sleeve folds (2 mm), glove stitching down the back and
+  across the knuckles (1.5 mm); Bombshell's rolled glove cuff and back seam; Wes's folded coat cuff (5 mm) and two
+  straps (3 mm); Mando's blue armour cuff (5 mm), knuckle plate (3 mm) and sleeve folds; Dea Nova's two bangles
+  (5 mm) and the opera glove's top hem; the Demon Throne hero's glove cuff. Shaded by their shape (lit top edge,
+  occluded underside). On the forearm / wrist and the back of the hand only, so the grip side is untouched (holds
+  unchanged). Proof: `work/sheets/hands/relief_closeups.png` (side / behind close-ups) and every character sheet
+  re-rendered. Voxel size after the relief: women 2.75-3.0 mm, Wes 3.75, Mando 4.0 (the vertex cap).
 - **Hands, second user pass (2026-12-08): slender women, no speckle.** Shelly, Bombshell and Dea Nova (the women)
   now: wrist 47 mm wide (Dea 49) x 27-28 mm 2.5 cm past the wrist joint, forearm 58 / 65 / 67 mm (Dea 61 / 67 / 69)
   at 10 / 15 / 20 cm, depth 43 / 49 / 51 mm (an oval), palm about 68 mm (was Shelly 55 / 68 / 72 / 70 mm, Duke 76 /

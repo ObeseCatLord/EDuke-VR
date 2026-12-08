@@ -376,6 +376,58 @@ OFFSETS = {   # (region in the wrist frame: z range m, dorsal only, offset m alo
 }
 
 
+# ---- sculpted relief (voxels added proud of the surface, after voxelising: the source shell's sparse rings leave no
+# vertices for a normal offset to move inside a narrow band). Per character, following the HUD art: z = band in the
+# wrist frame (m past the wrist joint; < 0 on the hand), h = height proud of the surface (mm), dorsal = back of the
+# hand only, x = (centre, half width) across the back (m). Shading comes from the shape (lit top edge, shadow below).
+RELIEF = {
+    'shelly': [dict(z=(0.004, 0.024), h=2.5),                                    # the brown wrist strap
+               dict(z=(0.0235, 0.0275), h=1.5),                                  # the sleeve's hem over the glove
+               dict(z=(0.047, 0.053), h=2.0), dict(z=(0.082, 0.088), h=2.0),     # sleeve folds (HUD 6984 / 6941)
+               dict(z=(0.1165, 0.1235), h=2.0), dict(z=(0.1565, 0.1635), h=2.0),
+               dict(z=(-0.07, -0.01), x=(-0.004, 0.0025), dorsal=True, h=1.5),   # glove stitching down the back
+               dict(z=(-0.0742, -0.0698), dorsal=True, h=1.5)],                  # and across the knuckles
+    'bombshell': [dict(z=(0.000, 0.016), h=2.0),                                 # the glove's rolled cuff
+                  dict(z=(-0.085, -0.012), x=(-0.002, 0.0035), dorsal=True, h=1.5)],   # the grey seam on the back
+    'wes': [dict(z=(0.010, 0.040), h=5.0),                                       # the coat's folded cuff
+            dict(z=(0.075, 0.087), h=3.0), dict(z=(0.140, 0.152), h=3.0)],       # its two straps
+    'mando': [dict(z=(0.000, 0.030), h=5.0),                                     # the blue armour cuff
+              dict(z=(-0.10, -0.07), dorsal=True, h=3.0),                        # the knuckle plate
+              dict(z=(0.0415, 0.0485), h=2.0), dict(z=(0.0915, 0.0985), h=2.0), dict(z=(0.1465, 0.1535), h=2.0)],
+    'deanova': [dict(z=(0.068, 0.078), h=5.0), dict(z=(0.081, 0.091), h=5.0),    # the two orange bangles
+                dict(z=(0.045, 0.050), h=1.5)],                                  # the opera glove's top hem
+    'dt': [dict(z=(0.000, 0.012), h=2.0)],                                       # the glove cuff
+}
+
+
+def add_relief(name, solid, label, lo, s_u, s_mm, src):
+    from scipy import ndimage
+    specs = RELIEF.get(name, [])
+    if not specs:
+        return solid, label
+    R1, t1 = src['B'][1]
+    G = lo + (np.indices(solid.shape).transpose(1, 2, 3, 0) + 0.5) * s_u
+    lw = (G - t1) @ R1 / U
+    xf, yf, zf = lw[..., 0], lw[..., 1], lw[..., 2]
+    add = np.zeros(solid.shape, bool)
+    cache = {}
+    for sp in specs:
+        h = max(1, int(round(sp['h'] / s_mm)))
+        if h not in cache:
+            cache[h] = ndimage.binary_dilation(solid, iterations=h) & ~solid
+        m = (zf >= sp['z'][0]) & (zf <= sp['z'][1])
+        if sp.get('dorsal'):
+            m &= yf > 0.004
+        if 'x' in sp:
+            m &= np.abs(xf - sp['x'][0]) < sp['x'][1]
+        add |= cache[h] & m
+    if add.any():
+        _, idx = ndimage.distance_transform_edt(~solid, return_indices=True)
+        label = np.where(add, label[tuple(idx)], label)
+        solid = solid | add
+    return solid, label
+
+
 def vertex_normals(P, tris):
     n = np.zeros_like(P)
     fn = np.cross(P[tris[:, 1]] - P[tris[:, 0]], P[tris[:, 2]] - P[tris[:, 0]])
@@ -549,6 +601,7 @@ def voxel_hand(src, P, tris, name, palette, s_mm):
         solid = lab == 1 + int(np.argmax(sizes))
     from kvx import fill_solid
     solid = fill_solid(solid)
+    solid, label = add_relief(name, solid, label, lo, s_u, s_mm, src)
     cells = np.argwhere(solid)
     centres = lo + (cells + 0.5) * s_u
     # colour: region and light band of the nearest point of the smooth reshaped shell
