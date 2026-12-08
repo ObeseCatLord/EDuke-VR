@@ -1,52 +1,255 @@
 [
- {"pose": {"head": [0, 1.6, 0, 0, -10, 0], "right": [0.22, 1.32, -0.38, -5, -8, 0], "left": [-0.3, 1.15, -0.25, 15, -10, 0]}},
- {"until": "Ion Fury VR weapon models: ", "from_start": true, "timeout": 120},
- {"console": "god"},
- {"console": "xr_weapons"},
- {"wait": 2},
- {"capture": "shelly-hands"},
- {"console": "xr_select 4"},
- {"until": "OpenXR held model: weapon=4 ", "timeout": 30},
- {"wait": 2},
- {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}},
- {"until": "OpenXR held model: weapon=4 .*hudframe=fire_(01|02|05|08|11|12)", "timeout": 30},
- {"capture": "chaingun-spin"},
- {"wait": 2.0},
- {"buttons": {"right": {"trigger_value": 0.0, "trigger_click": 0}}}, {"wait": 1.5},
- {"console": "xr_select 2"},
- {"until": "OpenXR held model: weapon=2 ", "timeout": 30},
- {"wait": 2},
- {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}}, {"wait": 0.6},
- {"buttons": {"right": {"trigger_value": 0.0, "trigger_click": 0}}},
- {"until": "OpenXR held model: weapon=2 .*hudframe=fire_(05|06|07|08|10)", "timeout": 25},
- {"capture": "disperser-fire"},
- {"wait": 2},
- {"keys": ["r"], "hold": 0.8},
- {"until": "OpenXR held model: weapon=2 .*hudframe=fire_(11|12|14|16)", "timeout": 25},
- {"capture": "disperser-reload"},
- {"wait": 3},
- {"console": "xr_select 0"},
- {"until": "OpenXR held model: weapon=0 ", "timeout": 30},
- {"wait": 2},
- {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}}, {"wait": 0.6},
- {"buttons": {"right": {"trigger_value": 0.0, "trigger_click": 0}}},
- {"until": "OpenXR held model: weapon=0 .*hudframe=fire_0[1-6]", "timeout": 25},
- {"capture": "electrifryer"},
- {"wait": 2},
- {"console": "xr_select 7"},
- {"until": "OpenXR held model: weapon=7 ", "timeout": 30},
- {"wait": 2},
- {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}}, {"wait": 1.5},
- {"buttons": {"right": {"trigger_value": 0.0, "trigger_click": 0}}},
- {"until": "OpenXR held model: weapon=7 .*hudframe=fire_(05|06|07|08|10|11)", "timeout": 25},
- {"capture": "ionbow"},
- {"wait": 2},
- {"console": "xr_select 5"},
- {"until": "OpenXR held model: weapon=5 ", "timeout": 30},
- {"wait": 2},
- {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}},
- {"until": "OpenXR held model: weapon=5 .*hudframe=fire_06", "timeout": 25},
- {"capture": "bowlingbomb-fuse"},
- {"buttons": {"right": {"trigger_value": 0.0, "trigger_click": 0}}},
- {"wait": 2}
+ {
+  "pose": {
+   "head": [
+    0,
+    1.6,
+    0,
+    0,
+    -10,
+    0
+   ],
+   "right": [
+    0.22,
+    1.32,
+    -0.38,
+    -5,
+    -8,
+    0
+   ],
+   "left": [
+    -0.3,
+    1.15,
+    -0.25,
+    15,
+    -10,
+    0
+   ]
+  }
+ },
+ {
+  "until": "Ion Fury VR weapon models: ",
+  "from_start": true,
+  "timeout": 120
+ },
+ {
+  "console": "god"
+ },
+ {
+  "console": "xr_weapons"
+ },
+ {
+  "wait": 2
+ },
+ {
+  "capture": "shelly-hands"
+ },
+ {
+  "console": "xr_select 4"
+ },
+ {
+  "until": "OpenXR held model: weapon=4 ",
+  "timeout": 30
+ },
+ {
+  "wait": 6
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  }
+ },
+ {
+  "until": "OpenXR held model: weapon=4 .*hudframe=fire_(01|02|05|08|11|12)",
+  "timeout": 30
+ },
+ {
+  "capture": "chaingun-spin"
+ },
+ {
+  "wait": 2.0
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 1.5
+ },
+ {
+  "console": "xr_select 2"
+ },
+ {
+  "until": "OpenXR held model: weapon=2 ",
+  "timeout": 30
+ },
+ {
+  "wait": 6
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  }
+ },
+ {
+  "wait": 0.6
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "until": "OpenXR held model: weapon=2 .*hudframe=fire_(05|06|07|08|10)",
+  "timeout": 25
+ },
+ {
+  "capture": "disperser-fire"
+ },
+ {
+  "wait": 2
+ },
+ {
+  "keys": [
+   "r"
+  ],
+  "hold": 0.8
+ },
+ {
+  "until": "OpenXR held model: weapon=2 .*hudframe=fire_(11|12|14|16)",
+  "timeout": 25
+ },
+ {
+  "capture": "disperser-reload"
+ },
+ {
+  "wait": 3
+ },
+ {
+  "console": "xr_select 0"
+ },
+ {
+  "until": "OpenXR held model: weapon=0 ",
+  "timeout": 30
+ },
+ {
+  "wait": 6
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  }
+ },
+ {
+  "wait": 0.6
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "until": "OpenXR held model: weapon=0 .*hudframe=fire_0[1-6]",
+  "timeout": 25
+ },
+ {
+  "capture": "electrifryer"
+ },
+ {
+  "wait": 2
+ },
+ {
+  "console": "xr_select 7"
+ },
+ {
+  "until": "OpenXR held model: weapon=7 ",
+  "timeout": 30
+ },
+ {
+  "wait": 6
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  }
+ },
+ {
+  "wait": 1.5
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "until": "OpenXR held model: weapon=7 .*hudframe=fire_(05|06|07|08|10|11)",
+  "timeout": 25
+ },
+ {
+  "capture": "ionbow"
+ },
+ {
+  "wait": 2
+ },
+ {
+  "console": "xr_select 5"
+ },
+ {
+  "until": "OpenXR held model: weapon=5 ",
+  "timeout": 30
+ },
+ {
+  "wait": 6
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  }
+ },
+ {
+  "until": "OpenXR held model: weapon=5 .*hudframe=fire_06",
+  "timeout": 25
+ },
+ {
+  "capture": "bowlingbomb-fuse"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 2
+ }
 ]
