@@ -2698,6 +2698,35 @@ static void heldReject(char const *where)
     LOG_F(INFO,"OpenXR held model skipped: %s weapon=%d.",where,g_player[myconnectindex].ps->curr_weapon);
 }
 
+// A held model's muzzle in tracking space: its palm tag on the controller grip position, the model
+// turned with the aim orientation (model +X forward, +Y right, +Z up; 64 model units per metre).
+// Shared by the game and the model viewer (G_XRModelView).
+static XrVector3f heldMuzzlePosition(XrVector3f grip, XrQuaternionf aim, vec3f_t const &muzzle, vec3f_t const &palm)
+{
+    auto const d=rotate(aim,{(muzzle.y-palm.y)/64.f,(muzzle.z-palm.z)/64.f,-(muzzle.x-palm.x)/64.f});
+    return {grip.x+d.x,grip.y+d.y,grip.z+d.z};
+}
+
+// The held model's Build root (its muzzle, at the tracking position) and basis (model unit ->
+// Build) for this body camera and aim orientation.
+static void heldModelTransform(Camera const &body, XrVector3f position, XrQuaternionf aim, vec3_t &root, XrVector3f (&basis)[3])
+{
+    auto const tracking=multiply(pitchRoll(nativePitch(body.horizon),body.roll),inverseYaw);
+    float const yaw=fix16_to_float(body.angle)*Pi/1024.f, co=std::cos(yaw), si=std::sin(yaw);
+    auto const toBuild=[&](XrVector3f v) {
+        return XrVector3f{(-v.z*co-v.x*si)*UnitsPerMetre,(-v.z*si+v.x*co)*UnitsPerMetre,-v.y*ZUnitsPerMetre};
+    };
+    auto const delta=toBuild(rotate(tracking,{position.x-origin.x,position.y-origin.y,position.z-origin.z}));
+    root={body.pos.x+int32_t(std::lround(delta.x)),body.pos.y+int32_t(std::lround(delta.y)),body.pos.z+int32_t(std::lround(delta.z))};
+    auto const orientation=multiply(tracking,aim);
+    XrVector3f const axes[]={{0,0,-1},{1,0,0},{0,1,0}};
+    for (unsigned axis=0;axis<3;++axis)
+    {
+        auto const v=toBuild(rotate(orientation,axes[axis]));
+        basis[axis]={v.x/64.f,v.y/64.f,v.z/64.f};
+    }
+}
+
 // Stable palette-zero metadata is shared by native input and local visuals.
 // Texture availability, HUD counters and material state never choose a muzzle.
 bool weaponMuzzle(XRWeaponFamily family, int hand, int &model, vec3f_t &muzzle, vec3f_t &palm, XrVector3f &position)
@@ -2710,9 +2739,7 @@ bool weaponMuzzle(XRWeaponFamily family, int hand, int &model, vec3f_t &muzzle, 
     if (!md3_gettagposition(model,hand ? "tag_palm_right" : "tag_palm_left",&palm)
         && ((family!=XRWeaponFamily::StockHeld && family!=XRWeaponFamily::HudMapped)
             || !md3_gettagposition(model,"tag_grip",&palm))) { heldReject("weaponMuzzle#3"); return false; }
-    auto const d=rotate(input.aimPose.orientation,{(muzzle.y-palm.y)/64.f,
-                                                 (muzzle.z-palm.z)/64.f,-(muzzle.x-palm.x)/64.f});
-    position={input.gripPose.position.x+d.x,input.gripPose.position.y+d.y,input.gripPose.position.z+d.z};
+    position=heldMuzzlePosition(input.gripPose.position,input.aimPose.orientation,muzzle,palm);
     return std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z);
 }
 
@@ -5527,20 +5554,7 @@ bool prepareHandModelFallback(HandModelSample &sample, Camera const &body, eduke
     sample.context.interpol=0.f;
     sample.pivot=muzzle;
     if (!md3_gettagposition(sample.context.modelid,"tag_grip",&sample.grip)) sample.grip=palm;
-    auto const tracking=multiply(pitchRoll(nativePitch(body.horizon),body.roll),inverseYaw);
-    float const yaw=fix16_to_float(body.angle)*Pi/1024.f, co=std::cos(yaw), si=std::sin(yaw);
-    auto const toBuild=[&](XrVector3f v) {
-        return XrVector3f{(-v.z*co-v.x*si)*UnitsPerMetre,(-v.z*si+v.x*co)*UnitsPerMetre,-v.y*ZUnitsPerMetre};
-    };
-    auto const delta=toBuild(rotate(tracking,{position.x-origin.x,position.y-origin.y,position.z-origin.z}));
-    sample.root={body.pos.x+int32_t(std::lround(delta.x)),body.pos.y+int32_t(std::lround(delta.y)),body.pos.z+int32_t(std::lround(delta.z))};
-    auto const orientation=multiply(tracking,rawInput.hands[hand].aimPose.orientation);
-    XrVector3f const axes[]={{0,0,-1},{1,0,0},{0,1,0}};
-    for (unsigned axis=0;axis<3;++axis)
-    {
-        auto const v=toBuild(rotate(orientation,axes[axis]));
-        sample.basis[axis]={v.x/64.f,v.y/64.f,v.z/64.f};
-    }
+    heldModelTransform(body,position,rawInput.hands[hand].aimPose.orientation,sample.root,sample.basis);
     sample.sector=body.sector;
     updatesector(sample.root.x,sample.root.y,&sample.sector);
     if (sample.sector<0) sample.sector=body.sector;
@@ -5580,7 +5594,535 @@ void worldModelMatrix(WorldModelSample &sample, vec3_t const &camera)
         }
 }
 void worldModelMatrix(WorldModelSample &sample, Eye const &eye) { worldModelMatrix(sample,eye.camera.pos); }
+
+// ---- Model viewer (-vrmodelview SPEC; tools/vr/modelview.py) ----
+// Draws held weapon models and the hands holding them with the game's own VR model path
+// (heldMuzzlePosition / heldModelTransform, the rig's hold and support poses through
+// heldModelFrame / placeHandJoints / skinHandShell, makeEye / eyeState, worldModelMatrix and
+// polymost_md3drawcontext) for synthetic head and controller poses, without an OpenXR session,
+// a level or game logic. A one-sector board loaded with engineLoadBoard gives the camera and the
+// model fog a sector. Each view is written as a PPM over a key colour, with a text report.
+struct MvView
+{
+    std::string name;
+    bool orbit=false, hands=true;
+    float head[6]{};
+    float fov[4]{-.74f,.74f,.78f,-.78f};   // OpenXR angles (radians): left, right, up, down
+    float orbitYaw=0.f, orbitPitch=0.f, orbitFov=12.f;
+};
+struct MvWeapon
+{
+    std::string label, frame="rest", what;   // what: a tile number, hold:NAME (the rig's hold_NAME) or hud:N (HUD tile N's model)
+    int sprite=-1;
+    bool support=true, offhand=false;
+    float trigger=0.f;
+    float grip[6]{.15f,1.30f,-.40f,0,0,0};
+    float off[6]{-.45f,.9f,.1f,0,0,0};
+    std::vector<MvView> views;
+};
+struct MvSpec
+{
+    int width=1280, height=800, shade=0, hand=1, eye=-1;   // eye: -1 left, 1 right, 0 centre
+    float ipd=.063f;
+    uint8_t key[3]={255,0,255};
+    std::string out=".", map="modelview.map", list;
+    std::vector<MvWeapon> weapons;
+};
+
+// tools/vr/smoke_xr_scene.py quat(): yaw about +Y, then pitch about +X, then roll about +Z (degrees).
+static XrPosef mvPose(float const v[6])
+{
+    float const y=v[3]*Pi/360.f, p=v[4]*Pi/360.f, r=v[5]*Pi/360.f;
+    XrPosef pose{};
+    pose.orientation=multiply(multiply({0,std::sin(y),0,std::cos(y)},{std::sin(p),0,0,std::cos(p)}),{0,0,std::sin(r),std::cos(r)});
+    pose.position={v[0],v[1],v[2]};
+    return pose;
+}
+
+static bool mvReadSpec(char const *path, MvSpec &spec, std::string &error)
+{
+    FILE *file=std::fopen(path,"r");
+    if (!file) { error=std::string("cannot open ")+path; return false; }
+    char line[1024];
+    unsigned number=0;
+    bool good=true;
+    while (good && std::fgets(line,sizeof(line),file))
+    {
+        ++number;
+        char word[64]={}, name[256]={};
+        if (std::sscanf(line,"%63s",word)!=1 || word[0]=='#') continue;
+        MvWeapon *const w=spec.weapons.empty() ? nullptr : &spec.weapons.back();
+        auto six=[&](char const *rest,float *v) { return std::sscanf(rest,"%*s %f %f %f %f %f %f",v,v+1,v+2,v+3,v+4,v+5)==6; };
+        if (!Bstrcmp(word,"size")) good=std::sscanf(line,"%*s %d %d",&spec.width,&spec.height)==2 && spec.width>=64 && spec.height>=64;
+        else if (!Bstrcmp(word,"out")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.out=name; }
+        else if (!Bstrcmp(word,"list")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.list=name; }
+        else if (!Bstrcmp(word,"map")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.map=name; }
+        else if (!Bstrcmp(word,"shade")) good=std::sscanf(line,"%*s %d",&spec.shade)==1;
+        else if (!Bstrcmp(word,"hand")) good=std::sscanf(line,"%*s %d",&spec.hand)==1 && unsigned(spec.hand)<2;
+        else if (!Bstrcmp(word,"ipd")) good=std::sscanf(line,"%*s %f",&spec.ipd)==1;
+        else if (!Bstrcmp(word,"eye")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.eye=!Bstrcmp(name,"left") ? -1 : !Bstrcmp(name,"right") ? 1 : 0; }
+        else if (!Bstrcmp(word,"key"))
+        {
+            int r,g,b; good=std::sscanf(line,"%*s %d %d %d",&r,&g,&b)==3;
+            spec.key[0]=uint8_t(r); spec.key[1]=uint8_t(g); spec.key[2]=uint8_t(b);
+        }
+        else if (!Bstrcmp(word,"weapon"))
+        {
+            MvWeapon weapon;
+            char frame[64]="rest", what[96]="";
+            good=std::sscanf(line,"%*s %255s %95s %63s",name,what,frame)>=2;
+            weapon.label=name; weapon.frame=frame; weapon.what=what;
+            spec.weapons.push_back(weapon);
+        }
+        else if (!w) good=false;
+        else if (!Bstrcmp(word,"grip")) good=six(line,w->grip);
+        else if (!Bstrcmp(word,"offhand")) w->offhand=six(line,w->off);
+        else if (!Bstrcmp(word,"support")) { int v; good=std::sscanf(line,"%*s %d",&v)==1; w->support=v!=0; }
+        else if (!Bstrcmp(word,"trigger")) good=std::sscanf(line,"%*s %f",&w->trigger)==1;
+        else if (!Bstrcmp(word,"sprite")) good=std::sscanf(line,"%*s %d",&w->sprite)==1;
+        else if (!Bstrcmp(word,"view"))
+        {
+            // view NAME head X Y Z YAW PITCH ROLL LEFT RIGHT UP DOWN HANDS
+            // view NAME orbit YAW PITCH FOV_DEGREES HANDS
+            MvView v; char kind[16]={}; int hands=1;
+            float *h=v.head, *f=v.fov;
+            if (std::sscanf(line,"%*s %255s %15s",name,kind)!=2) { good=false; break; }
+            v.name=name;
+            if (!Bstrcmp(kind,"head"))
+                good=std::sscanf(line,"%*s %*s %*s %f %f %f %f %f %f %f %f %f %f %d",h,h+1,h+2,h+3,h+4,h+5,f,f+1,f+2,f+3,&hands)==11;
+            else if (!Bstrcmp(kind,"orbit"))
+            {
+                v.orbit=true;
+                good=std::sscanf(line,"%*s %*s %*s %f %f %f %d",&v.orbitYaw,&v.orbitPitch,&v.orbitFov,&hands)==4;
+            }
+            else good=false;
+            v.hands=hands!=0;
+            w->views.push_back(v);
+        }
+        else good=false;
+    }
+    std::fclose(file);
+    if (!good) error="bad line "+std::to_string(number)+": "+line;
+    return good;
+}
+
+// A Build vector as metres in a right-handed physical frame (east, south, down).
+static XrVector3f mvMetres(float x, float y, float z) { return {x/UnitsPerMetre,y/UnitsPerMetre,z/ZUnitsPerMetre}; }
+static XrVector3f mvUnit(XrVector3f v) { float const l=std::sqrt(dot(v,v)); return l>0.f ? XrVector3f{v.x/l,v.y/l,v.z/l} : v; }
+static float mvDegrees(float radians) { return radians*180.f/Pi; }
+static double mvNow() { return double(timerGetNanoTicks())*1000.0/double(timerGetNanoTickRate()); }
+
+struct MvHands
+{
+    HandSegmentSample shell[2];
+    std::vector<vec3f_t> deformed[2];
+    std::vector<HandSegmentSample> segments;
+    bool drawn[2]{}, shellUsed[2]{};
+    HandRoots roots[2];
+    HandBases bases[2];
+    std::string source[2];
+};
+
+// One hand from a rig pose: the skinned shell, else the rig's segments (as prepareHandSegments).
+static bool mvHand(MvHands &hands, unsigned side, HandRig const &rig, HandJoints const &joints, bool weaponFrame,
+                   HandFrame const &frame, int shade, int16_t sector)
+{
+    placeHandJoints(joints,weaponFrame,frame,hands.roots[side],hands.bases[side]);
+    if (skinHandShell(hands.shell[side],hands.deformed[side],rig.shell[side],rig.shellTile[side],hands.roots[side],hands.bases[side],
+                      shade,16+side*32,sector))
+        return hands.drawn[side]=hands.shellUsed[side]=true;
+    unsigned count=0;
+    for (auto const &segment:rig.segments[side])
+    {
+        int const modelid=md_tilehasmodel(segment.tile,0);
+        if (modelid<0) continue;
+        HandSegmentSample sample;
+        sample.context.instance=16+side*32+count;
+        sample.context.modelid=modelid;
+        sample.context.skinnum=tile2model[Ptile2tile(segment.tile,0)].skinnum;
+        sample.context.shade=shade;
+        sample.context.modelToEye[0]=sample.context.modelToEye[5]=sample.context.modelToEye[10]=sample.context.modelToEye[15]=1.f;
+        if (!md3_preflightcontext(&sample.context)) continue;
+        sample.root=hands.roots[side][segment.joint];
+        for (unsigned axis=0;axis<3;++axis) sample.basis[axis]=hands.bases[side][segment.joint][axis];
+        sample.sector=sector;
+        hands.segments.push_back(sample);
+        ++count;
+    }
+    return hands.drawn[side]=count>0;
+}
+
+static bool mvRender(MvSpec const &spec, std::vector<WorldModelSample *> const &models, Camera const &body,
+                     XrPosef const &head, float const fov[4], float eyeOffset, std::string const &path, std::string &error)
+{
+    XrView view{};
+    view.type=XR_TYPE_VIEW;
+    auto const side=rotate(head.orientation,{eyeOffset,0,0});
+    view.pose.orientation=head.orientation;
+    view.pose.position={head.position.x+side.x,head.position.y+side.y,head.position.z+side.z};
+    view.fov.angleLeft=fov[0]; view.fov.angleRight=fov[1]; view.fov.angleUp=fov[2]; view.fov.angleDown=fov[3];
+    Eye eye;
+    char const *rejection=nullptr;
+    headShift={0,0};
+    if (!makeEye(view,body,float(xdim)/float(ydim),eye,rejection)) { error=std::string("eye rejected: ")+(rejection ? rejection : "?"); return false; }
+    videoSetViewableArea(0,0,xdim-1,ydim-1);
+    eyeState(eye);
+    // Rooms once (native GL state for the masks phase), then only the models on the key colour.
+    renderDrawRoomsQ16(eye.camera.pos.x,eye.camera.pos.y,eye.camera.pos.z,eye.camera.angle,eye.camera.horizon,eye.camera.sector);
+    glClearColor(spec.key[0]/255.f,spec.key[1]/255.f,spec.key[2]/255.f,1.f);
+    glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+    eyeState(eye);
+    renderPrepareMasksQ16(eye.camera.pos.x,eye.camera.pos.y,eye.camera.pos.z,eye.camera.angle,eye.camera.horizon,eye.camera.sector);
+    bool good=true;
+    for (auto model:models)
+    {
+        worldModelMatrix(*model,eye);
+        if (!polymost_xrBeginModelDraw(model->context.shade,model->context.palette,model->sector))
+        { good=false; error="polymost_xrBeginModelDraw refused"; break; }
+        good=polymost_md3drawcontext(&model->context)!=0;
+        polymost_xrEndModelDraw();
+        if (!good) { error="model "+std::to_string(model->context.modelid)+" was not drawn"; break; }
+    }
+    polymost_xrProjectionReset();
+    glFinish();
+    return good && eduke_xr::captureFramebuffer(path.c_str(),xdim,ydim,error);
+}
+
+// The ART tile as the pickup sprite shows it (game palette, transparent texels in the key colour).
+static bool mvWriteTile(MvSpec const &spec, int tile, std::string const &path)
+{
+    if (unsigned(tile)>=MAXTILES || tilesiz[tile].x<=0 || tilesiz[tile].y<=0 || !tileLoad(tile) || !waloff[tile]) return false;
+    int const w=tilesiz[tile].x, h=tilesiz[tile].y;
+    FILE *file=std::fopen(path.c_str(),"wb");
+    if (!file) return false;
+    std::fprintf(file,"P6\n%d %d\n255\n",w,h);
+    auto const pixels=(uint8_t const *)waloff[tile];
+    for (int y=0;y<h;++y)
+        for (int x=0;x<w;++x)
+        {
+            uint8_t const index=pixels[x*h+y];
+            uint8_t const rgb[3]={uint8_t(index==255 ? spec.key[0] : curpalette[index].r),uint8_t(index==255 ? spec.key[1] : curpalette[index].g),
+                                  uint8_t(index==255 ? spec.key[2] : curpalette[index].b)};
+            std::fwrite(rgb,1,3,file);
+        }
+    std::fclose(file);
+    return true;
+}
+
+static int mvRun(char const *specPath)
+{
+    double const start=mvNow();
+    MvSpec spec;
+    std::string error;
+    if (!mvReadSpec(specPath,spec,error)) { LOG_F(ERROR,"Model view: %s",error.c_str()); return 2; }
+    if (videoGetRenderMode()!=REND_POLYMOST) { LOG_F(ERROR,"Model view: needs the GL renderer."); return 3; }
+    if ((xdim!=spec.width || ydim!=spec.height) && videoSetGameMode(0,spec.width,spec.height,32,1)<0)
+    { LOG_F(ERROR,"Model view: cannot set %dx%d.",spec.width,spec.height); return 3; }
+    vec3_t start3{}; int16_t angle=0, sector=-1;
+    if (engineLoadBoard(spec.map.c_str(),0,&start3,&angle,&sector)<0 || numsectors<1)
+    { LOG_F(ERROR,"Model view: cannot load the board %s.",spec.map.c_str()); return 3; }
+    // Body camera at the tracking origin, level, facing Build angle 0; tracking yaw identity.
+    origin={0,0,0}; inverseYaw={0,0,0,1};
+    UnitsPerMetre=DukeUnitsPerMetre; ZUnitsPerMetre=DukeZUnitsPerMetre;
+    Camera const body{{0,0,0},0,F16(100),0,0.f};
+    if (updatesector(0,0,&sector), sector!=0) { LOG_F(ERROR,"Model view: the board's sector 0 must hold the origin."); return 3; }
+    auto const *rig=handRig();
+    bool const hudMap=loadHudModelMap();
+    // A HUD tile's model and the model frame it shows (the game's HUD-frame-driven animation).
+    auto const hudFrame=[&](int hud) -> std::string {
+        if (!hudMap || unsigned(hud)>=MAXTILES || hudModelFrame[hud]<0) return "";
+        return hudFrameNames[hudModelFrame[hud]];
+    };
+    if (!spec.list.empty())
+        if (FILE *list=std::fopen(spec.list.c_str(),"w"))
+        {
+            // What this game set loaded: held models by hold name, and the HUD-tile map.
+            std::fprintf(list,"rig %s\n",rig ? "yes" : "no");
+            if (rig)
+                for (auto const &h:rig->holds)
+                    std::fprintf(list,"hold %d %s model=%d\n",h.first,h.second.c_str(),md_tilehasmodel(h.first,0));
+            if (hudMap)
+                for (int hud=0;hud<MAXTILES;++hud)
+                    if (hudModelMap[hud]>=0)
+                        std::fprintf(list,"hud %d %d %s\n",hud,hudModelMap[hud],hudFrame(hud).empty() ? "-" : hudFrame(hud).c_str());
+            std::fclose(list);
+        }
+    double const setup=mvNow();
+    LOG_F(INFO,"Model view: setup %.0f ms (startup before it is not counted), %zu weapons.",setup-start,spec.weapons.size());
+    int failures=0;
+    for (auto const &w:spec.weapons)
+    {
+        double const weaponStart=mvNow();
+        std::string const prefix=spec.out+"/"+w.label;
+        FILE *report=std::fopen((prefix+".txt").c_str(),"w");
+        if (!report) { LOG_F(ERROR,"Model view: cannot write %s.txt",prefix.c_str()); ++failures; continue; }
+        auto fail=[&](std::string const &why) { std::fprintf(report,"error %s\n",why.c_str()); std::fclose(report);
+                                                 LOG_F(ERROR,"Model view %s: %s",w.label.c_str(),why.c_str()); ++failures; };
+        int tile=-1;
+        std::string frameName=w.frame;
+        if (!w.what.compare(0,5,"hold:"))
+        {
+            std::string const pose="hold_"+w.what.substr(5);
+            if (rig) for (auto const &h:rig->holds) if (h.second==pose) { tile=h.first; break; }
+            // A game's holds carry its prefix (hold_fury_loverboy): a unique "_NAME" ending also names one.
+            std::string const ending="_"+w.what.substr(5);
+            int matches=0, found=-1;
+            if (tile<0 && rig)
+                for (auto const &h:rig->holds)
+                    if (h.second.size()>ending.size() && !h.second.compare(h.second.size()-ending.size(),ending.size(),ending))
+                    { ++matches; found=h.first; }
+            if (tile<0 && matches==1) tile=found;
+            if (tile<0) { fail("no "+pose+" in this set's hand rig (see the list file)"); continue; }
+        }
+        else if (!w.what.compare(0,4,"hud:"))
+        {
+            int const hud=std::atoi(w.what.c_str()+4);
+            if (!hudMap || unsigned(hud)>=MAXTILES || hudModelMap[hud]<0) { fail("HUD tile "+w.what.substr(4)+" has no model in this set's HUD-tile map"); continue; }
+            tile=hudModelMap[hud];
+            if (frameName=="rest" && !hudFrame(hud).empty()) frameName=hudFrame(hud);
+        }
+        else tile=XRTileFromFile(std::atoi(w.what.c_str()));
+        if (!frameName.compare(0,4,"hud:"))
+        {
+            int const hud=std::atoi(frameName.c_str()+4);
+            if (!hudMap || unsigned(hud)>=MAXTILES || hudModelMap[hud]<0) { fail("HUD tile "+frameName.substr(4)+" is not in this set's HUD-tile map"); continue; }
+            if (hudModelMap[hud]!=tile)   // another weapon's HUD tile: nothing to show for this one (not a failure)
+            {
+                std::fprintf(report,"skipped HUD tile %d shows model tile %d, not %d\n",hud,hudModelMap[hud],tile);
+                std::fclose(report);
+                continue;
+            }
+            frameName=hudFrame(hud).empty() ? "rest" : hudFrame(hud);
+        }
+        HandModelSample held;
+        held.context.modelid=unsigned(tile)<MAXTILES ? md_tilehasmodel(tile,0) : -1;
+        if (held.context.modelid<0) { fail("tile "+std::to_string(tile)+" has no model"); continue; }
+        auto const m=(md3model_t *)models[held.context.modelid];
+        if (m->mdnum!=3) { fail("the model is not an MD3"); continue; }
+        std::fprintf(report,"tile %d\nmodel %d\nframes",tile,held.context.modelid);
+        for (int i=0;i<m->numframes;++i) std::fprintf(report," %.16s",m->head.frames[i].nam);
+        std::fprintf(report,"\n");
+        int frame=md3_getframeindex(held.context.modelid,frameName.c_str());
+        std::string used=frameName;
+        if (frame<0 && frameName=="rest") frame=0;   // the legacy stock idle (prepareHandModel)
+        // As prepareHandModel: a counter-keyed set may author only key counters, and the game holds
+        // the nearest earlier authored fire_NN.
+        int counter=0;
+        if (frame<0 && std::sscanf(frameName.c_str(),"fire_%d",&counter)==1)
+            for (int c=counter-1;c>0 && frame<0;--c)
+            {
+                char name[16]; Bsnprintf(name,sizeof(name),"fire_%02d",c);
+                if ((frame=md3_getframeindex(held.context.modelid,name))>=0) used=name;
+            }
+        if (frame<0) { fail("no frame "+frameName); continue; }
+        std::fprintf(report,"frame %s %d%s%s%s%s\n",used.c_str(),frame,used!=frameName ? " held for " : "",used!=frameName ? frameName.c_str() : "",
+                     frameName!=w.frame ? " from " : "",frameName!=w.frame ? w.frame.c_str() : "");
+        held.context.skinnum=tile2model[Ptile2tile(tile,0)].skinnum;
+        held.context.cframe=held.context.nframe=frame;
+        held.context.shade=spec.shade;
+        held.context.modelToEye[0]=held.context.modelToEye[5]=held.context.modelToEye[10]=held.context.modelToEye[15]=1.f;
+        unsigned const hand=unsigned(spec.hand);
+        vec3f_t muzzle{}, palm{}, tagGrip{};
+        bool const gripTag=md3_gettagposition(held.context.modelid,"tag_grip",&tagGrip)!=0;
+        if (!md3_gettagposition(held.context.modelid,"tag_muzzle",&muzzle)) { fail("no tag_muzzle"); continue; }
+        char const *palmTag=hand ? "tag_palm_right" : "tag_palm_left";
+        if (!md3_gettagposition(held.context.modelid,palmTag,&palm))
+        {
+            if (!gripTag) { fail(std::string("no ")+palmTag+" or tag_grip"); continue; }
+            palm=tagGrip; palmTag="tag_grip";
+        }
+        if (!md3_preflightcontext(&held.context)) { fail("md3_preflightcontext refused the model"); continue; }
+        // The game: the palm tag on the controller grip, turned with the aim pose (the lab's remote
+        // controller reports one pose for both).
+        XrPosef const grip=mvPose(w.grip);
+        auto const position=heldMuzzlePosition(grip.position,grip.orientation,muzzle,palm);
+        heldModelTransform(body,position,grip.orientation,held.root,held.basis);
+        held.pivot=muzzle; held.sector=0;
+        std::fprintf(report,"palm_tag %s\n",palmTag);
+        static char const *const tagNames[]={"tag_muzzle","tag_grip","tag_palm_right","tag_palm_left","tag_support",
+                                             "tag_sight_rear","tag_sight_front","tag_scope","tag_casing"};
+        for (auto name:tagNames)
+        {
+            vec3f_t t;
+            if (md3_gettagposition(held.context.modelid,name,&t))
+                std::fprintf(report,"%s %.4f %.4f %.4f\n",name,t.x/64.f,t.y/64.f,t.z/64.f);   // metres, model axes
+        }
+        vec3f_t lo{}, hi{};
+        bool const bounded=md3_getframebounds(held.context.modelid,frame,&lo,&hi)!=0;
+        // Raw MD3 vertex units (64 per model unit) -> model units, like the tags.
+        lo={lo.x/64.f,lo.y/64.f,lo.z/64.f}; hi={hi.x/64.f,hi.y/64.f,hi.z/64.f};
+        if (bounded) std::fprintf(report,"bounds %.4f %.4f %.4f %.4f %.4f %.4f\n",lo.x/64.f,lo.y/64.f,lo.z/64.f,hi.x/64.f,hi.y/64.f,hi.z/64.f);
+
+        // Hands: the trigger hand's hold and the off hand's support on this model (two-handed), as
+        // prepareHandSegments places them; else the off hand's relaxed pose at its controller.
+        MvHands hands;
+        HandFrame const weaponFrame=heldModelFrame(held);
+        char const *holdName=nullptr, *supportName=nullptr;
+        if (rig)
+        {
+            for (auto const &h:rig->holds) if (h.first==tile) { holdName=h.second.c_str(); break; }
+            if (w.support) for (auto const &h:rig->supports) if (h.first==tile) { supportName=h.second.c_str(); break; }
+            if (auto const *pose=holdName ? rig->pose(hand,holdName) : nullptr)
+                if (pose->weaponFrame)
+                {
+                    auto joints=pose->joints;
+                    curlIndexFinger(joints,w.trigger);
+                    if (mvHand(hands,hand,*rig,joints,true,weaponFrame,spec.shade,0)) hands.source[hand]=holdName;
+                }
+            if (auto const *pose=supportName ? rig->pose(1-hand,supportName) : nullptr)
+                if (pose->weaponFrame && mvHand(hands,1-hand,*rig,pose->joints,true,weaponFrame,spec.shade,0))
+                    hands.source[1-hand]=supportName;
+            if (!hands.drawn[1-hand] && w.offhand)
+                if (auto const *pose=rig->pose(1-hand,"relaxed"))
+                {
+                    TrackingToBuild const build(body);
+                    XrPosef const g=mvPose(w.off);
+                    HandFrame frame;
+                    auto const d=build.offset({g.position.x-origin.x,g.position.y-origin.y,g.position.z-origin.z});
+                    frame.root[0]=float(body.pos.x)+d.x; frame.root[1]=float(body.pos.y)+d.y; frame.root[2]=float(body.pos.z)+d.z;
+                    XrVector3f const units[3]={{1,0,0},{0,1,0},{0,0,1}};
+                    for (unsigned axis=0;axis<3;++axis) frame.axes[axis]=build.offset(rotate(g.orientation,units[axis]));
+                    if (!pose->weaponFrame && mvHand(hands,1-hand,*rig,pose->joints,false,frame,spec.shade,0)) hands.source[1-hand]="relaxed";
+                }
+        }
+        std::fprintf(report,"rig %s\nhold %s %s\nsupport %s %s\noffhand %s\n",rig ? "yes" : "no",holdName ? holdName : "-",
+                     hands.drawn[hand] ? "drawn" : "missing",supportName ? supportName : "-",
+                     supportName && hands.drawn[1-hand] && hands.source[1-hand]==supportName ? "drawn" : "missing",
+                     hands.drawn[1-hand] ? hands.source[1-hand].c_str() : "-");
+
+        // Measured: the trigger hand against the bore, from the placed joints (holdaxis.py's terms).
+        // Physical frame: F the bore (model +X), U the model's up (+Z), L = U x F its left.
+        auto const metresOf=[&](vec3_t const &a, vec3_t const &b) { return mvMetres(float(int64_t(a.x)-b.x),float(int64_t(a.y)-b.y),float(int64_t(a.z)-b.z)); };
+        XrVector3f const F=mvUnit(mvMetres(held.basis[0].x,held.basis[0].y,held.basis[0].z));
+        XrVector3f const U=mvUnit(mvMetres(held.basis[2].x,held.basis[2].y,held.basis[2].z));
+        XrVector3f const L=mvUnit(cross(U,F));
+        auto const tagPoint=[&](vec3f_t const &t) {   // a model point as Build, exactly as the model is drawn
+            float const d[3]={t.x-held.pivot.x,t.y-held.pivot.y,t.z-held.pivot.z};
+            vec3_t r=held.root;
+            float x=0,y=0,z=0;
+            for (unsigned k=0;k<3;++k) { x+=held.basis[k].x*d[k]; y+=held.basis[k].y*d[k]; z+=held.basis[k].z*d[k]; }
+            r.x+=int32_t(std::lround(x)); r.y+=int32_t(std::lround(y)); r.z+=int32_t(std::lround(z));
+            return r;
+        };
+        if (hands.drawn[hand])
+        {
+            auto const &b=hands.bases[hand][1];   // wrist
+            XrVector3f const toElbow=mvUnit(mvMetres(b[2].x,b[2].y,b[2].z)), dorsal=mvUnit(mvMetres(b[1].x,b[1].y,b[1].z));
+            XrVector3f const f{-toElbow.x,-toElbow.y,-toElbow.z};
+            float const ff=dot(f,F), fl=dot(f,L), fu=dot(f,U);
+            auto const wrist=metresOf(hands.roots[hand][1],held.root);
+            std::fprintf(report,"measure yaw %.1f pitch %.1f roll %.1f dy %.3f dz %.3f\n",mvDegrees(std::atan2(fl,ff)),
+                         mvDegrees(std::atan2(fu,std::hypot(ff,fl))),mvDegrees(std::atan2(dot(dorsal,U),-dot(dorsal,L))),
+                         dot(wrist,L),dot(wrist,U));
+            for (int tagIndex=0;tagIndex<2;++tagIndex)
+            {
+                vec3f_t t;
+                char const *name=tagIndex ? "tag_grip" : palmTag;
+                if (tagIndex && !gripTag) continue;
+                if (!md3_gettagposition(held.context.modelid,name,&t)) continue;
+                auto const d=metresOf(hands.roots[hand][0],tagPoint(t));   // palm joint from the tag
+                std::fprintf(report,"palm_from %s %.1f mm (forward %.1f left %.1f up %.1f)\n",name,std::sqrt(dot(d,d))*1000.f,
+                             dot(d,F)*1000.f,dot(d,L)*1000.f,dot(d,U)*1000.f);
+            }
+        }
+        if (hands.drawn[1-hand] && supportName)
+        {
+            vec3f_t t;
+            if (md3_gettagposition(held.context.modelid,"tag_support",&t))
+            {
+                auto const d=metresOf(hands.roots[1-hand][0],tagPoint(t));
+                std::fprintf(report,"support_palm_from tag_support %.1f mm (forward %.1f left %.1f up %.1f)\n",std::sqrt(dot(d,d))*1000.f,
+                             dot(d,F)*1000.f,dot(d,L)*1000.f,dot(d,U)*1000.f);
+            }
+        }
+
+        // Framing for orbit views: the weapon's bounds (and the drawn hands' joints, the forearm
+        // reaching 25 cm past the wrist), as physical points around the muzzle root.
+        std::vector<XrVector3f> points;
+        if (bounded)
+            for (int c=0;c<8;++c)
+                points.push_back(metresOf(tagPoint({(c&1) ? hi.x : lo.x,(c&2) ? hi.y : lo.y,(c&4) ? hi.z : lo.z}),held.root));
+        else points.push_back({0,0,0});
+        size_t const weaponPoints=points.size();
+        for (unsigned side=0;side<2;++side)
+            if (hands.drawn[side])
+            {
+                for (auto const &r:hands.roots[side]) points.push_back(metresOf(r,held.root));
+                auto const &b=hands.bases[side][1];
+                auto const e=mvUnit(mvMetres(b[2].x,b[2].y,b[2].z));
+                auto const wrist=metresOf(hands.roots[side][1],held.root);
+                points.push_back({wrist.x+e.x*.25f,wrist.y+e.y*.25f,wrist.z+e.z*.25f});
+            }
+
+        for (auto const &v:w.views)
+        {
+            double const viewStart=mvNow();
+            std::vector<WorldModelSample *> drawList{&held};
+            if (v.hands)
+            {
+                for (unsigned side=0;side<2;++side) if (hands.shellUsed[side]) drawList.push_back(&hands.shell[side]);
+                for (auto &s:hands.segments) drawList.push_back(&s);
+            }
+            XrPosef head;
+            float fov[4];
+            float eyeOffset=0.f;
+            if (v.orbit)
+            {
+                // Physical (east, south, down) -> tracking (right, up, back) for this body camera (angle 0: east forward).
+                auto const toTracking=[](XrVector3f p) { return XrVector3f{p.y,-p.z,-p.x}; };
+                size_t const count=v.hands ? points.size() : weaponPoints;
+                XrVector3f lo3{1e9f,1e9f,1e9f}, hi3{-1e9f,-1e9f,-1e9f};
+                for (size_t i=0;i<count;++i)
+                {
+                    lo3={std::min(lo3.x,points[i].x),std::min(lo3.y,points[i].y),std::min(lo3.z,points[i].z)};
+                    hi3={std::max(hi3.x,points[i].x),std::max(hi3.y,points[i].y),std::max(hi3.z,points[i].z)};
+                }
+                XrVector3f const centre{(lo3.x+hi3.x)*.5f,(lo3.y+hi3.y)*.5f,(lo3.z+hi3.z)*.5f};
+                float radius=.02f;
+                for (size_t i=0;i<count;++i)
+                {
+                    XrVector3f const d{points[i].x-centre.x,points[i].y-centre.y,points[i].z-centre.z};
+                    radius=std::max(radius,std::sqrt(dot(d,d)));
+                }
+                auto const c=toTracking(centre);
+                XrVector3f const target{position.x+c.x,position.y+c.y,position.z+c.z};
+                float const pose[6]={0,0,0,v.orbitYaw,v.orbitPitch,0};
+                head=mvPose(pose);
+                float const tanV=std::tan(v.orbitFov*Pi/360.f), tanH=tanV*float(xdim)/float(ydim);
+                float const distance=radius/std::sin(std::atan(std::min(tanV,tanH)))*1.04f;
+                auto const forward=rotate(head.orientation,{0,0,-1});
+                head.position={target.x-forward.x*distance,target.y-forward.y*distance,target.z-forward.z*distance};
+                fov[0]=-std::atan(tanH); fov[1]=std::atan(tanH); fov[2]=std::atan(tanV); fov[3]=-std::atan(tanV);
+            }
+            else
+            {
+                head=mvPose(v.head);
+                Bmemcpy(fov,v.fov,sizeof(fov));
+                eyeOffset=float(spec.eye)*spec.ipd*.5f;
+            }
+            std::string const path=prefix+"-"+v.name+".ppm";
+            if (!mvRender(spec,drawList,body,head,fov,eyeOffset,path,error))
+            { std::fprintf(report,"view %s error %s\n",v.name.c_str(),error.c_str()); ++failures; continue; }
+            std::fprintf(report,"view %s %s %.0f ms head %.3f %.3f %.3f\n",v.name.c_str(),path.c_str(),mvNow()-viewStart,
+                         head.position.x,head.position.y,head.position.z);
+        }
+        if (w.sprite>=0)
+        {
+            std::string const path=prefix+"-sprite.ppm";
+            if (mvWriteTile(spec,w.sprite,path)) std::fprintf(report,"sprite %d %s\n",w.sprite,path.c_str());
+            else std::fprintf(report,"sprite %d missing\n",w.sprite);
+        }
+        std::fprintf(report,"time %.0f ms\n",mvNow()-weaponStart);
+        std::fclose(report);
+        LOG_F(INFO,"Model view %s: %zu views in %.0f ms.",w.label.c_str(),w.views.size(),mvNow()-weaponStart);
+    }
+    LOG_F(INFO,"Model view: done in %.0f ms, %d failures.",mvNow()-start,failures);
+    return failures ? 1 : 0;
+}
 } // namespace
+
+char g_vrModelViewSpec[260];
+int G_XRModelView(char const *specPath) { return mvRun(specPath); }
 
 // ---- Desktop play (no headset) in multiplayer: other players' VR bodies in the flat view, from
 // the same solve as a headset's (prepareRemoteBodies) and the native camera. Their own player

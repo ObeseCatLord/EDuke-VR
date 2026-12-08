@@ -321,6 +321,8 @@ python3 tools/vr/software_xr_lab.py --deps $PWD/work/software-xr/deps --work-dir
 # AA gate: tools/vr/smoke_xr_aa_weapons.py --pack voxel-original --assets work/voxdev-assets (passes: 12 slots).
 # Scores: python3 -I package/vr/voxelpack/spritematch.py OUT vd=<duke-vr-assets>/voxel-duke/source/voxels/weapons
 #   (EDUKE32_GAME_DATA, EDUKE32_VR_ASSETS, EDUKE32_VOXEL_PACK set); sheets: modelsheet.py; refs: refsheet.py.
+# Quick in-hand looks in about a second, no lab or lock (the engine's own VR model path, GPU-safe sandbox; docs/vr/MODELVIEW.md):
+#   python3 tools/vr/modelview.py --assets $A --pack-dir voxel-original --out work/mv --weapons chaingun,vacation:chaingun [--watch]
 ```
 
 **Older next steps (written before the base + expansions priority; items 1-2 are superseded by the note above):**
