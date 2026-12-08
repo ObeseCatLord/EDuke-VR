@@ -10,8 +10,8 @@
 #          ",", files that must all be there joined with "+". "*" is the generic rule (any other folder or loose file
 #          with Duke 3D content: maps, CON, DEF, ART, GRP or a zip/pk3 holding them).
 # engine   main = eduke32-vr (eduke32-vr.exe), amc = eduke32-vr-amc (AMC Squad's own engine build)
-# flags    comma list: cd = run from the game's folder (it keeps saves/progress there); single = list only the first
-#          one found (Duke Nukem 3D itself); duke = a Duke 3D game (Duke's VR profile and model sets)
+# flags    comma list: cd = run from the game's folder (it keeps saves/progress there); single = each GRP listed once,
+#          however it is reached (Duke Nukem 3D itself); duke = a Duke 3D game (Duke's VR profile and model sets)
 # pack     VR model set: keep = the player's chosen Duke set (no -vrpack); none = -vrpack none (the game's own 2D
 #          weapons); built:NAME = -vrpack NAME when the prepare step left vrpacks/NAME.zip, else none
 # prepare  a "prepare|NAME|..." line below run before the game starts (Ion Fury's weapon models), or "-"

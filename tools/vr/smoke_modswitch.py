@@ -101,6 +101,8 @@ def main():
     parser.add_argument('--fury-stub', action='store_true')
     parser.add_argument('--start-game', help='start with play-game.sh FOLDER (a game folder name in --games) instead of play.sh; '
                         'the Mods menu is then opened directly (console xr_menu 706) and the new game is waited for at its menu')
+    parser.add_argument('--main-menu-entry', type=int, help='with --start-game: open the Mods menu with the laser from the game\'s '
+                        'own main menu (its entry number) instead of the console')
     parser.add_argument('--flick', action='store_true', help='in the list, flick the right stick down and up (pages of 6)')
     parser.add_argument('--duke-data', type=Path, help="Duke 3D's own data folder (~/.config/eduke32): its GRPs are linked into the "
                         "lab's (Duke 3D, its add-ons)")
@@ -261,7 +263,7 @@ def main():
             hand.pose.orientation = quat()
         remote.send(); time.sleep(3)
         if args.start_game:
-            menu = None
+            menu, entry = (0, args.main_menu_entry) if args.main_menu_entry is not None else (None, None)
         elif args.level == 'title':
             # "Mods" in the main menu: New Game, Join Server, Load Game, Mods, ...
             menu, entry = 0, 3

@@ -2,6 +2,7 @@
 // The Mods menu's game switcher (see modswitch.h and package/vr/games.txt).
 
 #include "duke3d.h"
+#include "grpscan.h"
 #include "colmatch.h"
 #include "kplib.h"
 #include "miniz_tinfl.h"
@@ -27,6 +28,7 @@
 #ifdef _WIN32
 # include "windows_inc.h"
 # include <direct.h>
+# include <io.h>
 #else
 # include <climits>
 # include <csignal>
@@ -309,8 +311,14 @@ std::string stateFile()
 {
     if (!S.dataDir.empty())
     {
+        // data/modswitch.cfg when it is there or data/ is writable (no empty file is made just by asking).
         std::string const path = joinPath(S.dataDir, "modswitch.cfg");
-        if (FILE *f = std::fopen(path.c_str(), "a")) { std::fclose(f); return path; }
+        if (isFile(path)) return path;
+#ifdef _WIN32
+        if (_access(S.dataDir.c_str(), 2) == 0) return path;
+#else
+        if (access(S.dataDir.c_str(), W_OK) == 0) return path;
+#endif
     }
 #ifdef _WIN32
     std::string dir = slashes(envOr("APPDATA", "."));
@@ -581,7 +589,8 @@ void addEntry(int row, std::string const &dir, std::string const &file, std::str
     for (auto const &e : S.entries)
     {
         if (e.row == row && e.dir == cdir && e.file == file) return;
-        if (r.flag("single") && e.row == row) return;
+        // Duke 3D itself once per GRP (the same file reached through links).
+        if (r.flag("single") && e.row == row && !detectFile.empty() && canon(e.detectFile) == canon(detectFile)) return;
     }
     Entry e;
     e.row = row;
@@ -1056,7 +1065,27 @@ void findRunning()
         for (auto const &k : keys) all &= current.count(k) != 0;
         if (all) { best = keys.size(); S.running = int(i); }
     }
+    if (S.running < 0 && current.empty())
+    {
+        // No game named on the command line (plain play.sh): Duke 3D, from the GRP the engine found itself.
+        std::string loaded;
+        if (g_selectedGrp && g_selectedGrp->filename)
+        {
+            char *where = nullptr;
+            if (findfrompath(g_selectedGrp->filename, &where) == 0 && where) { loaded = canon(where); Xfree(where); }
+            else if (isFile(g_selectedGrp->filename)) loaded = canon(g_selectedGrp->filename);
+        }
+        for (size_t i = 0; i < S.entries.size() && !loaded.empty(); ++i)
+            if (S.entries[i].id == "duke3d" && canon(S.entries[i].detectFile) == loaded) { S.running = int(i); break; }
+    }
     if (S.running >= 0) S.entries[size_t(S.running)].running = true;
+}
+
+// A start that names no game (play.sh without data/grp/DUKE3D.GRP): EDuke32 plays the Duke 3D it finds.
+bool plainStart()
+{
+    Strings argv(S.argv.size() > 1 ? S.argv.begin() + 1 : S.argv.end(), S.argv.end());
+    return argKeys(argv).empty();
 }
 
 std::string keyOf(Entry const &e) { return e.id + "|" + e.dir + "|" + e.file; }
@@ -1098,7 +1127,10 @@ void doScan()
     {
         int same = 0;
         for (auto const &x : S.entries) same += x.name == e.name;
-        if (same > 1) e.name += " (" + baseName(e.file.empty() ? e.dir : dirName(e.file)) + ")";
+        if (same <= 1) continue;
+        std::string where = baseName(e.file.empty() ? e.dir : dirName(e.file));
+        if (e.id == "duke3d" && !findCI(e.dir, "EPISODE5BOSS.CON").empty()) where = "World Tour";
+        e.name += " (" + where + ")";
     }
     findRunning();
     for (size_t i = 0; i < S.entries.size(); ++i)
@@ -1627,7 +1659,9 @@ bool G_ModSwitchStartup(int argc, char const *const *argv)
     }
     doScan();
     // Only a plain start of Duke 3D (play.sh) goes on to the last game; a game picked on purpose stays.
-    if (S.running < 0 || S.entries[size_t(S.running)].id != "duke3d" || S.last < 0 || S.last == S.running) return false;
+    S.scanned = false;   // the menu scans again once the game's search paths are set
+    bool const duke = S.running >= 0 ? S.entries[size_t(S.running)].id == "duke3d" : plainStart();
+    if (!duke || S.last < 0 || S.last == S.running) return false;
     LOG_F(INFO, "Mods: starting the last game played, %s (\"Start in last game\" is on).", S.entries[size_t(S.last)].name.c_str());
     std::string error;
     if (!begin(S.last, error, true) || !S.pending)
@@ -1705,7 +1739,9 @@ bool G_ModSwitchPreview(int index, uint8_t *image)
     if (it == S.previews.end())
     {
         std::vector<uint8_t> img(320 * 200);
+        double const t0 = double(timerGetNanoTicks()) / double(timerGetNanoTickRate()) * 1000.0;
         bool const ok = makePreview(S.entries[size_t(index)], img.data());
+        LOG_F(INFO, "Mods: picture of %s made in %.0f ms.", S.entries[size_t(index)].name.c_str(), double(timerGetNanoTicks()) / double(timerGetNanoTickRate()) * 1000.0 - t0);
         if (!ok) img.clear();
         it = S.previews.emplace(index, std::move(img)).first;
     }
