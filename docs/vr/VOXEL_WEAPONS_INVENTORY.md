@@ -36,6 +36,34 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   x 89, is 11 voxels = 3.6 cm ahead of the spur's centre, x 100, i.e. just outside the box's front face at 3.5 cm;
   the cylinder swings out to the left on the reload frame only).
 
+**SESSION OF 2026-12-08, PART 3 (models only, viewer `--hands dt:knight`, no lab): DEMON THRONE KNIGHT DONE.** Commits
+`3e0f8af`..`a3a9d0f` (+ this note). Build: `build_original_voxel_pack.py ... --dt "<install>/Demon Throne v3.03"` (or the
+WGR2 folder; sets EDUKE32_GAME_DT, adds set dt, builds `games/dt/vr_boot` with `build_boot.py game=dt`); `--update
+dt/a,dt/b` works with it (replaces `work/vx4/updt.sh`). New `recipes/dt/` (all `RELEASE = True`, validate ok):
+- **bow** (BOW.KVX): `_gun.rotate_y` stands the diagonal voxel up (-45 degrees; the dotted one-voxel string closed at
+  x 52); archer's hold as versa_bow (`palm=(39.5, -6.5, 49.5)`, fist half 45 mm: the knight's vambrace is thick);
+  string drawn 6 / 12 / 18 voxels on 6763-6765; `bowshell.py`: string clear of the knight's shell by 24.6 mm at rest and
+  8.6 mm at fire_06 / 07 (a sign error had drawn the string forward into the fist: fixed). HUD 6760-6767.
+- **cannon** (CANNON.KVX): a raked iron pistol grip + trigger under the breech (`_aavox.handle`), off hand under the
+  barrel; HUD 6880-6883, 6891-6896 (smoke 6884-6888 / 6897 unmapped).
+- **shadowblade** (pickup NECROSWORD 18; HUD 6737-6743), **hammer** (HAMMERSPRITE 19; 6731-6735), **axe** (AXESPRITE 36;
+  6783-6794), **greatsword** (Armageddon sword, SWORDSPRITE 14; 6751-6759): these DO have pickup sprites (WGR2DEFS.CON),
+  so they are traced (`_gun.pickup`: crop, turn tip-forward, peel the pickup glow: colours living only within 4 px of
+  the edge; `_gun.melee`: hand-set sections, one-handed, pitched -50 point-up as AA's swords; `length_m` is the pitched
+  length, about 0.65 of the weapon's). **morningstar** (slot 5, thrown; no pickup of its own: 9137 is the ammo sheaf)
+  modelled from HUD 9141-9144 with kit primitives.
+- **buzzsaw** (gunslinger's weapon 0 with `gotsaw`; BUZZSAW.KVX, pickup 35): handle under the engine, off hand on the top
+  bar, disc turns on 270-272; HUD 270-275, 277-279.
+- **The gunslinger's kick**: HUD 9422 / 9423 show his foot (blue cloth boot, steel toe cap and instep lames, tan shin
+  strap): `recipes/dt/_boot.py` -> `exports/eduke32/games/dt/vr_boot.{md3,png}` (`build_boot.py game=dt`, record
+  `metadata/assets/dt_boot.json`). **Needs the code agent:** `build_vr_def.py` writes no boot for a game overlay (`if game:
+  pass`), so it must map `games/<game>/vr_boot` on tile 30020 for that overlay before the foot shows.
+- **Not modelled (no held object; the fat sprite / the hands cover them):** slot 0 gauntlet punches (6744-6748, the
+  glowing 6898-6901: the knight's own hands), slot 7 gauntlets (6870-6875, a tiny spell sprite), slot 8 (6782, the hand
+  setting a mine), the knight's shield on the off hand (6736, drawn with weapons 0-3, 5, 6) and his armoured kick
+  (9323 / 9324).
+- Viewer proofs: `work/vx4/dbow.png`, `dcan.png`, `dbz.png`, `dkm_0.png` / `dkm_1.png` (melee), `dboot.png`.
+
 **SESSION OF 2026-12-08, PART 2 (models only, viewer of `../eduke32-vr-mods`, no lab): ALIEN ARMAGEDDON DONE.**
 Commits `f05da69`..`fd38b4b` (+ this note). All 58 AA recipes say `RELEASE = True` and the release filter now reads it
 for set `aa` too (`build_recipes.recipes`: `s in GAMES + ('aa',)`; `EDUKE32_VOXEL_RELEASE=1` lists all 58). The 25 that
@@ -153,7 +181,7 @@ each mark), `mont.py` (montages).
     own hands: `build_hands chars=dt_knight` -> `games/dt/hands/knight` (`HAND_SUBDIR`, record
     `metadata/assets/dt_knight_hands.json`), knuckle plate, vambrace rim; voxel 4.0 mm (`work/sheets/hands/dt_knight.png`;
     the viewer's `--hands dt:knight`).
-  - **Still to do for Demon Throne:** the knight's weapons: slot 4 bow (BOW.KVX, pickup 16: a 2-voxel-thick
+  - **(Done in part 3 above.)** Was still to do for Demon Throne: the knight's weapons: slot 4 bow (BOW.KVX, pickup 16: a 2-voxel-thick
     diagonal bow, needs standing up 45 degrees, HUD 6760-6767 with the string drawn), slot 9 hand cannon (CANNON.KVX,
     pickup 6879, no handle: HUD 6880-6897 carry it on the forearm), and the melee / thrown ones with no voxel and no
     pickup, to follow their HUD frames (slots 1 6737-6743, 2 6731-6735 / 8919, 3 6783-6788, 5 the morning star
