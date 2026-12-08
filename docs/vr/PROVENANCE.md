@@ -92,12 +92,16 @@ projection/HUD frame. No RazeXR source was copied for this checkpoint.
 
 Built by `package/vr/build_original_voxel_pack.py` from the recipes in `package/vr/voxelpack/recipes`: this
 project's own code and parts. It never contains Voxel Duke data (`make_release.py` refuses a set that does).
-Two kinds of third-party-derived content can be in a built set, both recorded by the builder and listed by the
+Three kinds of third-party-derived content can be in a built set, both recorded by the builder and listed by the
 release tooling:
 
 - **Alien Armageddon voxel pieces**: AA weapon recipes that call `m.aa(...)` cut pieces from Alien Armageddon
   5.66's own voxels when the set is built with `--aa DIR`. The release lists those models in
   `duke-vr-assets/voxel-original/AA-VOXELS.txt`.
+- **Demon Throne voxels**: Demon Throne recipes built with `--dt DIR` use the mod's own KVX models
+  (`WGR2/michaelvoxels`, records `uses_game_voxels`). Demon Throne is a free mod like Alien Armageddon, so
+  `release_gate.FREE_GAME_VOXELS = ('dt',)` lets them ship; the release lists them in
+  `duke-vr-assets/voxel-original/GAME-VOXELS.txt`. Every other game's voxels (Ion Fury's) are refused.
 - **Traced pickup sprites**: a recipe that calls `m.trace(tile, ...)` takes its side from the game's pickup sprite
   (every sprite pixel becomes the surface voxel at its place, with its colour), read from the release builder's
   own game data (`make_release.py --game-data DIR`, default `~/.config/eduke32`: `DUKE3D.GRP` and, for the

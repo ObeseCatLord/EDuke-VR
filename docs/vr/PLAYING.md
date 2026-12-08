@@ -5,8 +5,8 @@ support. Single-player and native multiplayer use the same binary; a dedicated s
 
 What 1.0 brings together:
 - **Voxel (original)**, the included model set: weapons, hands and the Mighty Foot for Duke Nukem 3D and its
-  expansions, Alien Armageddon, Demon Throne (both heroes), A.W.O.L. and AMC Squad (James's weapons, every
-  character's own hands); animated with the game, real iron sights, shell casings (below).
+  expansions, Alien Armageddon, Demon Throne (both heroes), A.W.O.L. and AMC Squad (James's and Zaxtor's weapons,
+  every character's own hands); animated with the game, real iron sights, shell casings (below).
 - **Fat sprites** ("solid pickups", VR Setup > Weapons without a model): any weapon still without a model
   (most of AMC Squad's guns, a mod's custom weapons) is held as its pickup picture made solid.
 - **Ion Fury**'s weapon models (and Shelly's hands) are built at launch from your own `fury.grp` (below).
@@ -118,8 +118,9 @@ the same way.
 - **What it is:** chunky voxel weapons, hands and the Mighty Foot modelled from scratch for this port
   (code recipes in `package/vr/voxelpack/recipes`, see `package/vr/voxelpack/MODELLING.md`), in the
   kit's own colours. It contains no Voxel Duke data and no game art. Some Alien Armageddon weapons
-  are built with pieces of Alien Armageddon's own voxels; the release lists them
-  (`duke-vr-assets/voxel-original/AA-VOXELS.txt`, `docs/vr/PROVENANCE.md`).
+  are built with pieces of Alien Armageddon's own voxels, and most Demon Throne weapons from Demon Throne's own
+  voxels (both free mods); the release lists them (`duke-vr-assets/voxel-original/AA-VOXELS.txt`,
+  `GAME-VOXELS.txt`, `docs/vr/PROVENANCE.md`). Ion Fury's are never shipped (built at launch).
 - **Animated:** held weapons have moving parts that follow the weapon's own animation: slides,
   pumps, magazines, barrels, drums, the rocket in the RPG's muzzle.
 - **Sights:** a gun's rear and front sight sit on a line parallel to the barrel: raise the weapon to
@@ -135,8 +136,8 @@ the same way.
 - **A.W.O.L.:** the set has its Beretta, MP5, SPAS-12, M4, AK-47, RPG-7 and knife (traced from its
   loadout icons, with iron sights on the eye line when you raise the gun); `eduke32-vr-play --game DIR`
   and the release's `play-game` keep the model set for it. Ion Fury has its own set (below). Demon Throne
-  has all of its weapons (the gunslinger's and the knight's), both heroes' hands and the gunslinger's foot
-  for kicks; AMC Squad has James's default loadout and every character's own hands (per look); its other
+  has all of its weapons (the gunslinger's and the knight's), both heroes' hands, the knight's shield on the off hand and both heroes'
+  boots for kicks; AMC Squad has James's default loadout, 8 of Zaxtor's 9 weapons and every character's own hands (per look); its other
   guns are fat sprites.
 - **Aim down sights** (games that have such a mode, e.g. A.W.O.L.): **Options > VR Setup > Aim down sights**.
   - **Automatic** (the default, `vr_ads 1`): the game's aim-down-sights mode switches on by itself when you

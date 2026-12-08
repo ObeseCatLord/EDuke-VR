@@ -91,7 +91,7 @@ Update:  {update}
 In VR: Options > VR Setup (model set, snap turn, hand used for weapons, voice chat...).
 Version 1.0 is stable and tested, with a complete set of 3D models included and optional Voxel Duke support.
 Hands and 3D weapons come with the game: the "Voxel (original)" model set (data/vrpacks), the default, for
-Duke Nukem 3D and its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad's James. A weapon
+Duke Nukem 3D and its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad (James and Zaxtor). A weapon
 it has no model for is held as a solid object made from its pickup picture (VR Setup > Weapons without a
 model: Solid pickup, or 2D sprite), and "2D sprites (no models)" in VR Setup > Models turns the models off.
 Melee by swinging, hand throws, akimbo guns, Ion Fury's revolver fanning and automatic aim-down-sights each

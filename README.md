@@ -21,7 +21,7 @@ game data is included.
 - Hold and aim weapons with your hands, aim with both hands, throw pipebombs and kick with the
   mighty foot.
 - A complete set of 3D voxel weapons and hands included ("Voxel (original)", made for this port):
-  Duke Nukem 3D, its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad's James.
+  Duke Nukem 3D, its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad (James and Zaxtor).
   Weapons animate with the game, have real iron sights and eject their shell casings.
 - Any weapon still without a model is held as a solid object made from its pickup picture ("fat
   sprites"), so every gun is something you hold, never a flat card.
