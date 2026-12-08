@@ -1,0 +1,215 @@
+[
+ {
+  "pose": {
+   "head": [
+    0,
+    1.6,
+    0,
+    0,
+    0,
+    0
+   ],
+   "left": [
+    -0.2,
+    1.3,
+    -0.35,
+    0,
+    0,
+    0
+   ],
+   "right": [
+    0.2,
+    1.3,
+    -0.35,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "wait": 6
+ },
+ {
+  "console": "xr_setvar cameraskipping 1"
+ },
+ {
+  "wait": 3
+ },
+ {
+  "console": "xr_setvar CHAR 0"
+ },
+ {
+  "wait": 3
+ },
+ {
+  "console": "xr_weapons"
+ },
+ {
+  "wait": 2
+ },
+ {
+  "pose": {
+   "head": [
+    0,
+    1.6,
+    0,
+    0,
+    -10,
+    0
+   ],
+   "right": [
+    0.15,
+    1.35,
+    -0.4,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ {
+  "console": "xr_select 7"
+ },
+ {
+  "wait": 4
+ },
+ {
+  "console": "xr_var CHAR cur_weap"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  },
+  "mark": true
+ },
+ {
+  "until": "OpenXR held model: weapon=[0-9]+ .*hudframe=fire_",
+  "timeout": 25
+ },
+ {
+  "capture": "james-aug-flash"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 2
+ },
+ {
+  "console": "xr_select 2"
+ },
+ {
+  "wait": 4
+ },
+ {
+  "console": "xr_var CHAR cur_weap"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  },
+  "mark": true
+ },
+ {
+  "until": "OpenXR held model: weapon=[0-9]+ .*hudframe=fire_",
+  "timeout": 25
+ },
+ {
+  "capture": "james-protecta-flash"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 2
+ },
+ {
+  "console": "xr_select 9"
+ },
+ {
+  "wait": 4
+ },
+ {
+  "console": "xr_var CHAR cur_weap"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  },
+  "mark": true
+ },
+ {
+  "until": "OpenXR held model: weapon=[0-9]+ .*hudframe=fire_",
+  "timeout": 25
+ },
+ {
+  "capture": "james-m4-flash"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 2
+ },
+ {
+  "console": "xr_select 4"
+ },
+ {
+  "wait": 4
+ },
+ {
+  "console": "xr_var CHAR cur_weap"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  },
+  "mark": true
+ },
+ {
+  "until": "OpenXR held model: weapon=[0-9]+ .*hudframe=fire_",
+  "timeout": 25
+ },
+ {
+  "capture": "james-mgl-flash"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 2
+ }
+]

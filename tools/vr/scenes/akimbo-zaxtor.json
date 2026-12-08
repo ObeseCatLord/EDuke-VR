@@ -1,0 +1,154 @@
+[
+ {
+  "pose": {
+   "head": [
+    0,
+    1.6,
+    0,
+    0,
+    -15,
+    0
+   ],
+   "left": [
+    -0.35,
+    1.2,
+    -0.3,
+    20,
+    -15,
+    0
+   ],
+   "right": [
+    0.35,
+    1.2,
+    -0.3,
+    -20,
+    -15,
+    0
+   ]
+  }
+ },
+ {
+  "wait": 10
+ },
+ {
+  "console": "xr_setvar cameraskipping 1"
+ },
+ {
+  "wait": 3
+ },
+ {
+  "console": "xr_setvar CHAR 1"
+ },
+ {
+  "wait": 3
+ },
+ {
+  "console": "god"
+ },
+ {
+  "console": "r_voxels 0"
+ },
+ {
+  "console": "xr_weapons"
+ },
+ {
+  "wait": 2
+ },
+ {
+  "console": "xr_select 3"
+ },
+ {
+  "wait": 3
+ },
+ {
+  "console": "xr_setvar guns_akimbo 2"
+ },
+ {
+  "console": "xr_setvar gun_firemode 1024"
+ },
+ {
+  "wait": 5
+ },
+ {
+  "console": "xr_var CHAR cur_weap gun_firemode guns_akimbo"
+ },
+ {
+  "capture": "zaxtor-smgs-apart"
+ },
+ {
+  "buttons": {
+   "left": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  },
+  "mark": true
+ },
+ {
+  "until": "VR akimbo shot: .*gun=left",
+  "timeout": 30
+ },
+ {
+  "wait": 0.1
+ },
+ {
+  "capture": "zaxtor-smg-left-fire"
+ },
+ {
+  "wait": 0.5
+ },
+ {
+  "buttons": {
+   "left": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 2
+ },
+ {
+  "console": "xr_select 7"
+ },
+ {
+  "wait": 4
+ },
+ {
+  "console": "xr_var CHAR cur_weap ALT_DEVI_CYCLE"
+ },
+ {
+  "capture": "zaxtor-rocketpistols"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 1.0,
+    "trigger_click": 1
+   }
+  },
+  "mark": true
+ },
+ {
+  "until": "VR akimbo shot: .*gun=right",
+  "timeout": 30
+ },
+ {
+  "until": "VR akimbo shot: .*gun=left",
+  "timeout": 30
+ },
+ {
+  "capture": "zaxtor-rocketpistol-left-fire"
+ },
+ {
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 2
+ }
+]

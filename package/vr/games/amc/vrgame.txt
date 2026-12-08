@@ -307,6 +307,13 @@ melee any swing userdata 131072 block Look_Left
 # 2nd shot of a 2-shot native burst (pistols, e.g. MICKY.CON 568-600; James's MP7s, JAMES.CON 3076) or the script's own
 # shot of the same projectile on its second counter kickbackpic_2 (Sang's uzis, SANG.CON 240-275; the dual shotguns,
 # MICKY.CON 985-1040); the HUD draws each with its own `_left` state (WEAP_DISP/*.CON).
+# Zaxtor (CHAR 1): his doubled flame SMGs (gun_firemode 1024, guns_akimbo & 2): the right one native, the left one fires
+# on SECONDARY FIRE (BITS_PRESS 64 = Look_Left starts kickbackpic_2, ZAXTOR.CON 143-153) as a script `shoot FIRE_BULLET`
+# (ZAXTOR.CON 1667-1686), so the left trigger presses Look_Left. His rocket pistols (slot 7) are always a pair: the gun
+# that fires alternates on ALT_DEVI_CYCLE (0 the right one, 1 the left one: the HUD draws the left 2511 then, the BFG
+# variant shoots at offset -224; toggled after the shot at kickbackpic 4, ZAXTOR.CON 1919-1933 / 2006-2009).
+akimbo 3 script when CHAR 1 bits gun_firemode 1024 trigger Look_Left
+akimbo 7 var ALT_DEVI_CYCLE 1 when CHAR 1
 akimbo 1 burst script bits gun_firemode 64
 akimbo 3 burst script bits gun_firemode 1024
 # Micky's and Snowfall's dual shotguns: the left one fires on AMC's SECONDARY FIRE (stock Look_Left, BITS_PRESS 64), so the
