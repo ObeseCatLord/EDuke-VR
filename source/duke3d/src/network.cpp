@@ -167,6 +167,29 @@ void Net_GetPackets(void)
 
     Net_LogStats(false);
 
+    // Co-op revolver fanning: each client's own Ion Fury fan state, from the server (who runs its script), for its HUD.
+    if (g_netServer && numplayers > 1)
+    {
+        static int32_t lastFanState;
+        if (int32_t(lockclock) != lastFanState)
+        {
+            lastFanState = int32_t(lockclock);
+            for (size_t i = 0; i < g_netServer->peerCount; i++)
+            {
+                ENetPeer *peer = &g_netServer->peers[i];
+                int const player = int(intptr_t(peer->data));
+                if (peer->state != ENET_PEER_STATE_CONNECTED || (unsigned)player >= MAXPLAYERS || !g_player[player].ps
+                    || g_player[player].ps->curr_weapon != 1 || !FURY)
+                    continue;
+                uint8_t packet[1 + 256];
+                packet[0] = PACKET_VR_FANSTATE;
+                int const length = G_VRPlayerVarsPack(player, packet + 1, 256);
+                if (length > 0)
+                    Net_PeerSend(peer, CHAN_MOVE, enet_packet_create(packet, 1 + length, 0));
+            }
+        }
+    }
+
     Net_AllocatePacketBuffer();
 
     if (g_netDisconnect)
@@ -3062,6 +3085,10 @@ static void Net_ParseServerPacket(ENetEvent *event)
 
     case PACKET_END_LEVEL:
         Net_ReceiveEndLevel(event);
+        break;
+
+    case PACKET_VR_FANSTATE:
+        G_VRPlayerVarsUnpack(pbuf + 1, int(packbufleng));   // packbufleng excludes the type byte
         break;
 
     case PACKET_SERVER_FLAGS:

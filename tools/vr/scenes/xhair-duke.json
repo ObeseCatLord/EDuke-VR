@@ -1,0 +1,87 @@
+[
+ {
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-5,
+0
+],
+"right": [
+0.2,
+1.25,
+-0.4,
+0,
+-4,
+0
+],
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 6
+},
+ {
+"console": "god"
+},
+ {
+"console": "xr_weapons"
+},
+ {
+"wait": 2
+},
+ {
+"console": "xr_select 1"
+},
+ {
+"wait": 4
+},
+ {
+"console": "xr_crosshair xh-duke-pistol"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-duke-pistol-full"
+},
+ {
+"console": "xr_select 2"
+},
+ {
+"wait": 4
+},
+ {
+"console": "xr_crosshair xh-duke-shotgun"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-duke-shotgun-full"
+},
+ {
+"console": "xr_select 6"
+},
+ {
+"wait": 4
+},
+ {
+"console": "xr_crosshair xh-duke-shrinker"
+},
+ {
+"wait": 2
+},
+ {
+"capture": "xh-duke-shrinker-full"
+}
+]

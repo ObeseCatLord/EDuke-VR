@@ -1057,3 +1057,54 @@ void G_VRPlayerVarsEnter(int playerNum)
     playerVarsLoad(playerNum);
     pv.owner=playerNum;
 }
+
+int G_VRPlayerVarsPack(int playerNum, uint8_t *out, int size)
+{
+    if ((unsigned)playerNum>=MAXPLAYERS) return 0;
+    if (!playerVars.ready) playerVarsSetup();
+    auto &pv=playerVars;
+    if (pv.vars.empty() && pv.arrays.empty()) return 0;
+    std::vector<int32_t> values;
+    if (pv.owner==playerNum || (unsigned)pv.owner>=MAXPLAYERS)
+    {
+        for (int id:pv.vars) values.push_back(int32_t(aGameVars[id].global));
+        for (int id:pv.arrays) for (int i=0;i<int(aGameArrays[id].size);++i) values.push_back(int32_t(Gv_GetArrayValue(id,i)));
+    }
+    else if (pv.seeded[playerNum])
+    {
+        for (auto v:pv.values[playerNum]) values.push_back(int32_t(v));
+        auto const &b=pv.arrayBytes[playerNum];
+        for (size_t o=0;o+sizeof(intptr_t)<=b.size();o+=sizeof(intptr_t)) { intptr_t v; memcpy(&v,b.data()+o,sizeof(v)); values.push_back(int32_t(v)); }
+    }
+    else return 0;
+    if (int(values.size()*4)>size) return 0;
+    for (size_t i=0;i<values.size();++i) for (int k=0;k<4;++k) out[i*4+k]=uint8_t(uint32_t(values[i])>>(8*k));
+    return int(values.size()*4);
+}
+
+void G_VRPlayerVarsUnpack(uint8_t const *in, int size)
+{
+    if (!playerVars.ready) playerVarsSetup();
+    auto &pv=playerVars;
+    size_t count=pv.vars.size();
+    for (int id:pv.arrays) count+=aGameArrays[id].size;
+    if (!count || size!=int(count*4)) return;
+    auto at=[&](size_t i) { return int32_t(uint32_t(in[i*4])|uint32_t(in[i*4+1])<<8|uint32_t(in[i*4+2])<<16|uint32_t(in[i*4+3])<<24); };
+    bool const live=pv.owner==myconnectindex || (unsigned)pv.owner>=MAXPLAYERS;
+    if (!live) playerVarsSave(myconnectindex);
+    auto &v=pv.values[myconnectindex];
+    auto &b=pv.arrayBytes[myconnectindex];
+    size_t k=0;
+    if (live)
+    {
+        for (int id:pv.vars) aGameVars[id].global=at(k++);
+        for (int id:pv.arrays) for (int i=0;i<int(aGameArrays[id].size);++i) { intptr_t const x=at(k++); ((intptr_t *)aGameArrays[id].pValues)[i]=x; }
+    }
+    else
+    {
+        v.clear(); b.clear();
+        for (size_t i=0;i<pv.vars.size();++i) v.push_back(at(k++));
+        for (int id:pv.arrays) for (int i=0;i<int(aGameArrays[id].size);++i) { intptr_t const x=at(k++); auto const *p=(uint8_t const *)&x; b.insert(b.end(),p,p+sizeof(x)); }
+        pv.seeded[myconnectindex]=true;
+    }
+}

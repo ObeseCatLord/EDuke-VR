@@ -134,6 +134,11 @@ bool G_VRFanScriptView(int playerNum, int label, int32_t value);
 bool G_VRFanVolleyAim(int playerNum, vec3_t const &origin, vec3_t &direction);
 // Co-op: Ion Fury keeps its revolver fan in global gamevars; every player's code runs with that player's own copy.
 void G_VRPlayerVarsEnter(int playerNum);
+// Co-op: a client runs no script for its own player, so its HUD (Ion Fury's fanning hand, fan crosshair) would never see
+// its fan. The server sends each client its copy (network.cpp PACKET_VR_FANSTATE); both sides use the same name table.
+// Pack: the player's values (int32 little endian) into out (at most size bytes); returns the byte count (0: nothing).
+int G_VRPlayerVarsPack(int playerNum, uint8_t *out, int size);
+void G_VRPlayerVarsUnpack(uint8_t const *in, int size);
 // ---- Akimbo ----
 // Set by P_FireWeapon around its native A_Shoot calls (burst index 0..n-1); -1 (the default) is a script's shot.
 extern int g_vrNativeBurst;

@@ -98,6 +98,12 @@
 "wait": 1.5
 },
  {
+"console": "xr_crosshair mp-xh-fanup"
+},
+ {
+"wait": 2
+},
+ {
 "console": "echo FANTEST aim scan"
 },
  {
@@ -204,6 +210,12 @@
 },
  {
 "wait": 1.5
+},
+ {
+"console": "xr_crosshair mp-xh-locked"
+},
+ {
+"wait": 2
 },
  {
 "capture": "mp-fan-locked"

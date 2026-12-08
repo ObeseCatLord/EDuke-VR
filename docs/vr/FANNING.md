@@ -54,8 +54,10 @@ Per display frame (`updateFanning`), in the gun's frame: metres from the weapon 
 | moves away without a sweep | nothing locked: let go after 0.3 s (the hand comes down, nothing fires); locks: stays held until a sweep or a weapon change (letting go would fire; a weapon change drops the locks) | |
 
 After a sweep, alt fire stays released for at least 3 game tics and the next fan needs the hand above the hammer again.
-In co-op the client cannot see its locks (the server runs the player's script and sends no gamevars), so there it never
-lets go on its own and the sweep's haptic is always the strong one.
+In co-op the client runs no script for its own player (the server does): the server sends each client its fan globals
+every tic while it holds the Loverboy (`PACKET_VR_FANSTATE`, unreliable, 14 values), so the client's HUD shows the
+fanning hand and the fan crosshair. The client still never lets go on its own there (a lock made on the server may not
+have arrived yet), and the sweep's haptic is always the strong one.
 
 What VR changes in the game (decided by the game from the synced sample, so the server does it in co-op):
 
@@ -96,8 +98,8 @@ model of the pack), in this order:
 1. **`tag_hammer`** (preferred): an MD3 tag at the hammer spur, the point the off hand's palm strikes, in the same units
    and axes as `tag_grip` / `tag_palm_right` (64 per metre; x forward, y right, z up). The box is 7 x 6 x 7 cm about it
    (plus the palm margin). In a voxel pack spec, add a `hammer` region like `support` and emit its voxel centroid as
-   `tag_hammer` (the builder does not do this yet: `package/vr/voxelpack/build_weapons.py` writes `tag_muzzle`,
-   `tag_palm_left/right`, `tag_support`, `tag_grip`, `tag_sight_*`).
+   `tag_hammer` (`build_weapons.py` POINT_MARKS; the Loverboy recipe has `m.mark('hammer', x=(98, 102), y=(-1, 1),
+   z=(3, 6))`, merged from voxel-original).
 2. **The frame's rear-top** (no `tag_hammer`): the rear 30 % of the model's length (at most 8 cm) and its top 35 % of
    height (at most 6 cm), across its whole width; frame 0 bounds, relative to the palm tag.
 3. **Fallback** (sprite mode, `vr_models 0`, no held model for the weapon: the case in the lab today): a box 9 cm wide,
@@ -121,7 +123,7 @@ speed in m/s (default 0.7). Ion Fury:
 Ion Fury co-op works (tested below): the server decides the locks and the volley from the synced sample and runs each
 player's fan with that player's own copy of the fan globals. Protocol: **NETVERSION 21** (vr-akimbo was 19; 20 was this
 branch's first, unreleased version): the shot sample gained a 5-byte fan block (wire v5, 74 bytes) and the melee block's
-`VRMeleeFan` bit. Server and clients must be the same build.
+`VRMeleeFan` bit; the server sends `PACKET_VR_FANSTATE` (206) to a client holding the Loverboy. Server and clients must be the same build.
 
 ## Tests
 
@@ -166,5 +168,12 @@ Co-op (dedicated server + bot):
   rule); live cultists without `net_god` hurt the player, whose pain code turns the view for a tic (not dropped: it is not
   the fan).
 
-Not tested: two locks in co-op in one run, a real headset (the dwell, the thresholds, the haptics), the Loverboy model's
-`tag_hammer` in a fan run (see the hammer section), left-handed aiming, Windows and ARM builds.
+- Run 3 (after `PACKET_VR_FANSTATE`, Ion Fury's own models built with `--fury-build`): the client's own fan state now
+  follows the server's (`weapon1_alt` 4, 12, 15 in the client's log, 0 before), and its crosshair segment shows the red
+  fan crosshair while the fan is up (`work/xhair/fury-coop-sheet.png`). The start angle put the cultists out of view in
+  that run: no locks, no volley.
+- With the Loverboy model (single player, `xhair-fury.json`, `--fury-build`): `VR fan model: source=tag_hammer model=12
+  box=-0.043,0.042,-0.064..0.027,0.102,0.006` (the tag is 7 cm above and 3 cm ahead of the grip), the sweep through that
+  box let go (`held 84 tics, locks=4`) and the volley hit the locked cultist (`target=8118 health=53`).
+
+Not tested: two locks in co-op in one run, a real headset (the dwell, the thresholds, the haptics), left-handed aiming, Windows and ARM builds.

@@ -96,6 +96,7 @@ enum DukePacket_t
     PACKET_VOICE=202,              // CHAN_VOICE: client->server body, server->client [source][body]
     PACKET_VR_POSE=203,            // CHAN_VRPOSE: client->server pose, server->client [source][pose]
     PACKET_SERVER_FLAGS=205,       // CHAN_GAMESTATE, server->client: [flags] (bit 0: monke allowed) when they change
+    PACKET_VR_FANSTATE=206,        // CHAN_MOVE (unreliable), server->client: [values]: the client's own Ion Fury fan globals (G_VRPlayerVarsPack), for its HUD
     PACKET_END_LEVEL=204,          // CHAN_GAMESTATE, server->client: [volume][next level]; the level ended
 };
 
