@@ -2231,7 +2231,7 @@ static uint64_t updateFanning(bool cursorOn)
         // The game's own fan comes up when the off hand rests above the hammer (a short dwell, not a pass) and stays up,
         // latched, until the sweep. Moved away with nothing locked it goes down again; with locks it stays up (letting go
         // would fire the volley): sweep to fire, or change weapon to drop the locks.
-        bool const near=above || fanSegmentHits(P,P,{lo.x-.05f,lo.y-.05f,lo.z-.05f},{hi.x+.05f,hi.y+.05f,hi.z+.05f});
+        bool const nearHammer=above || fanSegmentHits(P,P,{lo.x-.05f,lo.y-.05f,lo.z-.05f},{hi.x+.05f,hi.y+.05f,hi.z+.05f});
         if (above) { if (xrFan.aboveSince<0.) xrFan.aboveSince=now; } else xrFan.aboveSince=-1.;
         if (!xrFan.holding && xrFan.aboveSince>=0. && now-xrFan.aboveSince>=FanDwell && int32_t(lockclock)-xrFan.releasedClock>=3*TICSPERFRAME)
         {
@@ -2255,7 +2255,7 @@ static uint64_t updateFanning(bool cursorOn)
         }
         if (xrFan.holding)
         {
-            if (near) xrFan.awaySince=-1.;
+            if (nearHammer) xrFan.awaySince=-1.;
             else if (xrFan.awaySince<0.) xrFan.awaySince=now;
             if (xrFan.awaySince>=0. && now-xrFan.awaySince>=FanAwayRelease && fanLocks(*entry)==0)
             {
@@ -8176,8 +8176,8 @@ void G_XRUpdateShotInput()
                     updatesectorz(start.x,start.y,start.z,&sect);
                     float const scale=16384.f/len;
                     vec3f_t hitAt;
-                    float const far=100.f*UnitsPerMetre/len;   // nothing hit within reach: 100 m along the line
-                    hitAt={float(start.x)+ray[0]*far,float(start.y)+ray[1]*far,float(start.z)+ray[2]*16.f*far};
+                    float const farScale=100.f*UnitsPerMetre/len;   // nothing hit within reach: 100 m along the line
+                    hitAt={float(start.x)+ray[0]*farScale,float(start.y)+ray[1]*farScale,float(start.z)+ray[2]*16.f*farScale};
                     if (sect>=0)
                     {
                         hitdata_t hit{};

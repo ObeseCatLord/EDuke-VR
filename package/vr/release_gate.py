@@ -10,8 +10,8 @@ zips inside them (model sets and their game overlays), for:
   - Ion Fury's data: fury.grp, any KVX voxel, an extracted game cache;
   - the built set: voxel-fury(.zip), vr_fury_* models, a "fury" game overlay (vrpack/addons/fury[.zip], pack.txt
     "addon=fury" / "only_game=fury"), exports/eduke32/games/fury/;
-  - model records made from a game's voxels (metadata JSON with "game": "fury", "uses_game_voxels" or "game_voxel"
-    parts).
+  - model records made from a game's voxels (metadata JSON with "game": "fury", or "uses_game_voxels" / "game_voxel"
+    parts of any game but the free mods in FREE_GAME_VOXELS: Demon Throne).
 The code that builds them (voxelpack/recipes/fury/*.py, build_fury_pack.py) and Ion Fury's VR profile
 (games/fury/vrgame.txt: tile names, no art) are allowed.
 """
@@ -29,6 +29,10 @@ NAMES = (re.compile(r'(^|/)fury\.grp$'), re.compile(r'\.kvx$'), re.compile(r'(^|
          re.compile(r'(^|/)\.?voxel-fury\.build(/|$)'), re.compile(r'(^|/)vr_fury_[^/]*$'), re.compile(r'(^|/)gamecache(/|$)'),
          re.compile(r'(^|/)vrpack/addons/fury(\.zip|/|$)'), re.compile(r'(^|/)exports/eduke32/games/fury(/|$)'),
          re.compile(r'(^|/)vr_hand_(left|right)_shell_fury\.'))
+
+# Free mods whose own voxels may be shipped in models made from them (like Alien Armageddon's, which its records
+# mark uses_aa_voxels): Demon Throne (WGR2/michaelvoxels). Every other game's voxels (Ion Fury's) never ship.
+FREE_GAME_VOXELS = ('dt',)
 
 
 def check_member(name, read, where, found):
@@ -56,7 +60,8 @@ def check_member(name, read, where, found):
             source = r.get('source') if isinstance(r.get('source'), dict) else {}
             parts = r.get('parts') if isinstance(r.get('parts'), list) else []   # (some records count parts)
             kinds = {p.get('kind') for p in parts if isinstance(p, dict)}
-            if r.get('game') == 'fury' or source.get('uses_game_voxels') or 'game_voxel' in kinds:
+            from_voxels = source.get('uses_game_voxels') or 'game_voxel' in kinds
+            if r.get('game') == 'fury' or from_voxels and r.get('game') not in FREE_GAME_VOXELS:
                 found.append(label + ' (a model made from a game\'s own voxels)')
                 return
     elif path.endswith(('.zip', '.pk3')):

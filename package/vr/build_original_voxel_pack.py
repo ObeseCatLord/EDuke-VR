@@ -138,6 +138,15 @@ def main():
         if 'dt' in sets.split(',') and any((stage / 'exports/eduke32/games/dt').glob('*.md3')):
             run('build_boot.py', ['game=dt'], stage, env, "modelling Demon Throne's gunslinger's foot")
         run('build_hands.py', ['chars=all'], stage, env, "voxelising the hands (Duke, the Alien Armageddon characters, Ion Fury's Shelly)")
+        if args.release and not args.fury:
+            # Ion Fury's Shelly is built at launch from the player's fury.grp (build_fury_pack.py), never shipped.
+            shutil.rmtree(stage / 'exports/eduke32/games/fury', ignore_errors=True)
+            for record in (stage / 'metadata/assets').glob('fury_*.json'):
+                record.unlink()
+            chars = stage / 'metadata/characters.json'
+            if chars.is_file():
+                table = json.loads(chars.read_text())
+                chars.write_text(json.dumps({k: v for k, v in table.items() if 'games/fury/' not in json.dumps(v)}, indent=1))
     print(''.join(line + '\n' for line in out.splitlines() if 'skipped' in line), end='')
     if not args.no_holds:
         metas = {p.stem: json.loads(p.read_text()) for p in (stage / 'metadata/assets').glob('*.json')}

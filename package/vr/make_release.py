@@ -189,7 +189,9 @@ def main():
         voxel = out / 'duke-vr-assets/voxel-original'
         # Gate: nothing in it may come from Voxel Duke (its models are never redistributed). Pieces of Alien
         # Armageddon's own voxels are allowed, and listed.
-        tainted, with_aa = [], []
+        sys.path.insert(0, str(REPO / 'package/vr'))
+        import release_gate
+        tainted, with_aa, with_game = [], [], []
         for meta in sorted((voxel / 'metadata/assets').glob('*.json')):
             record = json.loads(meta.read_text())
             source = record.get('source') if isinstance(record.get('source'), dict) else {}
@@ -197,8 +199,11 @@ def main():
             if source.get('uses_voxel_duke') or any(kind.startswith('voxel_duke') for kind in kinds) or 'PRIVATE' in str(record.get('source')):
                 tainted.append(meta.stem)
             # Ion Fury's own voxels (or any other commercial game's): never in a release (built at launch instead).
-            if source.get('uses_game_voxels') or record.get('game') == 'fury' or 'game_voxel' in kinds:
+            from_voxels = source.get('uses_game_voxels') or 'game_voxel' in kinds
+            if record.get('game') == 'fury' or from_voxels and record.get('game') not in release_gate.FREE_GAME_VOXELS:
                 tainted.append(meta.stem)
+            elif from_voxels:
+                with_game.append(meta.stem)   # a free mod's own voxels (Demon Throne), listed like AA's
             if source.get('uses_aa_voxels'):
                 with_aa.append(meta.stem)
         traced = json.loads((voxel / 'pack.json').read_text()).get('sprite_traced', [])
@@ -211,6 +216,8 @@ def main():
             sys.exit('make_release: the voxel set holds Voxel Duke or Ion Fury data: ' + ', '.join(tainted))
         (voxel / 'AA-VOXELS.txt').write_text('Models of this set built with pieces of Alien Armageddon 5.66\'s own voxels:\n'
                                              + ''.join(f'  {name}\n' for name in with_aa) if with_aa else 'None of this set\'s models use Alien Armageddon voxel data.\n')
+        (voxel / 'GAME-VOXELS.txt').write_text('Models of this set built from a free mod\'s own voxels (Demon Throne):\n'
+                                               + ''.join(f'  {name}\n' for name in with_game) if with_game else 'None of this set\'s models use another game\'s voxel data.\n')
         shutil.rmtree(voxel / 'previews', ignore_errors=True)
         shutil.rmtree(voxel / '.gamecache', ignore_errors=True)
         # Gate: no game data anywhere in the release (a traced set holds art derived from sprites, never the art files).
