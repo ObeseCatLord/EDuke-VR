@@ -2783,7 +2783,10 @@ static SightPick pickSight(int model, XrVector3f grip, XrQuaternionf aim, vec3f_
     auto const &head=rawInput.headPose;
     XrVector3f const right=rotate(head.orientation,{1,0,0});
     char const *const lines[2][2]={{"tag_sight_rear","tag_sight_front"},{"tag_scope_eye","tag_scope"}};
-    for (int line=0;line<2;++line)
+    vec3f_t probe;
+    // A scoped weapon is aimed through its scope (iron sights under a scope are not used).
+    bool const scoped=md3_gettagposition(model,"tag_scope_eye",&probe) && md3_gettagposition(model,"tag_scope",&probe);
+    for (int line=scoped ? 1 : 0;line<2;++line)
     {
         vec3f_t a, b;
         if (!md3_gettagposition(model,lines[line][0],&a) || !md3_gettagposition(model,lines[line][1],&b)) continue;
@@ -2836,7 +2839,8 @@ static XrVector3f sightShift(int hand, int model, XrVector3f grip, XrQuaternionf
     XrVector3f target{};
     if (snap)
     {
-        float const relief=std::max(pick.scope ? .05f : .06f,std::min(pick.scope ? .10f : .30f,pick.behind));
+        // Moved across the line only (the eye's distance behind the sights is kept, at least the eye relief).
+        float const relief=std::max(pick.scope ? .05f : .06f,std::min(.75f,pick.behind));
         target={pick.eye.x+pick.dir.x*relief-pick.start.x,pick.eye.y+pick.dir.y*relief-pick.start.y,
                 pick.eye.z+pick.dir.z*relief-pick.start.z};
         snap=dot(target,target)<.45f*.45f;
@@ -3943,7 +3947,10 @@ static void updateScope(Camera const &body, WorldModelSample const *held, std::v
     if (waloff[VRScopeTile] && sprites.size()<MAXSPRITESONSCREEN-1 && sprites.size()<membership.size() && (unsigned)p->i<MAXSPRITES)
     {
         tspritetype lensSprite{};
-        lensSprite.x=int32_t(std::lround(at[0])); lensSprite.y=int32_t(std::lround(at[1])); lensSprite.z=int32_t(std::lround(at[2]));
+        // 6 mm out of the eyepiece's rear face towards the eye, so the face never hides it.
+        float const out=.006f*unit;
+        lensSprite.x=int32_t(std::lround(at[0]-axis.x*out)); lensSprite.y=int32_t(std::lround(at[1]-axis.y*out));
+        lensSprite.z=int32_t(std::lround(at[2]+axis.z*out*16.f));
         lensSprite.cstat=128;                    // a disc facing the eye, centred on the eyepiece
         lensSprite.picnum=VRScopeTile;
         lensSprite.xrepeat=lensSprite.yrepeat=1; // 64 pixels = 4.2 cm
@@ -3997,6 +4004,17 @@ void G_XRScopeView(int smoothRatio)
     for (int mark=1;mark<=3;++mark)
         for (int k=-2;k<=2;++k) pixels[(m+k)*n+(m+mark*6)]=ink;    // range marks on the lower post
     tileInvalidate(VRScopeTile,-1,255);
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+    {
+        static int reported;
+        if (reported++<3)
+        {
+            int drawn=0, distinct=0; bool seen[256]{};
+            for (int i=0;i<n*n;++i) if (pixels[i]!=255 && pixels[i]!=ink) { ++drawn; if (!seen[pixels[i]]) { seen[pixels[i]]=true; ++distinct; } }
+            LOG_F(INFO,"OpenXR scope picture: %d of %d lens pixels drawn, %d colours (magnification %.1f).",drawn,n*n,distinct,
+                  gameProfile().scopeMagnification);
+        }
+    }
 }
 
 namespace
@@ -5584,7 +5602,7 @@ bool prepareHandModel(HandModelSample &sample)
     // A game that draws a shot on its idle HUD tile (A.W.O.L.'s SPAS-12, M4, AK-47, RPG-7): the shot itself shows
     // the model's first shot frame (its muzzle flash) for two game tics.
     if (sample.presentation.family==XRWeaponFamily::HudMapped && shotFlashFresh()
-        && ((unsigned)hudPredictedFrame>=hudFrameNames.size() || hudFrameNames[hudPredictedFrame]=="rest"))
+        && (unsigned)hudPredictedFrame<hudFrameNames.size() && hudFrameNames[hudPredictedFrame]=="rest")
     {
         int const flash=md3_getframeindex(sample.context.modelid,"fire_01");
         if (flash>=0)
@@ -6699,8 +6717,12 @@ void G_XRUpdateShotInput()
                     if (sect>=0)
                     {
                         hitdata_t hit{};
+                        auto &self=sprite[p->i];
+                        auto const cstat=self.cstat;
+                        self.cstat&=~257;   // the player's own sprite is not a target (as Proj_DoHitscan)
                         hitscan(&start,sect,int32_t(std::lround(ray[0]*scale)),int32_t(std::lround(ray[1]*scale)),
                                 int32_t(std::lround(ray[2]*16.f*scale)),&hit,CLIPMASK1);
+                        self.cstat=cstat;
                         if (hit.sect>=0) hitAt={float(hit.x),float(hit.y),float(hit.z)};
                     }
                     float const muzzleAt[3]={float(anchor.x)+offsets[0],float(anchor.y)+offsets[1],float(anchor.z)+offsets[2]};
@@ -7039,6 +7061,7 @@ static void weaponCardSprite(float x0,float y0,float x1,float y1) { weaponCardBo
 // The game drew its own 2D weapon this frame (the weapon segment drew sprites): when it last did.
 static uint32_t weaponSpriteFrame=0;
 static bool lastSpriteArms;
+static uint32_t weaponCardFrame=~0u;   // when the 2D weapon card was last shown in the hand
 static bool weaponSpriteSeen;
 
 bool G_XRBeginWeapon()
@@ -7097,8 +7120,16 @@ void G_XREndWeapon(bool captured)
     {
         // A newly seen mapped tile (or a weapon change) updates the prediction.
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
+        // Only unmapped tiles for about half a second: the weapon in hand has no model (a game may switch its
+        // weapon number while the old gun is still being lowered, so the choice must not stick to the number).
+        // (Other games only: Alien Armageddon's map names reference tiles, not every animation tile.)
+        static double unmappedSince=-1.;
+        double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+        if (hudObservedModel>=0) unmappedSince=-1.;
+        else if (unmappedSince<0.) unmappedSince=now;
+        bool const stale=totalConversion() && unmappedSince>=0. && now-unmappedSince>.5;
         if (hudObservedModel>=0) { hudPredictedModel=hudObservedModel; hudPredictedFrame=hudObservedFrame; hudPredictedWeapon=weapon; }
-        else if (weapon!=hudPredictedWeapon) { hudPredictedModel=-1; hudPredictedFrame=-1; }
+        else if (weapon!=hudPredictedWeapon || stale) { hudPredictedModel=-1; hudPredictedFrame=-1; }
         hudSegmentObserved=false;
     }
     if (captured)
@@ -7170,6 +7201,7 @@ void G_XREndWeapon(bool captured)
                   eye,p.x,p.y,p.z,q.x,q.y,q.z,q.w,v.fov.angleLeft,v.fov.angleRight,v.fov.angleUp,v.fov.angleDown);
         }
     }
+    if (visible) weaponCardFrame=g_frameCounter;
     std::string error;
     if (!menuRuntime->flushMenuOverlay(pose,halfWidth,halfHeight,visible,error,prefix,nullptr,rect))
     { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); }
@@ -9317,7 +9349,7 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         // Fury): while its weapon has no model and the game draws that sprite, the hand holding it has no VR mesh
         // (no second pair of arms); with a model, VR hands and the model.
         bool const spriteArms=!weaponModel && !wheel.open && totalConversion() && weaponSpriteSeen
-            && g_frameCounter-weaponSpriteFrame<=2 && !nativeWeaponHidden();
+            && g_frameCounter-weaponSpriteFrame<=2 && g_frameCounter-weaponCardFrame<=2 && !nativeWeaponHidden();
         if (spriteArms!=lastSpriteArms && sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
             LOG_F(INFO,"OpenXR 2D weapon arms: %s (weapon %d).",spriteArms ? "the game's sprite, no VR hand mesh on the weapon hand" : "VR hands",
                   g_player[myconnectindex].ps->curr_weapon);
@@ -9328,9 +9360,12 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         handWire[0]=handWire[1]=HandWire{};
         HandModelSample detonator;
         unsigned detonatorHand=2;
+        // Test hook: sight pictures without the hand that holds the weapon (only while it is aimed down the sights).
+        bool const holdingTestHidden=sdlayer_getenv_cached("EDUKE32_XR_TEST_HIDE_HELD_HAND") && G_XRSightsAimed();
         for (unsigned hand=0;hand<2 && good && !fixtureTest;++hand)
         {
             if ((cardHand || spriteArms) && int(hand)==aimHand()) continue;
+            if (holdingTestHidden && weaponModel && int(hand)==aimHand()) continue;
             bool const holding=weaponModel && int(hand)==aimHand();
             // Two-handed: the off hand is drawn on the weapon's support, not at its controller.
             bool const supporting=weaponModel && twoHand.engaged && aimHand()>=0 && int(hand)==1-aimHand();

@@ -166,6 +166,12 @@
 "console": "xr_var character CURRWEAP"
 },
 {
+"wait": 6
+},
+{
+"console": "xr_var character CURRWEAP"
+},
+{
 "capture": "dt-knight"
 }
 ]
