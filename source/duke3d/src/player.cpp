@@ -1201,6 +1201,10 @@ static int A_ShootCustom(int const spriteNum, picnum32_t const projecTile, int s
             bool clamped = false;
             if (!G_VRShotCanFire(playerNum) || !G_VRResolveShot(playerNum, *startPos, originSector, clamped))
                 return -1;
+            if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
+                LOG_F(INFO, "VR custom projectile: player=%d tile=%d origin=%d,%d,%d sector=%d clamped=%d player_pos=%d,%d,%d.", playerNum,
+                      projecTile, startPos->x, startPos->y, startPos->z, originSector, int(clamped), pPlayer->pos.x, pPlayer->pos.y,
+                      pPlayer->pos.z);
         }
         int projectileVel = pProj->vel;
 

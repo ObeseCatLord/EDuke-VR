@@ -79,3 +79,9 @@ screen when menutoggle not 0 when NETTIEINTROPROFILVAR 1 when camerasprite not -
 # the trigger chooses, a left-stick flick steps too; head look no longer moves the highlight. The intro's avatar choice
 # (NETTIEINTROPROFILVAR) is the same kind of list.
 list Move_Forward Move_Backward Open when menutoggle not 0 when NETTIEINTROPROFILVAR 1
+
+# Wrist HUD: health, armour and ammo are the native status bar's (already split onto the wrists). Sam's animated head
+# and the power-up icons are the TC's own, drawn in EVENT_DISPLAYREST at the bottom of the screen (WEAPHUD.con 5560-5610:
+# y 180-185 of 200): below 0.8 they go onto the wrists too instead of floating in front of you. Its other screens stay
+# whole (the `unless` gates: NETRICSA, the avatar choice, camera scenes, the secret ending, D-6.GRO's cursed screens).
+wristhud rest 0.8 unless menutoggle not 0 unless NETTIEINTROPROFILVAR is 1 unless camerasprite not -1 unless secretendofgamemessage is 1 unless D6CURSEDGAME above 0

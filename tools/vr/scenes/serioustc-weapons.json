@@ -43,7 +43,7 @@
 "wait": 2
 },
 {
-"console": "xr_press Weapon_1 0.3"
+"console": "xr_press Weapon_1 0.6"
 },
 {
 "wait": 6
@@ -80,7 +80,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_2 0.3"
+"console": "xr_press Weapon_2 0.6"
 },
 {
 "wait": 6
@@ -146,7 +146,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_2 0.3"
+"console": "xr_press Weapon_2 0.6"
 },
 {
 "pose": {
@@ -211,7 +211,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_3 0.3"
+"console": "xr_press Weapon_3 0.6"
 },
 {
 "wait": 6
@@ -248,7 +248,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_3 0.3"
+"console": "xr_press Weapon_3 0.6"
 },
 {
 "wait": 6
@@ -285,7 +285,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_4 0.3"
+"console": "xr_press Weapon_4 0.6"
 },
 {
 "wait": 6
@@ -322,7 +322,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_4 0.3"
+"console": "xr_press Weapon_4 0.6"
 },
 {
 "wait": 6
@@ -359,7 +359,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_5 0.3"
+"console": "xr_press Weapon_5 0.6"
 },
 {
 "wait": 6
@@ -396,7 +396,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_7 0.3"
+"console": "xr_press Weapon_7 0.6"
 },
 {
 "wait": 6
@@ -433,7 +433,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_7 0.3"
+"console": "xr_press Weapon_7 0.6"
 },
 {
 "wait": 6
@@ -494,7 +494,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_8 0.3"
+"console": "xr_press Weapon_8 0.6"
 },
 {
 "wait": 6
@@ -531,7 +531,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_9 0.3"
+"console": "xr_press Weapon_9 0.6"
 },
 {
 "wait": 6
@@ -568,7 +568,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_10 0.3"
+"console": "xr_press Weapon_10 0.6"
 },
 {
 "wait": 6
@@ -608,7 +608,7 @@
 "wait": 3
 },
 {
-"console": "xr_press Weapon_10 0.3"
+"console": "xr_press Weapon_10 0.6"
 },
 {
 "wait": 6
@@ -645,7 +645,7 @@
 "wait": 2.5
 },
 {
-"console": "xr_press Weapon_6 0.3"
+"console": "xr_press Weapon_6 0.6"
 },
 {
 "wait": 6
