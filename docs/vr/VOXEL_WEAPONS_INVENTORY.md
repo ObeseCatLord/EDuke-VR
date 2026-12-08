@@ -86,7 +86,39 @@ each mark), `mont.py` (montages).
     shotgun, Benelli, Uzi, SCAR, minigun, mando_pmp, slugthrower, dea_shotgun, heavy pistol, penetrator. None on
     revolvers, energy weapons, launchers, bows.
   - Proof renders: `work/vx4/r1..r10`, `all1` (every family: pickup, side, thumb), montages `work/vx4/m3..m8.png`.
-- **Shared changes this session** (small): `recipes/aa/_aavox.py` (game-specific: `hud` / `frames` / `poses` /
+- **Demon Throne (started; the gunslinger's arsenal done, the knight's not).** Data: `WGR2/` of the install (loose
+  `tiles*.art` in both cases, `michaelvoxels/*.KVX` mapped to pickup tiles by `michaelvoxels.def`), on top of
+  DUKE3D.GRP. Two heroes (`character`: gunslinger 0, knight 1) with separate HUD code (`WGR2HUD.CON` states
+  `dukeweapdisplay` / `barbweapdisplay`) and separate HUD tiles per slot.
+  - **Gunslinger, 10 weapons, `recipes/dt/*.py`, `RELEASE = True`**, each from the game's own pickup voxel
+    (`recipes/dt/_gun.py`: read from `EDUKE32_GAME_DT` = the WGR2 folder, copied once into
+    `~/.cache/eduke32-vr/gamecache/dt/voxels` with a lower-case `.kvx`; never shipped): shotgun (SHOTGUN, HUD
+    5453-5464; pump back on 5460-5463, fire_05..08), sawedoff (SAWED-OFF, 351-368; barrels drop open on 354-367,
+    fire_06), minigun (MACHINEGUN, 2536-2540; barrels spin 15 degrees a tile), launcher (RLAUNCER, 2544-2547),
+    pipebomb (PIPEBOMB, 2573-2575, upright), bfg (BFG, 5376-5387), lasergun (LASERGUN, 2510-2513 / 2675-2678),
+    tripmine (TRIPMINE, 2563-2565, upright), gauss (GAUSSRIFLE, 3547-3553), pistols (PISTOLS, the pair: a revolver
+    in each hand, `hold_note`; 2680-2686, 5434 / 5435). Casings on the shotgun and minigun. Viewer (`dt:` of the mods
+    worktree, Demon Throne's shared hands): every hold yaw 0.0, pitch 0.0..+0.5, roll 0.0; pickup IoU shotgun 0.99,
+    launcher 0.95, tripmine 0.95, bfg 0.94, lasergun 0.94, pipebomb 0.86, minigun 0.80, sawedoff 0.73, gauss 0.72,
+    pistols 0.47 (a pair seen from the side). Sheets `work/sheets/dt/weapons_inhand.png`, `frames.png`; renders
+    `work/vx4/d1..d4`. Build: `work/vx4/updt.sh a,b` (build_recipes names=dt/..., solve_holds / solve_supports
+    names=dt_...); `build_original_voxel_pack.py` has no `--dt` here (the mods branch's pack tools know the overlay).
+  - **Hands:** the gunslinger's forearm outline smoothed (`build_hands.FOREARM_SMOOTH`: occupancy blurred along the
+    forearm, single voxels across it in runs of 4 slices instead of 2x2x2 blocks; voxel 3.5 mm, was 3.25; proof
+    `work/sheets/hands/dt_forearm_smooth.png`, `dt_forearm_outline.png`). The knight's HUD arms differ (dark-steel
+    spiked gauntlets, a steel vambrace to mid-forearm, tan arm above: HUD 6746 / 6782 / 6898 / 9141), so he has his
+    own hands: `build_hands chars=dt_knight` -> `games/dt/hands/knight` (`HAND_SUBDIR`, record
+    `metadata/assets/dt_knight_hands.json`), knuckle plate, vambrace rim; voxel 4.0 mm (`work/sheets/hands/dt_knight.png`;
+    the viewer's `--hands dt:knight`).
+  - **Still to do for Demon Throne:** the knight's weapons: slot 4 bow (BOW.KVX, pickup 16: a 2-voxel-thick
+    diagonal bow, needs standing up 45 degrees, HUD 6760-6767 with the string drawn), slot 9 hand cannon (CANNON.KVX,
+    pickup 6879, no handle: HUD 6880-6897 carry it on the forearm), and the melee / thrown ones with no voxel and no
+    pickup, to follow their HUD frames (slots 1 6737-6743, 2 6731-6735 / 8919, 3 6783-6788, 5 the morning star
+    9141-9144, 6 6751-6757, 7 6870-6875, 0 the gauntlet punches); the gunslinger's slot 0 kick and the BUZZSAW.KVX
+    pickup (35: which slot draws it was not found). The knight's HUD tiles are not mapped to any model yet.
+
+- **Shared changes this session** (small): `aaart.Art` reads `tiles*.art` of either case; `build_hands.py`
+  (`FOREARM_SMOOTH`, `HAND_SUBDIR`, the `dt_knight` character); `recipes/aa/_aavox.py` (game-specific: `hud` / `frames` / `poses` /
   `parts`, `after=`, `at=`, `orient=` / `flip=`, `move`, `fill_like`, `handle`, `animate`); `build_recipes.py` copies an
   AA recipe's option `hud_frames` into its record; `build_vr_def.py`'s AA branch writes those ranges as
   `tile model fire_NN` lines before the reference tiles (the game keeps the first line per tile). The mods worktree
