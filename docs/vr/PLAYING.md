@@ -274,6 +274,15 @@ and the KHR simple controller.
   swing (a firm 4 m/s throw reaches about 8 m, a hard one 20+ m). In remote
   mode Duke's detonator then comes up in the same hand: pull the right trigger
   to set the bombs off, and the next bomb returns.
+- **Melee** (VR Setup > Melee: **Swing**, the default, or **Button**): in games with hand melee
+  weapons (Ion Fury's Electrifryer, Alien Armageddon's fists and blades, Demon Throne's knight weapons,
+  AMC Squad's fists and blades, A.W.O.L.'s knife) you swing the held weapon instead of pulling the
+  trigger; the game's own hit then leaves your hand into what the swing passed through (never less than
+  the game's normal reach), damage scales with how hard you swung, and the weapon lags heavy swings and
+  bonks on a hit. Kicks and chainsaws stay on the trigger; every throw (grenades, throwing knives, Demon
+  Throne's spear) is the pipebomb's hold-swing-release; raise a weapon or shield in front of you to block
+  where the game has a block. Duke 3D itself has only the mighty foot, so nothing changes there.
+  Details and per-weapon tuning: [MELEE.md](MELEE.md).
 - **Tipping** ("shake it baby"): use on a dancer and your off hand holds a wad
   of bills, made at launch from the game's own MONEY art in your GRP.
 
@@ -599,7 +608,7 @@ Verified across a real network with `tools/vr/smoke_xr_remote_coop.py`. That tes
 
 ## Multiplayer compatibility
 
-Only identical, current builds play together. The network protocol (NETVERSION 17, from v0.1.15) always carries the VR shot sample (hand ray and head direction) in every input update; flat clients send it inactive. It also has voice and VR body pose channels. There is no negotiation and no support for older clients or servers, which are refused at connect.
+Only identical, current builds play together. The network protocol (NETVERSION 18, since the swing melee; 17 from v0.1.15) always carries the VR shot sample (hand ray, head direction and the melee block: swing, throw, guard) in every input update; flat clients send it inactive. It also has voice and VR body pose channels. There is no negotiation and no support for older clients or servers, which are refused at connect.
 
 ## Hit Feedback mod
 

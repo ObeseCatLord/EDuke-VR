@@ -35,7 +35,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 
 // net packet specification/compatibility version
-#define NETVERSION    17 // padded player starts and server-only touch plates; sector moves packed in world updates; client-owned security cameras and crane prediction, friendly fire off in co-op, keycards synced (and shared), server-announced level and episode ends (PACKET_END_LEVEL), VR shot sample (hand, head, use yaw), map-tagged world updates, voice and VR body pose channels; no older peers
+#define NETVERSION    21 // VR revolver fan block in the shot sample (wire v5: the game's own fan locks and fires along the gun, the view never turns) and fan flag in the melee block (one shot per sweep); VR akimbo block in the shot sample (off hand's aim, the left-gun rule); VR melee block in the shot sample (swing, throw, block); padded player starts and server-only touch plates; sector moves packed in world updates; client-owned security cameras and crane prediction, friendly fire off in co-op, keycards synced (and shared), server-announced level and episode ends (PACKET_END_LEVEL), VR shot sample (hand, head, use yaw), map-tagged world updates, voice and VR body pose channels; no older peers
 
 extern ENetHost       *g_netClient;
 extern ENetHost       *g_netServer;
@@ -96,6 +96,7 @@ enum DukePacket_t
     PACKET_VOICE=202,              // CHAN_VOICE: client->server body, server->client [source][body]
     PACKET_VR_POSE=203,            // CHAN_VRPOSE: client->server pose, server->client [source][pose]
     PACKET_SERVER_FLAGS=205,       // CHAN_GAMESTATE, server->client: [flags] (bit 0: monke allowed) when they change
+    PACKET_VR_FANSTATE=206,        // CHAN_MOVE (unreliable), server->client: [values]: the client's own Ion Fury fan globals (G_VRPlayerVarsPack), for its HUD
     PACKET_END_LEVEL=204,          // CHAN_GAMESTATE, server->client: [volume][next level]; the level ended
 };
 

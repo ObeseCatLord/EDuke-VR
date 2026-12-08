@@ -1643,6 +1643,23 @@ static int32_t MEOSV_VR_FATWIDTH[] = { 50, 100, 150, 200 };
 static MenuOptionSet_t MEOS_VR_FATWIDTH = MAKE_MENUOPTIONSET( MEOSN_VR_FATWIDTH, MEOSV_VR_FATWIDTH, 0x3 );
 static MenuOption_t MEO_VR_FATWIDTH = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_FATWIDTH, &vr_fatwidth );
 static MenuEntry_t ME_VR_FATWIDTH = MAKE_MENUENTRY( "Solid pickup width", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_FATWIDTH, Option );
+// vr_melee: Swing = swing melee weapons, throw by hand, raise a weapon or shield to block; Button = the trigger, as before.
+static char const *MEOSN_VR_MELEE[] = { "Button", "Swing" };
+static MenuOptionSet_t MEOS_VR_MELEE = MAKE_MENUOPTIONSET( MEOSN_VR_MELEE, NULL, 0x3 );
+static MenuOption_t MEO_VR_MELEE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_MELEE, &vr_melee );
+static MenuEntry_t ME_VR_MELEE = MAKE_MENUENTRY( "Melee", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MELEE, Option );
+// vr_akimbo: Both hands = a weapon with a gun in each hand holds the second gun in the off hand, each gun aims and
+// shoots from its own hand (docs/vr/AKIMBO.md); Weapon hand = both guns' shots from the weapon hand, as before.
+static char const *MEOSN_VR_AKIMBO[] = { "Weapon hand", "Both hands" };
+static MenuOptionSet_t MEOS_VR_AKIMBO = MAKE_MENUOPTIONSET( MEOSN_VR_AKIMBO, NULL, 0x3 );
+static MenuOption_t MEO_VR_AKIMBO = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_AKIMBO, &vr_akimbo );
+static MenuEntry_t ME_VR_AKIMBO = MAKE_MENUENTRY( "Akimbo guns", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_AKIMBO, Option );
+// vr_fanning: Game's fan = off hand above the hammer raises the game's fan (locks along the gun), a sweep down fires its volley;
+// One shot per sweep = each sweep fires once; Off = buttons only (docs/vr/FANNING.md).
+static char const *MEOSN_VR_FANNING[] = { "Off", "Game's fan", "One shot per sweep" };
+static MenuOptionSet_t MEOS_VR_FANNING = MAKE_MENUOPTIONSET( MEOSN_VR_FANNING, NULL, 0x3 );
+static MenuOption_t MEO_VR_FANNING = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_FANNING, &vr_fanning );
+static MenuEntry_t ME_VR_FANNING = MAKE_MENUENTRY( "Revolver fanning", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_FANNING, Option );
 static MenuOption_t MEO_VR_MONKE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_monke );
 static MenuEntry_t ME_VR_MONKE = MAKE_MENUENTRY( "Monke movement", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MONKE, Option );
 // Foveated rendering (vr_foveation): "Auto" names what it picks on this headset (see Menu_PopulateVRSetup).
@@ -1680,6 +1697,9 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_ADS,
     &ME_VR_FATSPRITES,
     &ME_VR_FATWIDTH,
+    &ME_VR_MELEE,
+    &ME_VR_AKIMBO,
+    &ME_VR_FANNING,
     &ME_VR_MONKE,
     &ME_VR_FOVEATION,
     &ME_VR_FOVEATIONLEVEL,

@@ -8,7 +8,8 @@ step list against the Monado remote (a Valve Index pair), capturing both eyes wh
   [{"pose": {"right": [x, y, z, yaw, pitch, roll], "left": [...], "head": [...]}},
    {"buttons": {"right": {"trackpad_touch": 1}, "left": {"trigger_value": 1.0}}},
    {"console": "xr_weapons"}, {"wait": 2}, {"until": "regex", "timeout": 20},
-   {"capture": "name"}, {"stats": "label"}]
+   {"capture": "name"}, {"stats": "label"},
+   {"swing": {"hand": "right", "from": [x, y, z, yaw, pitch, roll], "to": [...], "time": 0.2, "speed": 6}}]
 
 "until" looks at what the game logged after the step began, or after the last console / keys step or a step
 with "mark": true; "from_start": true looks at the whole log.
@@ -226,6 +227,36 @@ def main():
                         target.position.x, target.position.y, target.position.z = value[:3]
                         target.orientation = quat(*value[3:6])
                     remote.send()
+                if 'swing' in step:
+                    # {"swing": {"hand": "right", "from": [x,y,z,yaw,pitch,roll], "to": [...], "time": 0.2,
+                    #  "speed": 6.0}}: moves the controller from one pose to the other in `time` seconds
+                    # (100 updates a second) while it reports a linear velocity along the move: `speed` m/s
+                    # (default: distance / time). The velocity goes back to zero at the end. "release": true lets
+                    # go of the trigger at the end while still moving (a throw), "hold" seconds before stopping.
+                    sw = step['swing']
+                    hand = getattr(packet, sw.get('hand', 'right'))
+                    start, end = sw['from'], sw['to']
+                    duration = float(sw.get('time', .2))
+                    delta = [end[i] - start[i] for i in range(3)]
+                    length = math.sqrt(sum(d * d for d in delta)) or 1.0
+                    speed = float(sw.get('speed', length / duration))
+                    hand.linear_velocity.x, hand.linear_velocity.y, hand.linear_velocity.z = (d / length * speed for d in delta)
+                    count = max(2, int(duration / .01))
+                    for i in range(count + 1):
+                        t = i / count
+                        value = [start[k] + (end[k] - start[k]) * t for k in range(6)]
+                        hand.pose.position.x, hand.pose.position.y, hand.pose.position.z = value[:3]
+                        hand.pose.orientation = quat(*value[3:6])
+                        remote.send()
+                        time.sleep(duration / count)
+                    if sw.get('release'):
+                        # A throw: let go of the trigger at the end of the swing, still moving, and keep the
+                        # velocity for `hold` seconds so a slow lab frame samples it.
+                        hand.trigger_value, hand.trigger_click = 0.0, False
+                        remote.send()
+                        time.sleep(float(sw.get('hold', .6)))
+                    hand.linear_velocity.x = hand.linear_velocity.y = hand.linear_velocity.z = 0.0
+                    remote.send()
                 if step.get('mark'):
                     # {"buttons": ..., "mark": true}: a following 'until' also sees what this step logged at once
                     # (a weapon switch can log its line before the next step starts).
@@ -301,7 +332,8 @@ def main():
                 if 'face_player' in step:
                     mark = len(text())
                     console.write_text('xr_where\n'); wait(lambda: not console.exists(), 30)
-                    wait(lambda: len(WHERE.findall(text()[mark:])) >= 2, 30)
+                    wait(lambda: len(WHERE.findall(text()[mark:])) >= 2
+                         and any(int(m[0]) == int(step['face_player']) for m in WHERE.findall(text()[mark:])), 30)
                     rows = {int(m[0]): m for m in WHERE.findall(text()[mark:])}
                     target = rows.get(int(step['face_player']))
                     if target is None:
@@ -310,7 +342,9 @@ def main():
                     distance = step.get('distance', 640)
                     # In front of them, facing them.
                     gx = int(x + distance * math.cos(ang * math.pi / 1024)); gy = int(y + distance * math.sin(ang * math.pi / 1024))
-                    console.write_text(f'xr_goto {gx} {gy} {(ang + 1024) & 2047}\n'); wait(lambda: not console.exists(), 30)
+                    # "turn": Build angle added to facing them (1024: their back to the player, looking away from them).
+                    turn = int(step.get('turn', 0))
+                    console.write_text(f'xr_goto {gx} {gy} {(ang + 1024 + turn) & 2047}\n'); wait(lambda: not console.exists(), 30)
                 if 'bot' in step:
                     # {"bot": N, "console": "xr_goto x y ang"}: a console command in bot N's game.
                     request = lab / f'bot{step["bot"]}' / 'console-request'

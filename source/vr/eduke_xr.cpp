@@ -3327,7 +3327,8 @@ bool Runtime::readInput(ActionInput &out, XrTime const atTime, std::string &erro
             target.stickActive = true;
             target.stick = stick.currentState;
         }
-        auto pose = [&](XrAction action, XrSpace actionSpace, XrPosef &value, bool &valid, XrVector3f *velocity = nullptr, bool *velocityValid = nullptr)
+        auto pose = [&](XrAction action, XrSpace actionSpace, XrPosef &value, bool &valid, XrVector3f *velocity = nullptr, bool *velocityValid = nullptr,
+                        XrVector3f *angular = nullptr, bool *angularValid = nullptr)
         {
             XrActionStateGetInfo info { XR_TYPE_ACTION_STATE_GET_INFO };
             info.action = action;
@@ -3351,11 +3352,16 @@ bool Runtime::readInput(ActionInput &out, XrTime const atTime, std::string &erro
                     *velocity = motion.linearVelocity;
                     *velocityValid = true;
                 }
+                if (angular && (motion.velocityFlags & XR_SPACE_VELOCITY_ANGULAR_VALID_BIT))
+                {
+                    *angular = motion.angularVelocity;
+                    *angularValid = true;
+                }
             }
             return true;
         };
         if (!pose(m_impl->gripPoseAction, m_impl->gripSpaces[hand], target.gripPose, target.gripValid,
-                  &target.gripVelocity, &target.gripVelocityValid))
+                  &target.gripVelocity, &target.gripVelocityValid, &target.gripAngularVelocity, &target.gripAngularVelocityValid))
         {
             if (neutralIfUnfocused()) return true;
             error = xrError(m_impl->instance, result, "OpenXR grip pose query");

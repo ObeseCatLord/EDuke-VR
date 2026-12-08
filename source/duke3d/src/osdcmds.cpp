@@ -1286,6 +1286,14 @@ static int osdcmd_net_state(osdcmdptr_t parm)
     return OSDCMD_OK;
 }
 
+// Test hook (server): god mode for everyone (ud.god), so a scene with live enemies keeps its players alive.
+static int osdcmd_net_god(osdcmdptr_t parm)
+{
+    ud.god = !(parm && parm->numparms > 0 && !Batoi(parm->parms[0]));
+    LOG_F(INFO, "net_god: %d.", ud.god);
+    return OSDCMD_OK;
+}
+
 static int osdcmd_net_givekeys(osdcmdptr_t parm)
 {
     if (parm && parm->numparms != 0)
@@ -1304,6 +1312,30 @@ static int osdcmd_net_givekeys(osdcmdptr_t parm)
         if (!(g_networkMode == NET_DEDICATED_SERVER && i == myconnectindex))
             g_player[i].ps->got_access = 7;
     LOG_F(INFO, "Gave every player the blue, red and yellow keycards.");
+    return OSDCMD_OK;
+}
+
+// Test hook: net_setvar NAME VALUE [PLAYER]: (server) sets a CON gamevar for a player (default: every connected one).
+static int osdcmd_net_setvar(osdcmdptr_t parm)
+{
+    if (parm->numparms < 2 || parm->numparms > 3)
+        return OSDCMD_SHOWHELP;
+    if (!g_netServer)
+    {
+        LOG_F(INFO, "Only the server can set gamevars for players.");
+        return OSDCMD_OK;
+    }
+    int const id = hash_find(&h_gamevars, parm->parms[0]);
+    int const value = Batoi(parm->parms[1]);
+    int const only = parm->numparms == 3 ? Batoi(parm->parms[2]) : -1;
+    for (int TRAVERSE_CONNECT(i))
+    {
+        auto const p = g_player[i].ps;
+        if ((g_networkMode == NET_DEDICATED_SERVER && i == myconnectindex) || (unsigned)p->i >= MAXSPRITES || (only >= 0 && i != only))
+            continue;
+        if (id >= 0) Gv_SetVar(id, value, p->i, i);
+        LOG_F(INFO, "net_setvar: player=%d %s=%d (%s).", i, parm->parms[0], value, id >= 0 ? "set" : "unknown");
+    }
     return OSDCMD_OK;
 }
 
@@ -1398,6 +1430,59 @@ static int osdcmd_net_kill(osdcmdptr_t parm)
 
     sprite[g_player[i].ps->i].extra = 0;
     LOG_F(INFO, "Killed player %d (%s).", i, g_player[i].user_name);
+    return OSDCMD_OK;
+}
+
+// Test hook (VR melee tests): an actor of tile T in front of player N, D Build units away, facing them.
+static int g_netLastSpawn = -1;   // net_spriteinfo last
+static int osdcmd_net_spawn(osdcmdptr_t parm)
+{
+    if (!parm || parm->numparms < 2)
+        return OSDCMD_SHOWHELP;
+    int const i = Batoi(parm->parms[0]), tile = Batoi(parm->parms[1]);
+    int const distance = parm->numparms > 2 ? clamp(Batoi(parm->parms[2]), 64, 16384) : 1024;
+    if ((unsigned)i >= MAXPLAYERS || !g_player[i].ps || (unsigned)g_player[i].ps->i >= MAXSPRITES || (unsigned)tile >= MAXTILES)
+    {
+        LOG_F(INFO, "net_spawn: no player %d or bad tile %d.", i, tile);
+        return OSDCMD_OK;
+    }
+    auto const p = g_player[i].ps;
+    int const spawned = A_Spawn(p->i, tile);
+    if (spawned < 0)
+        return OSDCMD_OK;
+    int const ang = fix16_to_int(p->q16ang);
+    auto &spr = sprite[spawned];
+    spr.x = p->pos.x + mulscale14(sintable[(ang + 512) & 2047], distance);
+    spr.y = p->pos.y + mulscale14(sintable[ang & 2047], distance);
+    // A 5th argument: a sideways offset (Build units, + = to the player's right).
+    if (parm->numparms > 4)
+    {
+        int const side = clamp(Batoi(parm->parms[4]), -8192, 8192);
+        spr.x += mulscale14(sintable[(ang + 1024) & 2047], side);
+        spr.y += mulscale14(sintable[(ang + 512) & 2047], side);
+    }
+    spr.ang = (ang + 1024) & 2047;
+    if (!spr.xrepeat || !spr.yrepeat) spr.xrepeat = spr.yrepeat = 40;
+    changespritesect(spawned, p->cursectnum);
+    spr.z = sector[p->cursectnum].floorz;
+    // A 4th argument "freeze": the actor stays inert where it is (off the actor list), a target that never attacks.
+    if (parm->numparms > 3 && !Bstrcasecmp(parm->parms[3], "freeze"))
+        changespritestat(spawned, STAT_DEFAULT);
+    g_netLastSpawn = spawned;
+    LOG_F(INFO, "net_spawn: tile=%d sprite=%d at %d,%d,%d extra=%d.", tile, spawned, spr.x, spr.y, spr.z, spr.extra);
+    return OSDCMD_OK;
+}
+
+// Test hook: a sprite's picnum, status list and health (extra).
+static int osdcmd_net_spriteinfo(osdcmdptr_t parm)
+{
+    if (!parm || parm->numparms != 1)
+        return OSDCMD_SHOWHELP;
+    int const i = !Bstrcasecmp(parm->parms[0], "last") ? g_netLastSpawn : Batoi(parm->parms[0]);
+    if ((unsigned)i >= MAXSPRITES)
+        return OSDCMD_OK;
+    LOG_F(INFO, "sprite info: sprite=%d picnum=%d statnum=%d extra=%d htextra=%d at %d,%d,%d.", i, sprite[i].picnum, sprite[i].statnum,
+          sprite[i].extra, actor[i].htextra, sprite[i].x, sprite[i].y, sprite[i].z);
     return OSDCMD_OK;
 }
 
@@ -1977,11 +2062,15 @@ int32_t registerosdcommands(void)
     OSD_RegisterFunction("net_endlevel","net_endlevel [episode]: (test) ends the level here as the exit button does (or the episode, as its boss does)", osdcmd_net_endlevel);
     OSD_RegisterFunction("net_testpackets","net_testpackets: (test hook, EDUKE32_TEST_BAD_PACKETS) a client sends a chat line and malformed packets", osdcmd_net_testpackets);
     OSD_RegisterFunction("net_countdown","net_countdown <player>: (server, test) starts the 8 s level-end countdown on that player, as an end sector does", osdcmd_net_countdown);
+    OSD_RegisterFunction("net_spawn","net_spawn <player> <tile> [distance] [freeze|live] [side]: (test) an actor in front of that player (freeze: inert; side: Build units to the right)", osdcmd_net_spawn);
+    OSD_RegisterFunction("net_spriteinfo","net_spriteinfo <sprite|last>: (test) a sprite (last: the last net_spawn)'s picnum, status list and health", osdcmd_net_spriteinfo);
     OSD_RegisterFunction("net_kill","net_kill <player>: (server) kills that player, as from damage", osdcmd_net_kill);
     OSD_RegisterFunction("net_shrink","net_shrink <player>: (server, test) hits that player with a shrinker shot", osdcmd_net_shrink);
     OSD_RegisterFunction("test_use","test_use: (test hook) presses Use for a moment", osdcmd_test_use);
     OSD_RegisterFunction("net_state","net_state FILE: (test hook) writes players, sectors, switch walls and lasting sprites to FILE", osdcmd_net_state);
+    OSD_RegisterFunction("net_god","net_god [0|1]: (server, test hook) god mode for every player",osdcmd_net_god);
     OSD_RegisterFunction("net_givekeys","net_givekeys: (server) gives every connected player all three keycards", osdcmd_net_givekeys);
+    OSD_RegisterFunction("net_setvar","net_setvar NAME VALUE [PLAYER]: (server, test hook) sets a CON gamevar for the connected players", osdcmd_net_setvar);
     OSD_RegisterFunction("net_giveall","net_giveall: (server) gives every connected player all weapons, ammo and items", osdcmd_net_giveall);
     OSD_RegisterFunction("name","name: change your multiplayer nickname", osdcmd_name);
     OSD_RegisterFunction("password","password: sets multiplayer game password", osdcmd_password);

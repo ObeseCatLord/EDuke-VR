@@ -1,0 +1,342 @@
+[
+ {
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"right": [
+0.2,
+1.2,
+-0.4,
+0,
+0,
+0
+],
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+ {
+"console": "r_voxels 0"
+},
+ {
+"console": "god"
+},
+ {
+"console": "xr_weapons"
+},
+ {
+"wait": 2
+},
+ {
+"console": "xr_select 1"
+},
+ {
+"wait": 4
+},
+ {
+"until": "VR fan weapon: slot=1",
+"from_start": true,
+"timeout": 30
+},
+ {
+"console": "xr_spawn 12097 1800 -250"
+},
+ {
+"console": "xr_spawn 12097 1800 250"
+},
+ {
+"wait": 3
+},
+ {
+"capture": "fan-enemies"
+},
+ {
+"console": "echo FANTEST hold"
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"until": "VR fan hold: up",
+"timeout": 30
+},
+ {
+"wait": 1
+},
+ {
+"capture": "fan-up"
+},
+ {
+"console": "echo FANTEST aim A"
+},
+ {
+"pose": {
+"right": [
+0.2,
+1.2,
+-0.4,
+8,
+-6,
+0
+]
+}
+},
+ {
+"wait": 2.5
+},
+ {
+"console": "echo FANTEST aim B"
+},
+ {
+"pose": {
+"right": [
+0.2,
+1.2,
+-0.4,
+-8,
+-6,
+0
+]
+}
+},
+ {
+"wait": 2.5
+},
+ {
+"capture": "fan-locked"
+},
+ {
+"pose": {
+"right": [
+0.2,
+1.2,
+-0.4,
+0,
+-4,
+0
+]
+}
+},
+ {
+"wait": 1
+},
+ {
+"console": "echo FANTEST sweep volley"
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 1.6
+}
+},
+ {
+"until": "VR weapon fire: player=0 weapon=1",
+"timeout": 30
+},
+ {
+"capture": "fan-volley"
+},
+ {
+"wait": 5
+},
+ {
+"capture": "fan-after"
+},
+ {
+"console": "echo FANTEST NEG away"
+},
+ {
+"pose": {
+"right": [
+0.2,
+1.2,
+-0.4,
+60,
+20,
+0
+]
+}
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"until": "VR fan hold: up",
+"timeout": 30
+},
+ {
+"wait": 1
+},
+ {
+"pose": {
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+ {
+"until": "VR fan hold: down",
+"timeout": 30
+},
+ {
+"wait": 2
+},
+ {
+"console": "echo FANTEST NEG empty sweep"
+},
+ {
+"pose": {
+"left": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+ {
+"until": "VR fan hold: up",
+"timeout": 30
+},
+ {
+"wait": 1
+},
+ {
+"swing": {
+"hand": "left",
+"from": [
+0.2,
+1.45,
+-0.38,
+0,
+0,
+0
+],
+"to": [
+0.2,
+1.12,
+-0.38,
+0,
+0,
+0
+],
+"time": 1.0,
+"speed": 1.6
+}
+},
+ {
+"wait": 3
+},
+ {
+"pose": {
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.2,
+1.2,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+ {
+"wait": 1
+},
+ {
+"console": "echo FANTEST TRIGGER"
+},
+ {
+"buttons": {
+"right": {
+"trigger_value": 1.0,
+"trigger_click": 1
+}
+}
+},
+ {
+"wait": 0.4
+},
+ {
+"buttons": {
+"right": {
+"trigger_value": 0.0,
+"trigger_click": 0
+}
+}
+},
+ {
+"until": "VR weapon fire: player=0 weapon=1",
+"timeout": 20
+},
+ {
+"wait": 2
+},
+ {
+"console": "echo FANTEST END"
+},
+ {
+"wait": 1
+}
+]

@@ -167,6 +167,35 @@ void Net_GetPackets(void)
 
     Net_LogStats(false);
 
+    // Co-op revolver fanning: each client's own Ion Fury fan state, from the server (who runs its script), for its HUD.
+    if (g_netServer && numplayers > 1)
+    {
+        static int32_t lastFanState;
+        if (int32_t(lockclock) != lastFanState)
+        {
+            lastFanState = int32_t(lockclock);
+            for (size_t i = 0; i < g_netServer->peerCount; i++)
+            {
+                ENetPeer *peer = &g_netServer->peers[i];
+                int const player = int(intptr_t(peer->data));
+                // While the player holds the Loverboy (slot 1), and until the values sent are all back at rest (a
+                // weapon switch with the fan up must not leave the fan crosshair on the client's other weapons).
+                static bool resting[MAXPLAYERS];
+                if (peer->state != ENET_PEER_STATE_CONNECTED || (unsigned)player >= MAXPLAYERS || !g_player[player].ps || !FURY
+                    || (g_player[player].ps->curr_weapon != 1 && resting[player]))
+                    continue;
+                uint8_t packet[1 + 256];
+                packet[0] = PACKET_VR_FANSTATE;
+                int const length = G_VRPlayerVarsPack(player, packet + 1, 256);
+                if (length > 0)
+                {
+                    Net_PeerSend(peer, CHAN_MOVE, enet_packet_create(packet, 1 + length, 0));
+                    resting[player] = G_VRPlayerVarsResting(packet + 1, length);
+                }
+            }
+        }
+    }
+
     Net_AllocatePacketBuffer();
 
     if (g_netDisconnect)
@@ -3062,6 +3091,10 @@ static void Net_ParseServerPacket(ENetEvent *event)
 
     case PACKET_END_LEVEL:
         Net_ReceiveEndLevel(event);
+        break;
+
+    case PACKET_VR_FANSTATE:
+        G_VRPlayerVarsUnpack(pbuf + 1, int(packbufleng));   // packbufleng excludes the type byte
         break;
 
     case PACKET_SERVER_FLAGS:
@@ -6113,7 +6146,7 @@ void Net_SendClientUpdate(void)
 
     Net_FillPlayerUpdate(&update.player, myconnectindex);
 
-    auto shot=G_VRGetShotInput(myconnectindex);
+    auto shot=G_VRGetShotSample(myconnectindex);
     if ((shot.flags & VRShotEnabled) && !G_VRShotReady(myconnectindex))
     { shot={}; shot.flags=VRShotEnabled; }
     {
@@ -6134,7 +6167,7 @@ void Net_SendClientUpdate(void)
                 auto bad=update; bad.player.pos.x=30000;
                 Bmemcpy(bytes,&bad,sizeof(bad));
                 auto tail=bytes+sizeof(update);
-                if (!Bstrcmp(test,"version")) tail[0]=3;
+                if (!Bstrcmp(test,"version")) tail[0]=99;
                 else if (!Bstrcmp(test,"flags")) tail[1]=128;
                 else if (!Bstrcmp(test,"direction")) { tail[1]=VRShotEnabled|VRShotValid; Bmemset(tail+8,0,6); }
                 else if (!Bstrcmp(test,"reach")) { tail[1]=VRShotEnabled|VRShotValid; tail[2]=255; tail[3]=127; }

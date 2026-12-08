@@ -8261,6 +8261,8 @@ int G_DoMoveThings(void)
         if (sprite[g_player[i].ps->i].pal != 1)
             sprite[g_player[i].ps->i].pal = g_player[i].pcolor;
 
+        G_VRPlayerVarsEnter(i);   // co-op: the player's own copy of Ion Fury's fan globals
+        G_VRMeleePressInput(i, g_player[i].input);
         P_HandleSharedKeys(i);
 
         // The dedicated server's own player stands still at the first start, outside the game: on
@@ -8271,6 +8273,7 @@ int G_DoMoveThings(void)
         if (ud.pause_on == 0)
         {
             P_ProcessInput(i);
+            G_VRFanAfterInput(i);
 #ifdef USE_OPENXR
             if (i == myconnectindex)
                 G_XRMonkeTick(i);
@@ -8296,6 +8299,7 @@ int G_DoMoveThings(void)
     bool const emptyServer = g_networkMode == NET_DEDICATED_SERVER && numplayers < 2;
     if (ud.pause_on == 0 && !emptyServer)
         G_MoveWorld();
+    G_VRPlayerVarsEnter(myconnectindex);   // the local player's fan state for the display
 
 //    Net_CorrectPrediction();
 
