@@ -16,10 +16,9 @@ carry the muzzle flash; recoil base + 1..4; reload reloadcount / 2: 1-7 -> 5370-
 Casings (CASING_RIFLE) leave the ejection port on the upper receiver's right."""
 # Wrist pitch (coordinator's decision 2026-12-08 for stocked long guns): yaw / roll stay 0, the wrist pitches as on a
 # real pistol grip so the forearm clears the stock: the grip's rake measured on the icon (work/t/rake.py: the
-# grip's mid line 27 deg from vertical), the knuckle line along it and the forearm down-back. The hold solver turns
-# the hand within the grip by at most 45 deg (poses.py), and the forearm square to a 27-deg grip already rises 27 deg,
-# so 18 deg down is the most it reaches: the recipe asks for that (viewer pitch 18.0, the stock cleared).
-WRIST_PITCH = -18.0
+# grip's mid line 27 deg from vertical), the knuckle line along it and the forearm down-back by the same angle
+# (the hand turns 54 deg within the grip: poses.py widens its search past 45 deg for such a target).
+WRIST_PITCH = -27.0
 RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'shotgun'
 from importlib.util import spec_from_file_location, module_from_spec

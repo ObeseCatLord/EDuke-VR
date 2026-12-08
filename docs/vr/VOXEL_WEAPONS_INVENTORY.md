@@ -432,7 +432,12 @@ character's own hands"), data-driven and backward compatible (James rebuilt byte
 `paint` (a list of dict(region, z=(m, m) along the arm in the wrist frame, dorsal, x=(m, m), fingers); the first rule
 that matches a voxel names its region, before the built-in rules) and `bare_from` ('middle' as before, or 'knuckle':
 the `skin` ramp on whole fingers and the thumb), and an `OFFSETS` item may have a 4th member, an x range (m), for a
-small raised plate or stud. No `name ==` branches added. Nothing else in the shared tools changed.
+small raised plate or stud. No `name ==` branches added. **Three, `poses.py`** (coordinator's decision 2026-12-08, commit
+"A.W.O.L. M4: wrist pitch 27"): the wrist levelling of `_solve_hold_once` still searches the in-grip turn in +-45 deg
+first and keeps that turn whenever it reaches the target within 0.5 deg; only an unreachable target (a steep grip with
+the forearm pitched down) widens the search to +-75. `work/t/turncheck.py` over all 194 built holds (base, Life's a
+Beach, Ion Fury, AA, A.W.O.L., AMC): only the M4 changes (45 -> 54 deg); off-hand supports only level on pegs, whose
+targets are within reach. Nothing else in the shared tools changed.
 
 **Tag contract with the engine side (`vr-mod-support`, A.W.O.L. sights / ADS / PiP; the names of `dbed73e`):**
 
@@ -462,7 +467,7 @@ picture from the voxels, `work/t/framediff.py` = what moves per MD3 frame):**
 | Beretta | notch 1 vox in a 5-wide blade, post 1 vox (15.3 cm, 1.7 cm, 15 m) | slide (shot, recoil, empty lock, racking), magazine (drop, gone, in) | 0.0 / -0.3 / 0.0, 1.00; 41.8 mm | True |
 | MP5 | hooded post + drum aperture 1x2 (37.1 cm, 4.7 cm, 25 m) | flash on the shot tiles, cocking handle back / slapped, magazine | 0.0 / -0.3 / 0.0, 0.99; 43.1 mm | True |
 | SPAS-12 | post + ghost ring 1x2 on the receiver's rear between the folded stock's arms (65.2 cm, 3.6 cm, 25 m) | pump half / full back | 0.0 / -0.3 / 0.0, 0.999; 39.4 mm | True |
-| M4 | A2: post between ears + aperture 1x2, carry-handle groove (40.4 cm, 5.6 cm, 50 m) | magazine, charging handle | 0.0 / **18.0** / 0.0 (wrist pitch, see below), 0.998; 29.6 mm | True |
+| M4 | A2: post between ears + aperture 1x2, carry-handle groove (40.4 cm, 5.6 cm, 50 m) | magazine, charging handle | 0.0 / **27.0** / 0.0 (wrist pitch, see below), 0.998; 29.6 mm | True |
 | AK-47 | post between ears + U-notch in a 5-wide leaf (31.2 cm, 5.2 cm, 50 m) | bolt handle (right side, recoil and racking), magazine rocked out / in | 0.0 / **12.1** / 0.0 (wrist pitch), 0.998; 32.3 mm | True |
 | RPG-7 | post between the frame's ears + loop aperture 1x2 (26.5 cm, 4.8 cm, 100 m) | rocket gone after the shot, pushed in on the reload | 0.0 / **4.9** / 0.0 (wrist pitch), 0.995; 45.2 mm (forward trigger grip: exception) | True |
 | knife | - | none (fixed blade) | 0.0 / 0.0 / 0.0 (blade up out of the fist: exception), 0.998; 36.1 mm | True |
@@ -477,8 +482,8 @@ hand's wrist pitches as on a real pistol grip so the forearm runs down-back unde
 `grip_axis` = the grip's rake measured on the icon (`work/t/rake.py`, the grip's mid line: AK-47 12 deg, M4 27 deg,
 RPG-7 5 deg) and `hold=dict(fist={}, wrist_pitch_deg=WRIST_PITCH)` (negative = forearm down at the elbow; the
 viewer / holdaxis then read pitch > 0). AK-47 -12 -> pitch 12.1, the stock cleared (`work/mv/ak1/awol-ak47-side.png`);
-M4 asks -18 -> 18.0: the hold solver turns the hand within the grip by at most 45 deg (`poses.py`) and a hand square to
-the 27-deg grip already rises 27 deg, so 18 down is the most it reaches; the stock is cleared (`work/mv/m4p`); RPG-7
+M4 -27 -> 27.0 (the hand turns 54 deg within the grip, past the old 45-deg limit: shared-tool change three below;
+`work/mv/m4p2`, fist on the grip, stock cleared); RPG-7
 -5 -> 4.9, the forearm runs under the heat shield clear of it (`work/mv/rpgp2`). Thumbs still closed round the grip
 (holdaxis thumb 32.3 / 29.6 / 45.2 mm past the centre). Re-checked after the change: the fist still closes round the rear grip (viewer left / thumb / under views), side check 0 / 0 / 0 on all three,
 sight pictures unchanged (the RPG-7's 3 voxels "on the line" at x 186-188, the tube's rear end far behind the rear

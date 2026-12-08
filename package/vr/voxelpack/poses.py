@@ -314,7 +314,11 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     # 2026-12-07; it was 5 deg down).
     if abs(a[2]) > 0.5 and hold_cfg.get('wrist_pitch_deg', 0.0) is not None:
         target = math.radians(hold_cfg.get('wrist_pitch_deg', 0.0))
-        best_t = min(range(-45, 46), key=lambda t: abs(math.asin(float(np.clip((R @ H.rot('y', t))[2, 2], -1, 1))) - target))
+        err = lambda t: abs(math.asin(float(np.clip((R @ H.rot('y', t))[2, 2], -1, 1))) - target)
+        best_t = min(range(-45, 46), key=err)
+        if err(best_t) > math.radians(0.5):      # out of reach within +-45 deg (a steeply raked grip with the forearm
+            best_t = min(range(-75, 76), key=err)  # pitched down: M4 27 deg needs 54): widen the turn; a target reached
+                                                   # within +-45 keeps exactly the turn it had (every earlier hold)
         R = R @ H.rot('y', best_t)
     # forward distance from the palm tag to the grip front, measured in a band around the palm
     bw = np.array([(i / 4, j / 4, 1 - i / 4 - j / 4) for i in range(5) for j in range(5 - i)])
