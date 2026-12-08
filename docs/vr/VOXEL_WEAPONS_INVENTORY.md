@@ -20,7 +20,14 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   lines as `build_vr_def.py` writes for Duke). Not wired by the model side (launcher / DEF files are yours).
 - **Loverboy hammer**: MD3 tag `tag_hammer` on `games/fury/loverboy.md3` (also `tags_m.tag_hammer` in
   `metadata/assets/fury_loverboy.json`), at the hammer spur on the rear top of the frame behind the cylinder, on
-  voxels that never move (present in every frame).
+  voxels that never move (present in every frame). Done (`2359ea5`): `m.mark('hammer', x=(98, 102), y=(-1, 1), z=(3, 6))`
+  in `recipes/fury/loverboy.py` (the spur's own voxels: a 3-voxel fin rising to z 3 at x 98-102 of the 121-long voxel),
+  written out by the kit as `tag_hammer` (`build_weapons.POINT_MARKS` now has `hammer`; any recipe's `hammer` mark
+  becomes that tag, the same in every frame). Built: `tag_hammer` = (-0.024, 0.000, +0.014) m in the MD3's axes
+  (same units / axes as `tag_grip` = (-0.053, +0.008, -0.058); +X forward, +Y right, +Z up): 2.9 cm ahead of and
+  7.2 cm above the grip tag, 0.7 cm above the bore. The vr-fanning engine side's 7 x 6 x 7 cm box round it covers the
+  spur and the frame top behind the cylinder (the cylinder starts 1.3 cm ahead of the box centre; it swings out to
+  the left on the reload frame only).
 
 **SESSION OF 2026-12-07 EVENING (models only, model viewer, no lab; read this first).** Commits `18627a3`..HEAD.
 
@@ -37,7 +44,8 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   **Alien Armageddon: what is short (the set is NOT done):** (1) 50 families are generic-depth sprite traces (a
   chamfered box, no hand-set cross-sections, no top / underside detail), not "built from AA's own voxels" as the
   user's 1.0 condition says; (2) `spritematch.py` has no AA support, so no score; (3) no moving parts / HUD-tile frames;
-  (4) no off-hand supports (`solve_supports.py` skips aa_*); (5) the viewer draws Duke's hands for every AA character
+  (4) off-hand supports: the builder skips aa_*, but `solve_supports.py` (no names) solved `support_<family>` for the
+  AA families with a support mark (fists, reach thumb 55-57 mm) in the dev tree; not looked at one by one; (5) the viewer draws Duke's hands for every AA character
   (the AA character hands are paused); (6) no real grip in the sprite for blade_launcher, commgun, bmfg (a peg under
   the rear), duke_minigun, double_d: the fist sits on a body edge; (7) A.W.O.L. holds were not re-solved this session
   (the base solve re-ran them with the current defaults: see the numbers in `holdaxis.py`).
@@ -60,6 +68,22 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   down / gone / going in); measure yaw 0.0 pitch 0.0 (Loverboy) / 0.3 (Penetrator) identical on every frame: only the
   part moves. Short: HUD 6932-6937 (lighting the bomb's fuse) and 6942-6943 / 5782 / 5787 (empty hand) are not mapped,
   so the game's 2D art shows there; no second (forearm) strap on Shelly's sleeve (HUD 6941 has one).
+
+- **Base + expansions, 1.0 sheets re-rendered from the current models with the model viewer** (dev tree
+  `work/vx/assets`, its base / Life's a Beach / Ion Fury / A.W.O.L. holds and every support re-solved from HEAD
+  first: they were stale, e.g. the pistol without the palm sink): `work/sheets/1.0/_inhand_base.png`,
+  `_inhand_vacation.png` (player | right | left), `_wrist_base.png`, `_wrist_vacation.png` (top | right | behind |
+  player), `_thumbs.png` (lab thumb view | rear, every base and LaB weapon), `_thumbs_close.png` (the two missing
+  close-ups: the base chaingun's raised grip from behind-left above / front-left / above, the thumb over the grip's
+  left side and its tip under the grip head; the Poison Shooter's side handle, off hand, from below-left with the
+  thumb curled under the bar and from above-left); renders in `work/vx3/mv-10`, `mv-thumbs3`, `mv-thumbs4`; the
+  1.0c sheets moved to `work/sheets/1.0/old-1.0c/`; `work/sheets/1.0/vacation_chaingun.png` is now the 1.0b
+  (current) model sheet. Support poses are drawn in these sheets (the lab captures had none). Viewer numbers (=
+  `holdaxis.py`): every base / LaB rear-grip gun yaw 0.0, pitch -0.3..+0.5, roll 0.0, dy -2.0..-5.0 cm (pistol -2.8,
+  chaingun -3.9, RPG -4.5 with finger reach 55.7 mm); freezer / Incinerator / LaB shrinker / expander roll 90 by
+  design; thumb past the grip's centre 20-44 mm on every fist hold (pipe bomb 20.1) except the LaB pineapple's open
+  hold (-49.1, by design: a fist clips into it). `_twohand_base.png` and `_sights_shot.png` are still the lab ones
+  (1.0c). Composer: `work/vx3/sheet10.py`.
 
 **The base game + official expansions set has been taken through its pass (2026-12-07) and the work is STOPPED
 there for the user's release decision.** What was done, what passed and what is still short of the bar is in
