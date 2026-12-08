@@ -797,6 +797,11 @@ def main():
         import kitpalette
         palette = kitpalette.palette()
     data = {n: build_char(n, palette, wrist=args.get('wrist') == '1') for n in names}
+    # a game's other looks (recipes/<game>/looks.txt: FOLDER CHARACTER GAMEVAR MODE VALUE) go beside its hands folders
+    for lk in sorted((HERE / 'recipes').glob('*/looks.txt')):
+        dst = EXP / 'games' / lk.parent.name / 'hands' / 'looks.txt'
+        if dst.parent.is_dir():
+            dst.write_text(lk.read_text())
     (ROOT / 'metadata' / 'assets').mkdir(parents=True, exist_ok=True)
     for n in [n for n in names if n in GAME_RIGS]:          # another game's own hands: their own record
         (ROOT / 'metadata' / 'assets' / f'{GAME_RIGS[n].replace("/hands/", "_").replace("/", "_")}_hands.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
