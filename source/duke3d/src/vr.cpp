@@ -5707,6 +5707,17 @@ static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade
         hudObservedFrame=hudModelFrame[tile];
         hudPrimaryFlip=flags & RS_YFLIP;
     }
+    else if ((unsigned)tile<hudModelMap.size() && hudModelMap[tile]==hudObservedModel && (flags & RS_YFLIP)==hudPrimaryFlip)
+    {
+        // Overlays: a game may draw a weapon as a base tile plus overlay tiles over it (Ion Fury's Chaingun: base
+        // 6034 with a barrel overlay 6035-6040 and belt overlays 6042-6048). Another tile of the same model and
+        // the same side takes the frame when it says more: no frame name < "rest" < a moving-part frame; among
+        // moving-part frames the first drawn stays. A single-tile weapon (every other game) is unaffected.
+        auto const rank=[](int frame) {
+            return (unsigned)frame>=hudFrameNames.size() ? 0 : hudFrameNames[frame]=="rest" ? 1 : 2;
+        };
+        if (rank(hudModelFrame[tile])>rank(hudObservedFrame)) hudObservedFrame=hudModelFrame[tile];
+    }
     if (receipt.presentation.family==XRWeaponFamily::HudMapped && receipt.runtime && weaponReceiptOwned())
     {
         receipt.seen|=1;
