@@ -168,6 +168,10 @@
   "capture": "loverboy-reload"
  },
  {
+  "until": "OpenXR held model: weapon=1 .*hudframe=rest",
+  "timeout": 60
+ },
+ {
   "wait": 6
  },
  {
