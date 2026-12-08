@@ -16,7 +16,7 @@ from smoke_actions import Observer
 from smoke_alien_armageddon import aa_samples, aa_wrapper, drive_character_selection
 from smoke_multiplayer import CONFIG
 
-HELD = re.compile(r'OpenXR held model: weapon=(\d+) family=(\d+) model=(-?\d+) frame=(\d+) counter=(\d+)\.')
+HELD = re.compile(r'OpenXR held model: weapon=(\d+) family=(\d+) model=(-?\d+) frame=(\d+) counter=(\d+)(?: hudframe=[^ ]*?)?\.')
 
 
 def main():

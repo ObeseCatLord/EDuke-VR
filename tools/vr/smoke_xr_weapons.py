@@ -16,7 +16,7 @@ from smoke_world import CONFIG
 STEPS = [(3, 2, 'shotgun'), (4, 3, 'chaingun'), (5, 4, 'rpg'), (6, 5, 'pipebomb'),
          (7, 6, 'shrinker'), (7, 11, 'expander'), (8, 7, 'devastator'), (9, 8, 'tripbomb'),
          (10, 9, 'freezer'), (10, 12, 'flamethrower'), (2, 1, 'pistol')]
-HELD = re.compile(r'OpenXR held model: weapon=(\d+) family=(\d+) model=(-?\d+) frame=(\d+) counter=(\d+)\.')
+HELD = re.compile(r'OpenXR held model: weapon=(\d+) family=(\d+) model=(-?\d+) frame=(\d+) counter=(\d+)(?: hudframe=[^ ]*?)?\.')
 
 
 def main():
