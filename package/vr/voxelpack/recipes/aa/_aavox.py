@@ -193,12 +193,13 @@ def aavox(m, kvx, length_m=None, crop=None, downsample=None, marks=None, grip_ax
     return True
 
 
-def trace(m, tile, parts, flip=False):
+def trace(m, tile, parts, flip=False, down=1):
     """A family with no AA voxel (the user's rule: the pickup sprite traced where AA has no voxel): AA's pickup sprite
     `tile` (read from the player's install, cropped to its opaque pixels) traced by Model.trace with the recipe's
     hand-set cross-sections `parts` (in the cropped sprite's pixels; flip=True for a sprite whose muzzle is on the
     right). The recipe says `AATRACE = tile` so build_recipes skips the generic auto trace. False without the AA
-    install (the recipe's by_hand() is used then)."""
+    install (the recipe's by_hand() is used then). down=N: the sprite subsampled N:1 (the pixel at each N x N block's
+    centre) for a sprite drawn far finer than the pack's density (a 70-pixel ball the size of a fist)."""
     if getattr(m, 'aa_root', None) is None:
         return False
     import aaart
@@ -209,5 +210,8 @@ def trace(m, tile, parts, flip=False):
     op = img != 255
     ys, xs = np.nonzero(op)
     m.palette = art.palette
-    m.tiles = {tile: img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]}
+    img = img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    if down > 1:
+        img = img[down // 2::down, down // 2::down]
+    m.tiles = {tile: img}
     return m.trace(tile, parts, flip=flip)
