@@ -292,6 +292,33 @@ Results on 2026-12-07 (llvmpipe lab, loaded host). Final runs on the last build:
   seen in the capture) was hit neither by the swing nor by the game's own sword ray from the hand: it does not
   block hitscans in that state, so no hostile monster was hit in the lab.
 
+Demon Throne knight / gunslinger (2026-12-09, llvmpipe lab, `voxel-original` with the shield and the knight's boot,
+`--env EDUKE32_XR_FINGER_TRACKING=0 EDUKE32_XR_TEST_HELD=1 EDUKE32_XR_TEST_HANDS=1 EDUKE32_XR_TEST_KICK_HOLD=3`; the
+last one, a test hook, keeps the boot at full extension 3 s after a kick so the slow lab captures it):
+
+- `dt-shield.json` (Swing, passed): with the knight's fists out both hands close (`OpenXR shell hand: hand=0
+  source=fist`, `hand=1 source=fist`: the punch hand and the shield hand). The left hand raised across the face, the
+  shield's face to the front: `VR shield guard: up hand=0 facing=1.00`, the game's `barbshield=6` (its blocker up),
+  the blocker turned to the shield (`VR shield actor: ... distance=511`), a hit of the spawned monster blocked
+  (`VR shield block: sound=659`, `OpenXR haptic: shield block hand=0 ... applied=1`); lowered: `guard: down`,
+  `barbshield=0`. Health stayed 100 in both halves (the monster fired once in 30 s), so "not blocked when lowered" is
+  the game's own state (no blocker, `barbshield` 0), not a measured hit. Punches from the right hand at an evil knight
+  frozen 300 units ahead: a slow swing (2.4 m/s against full 3.04) was aimed at the target in the swept volume and
+  scaled `damage=17->11`, with a bonk on the right hand; a hard one (6 m/s) `16->20`. (The lab sets `character 1`
+  with `xr_setvar`, which leaves the gunslinger's WEAPON0 KNEE configured, so the logged shot tile is 2521; a real
+  character switch gives PUNCHPROJ, the same path.) Knight's quick kick (left trigger): his armoured boot drawn
+  (`OpenXR kick boot: ... counter=1`, capture). Gunslinger (`character 0`): the selected kick on the right trigger
+  and his quick kick both show his boot (captures), the 2D kick art not drawn.
+- `dt-shield-button.json` (`--cvar vr_melee=0`, passed): the fists still a fist and the shield still worn; the
+  trigger punches (`VR weapon fire: weapon=0`), alt fire by button raises the game's shield (`barbshield=6`, three
+  blocked hits detected), the knight's boot shown on a quick kick.
+- `dt-melee.json` (updated for the weapon hand, 2026-12-09): the necrosword swung from the right hand (`swing: start
+  hand=1`), the shield raised on the left (`VR shield guard: up hand=0`), the hammer thrown by the right trigger
+  (`VR actor throw ... tile=2632`), the spear thrown by hand. As on the merged build before this change, the scene's
+  spawned skeleton knight takes no hit (its `VR melee damage` / `bonk` steps time out: the monster, not the swing).
+- `modelview.py --weapons dt:gear=shield,dt:gear=shieldguard,dt:gear=boot,dt:gear=boot1 --hands dt:knight`: the
+  shield on the knight's left fist (held, and raised across the face as the HUD shows it), both boots.
+
 Not tested: a real headset (feel of the thresholds, the spring, the guard zone, the raise-versus-uppercut call and
 the haptics), a Demon Throne hit on a hostile monster (only Axon), Kagura's star fan (only Merlijn's dagger),
 AMC's shovel/axe/pan lengths, every weapon variant of every game (Fury's chained third strike, DT's hammer and axe,

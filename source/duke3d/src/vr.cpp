@@ -6100,8 +6100,12 @@ static bool prepareKickBoot(HandSegmentSample &sample, Camera const &body, eduke
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     if (counter>=0 && (lastCounter<0 || counter<lastCounter)) started=now-counter/30.;
     lastCounter=counter;
-    if (counter<0 || started<0.) return false;
-    float const t=float(std::min(1.,(now-started)/(14./30.)));
+    // Test hook EDUKE32_XR_TEST_KICK_HOLD=SECONDS: the boot stays at full extension that long after a kick starts (a
+    // slow software lab draws too few frames of a 0.47 s kick to capture one).
+    static double const hold=sdlayer_getenv_cached("EDUKE32_XR_TEST_KICK_HOLD") ? std::atof(sdlayer_getenv_cached("EDUKE32_XR_TEST_KICK_HOLD")) : 0.;
+    bool const held=hold>0. && started>=0. && now-started<hold;
+    if ((counter<0 && !held) || started<0.) return false;
+    float const t=held ? .5f : float(std::min(1.,(now-started)/(14./30.)));
     float const extend=std::sin(Pi*t);
     if (extend<=.02f) return false;
 
