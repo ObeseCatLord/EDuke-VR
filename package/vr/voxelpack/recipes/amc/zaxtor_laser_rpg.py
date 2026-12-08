@@ -5,9 +5,9 @@ body with a tall front sight post on top, a pistol grip whose blue strut loops b
 back to a boxed rear end with the rear sight trough on top and a shoulder brace hanging under it. Widths: the emitter
 round (17 voxels across), the body 9, the rear box 9, the tube round, the pistol grip 7, the strut and the brace 5,
 the fore grip 5, the rear sight trough 5.
-Sights (HUD 2544: the tall post near the emitter, the rear trough's ears close to the eye): the front post on the
-centre line at x 65-66 (its top the picture's row 1), the rear notch cut in the trough's top (row 3) at its back ears
-(x 109-111), the trough's centre grooved; zeroed at 50 m. No optic (draw_z_rpg has no scope mode): no scope tags.
+Sights: the rear trough (x 100-112) sits 0.5 m behind the grip, behind the eye of a player holding the grip, so
+the tall post (x 64-67, 0.2 m behind the grip) is the rear sight: a notch cut in its top (x 65-66, row 1); the front
+post is cut on the centre line of the emitter's crown (x 8-9, row 0); zeroed at 50 m. No optic (draw_z_rpg has no scope mode): no scope tags.
 Frames per HUD tile (draw_z_rpg, weaponcount; MAGIC_UPGRADE's orb 12003 is drawn over it, unmapped): 2544 idle,
 recoil and the reload's tilt (rest); 2545 the shot (fire_01, nothing moves; the flash sprites 16114 / 18143-18144 are
 drawn first and are not the launcher).
@@ -38,5 +38,5 @@ def build(m):
           grip=dict(x=(33, 42), y=(-4, 4), z=(24, 37)), trigger=dict(x=(30, 31), z=(21, 23)),
           muzzle=dict(x=(0, 1), z=(7, 11)),
           support=dict(x=(2, 8), z=(24, 36)), support_hold=dict(kind='peg'),
-          irons=dict(front=dict(x=(65, 66), top=1), rear=dict(x=(109, 111), top=3), depth=1, zero_m=50))
+          irons=dict(front=dict(x=(8, 9), top=0), rear=dict(x=(65, 66), top=1), depth=1, zero_m=50))
     m.animate('all', {1: {}, 2: {}})          # frame fire_01 (the shot) with nothing moved
