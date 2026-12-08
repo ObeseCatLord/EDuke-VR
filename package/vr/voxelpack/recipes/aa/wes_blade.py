@@ -8,6 +8,7 @@ parts/src/wes_blade.py); nothing from AA's voxel (255 voxels long, 2.5x finer th
 """
 
 AAVOX = '19674_daywalker_sword'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
 from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
 from pathlib import Path as _P
 _s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)

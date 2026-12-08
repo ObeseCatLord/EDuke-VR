@@ -10,6 +10,7 @@ the red thumb button is lit. Nothing from Voxel Duke, no original part files.
 """
 
 AAVOX = '8958_chaingun_upgrade'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
 from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
 from pathlib import Path as _P
 _s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)

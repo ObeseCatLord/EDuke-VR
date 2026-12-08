@@ -8,6 +8,7 @@ running over the back between them, a blue hose loop on each side where barrel a
 raked grip. The side view (frame, trigger guard, grip) is not in the art and is plain on purpose.
 All original parts (parts/dea_pistol_*.vox, drawn by parts/src/dea_pistol.py).
 """
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
 
 
 def build(m):

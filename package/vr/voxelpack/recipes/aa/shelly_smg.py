@@ -14,6 +14,7 @@ tube and stock. Nothing from Voxel Duke, no part files.
 """
 
 AAVOX = '7709_M4'   # AA's own pickup voxel, pasted whole at full resolution (recipes/aa/_aavox.py)
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
 from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
 from pathlib import Path as _P
 _s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)

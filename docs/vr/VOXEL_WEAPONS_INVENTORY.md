@@ -36,6 +36,69 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   x 89, is 11 voxels = 3.6 cm ahead of the spur's centre, x 100, i.e. just outside the box's front face at 3.5 cm;
   the cylinder swings out to the left on the reload frame only).
 
+**SESSION OF 2026-12-08 (models only, model viewer of `../eduke32-vr-mods`, no lab; read this first).** Commits
+`ec1f8cf`..HEAD. Tools (scratch, `work/vx4/`): `upd.sh aa/a,aa/b` (rebuild with `--aa` + holds into `work/vx/assets`,
+then `solve_supports.py` for those AA names: the builder solves no AA supports), `mv.sh OUT WEAPONS [viewer args]`
+(the mods worktree's viewer on the dev tree), `vside.py OUT names S` (side / top / front of the built voxel model with
+grid ticks in model coordinates, the marks and the moving parts), `tiles.py OUT 8177-8185,...` (AA tile sheets),
+`hudscan.py` / `hudwin.py` (which HUD tiles a family's `weapons_hud.CON` states draw), `gripchk.py` (voxels inside
+each mark), `mont.py` (montages).
+
+- **Alien Armageddon queue (1)-(4) done for 33 families, flagged `RELEASE = True`** (glock, dea_crossbow, wes_blade,
+  duke_combat_shotgun, double_d, blade_launcher, commgun, bmfg, duke_minigun, shelly_pistol, shelly_heavy_pistol,
+  shelly_spas, shelly_smg, shelly_smg_upgrade, shelly_rpg, wes_revolver, wes_benelli, wes_uzi, wes_scar, wes_rpg,
+  mando_pmp, mando_wstem8, mando_slugthrower, mando_rpg, dea_shotgun, dea_quad_launcher, dea_pistol,
+  duke_heavy_pistol, duke_atomic_double, executioner, smart_launcher, nuke_launcher, alien_blaster). NOTE: the
+  release filter (`build_recipes.recipes`) only reads `RELEASE` for `GAMES` (awol, dt, amc, fury); set `aa` is not
+  gated, so the flag is a record until `aa` joins that check (a one-word shared change, not made: it would drop
+  the unflagged AA families from release builds).
+  - **(1) Grips by hand** (`marks=` in model coordinates; `vside.py` views): every hold yaw 0.0, pitch -0.4..+0.5
+    (incinerator -2.1), roll 0.0, thumb 20-57 mm past the grip's centre (`holdaxis.py`). Glock: fist on the pistol
+    grip, the wire stock moved 20 voxels (6.8 cm) to the right on a bar from the butt (`_aavox.move` / `fill_like`),
+    as HUD 8179 shows it beside the forearm. Combat shotgun: a bullpup, fist on the grip ahead of the drum. Double D:
+    each hand on its own launcher's rear handle (`hold_note`). dea_crossbow on its short pistol grip. wes_blade:
+    pitched 50 degrees point-up (`pitch_deg`) so the handle lies in the fist like a raked grip, off hand on the
+    pommel (`hold_note`). versa_bow now AA's voxel at FULL resolution (`aavox(at=(0, 0, -74))`, was 2x2x2 blocks),
+    fist on the riser, off hand on the string (`hold_note`, validate passes). Revolver on its raked grip (validate's
+    "trigger 0.13 m from the grip" gone). Uzi on the grip the magazine runs through (was the stock). Benelli on the
+    stock's wrist. alien_blaster, nuke_launcher, smart_launcher, executioner on their pistol grips (were loops,
+    plates or the stock). Shelly's RPG: AA's voxel lay on its side and back to front: `orient='xzy', flip=(0, 2)`.
+    Shelly's M4s are now AA's pickup voxels pasted whole at full resolution (were half-resolution receivers plus
+    primitives, kept as `half_res()`): IoU 0.57 -> 0.78 (smg), 0.68 (upgrade).
+  - **(4) Handles**: `_aavox.handle()` adds a raked oval pistol grip coloured like the voxel's own dark parts
+    (`fill_like`: the source box's colours tiled, no speckle) plus a trigger blade: blade_launcher (8.5 cm),
+    commgun (8.6 cm), bmfg (8.9 cm). duke_minigun: the fist on the rear bar of its D handle; double_d and versa_bow
+    on their own rear handles / riser (above). The side view gains the handle (IoU commgun 0.84, bmfg 0.61,
+    blade_launcher 0.40: its pickup sprite is a top view).
+  - **(2) Per-HUD-tile animation** (shared plumbing, see below): glock slide back (8178 / 8183) and magazine out
+    (8180 / 8185); crossbow arms swing out 25-90 degrees (22254-22257); bow string drawn back 8 / 16 / 24 voxels
+    (8933-8936, 19283-19286); combat shotgun drum lowered / out (8914 / 8915); Double D shell pods turn (7782 /
+    7783); saw disc spins and is shot (19921-19926); minigun barrels spin (10368-10373); Shelly pistols' slide and
+    magazine; SPAS and Benelli fore-ends on the pump stroke; M4 / Uzi / SCAR magazines; revolver cylinder turns and
+    swings out; Wes RPG warhead gone while empty (19698-19703); Mando RPG drum; Dea quad tubes tip open (21991 /
+    21992); Dea laser minigun barrels; heavy pistol slide / magazine; atomic double breaks open (18674-18685); shock
+    rifle (executioner) barrels through its 9-tile spin. Frame numbers 5 and up (never the contract's flash 1-2).
+    Families whose HUD shows no moving part say so in the recipe and map every tile to `rest` (mando_pmp / wstem8 /
+    slugthrower, dea_shotgun, dea_pistol, commgun, bmfg (lights only), shelly_rpg, smart_launcher, nuke, wes_blade).
+    Checked with `--frame fire_NN` in the viewer (`work/vx4/f1..f3`, `r8..r10`); the HUD map itself checked by
+    building the pack (`build_vr_pack.py`): `8178 30104 fire_05` etc.
+  - **(3) Casings** (`casing` mark on the ejection side): glock, both Shelly pistols, SPAS, both M4s, combat
+    shotgun, Benelli, Uzi, SCAR, minigun, mando_pmp, slugthrower, dea_shotgun, heavy pistol, penetrator. None on
+    revolvers, energy weapons, launchers, bows.
+  - Proof renders: `work/vx4/r1..r10`, `all1` (every family: pickup, side, thumb), montages `work/vx4/m3..m8.png`.
+- **Shared changes this session** (small): `recipes/aa/_aavox.py` (game-specific: `hud` / `frames` / `poses` /
+  `parts`, `after=`, `at=`, `orient=` / `flip=`, `move`, `fill_like`, `handle`, `animate`); `build_recipes.py` copies an
+  AA recipe's option `hud_frames` into its record; `build_vr_def.py`'s AA branch writes those ranges as
+  `tile model fire_NN` lines before the reference tiles (the game keeps the first line per tile). The mods worktree
+  has its own `build_vr_def.py`, so its viewer's `--frame hud:N` does not see AA frames until it merges this.
+- **AA still short:** not flagged: versa_bow (the string runs through the forearm with a straight wrist: a real
+  archer cants the bow; the hold is otherwise right; IoU 0.47), dea_laser_minigun (still AA's voxel at half
+  resolution plus primitives), the 7 sprite-traced families with generic depth (cluster_bomb, ice_bomb,
+  thermal_detonator, chronolator, eviscerator, carbonite_rifle, goop_gun), the energy / melee / thrown families not
+  revisited (annihilator, disintegrator, freezer_beam, incinerator, juicer, plasma_rifle, railgun, circular_saw,
+  duke_chainsaw, energy_saber, dea_claw, mando_wrist, doll_bomb, spider_mine, rolly_turret: holds measured fine,
+  their HUD tiles seen to show lights / glows only, recipes not annotated), the circular saw's spinning blade.
+
 **SESSION OF 2026-12-07 EVENING (models only, model viewer, no lab; read this first).** Commits `18627a3`..HEAD.
 
 - **Alien Armageddon holds re-solved** (`build_recipes.py`: AA families default to `fist={}` unless the recipe names a

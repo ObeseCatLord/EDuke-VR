@@ -8,6 +8,7 @@ blue cells behind the rail windows, sights, the trigger guard and trigger. Nothi
 """
 
 AAVOX = '19899_wescar'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
 
 
 # The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
