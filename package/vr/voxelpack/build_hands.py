@@ -66,10 +66,13 @@ U = 64.0                             # model units per metre
 # Colours: chosen by looking at / measuring AA 5.66's first-person HUD hand sprites (Duke 2564/2565/2571,
 # Bombshell 7679/7778/7779, Wes 19456/19459/19461, Mando 20711/20713/20714, Dea Nova 21973/22004), then
 # snapped to the Duke Nukem 3D palette. Only these constants are used; the builder never reads AA.
-SKIN_DUKE = ((141, 85, 56), (174, 121, 84), (196, 156, 116))
+# Duke: a five-step skin ramp, the 8/27/50/73/92 % brightness skin pixels of his own HUD hands (DUKE3D.GRP 2563-2565
+# open hand, 2570-2572 fist on the detonator; measured once, constants only), used when the pack has no Voxel Duke
+SKIN_DUKE = ((121, 68, 44), (153, 101, 68), (174, 125, 89), (186, 145, 105), (206, 174, 129))
+NAIL_DUKE = ((174, 125, 89), (186, 145, 105), (200, 165, 125), (212, 180, 140), (224, 196, 160))
 CHARS = {
     'duke': dict(pchar=0, label='Duke Nukem', look='bare, chunky tanned hands and forearms (AA Duke HUD)',
-                 shape=dict(), regions=dict(hand=SKIN_DUKE, nail=((180, 140, 104), (204, 170, 132), (222, 190, 150)),
+                 shape=dict(), regions=dict(hand=SKIN_DUKE, nail=NAIL_DUKE,
                                             forearm=SKIN_DUKE, cuff=SKIN_DUKE)),
     'bombshell': dict(pchar=1, label='Bombshell (Shelly)',
                       look='slender female hands: narrower palm and wrist, slim normal-length fingers; black leather '

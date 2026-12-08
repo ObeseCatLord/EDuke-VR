@@ -70,6 +70,16 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   stitching), and every character's hands (Duke included) are now mottled one ramp step per voxel. Proof:
   `work/sheets/hands/shelly_vs_duke_fury.png` (Shelly vs Duke on the Loverboy and Penetrator, her HUD sprites
   below), `shelly_grips_fury.png` (grip close-ups: fingers round the grip, thumb over, straight wrist).
+- **Duke's hands painted (base ships in 1.0):** the pack without Voxel Duke used a flat three-colour skin in clean
+  bands; now a five-step ramp sampled from his own HUD hands (DUKE3D.GRP 2563-2565, 2570-2572; constants) and the
+  same per-voxel mottle. Shape unchanged (the v7 shell). Proof `work/sheets/hands/duke_painting.png` (before / now /
+  his HUD hands). The dev tree's `exports/eduke32/hands` holds the new shells; the release pack needs a rebuild.
+- **Hands still to do (user's expansion, same rules), per character, own proportions from its HUD arm sprites +
+  painting, proof sheet beside its HUD sprite:** Alien Armageddon's Bombshell (her AA uniform), Wes, Mando, Dea Nova
+  (their entries in `build_hands.CHARS` have hand-set shapes and three-colour constants "chosen by looking", now
+  mottled but not measured / sampled); Demon Throne's and AMC Squad's characters and A.W.O.L.'s soldier (no entries
+  yet; their HUD tiles not yet located). Tools: `work/vx3/armprof.py` (sprite arm widths along the wrist-knuckle
+  axis), `work/vx3/shellprof.py` (the shell's widths per character in the same units).
 - **Ion Fury:** Shelly's hands (`build_hands.py chars=shelly` -> `games/fury/hands`; a from-nothing pack build runs
   `chars=all`, which includes `shelly`, so every built pack carries them: constants only, nothing read from fury.grp, record `metadata/assets/fury_hands.json`;
   navy-black fingerless gloves, bare tan fingers and thumb from the middle joint, brown wrist strap, dark navy sleeve;
