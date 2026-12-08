@@ -1,0 +1,147 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-10,
+0
+],
+"left": [
+-0.25,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 8
+},
+{
+"console": "xr_setvar epselect 0"
+},
+{
+"console": "xr_setvar startmode 5"
+},
+{
+"wait": 6
+},
+{
+"console": "god"
+},
+{
+"console": "xr_weapons"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 1"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var pchar"
+},
+{
+"capture": "aa-slot1"
+},
+{
+"console": "xr_select 2"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var pchar"
+},
+{
+"capture": "aa-slot2"
+},
+{
+"console": "xr_select 3"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var pchar"
+},
+{
+"capture": "aa-slot3"
+},
+{
+"console": "xr_select 4"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var pchar"
+},
+{
+"capture": "aa-slot4"
+},
+{
+"console": "xr_select 6"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var pchar"
+},
+{
+"capture": "aa-slot6"
+},
+{
+"console": "xr_select 7"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var pchar"
+},
+{
+"capture": "aa-slot7"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+},
+"mark": true
+},
+{
+"wait": 0.3
+},
+{
+"capture": "aa-shot"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 1
+}
+]

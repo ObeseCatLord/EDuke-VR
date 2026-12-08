@@ -152,6 +152,9 @@ def weapon_list(text):
             what, label = None, f'{dash}list'
         elif name.startswith('tile='):
             what, label = name[5:], f'{dash}tile{name[5:]}'
+        elif name.startswith('fat='):   # a tile's solid pickup (the engine's vr_fatsprites fallback)
+            what, label = f'fat:{name[4:]}', f'{dash}fat{name[4:]}'
+            sprite = int(name[4:]) if sprite < 0 else sprite
         elif name.startswith('hud='):
             what, label = f'hud:{name[4:]}', f'{dash}hud{name[4:]}'
         elif name in WEAPONS and prefix not in GAMES:

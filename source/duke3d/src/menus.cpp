@@ -1634,6 +1634,10 @@ static char const *MEOSN_VR_ADS[] = { "Button", "Automatic" };
 static MenuOptionSet_t MEOS_VR_ADS = MAKE_MENUOPTIONSET( MEOSN_VR_ADS, NULL, 0x3 );
 static MenuOption_t MEO_VR_ADS = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_ADS, &vr_ads );
 static MenuEntry_t ME_VR_ADS = MAKE_MENUENTRY( "Aim down sights", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_ADS, Option );
+static char const *MEOSN_VR_FATSPRITES[] = { "2D sprite", "Solid pickup" };
+static MenuOptionSet_t MEOS_VR_FATSPRITES = MAKE_MENUOPTIONSET( MEOSN_VR_FATSPRITES, NULL, 0x3 );
+static MenuOption_t MEO_VR_FATSPRITES = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_FATSPRITES, &vr_fatsprites );
+static MenuEntry_t ME_VR_FATSPRITES = MAKE_MENUENTRY( "Weapons without a model", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_FATSPRITES, Option );
 static MenuOption_t MEO_VR_MONKE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_monke );
 static MenuEntry_t ME_VR_MONKE = MAKE_MENUENTRY( "Monke movement", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MONKE, Option );
 // Foveated rendering (vr_foveation): "Auto" names what it picks on this headset (see Menu_PopulateVRSetup).
@@ -1669,6 +1673,7 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_WRISTMAP,
     &ME_VR_TWOHAND,
     &ME_VR_ADS,
+    &ME_VR_FATSPRITES,
     &ME_VR_MONKE,
     &ME_VR_FOVEATION,
     &ME_VR_FOVEATIONLEVEL,

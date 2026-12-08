@@ -657,6 +657,13 @@ Tags the engine reads on any held model (any game), in the MD3's own axes (+X fo
 - A game whose 2D weapon sprites draw the character's arms (AMC Squad, Demon Throne, A.W.O.L., Ion Fury): while the
   current weapon has no model the game's sprite is drawn and the hand holding it has no VR mesh; with a model, VR
   hands and the model.
+- Solid pickups (`vr_fatsprites 1`, the default; VR Setup > Weapons without a model: Solid pickup / 2D sprite): any
+  held weapon without a model, in any game, is held as its pickup picture extruded at run time (`vrfat.cpp`): the
+  picture is the wheel's icon for the weapon (the game profile's per-weapon / per-loadout pickup tile, AMC's
+  `WEAPON_TILE`; Duke's pickup sprites), the muzzle at its slimmer end, the grip at the centroid of the rear lower
+  part, about 0.18-1 m long from the picture's aspect, 0.8-3.5 cm thick; built once per picture into the user's
+  cache (nothing of any game shipped), drawn with the rig's pistol hold and VR hands; its `fire_01` frame (a flash)
+  on the shot. `vr_models 0` still draws the 2D sprites.
 - Aim down sights: an eye within 3.5 cm of a sight line and 3-75 cm behind its start turns automatic ADS on, off
   past 7 cm (`vr_ads 1`, VR Setup > Aim down sights: Automatic; `vr_ads 0` = Button, the left trigger). While the
   game's ADS mode is on (A.W.O.L.'s `sighting`) the weapon is moved (not turned) so that the nearer sight line,

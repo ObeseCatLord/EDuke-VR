@@ -67,6 +67,10 @@ python3 tools/vr/modelview.py --pack PACK --out work/mv --weapons pistol,vacatio
   - `NAME`: the model the set's hand rig holds as `hold_NAME`, or as the only `hold_*_NAME`
     (`fury:loverboy` is `hold_fury_loverboy`).
   - `hud=N`: the model HUD tile N shows, in the frame the HUD-tile map names for it.
+  - `fat=N`: tile N's "solid pickup", the object the game holds for a weapon without a model (`vr_fatsprites 1`,
+    VR Setup > Weapons without a model: Solid pickup): the picture extruded into a slab (rounded edges, thickest in
+    the middle, the picture on both faces, darker sides), held with the rig's pistol hold. `amc:fat=5216` shows
+    James's slot-2 gun as the game would hold it.
   - `tile=N`: a held-model tile.
   - `/N` after any of them: the pickup sprite tile to compare in the `pickup` view (`fury:loverboy/210`).
   - `SET:list`: write `OUT/<set>-list.txt`, every hold (tile, name, model), the character gamevar and the

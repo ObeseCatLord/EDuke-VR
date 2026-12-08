@@ -6,6 +6,7 @@
 #include "voice.h"
 #include "vr.h"
 #include "vrshoot.h"
+#include "vrfat.h"
 #include "network.h"
 #include "menus.h"
 #include "anim.h"
@@ -38,7 +39,7 @@
 #endif
 
 // VR settings (cvars; vr.h).
-int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0;
+int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0, vr_fatsprites=1;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
 
 // Engine-private depth-clear latch for Polymost room passes.
@@ -667,6 +668,7 @@ void G_XRRegisterCvars()
         { "vr_monke", "VR monke movement: move by pushing off floors, walls and ceilings with your hands and fling yourself (the stick moves at 20%); in multiplayer only where the server allows it (mp_monke)", (void *)&vr_monke, CVAR_BOOL, 0, 1 },
         { "vr_steamvr_keyboard", "VR with SteamVR: SteamVR's keyboard opens by itself for text fields (names, server, chat, console)", (void *)&vr_steamvr_keyboard, CVAR_BOOL, 0, 1 },
         { "vr_wristmap", "VR minimap on the left forearm (a quick tap of the gadget wheel button toggles it)", (void *)&vr_wristmap, CVAR_BOOL, 0, 1 },
+        { "vr_fatsprites", "VR weapons without a model: 1 = held as a solid object made from the weapon's pickup picture, 0 = the game's 2D weapon sprite", (void *)&vr_fatsprites, CVAR_BOOL, 0, 1 },
         { "vr_ads", "VR aim down sights: 1 = automatic (a game with an aim-down-sights mode enters it when an eye comes to the weapon's sights), 0 = only with its button", (void *)&vr_ads, CVAR_BOOL, 0, 1 },
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
         { "vr_lefttrigger", "VR left trigger: 0 = mighty foot (alt fire on the right stick click), 1 = alt fire (kick on the right stick click)", (void *)&vr_lefttrigger, CVAR_BOOL, 0, 1 },
@@ -827,14 +829,16 @@ void G_XRWorldModelToggle(int spriteNum, int picnum)
 namespace
 {
 static bool characterHandsMissing();
+static int32_t fatModelTile();
 static int32_t hudMappedModelTile()
 {
-    if (!G_XRModelsEnabled() || !loadHudModelMap()) return -1;
-    auto const p=g_player[myconnectindex].ps;
-    if (!p || p->curr_weapon!=hudPredictedWeapon || hudPredictedModel<0 || md_tilehasmodel(hudPredictedModel,0)<0) return -1;
+    if (!G_XRModelsEnabled()) return -1;
     // A game whose characters draw their own arms in their weapon sprites (AMC Squad): a character without its own
     // VR hands keeps those sprites.
     if (characterHandsMissing()) return -1;
+    auto const p=g_player[myconnectindex].ps;
+    if (!loadHudModelMap() || !p || p->curr_weapon!=hudPredictedWeapon || hudPredictedModel<0 || md_tilehasmodel(hudPredictedModel,0)<0)
+        return fatModelTile();   // no model of its own: its pickup picture as a solid object (vr_fatsprites)
     return hudPredictedModel;
 }
 // Native families first; a HUD-mapped model only for otherwise unsupported weapons.
@@ -3554,6 +3558,64 @@ static bool characterHandsMissing()
     return missing;
 }
 
+// Solid pickups (vr_fatsprites): the held weapon has no model of its own, so its pickup picture (the wheel's icon:
+// the game profile's per-weapon / per-loadout pickup tile, or Duke's pickup sprite) is extruded into a solid object
+// (vrfat.cpp) and held with the rig's pistol hold. A few VR tiles carry the models of the recently held ones.
+static double mappedSeenAt=-1.; static int mappedSeenWeapon=-1;   // a HUD-mapped model was last seen for this weapon
+constexpr int FatTileFirst=30050, FatTileCount=8;
+static int fatPickup[FatTileCount]={-1,-1,-1,-1,-1,-1,-1,-1}, fatModel[FatTileCount]={-1,-1,-1,-1,-1,-1,-1,-1}, fatNext;
+static char const *fatHoldName(HandRig const &rig, unsigned side)
+{
+    for (char const *name:{"hold_pistol","hold_awol_beretta","hold_glock"})
+        if (auto const pose=rig.pose(side,name)) if (pose->weaponFrame) return name;
+    for (auto const &h:rig.holds) if (auto const pose=rig.pose(side,h.second.c_str())) if (pose->weaponFrame) return h.second.c_str();
+    return nullptr;
+}
+static HandRigPose const *fatHoldPose(HandRig const &rig, unsigned side)
+{
+    char const *const name=fatHoldName(rig,side);
+    return name ? rig.pose(side,name) : nullptr;
+}
+static bool isFatTile(int tile) { return tile>=XRTile(FatTileFirst) && tile<XRTile(FatTileFirst+FatTileCount); }
+static int currentPickupTile()
+{
+    auto const p=g_player[myconnectindex].ps;
+    if (!p) return -1;
+    if (profileWheel())
+    {
+        auto const &list=gameProfile().weapons;
+        for (size_t i=0;i<list.size();++i)
+            if (list[i].weapon==p->curr_weapon && profileWeaponApplies(list[i]) && itemIsCurrent(p,ProfileItemBase+int(i)))
+                return wheelIconTile(p,ProfileItemBase+int(i));
+        return -1;
+    }
+    return (unsigned)p->curr_weapon<MAX_WEAPONS ? wheelIconTile(p,p->curr_weapon) : -1;
+}
+static int32_t fatModelTile()
+{
+    auto const p=g_player[myconnectindex].ps;
+    if (!vr_fatsprites || !p || footWeapon(p->curr_weapon) || (unsigned)p->curr_weapon>=MAX_WEAPONS || !(p->gotweapon & (1<<p->curr_weapon)))
+        return -1;
+    // A weapon with its own model shows it once its HUD tiles are seen (a switch takes a frame or two): no solid pickup.
+    double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+    if (mappedSeenWeapon==p->curr_weapon && now-mappedSeenAt<.6) return -1;
+    int const pickup=currentPickupTile();
+    auto const rig=handRig();
+    if (pickup<0 || !rig) return -1;
+    for (int i=0;i<FatTileCount;++i)
+        if (fatPickup[i]==pickup) return fatModel[i]>=0 ? XRTile(FatTileFirst+i) : -1;
+    auto const pose=fatHoldPose(*rig,1);
+    float const palm[3]={pose ? pose->joints[0].position.x : 0.f,pose ? pose->joints[0].position.y : .04f,pose ? pose->joints[0].position.z : 0.f};
+    int const slot=fatNext++%FatTileCount;
+    fatPickup[slot]=pickup;
+    XRFatInfo info;
+    fatModel[slot]=G_XRFatModel(pickup,palm,&info);
+    if (fatModel[slot]<0) return -1;
+    md_defineframe(fatModel[slot],"rest",XRTile(FatTileFirst+slot),0,0.f,0);
+    LOG_F(INFO,"OpenXR solid pickup: weapon %d, pickup tile %d on VR tile %d.",p->curr_weapon,pickup,XRTile(FatTileFirst+slot));
+    return XRTile(FatTileFirst+slot);
+}
+
 // Tracking-space vectors to Build for this frame's body camera (directions keep metres, z up).
 struct TrackingToBuild
 {
@@ -4149,6 +4211,7 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
     if (heldModel && heldTile>=0)
         for (auto const &h:support ? rig->supports : rig->holds)
             if (h.first==heldTile) { hold=rig->pose(hand,h.second.c_str()); break; }
+    if (heldModel && !hold && !support && isFatTile(heldTile)) hold=fatHoldPose(*rig,hand);   // a solid pickup
     auto &wire=handWire[hand];
     HandJoints pinch;
     if (hold && hold->weaponFrame)
@@ -5678,6 +5741,12 @@ bool prepareHandModel(HandModelSample &sample)
         int const mapped=md3_getframeindex(sample.context.modelid,hudFrameNames[hudPredictedFrame].c_str());
         if (mapped>=0) frame=mapped;
     }
+    // A solid pickup has no moving parts: at rest, its flash on the shot.
+    if (sample.presentation.family==XRWeaponFamily::HudMapped && isFatTile(hudMappedModelTile()))
+    {
+        int const flash=shotFlashFresh() ? md3_getframeindex(sample.context.modelid,"fire_01") : -1;
+        frame=flash>=0 ? flash : std::max(0,md3_getframeindex(sample.context.modelid,"rest"));
+    }
     // A game that draws a shot on its idle HUD tile (A.W.O.L.'s SPAS-12, M4, AK-47, RPG-7): the shot itself shows
     // the model's first shot frame (its muzzle flash) for two game tics.
     if (sample.presentation.family==XRWeaponFamily::HudMapped && shotFlashFresh()
@@ -6203,6 +6272,20 @@ static int mvRun(char const *specPath)
             tile=hudModelMap[hud];
             if (frameName=="rest" && !hudFrame(hud).empty()) frameName=hudFrame(hud);
         }
+        else if (!w.what.compare(0,4,"fat:"))
+        {
+            // fat:N: tile N's solid pickup (vr_fatsprites), held with the rig's pistol hold.
+            int const pickup=std::atoi(w.what.c_str()+4);
+            auto const pose=rig ? fatHoldPose(*rig,1) : nullptr;
+            float const palm[3]={pose ? pose->joints[0].position.x : 0.f,pose ? pose->joints[0].position.y : .04f,pose ? pose->joints[0].position.z : 0.f};
+            XRFatInfo info;
+            int const model=G_XRFatModel(pickup,palm,&info);
+            if (model<0) { fail("tile "+w.what.substr(4)+" cannot be made into a solid pickup"); continue; }
+            tile=XRTile(FatTileFirst);
+            md_defineframe(model,"rest",tile,0,0.f,0);
+            std::fprintf(report,"solid_pickup tile %d length %.3f thickness %.3f vertices %d hold %s\n",pickup,info.length,info.thickness,
+                         info.vertices,pose ? "rig pistol hold" : "-");
+        }
         else tile=XRTileFromFile(std::atoi(w.what.c_str()));
         if (!frameName.compare(0,4,"hud:"))
         {
@@ -6283,6 +6366,7 @@ static int mvRun(char const *specPath)
         if (rig)
         {
             for (auto const &h:rig->holds) if (h.first==tile) { holdName=h.second.c_str(); break; }
+            if (!holdName && isFatTile(tile)) holdName=fatHoldName(*rig,hand);
             if (w.support) for (auto const &h:rig->supports) if (h.first==tile) { supportName=h.second.c_str(); break; }
             if (auto const *pose=holdName ? rig->pose(hand,holdName) : nullptr)
                 if (pose->weaponFrame)
@@ -7223,6 +7307,7 @@ void G_XREndWeapon(bool captured)
         if (hudObservedModel>=0) unmappedSince=-1.;
         else if (unmappedSince<0.) unmappedSince=now;
         bool const stale=otherGame() && unmappedSince>=0. && now-unmappedSince>.5;
+        if (hudObservedModel>=0) { mappedSeenAt=now; mappedSeenWeapon=weapon; }
         if (hudObservedModel>=0) { hudPredictedModel=hudObservedModel; hudPredictedFrame=hudObservedFrame; hudPredictedWeapon=weapon; }
         else if (weapon!=hudPredictedWeapon || stale) { hudPredictedModel=-1; hudPredictedFrame=-1; }
         hudSegmentObserved=false;
