@@ -87,3 +87,63 @@ def gun(m, kvx, length_m, hud, grip, muzzle, trigger=None, support=None, support
              hud_tiles=hud_ranges([(a, b, 'rest') for a, b in hud] + [(a, b, 'fire_%02d' % n) for a, b, n in frames]),
              **({'hold_note': note} if note else {}), **(extra or {}))
     return True
+
+
+_ARRS = ('occ', 'mat', 'fix', 'rgb', 'glowm', 'grp')
+
+
+def rotate_y(m, deg, centre=(0.0, 0.0)):
+    """Turn every voxel of the model by `deg` degrees in the side (x-z) plane about `centre` (x, z), resampled by the
+    nearest source voxel of each target cell (no holes; a 1-voxel line stays connected): a pickup voxel drawn on the
+    diagonal (the bow) stood up. Positive deg turns +x toward +z (the muzzle end down). Returns the new x / z extents."""
+    idx = np.argwhere(m.occ) - _ORG
+    if not len(idx):
+        return None
+    a = np.radians(deg)
+    c, s = np.cos(a), np.sin(a)
+    cx, cz = centre
+    px, pz = idx[:, 0] - cx, idx[:, 2] - cz
+    nx, nz = px * c - pz * s + cx, px * s + pz * c + cz
+    x0, x1, z0, z1 = int(np.floor(nx.min())) - 1, int(np.ceil(nx.max())) + 1, int(np.floor(nz.min())) - 1, int(np.ceil(nz.max())) + 1
+    y0, y1 = idx[:, 1].min(), idx[:, 1].max()
+    old = {k: getattr(m, k).copy() for k in _ARRS}
+    m.occ[:] = False
+    tx, ty, tz = np.meshgrid(np.arange(x0, x1 + 1), np.arange(y0, y1 + 1), np.arange(z0, z1 + 1), indexing='ij')
+    tx, ty, tz = tx.ravel(), ty.ravel(), tz.ravel()
+    sx = np.rint((tx - cx) * c + (tz - cz) * s + cx).astype(int)        # inverse rotation
+    sz = np.rint(-(tx - cx) * s + (tz - cz) * c + cz).astype(int)
+    src = np.stack([sx, ty, sz], 1) + _ORG
+    dst = np.stack([tx, ty, tz], 1) + _ORG
+    ok = ((src >= 0) & (src < np.array(m.occ.shape))).all(1) & ((dst >= 0) & (dst < np.array(m.occ.shape))).all(1)
+    src, dst = src[ok], dst[ok]
+    hit = old['occ'][tuple(src.T)]
+    src, dst = src[hit], dst[hit]
+    for k in _ARRS:
+        getattr(m, k)[tuple(dst.T)] = old[k][tuple(src.T)]
+    m._log('rotate_y', deg=float(deg), centre=[float(cx), float(cz)], voxels=int(len(dst)))
+    return (x0, x1), (z0, z1)
+
+
+def pickup(m, tile, rot=1, peel=2):
+    """A Demon Throne pickup sprite (the player's WGR2 art, m.tiles) made ready to trace: cropped, turned by rot x 90
+    degrees counter-clockwise (an upright sprite of a sword or a hammer lies with its tip / head at the left = the
+    muzzle end), and its pickup outline (the 1-2 pixel red / blue / green glow the game draws round item sprites)
+    peeled off: the edge pixels whose colours occur mostly on the edge. m.tiles then holds just this tile.
+    False without the art."""
+    img = m.sprite(tile)
+    if img is None:
+        return False
+    img = img.copy()
+    for _ in range(peel):
+        op = img != 255
+        pad = np.pad(op, 1)
+        edge = op & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:])
+        tot = np.bincount(img[op].ravel(), minlength=256)
+        on_edge = np.bincount(img[edge].ravel(), minlength=256)
+        outline = (on_edge >= 3) & (on_edge >= 0.6 * np.maximum(tot, 1))
+        img[edge & outline[img.astype(int).clip(0, 255)]] = 255
+    op = img != 255
+    ys, xs = np.nonzero(op)
+    img = np.rot90(img[ys.min():ys.max() + 1, xs.min():xs.max() + 1], rot)
+    m.tiles = {tile: np.ascontiguousarray(img)}            # the recipe traces this one tile
+    return True
