@@ -76,7 +76,22 @@ base + Life's a Beach weapons, 18.8 s; output `work/mv-1.0d`, frames in `work/mv
 measurements of the hand it places agree with `holdaxis.py`: every rear-grip gun yaw 0.0, pitch -0.4..+0.5, roll 0.0;
 freezer / Incinerator / ring roll 90 by design; pickup IoU 1.0 for every traced base gun. Fire / reload frames
 (pistol fire_17: the magazine out; shotgun fire_11: the pump back; Poison Shooter fire_06: a pipe kicks back): only
-the moving part moves, the hands stay. Still worth a look: the RPG's tucked index / middle fingers (thumb view).
+the moving part moves, the hands stay. The RPG's index and middle fingers ended tucked with the 15 mm palm sink:
+`recipes/base/rpg.py` now has `palm_sink=0.0` (finger reach back to 55.7 mm, as 1.0c) at `17946aa`, so **release 1.0d
+is no longer the candidate: rebuild from nothing before the final run**. Opened in the viewer so far: pistol, RPG,
+trip bomb, Poison Shooter (the rest rendered in `work/mv-1.0d`, not yet looked at one by one). Not yet rebuilt from the
+viewer: the `work/sheets/1.0` sheets (from 1.0c; `vacation_chaingun.png` there is still the old 0.42 m model; the
+current one is `work/sheets/1.0b/vacation_chaingun.png`). Close-ups still to take with `head:` / `orbit:` views:
+the thumb on the base chaingun's raised grip, the off-hand thumb on the Poison Shooter's side handle.
+
+**Ion Fury in the viewer** (`fury:<name>/<pickup>`, `work/mv-fury`, from the dev assets): yaw 0.0 and pitch <= 0.3 on
+all seven, pickup IoU 0.99-1.00 (Chaingun 0.68: the game's voxel differs from its sprite and has the added grip;
+Electrifryer 0.79 likewise). The Penetrator's off hand on the magazine (peg) lays its forearm along the gun's left
+side: look again. Ion Fury still draws Duke's hands (no Shelly hands yet). **Open questions for the user:** shipping
+models built from Ion Fury's own voxels (`make_release.py --fury` is opt-in until answered; nothing marks such a
+pack non-redistributable); the engine's `FURY` early returns (`player.cpp`) that keep the held models from showing
+in the game (no source edits in this pass). A.W.O.L. and AA holds are still the old canted ones (viewer: AA Glock yaw
+-33.7, A.W.O.L. AK-47 -19.3): re-solve them with the current `poses.py` (AA: `solve_holds.py aa=all`, ~95 min).
 
 Sheets (scratch, `work/sheets/`): `1.0/_inhand_base.png`, `1.0/_inhand_vacation.png`, `1.0/_twohand_base.png`,
 `1.0/_sights_shot.png` (regenerated), new `1.0/_wrist_base.png`, `1.0/_wrist_vacation.png` (top / side / behind /
@@ -263,7 +278,7 @@ A.W.O.L. stays out until its sights / scope are proven.
 | --- | --- | --- | --- |
 | Duke Nukem 3D (`recipes/base/`) | all 12: pistol, shotgun, chaingun, RPG, pipe bomb, shrinker, expander, devastator, trip bomb, freezer, Incinerator (World Tour), detonator; Mighty Foot | - | always (`make_release.py --voxel-sets base,vacation`, the default) |
 | Life's a Beach (`recipes/vacation/`) | all 10 + sandal foot | - | always (same) |
-| Ion Fury (`recipes/fury/`) | Loverboy, Penetrator, Disperser, grenade launcher (231), Chaingun, Ion Bow, Electrifryer: Ion Fury's OWN pickup voxels (fury.grp `voxels/*.kvx`, read from the player's install at build time, the user's rule) with moving parts on the HUD tiles (Loverboy cylinder, Penetrator magazine), casing ports (Penetrator, Chaingun), holds yaw 0 / pitch <= 0.3 / thumb wrapped, supports on the fore grips / magazine; the Chaingun has a hand-modelled rear grip (the voxel has none) and no off-hand pose yet | Clusterpuck (222_LAM) and Bowling Bomb (232_BOMB): voxels exist, thrown items, no hold type for them yet; Shelly's hands; in-hand views (the model viewer cannot load Ion Fury yet) | `make_release.py --fury <Ion Fury folder>` (default `~/.local/share/Steam/steamapps/common/Ion Fury`; left out when `fury.grp` is missing). A release build (`--release`) takes only recipes with `RELEASE = True` (`build_recipes.recipes`), so unfinished ones never ship. In game the held models also need the engine's `FURY` early returns removed (`P_XRWeaponFamily` / `P_XRWeaponBaseReady`, `player.cpp`): NOT done (no source edits in this pass) |
+| Ion Fury (`recipes/fury/`) | Loverboy, Penetrator, Disperser, grenade launcher (231), Chaingun, Ion Bow, Electrifryer: Ion Fury's OWN pickup voxels (fury.grp `voxels/*.kvx`, read from the player's install at build time, the user's rule) with moving parts on the HUD tiles (Loverboy cylinder, Penetrator magazine), casing ports (Penetrator, Chaingun), holds yaw 0 / pitch <= 0.3 / thumb wrapped, supports on the fore grips / magazine; the Chaingun has a hand-modelled rear grip (the voxel has none) and no off-hand pose yet | Clusterpuck (222_LAM) and Bowling Bomb (232_BOMB): voxels exist, thrown items, no hold type for them yet; Shelly's hands; the Chaingun's off hand on its top handle | `make_release.py --fury <Ion Fury folder>` (default `~/.local/share/Steam/steamapps/common/Ion Fury`; left out when `fury.grp` is missing). A release build (`--release`) takes only recipes with `RELEASE = True` (`build_recipes.recipes`), so unfinished ones never ship. In game the held models also need the engine's `FURY` early returns removed (`P_XRWeaponFamily` / `P_XRWeaponBaseReady`, `player.cpp`): NOT done (no source edits in this pass) |
 | A.W.O.L. (`recipes/awol/`) | - (sights / scope unproven) | all 7 | `make_release.py --awol <folder>`, but no recipe says `RELEASE = True`, so a release build leaves them all out even when the folder is found |
 | Alien Armageddon (`recipes/aa/`) | - (not to the bar) | all | only with `--aa <folder>` (not passed for 1.0) |
 | Demon Throne, AMC Squad | - | no recipes | - |
