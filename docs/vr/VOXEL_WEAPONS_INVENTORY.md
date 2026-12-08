@@ -61,6 +61,15 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   `support_glock` / `support_wes_uzi` poses dropped from the dev tree. (7) A.W.O.L. (out of 1.0): its holds were
   re-solved in the dev tree with the current defaults (yaw 0.0, pitch -0.3..0.0, thumb 26-33 mm past centre on all 7);
   not looked at in the viewer.
+- **Shelly's hands, her own shape (user feedback "too bulky, Duke reskin"; `5896495`):** only the widths of the
+  shared skeleton's shell change (so every hold and support pose stays valid, numbers unchanged): palm 0.80, fingers
+  0.78, wrist 0.73, forearm 0.67 of Duke's (Duke's shell in units of its wrist-knuckle length L = 94 mm: palm 0.96 L,
+  wrist 0.80 L, forearm one L up 1.14 L; hers now 0.86 / 0.64 / 0.77 L, volume 57 % of Duke's), measured against her
+  HUD arms (6943 palm on, 6984 side on, `work/vx3/armprof.py`, `shellprof.py`). Painted like the voxel weapons:
+  five-step ramps sampled from her HUD tiles per region (glove, bare skin, nails, strap, sleeve, sleeve folds, glove
+  stitching), and every character's hands (Duke included) are now mottled one ramp step per voxel. Proof:
+  `work/sheets/hands/shelly_vs_duke_fury.png` (Shelly vs Duke on the Loverboy and Penetrator, her HUD sprites
+  below), `shelly_grips_fury.png` (grip close-ups: fingers round the grip, thumb over, straight wrist).
 - **Ion Fury:** Shelly's hands (`build_hands.py chars=shelly` -> `games/fury/hands`; a from-nothing pack build runs
   `chars=all`, which includes `shelly`, so every built pack carries them: constants only, nothing read from fury.grp, record `metadata/assets/fury_hands.json`;
   navy-black fingerless gloves, bare tan fingers and thumb from the middle joint, brown wrist strap, dark navy sleeve;
@@ -83,9 +92,12 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   outside its contract's muzzle-flash frames (Loverboy fire_10, Penetrator fire_06-08: the engine agent's fire_02 /
   fire_04 report is fixed by these). Disperser: the drum's four shell tubes turn about the bore on the shot (HUD
   5957-5961, 15 deg a tile, frames 5-10) and while the shells go in (5969-5975, frames 11-16). Chaingun: the six
-  barrels spin with the barrel overlays 6035-6040 (60/7 deg a step, frames 1, 2, 5, 8, 11, 12; 6041 closes the cycle
-  at rest); the belt overlays 6042-6048 stay at rest. Electrifryer: the shaft twirls round the side handle on
-  6988-6992 (45, 90, 135, 180 = the guard along under the forearm, 270), forward again for the jab 6993. Ion Bow: the
+  barrels spin with the barrel overlays 6036-6041 (60/7 deg a step, frames 1, 2, 5, 8, 11, 12); 6035 is rest (Ion
+  Fury draws it while idle too: the engine agent's lab run); the belt overlays 6042-6048 stay at rest. Electrifryer: the shaft twirls round the side handle on
+  6988-6992 (45, 90, 135, 180 = the guard along under the forearm, 270), forward again for the jab 6993; the strike
+  (button melee) overlays 6971-6981 sweep it in from the right (90, 68, 47, 35, 22 deg: the overlay's drawn length
+  = 320 px * sin(turn)), ahead on 6976-6978, through to the left (-26, -10) on 6979-6981 (frames 8-24; the VR swing
+  melee will supersede this, the mapping stays right for button melee). Proof `work/sheets/fury/_strike_idle.png`. Ion Bow: the
   string (two halves pivoting on the limb tips) snaps straight on 6061 and is drawn back over 6062-6067. Bowling Bomb:
   the fuse-lighting tiles 6932-6937 are mapped to the bomb (it is what is being lit); from 6935 a fullbright spark
   burns at the fuse's free end (part `spark`, hidden inside the ball at rest; NOTE for any such trick: KVX voxels are
