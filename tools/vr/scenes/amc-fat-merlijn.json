@@ -69,49 +69,52 @@
   }
  },
  {
-  "console": "xr_select 1"
+  "console": "xr_select 1",
+  "mark": true
+ },
+ {
+  "until": "solid pickup: weapon",
+  "timeout": 20
  },
  {
   "wait": 4
  },
  {
   "console": "xr_var CHAR cur_weap"
- },
- {
-  "until": "solid pickup: weapon",
-  "timeout": 20
  },
  {
   "capture": "merlijn-slot1"
  },
  {
-  "console": "xr_select 2"
+  "console": "xr_select 2",
+  "mark": true
+ },
+ {
+  "until": "solid pickup: weapon",
+  "timeout": 20
  },
  {
   "wait": 4
  },
  {
   "console": "xr_var CHAR cur_weap"
- },
- {
-  "until": "solid pickup: weapon",
-  "timeout": 20
  },
  {
   "capture": "merlijn-slot2"
  },
  {
-  "console": "xr_select 3"
+  "console": "xr_select 3",
+  "mark": true
+ },
+ {
+  "until": "solid pickup: weapon",
+  "timeout": 20
  },
  {
   "wait": 4
  },
  {
   "console": "xr_var CHAR cur_weap"
- },
- {
-  "until": "solid pickup: weapon",
-  "timeout": 20
  },
  {
   "capture": "merlijn-slot3"
