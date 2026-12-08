@@ -64,7 +64,7 @@
   }
  },
  {
-  "wait": 0.3
+  "wait": 1.5
  },
  {
   "capture": "loverboy-fire"
@@ -89,7 +89,7 @@
   }
  },
  {
-  "wait": 0.6
+  "wait": 1.5
  },
  {
   "buttons": {
@@ -111,7 +111,7 @@
   }
  },
  {
-  "wait": 0.6
+  "wait": 1.5
  },
  {
   "buttons": {
@@ -133,7 +133,7 @@
   }
  },
  {
-  "wait": 0.6
+  "wait": 1.5
  },
  {
   "buttons": {
@@ -192,7 +192,7 @@
   }
  },
  {
-  "wait": 0.4
+  "wait": 1.5
  },
  {
   "capture": "penetrator-fire"
