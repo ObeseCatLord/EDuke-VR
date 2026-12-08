@@ -7076,14 +7076,17 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
     if (offHand) sample.context.instance=123;   // its own interpolation state
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD") && !offHand)
     {
-        static int lastWeapon=-1, lastFrame=-1, lastModel=-1;
+        static int lastWeapon=-1, lastFrame=-1, lastModel=-1, lastHudFrame=-2;
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
-        if (weapon!=lastWeapon || frame!=lastFrame || sample.context.modelid!=lastModel)
+        // Also when only the HUD-tile map's frame changes (an overlay flash over a shot frame the model already
+        // shows: the same model frame, a different HUD frame).
+        int const hudFrame=sample.presentation.family==XRWeaponFamily::HudMapped ? hudPredictedFrame : -1;
+        if (weapon!=lastWeapon || frame!=lastFrame || sample.context.modelid!=lastModel || hudFrame!=lastHudFrame)
             LOG_F(INFO,"OpenXR held model: weapon=%d family=%d model=%d frame=%d counter=%d hudframe=%s.",weapon,
                   int(sample.presentation.family),sample.context.modelid,frame,counter,
                   sample.presentation.family==XRWeaponFamily::HudMapped && (unsigned)hudPredictedFrame<hudFrameNames.size()
                       ? hudFrameNames[hudPredictedFrame].c_str() : "-");
-        lastWeapon=weapon; lastFrame=frame; lastModel=sample.context.modelid;
+        lastWeapon=weapon; lastFrame=frame; lastModel=sample.context.modelid; lastHudFrame=hudFrame;
     }
     if (!md3_gettagposition(sample.context.modelid,"tag_muzzle",&sample.pivot)
         || (!md3_gettagposition(sample.context.modelid,"tag_grip",&sample.grip)
