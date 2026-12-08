@@ -69,10 +69,15 @@
   }
  },
  {
-  "console": "xr_select 9"
+  "console": "xr_select 9",
+  "mark": true
  },
  {
-  "wait": 4
+  "until": "OpenXR HUD tile: tile=\\d+ segment=1 mapped=5\\d+ frame=rest weapon=9\\.",
+  "timeout": 30
+ },
+ {
+  "wait": 3
  },
  {
   "console": "xr_var CHAR cur_weap"
@@ -85,60 +90,35 @@
    }
   },
   "mark": true
- },
- {
-  "wait": 0.6
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 0.0,
-    "trigger_click": 0
-   }
-  }
- },
- {
-  "wait": 1.0
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 1.0,
-    "trigger_click": 1
-   }
-  },
-  "mark": true
- },
- {
-  "wait": 0.6
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 0.0,
-    "trigger_click": 0
-   }
-  }
- },
- {
-  "wait": 1.0
  },
  {
   "until": "OpenXR held model: weapon=9 .*hudframe=fire_",
-  "timeout": 5,
-  "from_start": true
+  "timeout": 20
  },
  {
-  "capture": "james-m4-after"
+  "capture": "james-m4-flash"
  },
  {
-  "wait": 1
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
  },
  {
-  "console": "xr_select 4"
+  "wait": 3
  },
  {
-  "wait": 4
+  "console": "xr_select 4",
+  "mark": true
+ },
+ {
+  "until": "OpenXR HUD tile: tile=\\d+ segment=1 mapped=5\\d+ frame=rest weapon=4\\.",
+  "timeout": 30
+ },
+ {
+  "wait": 3
  },
  {
   "console": "xr_var CHAR cur_weap"
@@ -151,60 +131,35 @@
    }
   },
   "mark": true
- },
- {
-  "wait": 0.6
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 0.0,
-    "trigger_click": 0
-   }
-  }
- },
- {
-  "wait": 1.0
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 1.0,
-    "trigger_click": 1
-   }
-  },
-  "mark": true
- },
- {
-  "wait": 0.6
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 0.0,
-    "trigger_click": 0
-   }
-  }
- },
- {
-  "wait": 1.0
  },
  {
   "until": "OpenXR held model: weapon=4 .*hudframe=fire_",
-  "timeout": 5,
-  "from_start": true
+  "timeout": 20
  },
  {
-  "capture": "james-mgl-after"
+  "capture": "james-mgl-flash"
  },
  {
-  "wait": 1
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
  },
  {
-  "console": "xr_select 2"
+  "wait": 3
  },
  {
-  "wait": 4
+  "console": "xr_select 2",
+  "mark": true
+ },
+ {
+  "until": "OpenXR HUD tile: tile=\\d+ segment=1 mapped=5\\d+ frame=rest weapon=2\\.",
+  "timeout": 30
+ },
+ {
+  "wait": 3
  },
  {
   "console": "xr_var CHAR cur_weap"
@@ -219,51 +174,21 @@
   "mark": true
  },
  {
-  "wait": 0.6
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 0.0,
-    "trigger_click": 0
-   }
-  }
- },
- {
-  "wait": 1.0
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 1.0,
-    "trigger_click": 1
-   }
-  },
-  "mark": true
- },
- {
-  "wait": 0.6
- },
- {
-  "buttons": {
-   "right": {
-    "trigger_value": 0.0,
-    "trigger_click": 0
-   }
-  }
- },
- {
-  "wait": 1.0
- },
- {
   "until": "OpenXR held model: weapon=2 .*hudframe=fire_",
-  "timeout": 5,
-  "from_start": true
+  "timeout": 20
  },
  {
-  "capture": "james-protecta-after"
+  "capture": "james-protecta-flash"
  },
  {
-  "wait": 1
+  "buttons": {
+   "right": {
+    "trigger_value": 0.0,
+    "trigger_click": 0
+   }
+  }
+ },
+ {
+  "wait": 3
  }
 ]
