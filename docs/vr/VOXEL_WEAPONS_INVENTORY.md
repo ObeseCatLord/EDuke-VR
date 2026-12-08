@@ -475,7 +475,10 @@ the same holds for every stocked AMC gun. The RPG-7's heat shield sits on the fo
 off hand's support is on the pump, which runs 6.5 cm back on the pump tiles: the closed hand stays put (hands never
 move), so the pump slides through it;
 the muzzle flash cannot be keyed by HUD tile on the SPAS-12, M4, AK-47 and RPG-7 (shot drawn on the idle tile); the
-knife sheet's colour check is 5.6 / 255 (guard strip, lighting), the others <= 0.9. Sheets (scratch):
+knife sheet's colour check is 5.6 / 255 (its pickup render is the knife pitched 65 degrees for the hold, so the
+strips do not line up; the voxel side check is exact), the others <= 0.9. The knife is drawn by A.W.O.L. only
+while it swings (display_knife: 5120-5141, three slash / stab sets by sideflag, some in a reverse grip); the model is
+the forward-slash grip of 5124-5127. Sheets (scratch):
 `work/sheets/awol/<gun>.png` (references, Blender turntable in bwrap, HUD angle, colour check); viewer renders
 `work/mv/all2` (final models; `all1` before the SPAS-12 / RPG-7 / AK-47 fixes), frames `work/mv/bf`, `mp1`, `ak2`; sight pictures `work/t/sp_all.png`.
 

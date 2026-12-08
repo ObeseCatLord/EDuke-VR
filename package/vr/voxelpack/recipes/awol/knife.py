@@ -1,7 +1,7 @@
 """A.W.O.L. combat knife (cur_w 0; loadout icon 5606, 88 x 18 = 2 mm a pixel; HUD 5120-5141). Traced from the icon:
 a blade 3 voxels thick at the spine (6 mm), the cross guard 11 wide (22 mm), the handle round (as thick as it is high,
 20 mm), so it reads as a knife from above and behind too. Nothing moves on a fixed blade (the HUD tiles only swing the
-arm: every tile shows rest; the VR swing melee drives the stab). Held in the fist like HUD 5131-5132: the handle in a
+arm: every tile shows rest; the VR swing melee drives the stab). Held in the fist like the forward slash, HUD 5124-5127: the handle in a
 closed hand, the blade up and forward; the documented exception to the bore-along-the-forearm rule."""
 RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'pistol'
