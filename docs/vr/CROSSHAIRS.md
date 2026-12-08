@@ -40,10 +40,14 @@ and reach clients with the world.
 
 - Ion Fury co-op: no fan crosshair or fanning hand on the client (above): fixed by the fan state packet (co-op capture:
   the red fan crosshair on the client while the fan is up).
-- Akimbo, unresolved: per-hand crosshairs are confirmed in captures for Demon Throne and AMC Squad (sprite cards) and Ion
-  Fury (models, second run); Alien Armageddon's dual pistols (models) showed only the off hand's crosshair, and the AA
-  run was not repeated with `vr_models 0` or against a plain wall, so whether the weapon hand's reticle is hidden by the
-  fence or missing is open.
+- Akimbo crosshairs (`akimbo-xhair-aa.json`, `akimbo-xhair-fury.json`: both guns aimed at the plain floor, models and
+  `vr_models 0`): each hand shows its own crosshair in all four cases (AA's dual pistols and Ion Fury's two Penetrators,
+  models and sprite cards). Aimed level, AA's weapon-hand reticle falls on the far side of the rooftop's chain-link fence
+  and Ion Fury's off-hand one on the floor 14 m away: there they are hidden or a pixel or two, not missing. No code change.
+- Ion Fury akimbo with the Fury models showed a third Penetrator: the game's mirrored second-gun HUD sprite, which VR
+  leaves drawn as a card for a HUD-mapped weapon, was drawn as a 3D HUD model by the Fury pack while akimbo also put the
+  model in the off hand. It is now hidden whenever the off hand holds the second gun's model (`offModelShown`, vr.cpp);
+  captures show exactly one gun per hand, with models and with cards.
 - Nothing else needed code: every game draws its reticle in `EVENT_DISPLAYCROSSHAIR` (VR's segment) except A.W.O.L.,
   whose profile already replays its tiles.
 - Not covered (not crosshairs in the game's sense): full-screen scope overlays (AMC's `scope`, AA's zoom vignettes) are
@@ -59,6 +63,4 @@ Runs: Duke with the World Tour GRP; AA via `--aa`; DT `--game`; AMC with `eduke3
 A.W.O.L. `--game-link`; Ion Fury `--game --fury-build` (its own voxel weapon models built from fury.grp). All with
 `--pack voxel --cvar r_precache=0`, one at a time under the shared lab lock.
 
-Observed in passing (not a crosshair issue, not changed here): in the first Ion Fury akimbo capture with the Fury
-models, a third Penetrator model appears right of centre besides the two in the hands (akimbo + vr-fury-models
-together; see the merge notes in the report).
+

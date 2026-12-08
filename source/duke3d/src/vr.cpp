@@ -1091,6 +1091,7 @@ static bool bootModelAvailable() { return G_XRModelsEnabled() && md_tilehasmodel
 // animations, fist/tip/access-card hands. Only a weapon without any model falls back to its 2D
 // sprite (RazeXR style).
 static bool heldModelShown; // the held weapon model was drawn in this frame's world pass
+static bool offModelShown;  // ... and an akimbo weapon's second gun model in the off hand
 static bool nativeWeaponHidden()
 {
     if (!G_XRModelsEnabled()) return false;
@@ -6952,8 +6953,9 @@ static bool weaponSegmentTile(int32_t tile,int32_t uniqueID,int32_t shade,int32_
 {
     bool const handled=weaponSegmentTileReceipt(tile,uniqueID,shade,palette,flags,angle,alpha,blend);
     if (!wheel.open && handModelReceipt.weaponSegment && hudPrimaryFlip>=0 && (flags & RS_YFLIP)!=hudPrimaryFlip
-        && handModelReceipt.presentation.family==XRWeaponFamily::HudMapped)
+        && handModelReceipt.presentation.family==XRWeaponFamily::HudMapped && !offModelShown)
         return false;   // the mirrored second gun: drawn as the game draws it (a card), not hidden with the model
+                        // (unless akimbo puts its model in the off hand: then the HUD copy would be a third gun)
     return handled || (handModelReceipt.weaponSegment && handModelReceipt.hideNative);
 }
 static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade,int32_t palette,
@@ -10117,6 +10119,7 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         // Akimbo: the off hand's gun (the same single-gun model), drawn while the weapon hand's is.
         HandModelSample offModel;
         bool const offWeaponModel=exactWeapon && prepareHandModel(offModel,crosshairViews.offWeapon);
+        offModelShown=offWeaponModel;
         if (offWeaponModel) models[modelCount++]=&offModel;
         // RazeXR-style fallback: a weapon without a 3D model shows its native 2D sprite (which
         // carries Duke's own hand) on the controller, so that hand's 3D model stays hidden.
