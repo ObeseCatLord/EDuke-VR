@@ -3,6 +3,10 @@ obj/
 /obj-*/
 /work/
 /eduke32-xr
+/eduke32-xr-amc
+/eduke32-net
+/eduke32-xr-next
+/eduke32-xr-amc-next
 /source/vr/xr_smoke
 /source/vr/*.o
 /tools/vr/__pycache__/

@@ -195,7 +195,7 @@ for name in fury.grp WGR2.grp AMCSQUAD.GRP awol.grp AA.grp; do
 done
 case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
     fury.grp) game=(-j "$dir" -j "$data/games/fury"); fury_build "$dir" ;;   # its weapon models, built from fury.grp
-    wgr2.grp) game=(-j "$dir" -j "$dir/WGR2" -j "$data/games/demonthrone") ;;   # its scripts include from WGR2/
+    wgr2.grp) game=(-j "$dir" -j "$dir/WGR2" -j "$data/games/demonthrone"); game_models=1 ;;   # its scripts include from WGR2/; the set's overlay has its hands
     awol.grp) game=(-j "$dir" -j "$data/games/awol"); game_models=1 ;;   # the voxel set has A.W.O.L.'s weapons
     aa.grp)
         # A Duke add-on: Duke's model sets apply, Duke's own mods do not; data/games/aa holds AA's VR profile
@@ -203,7 +203,7 @@ case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
         addon_game=1; run "$mode" -j "$dir" -j "$data/games/aa" -g "$found" -x eduke32_vr_aa566.con "${grp[@]}" "$@"; exit ;;
     amcsquad.grp)
         [[ -x $bin/eduke32-vr-amc ]] || { echo "play-game: this bundle has no AMC Squad engine build ($bin/eduke32-vr-amc)" >&2; exit 1; }
-        exe=eduke32-vr-amc; game=(-j "$dir" -j "$data/games/amc"); [[ -f $data/games/amc/amc_vr_fixes.con ]] && game+=(-mx amc_vr_fixes.con); cd "$dir" ;;
+        exe=eduke32-vr-amc; game=(-j "$dir" -j "$data/games/amc"); [[ -f $data/games/amc/amc_vr_fixes.con ]] && game+=(-mx amc_vr_fixes.con); game_models=1; cd "$dir" ;;
     *) echo "play-game: no supported game in $dir (Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp)" >&2; exit 2 ;;
 esac
 other_game=1
@@ -472,6 +472,9 @@ if exist "!G!\fury.grp" call :fury
 if exist "!G!\WGR2.grp" set XARGS=-j "!G!" -j "!G!\WGR2" -j "!DATA!\games\demonthrone" -gamegrp WGR2.grp
 if exist "!G!\awol.grp" set XARGS=-j "!G!" -j "!DATA!\games\awol" -gamegrp awol.grp
 if exist "!G!\awol.grp" set "GAMEMODELS=1"
+rem Demon Throne, AMC Squad: the model set's overlay for that game (when it has one; else their own 2D weapons).
+if exist "!G!\WGR2.grp" set "GAMEMODELS=1"
+if exist "!G!\AMCSQUAD.GRP" set "GAMEMODELS=1"
 rem Alien Armageddon: a Duke add-on (Duke's model sets apply, Duke's own mods do not).
 if exist "!G!\AA.grp" (
     set XARGS=-j "!G!" -j "!DATA!\games\aa" -g "!G!\AA.grp" -x eduke32_vr_aa566.con !GRP!

@@ -7630,9 +7630,11 @@ int app_main(int argc, char const* const* argv)
 #endif
 #ifdef USE_OPENXR
     // The loaded VR model pack's models (Alien Armageddon has its own set: vrpack_aa.def).
+    // Another game built on EDuke32 (not Duke: Ion Fury, A.W.O.L., Demon Throne, AMC Squad) uses only the pack's
+    // overlay for that game: Duke's models are on tiles that are that game's own art.
     if (hash_find(&h_gamevars, "pchar") >= 0 && testkopen("vrpack_aa.def", 0))
         G_AddDefModule("vrpack_aa.def");
-    else if (testkopen("vrpack.def", 0))
+    else if (!g_vrPackSuppressed && testkopen("vrpack.def", 0))
         G_AddDefModule("vrpack.def");
 #endif
     char const * const deffile = G_DefFile();

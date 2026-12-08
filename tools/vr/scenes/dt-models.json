@@ -1,0 +1,171 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"left": [
+-0.2,
+1.3,
+-0.35,
+0,
+0,
+0
+],
+"right": [
+0.2,
+1.3,
+-0.35,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 8
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"wait": 0.5
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 4
+},
+{
+"keys": [
+"Return"
+]
+},
+{
+"wait": 2
+},
+{
+"keys": [
+"Return"
+]
+},
+{
+"wait": 2
+},
+{
+"keys": [
+"Return"
+]
+},
+{
+"wait": 8
+},
+{
+"console": "xr_setvar character 0"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_weapons"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 1"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var character CURRWEAP"
+},
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+],
+"left": [
+-0.18,
+1.35,
+-0.35,
+0,
+0,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"capture": "dt-hands"
+},
+{
+"buttons": {
+"right": {
+"trackpad_touch": 1
+}
+}
+},
+{
+"until": "weapon wheel: open",
+"timeout": 15
+},
+{
+"wait": 1.5
+},
+{
+"capture": "dt-wheel"
+},
+{
+"buttons": {
+"right": {
+"trackpad_touch": 0
+}
+}
+},
+{
+"wait": 2
+},
+{
+"console": "xr_setvar character 1"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var character CURRWEAP"
+},
+{
+"capture": "dt-knight"
+}
+]

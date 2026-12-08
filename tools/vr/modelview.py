@@ -5,6 +5,10 @@
     tools/vr/modelview.py --pack PACK --out OUT [--weapons pistol,shotgun,vacation:chaingun]
                           [--views eye,side,top,left,back,thumb,pickup,rear] [--frame fire_03 ...]
                           [--compare base=work/shots/rb --compare vacation=work/shots/rv] [--watch]
+                          [--hands aa:bombshell|amc:james|dt:knight]
+
+Other games' sets: fury:, awol:, aa:, dt: (Demon Throne) and amc: (AMC Squad, on the eduke32-xr-amc build), each
+loading that game's own data and the pack's overlay for it (docs/vr/MODELVIEW.md).
 
 PACK is a built model pack: a pack folder (with vrpack.def) or a pack zip, e.g.
 work/release-1.0c/make_release/eduke32-vr/vrpacks/voxel-original.zip. Or give the modeller's asset tree with
@@ -56,7 +60,13 @@ ADDONS = {'vacation': 'vacation.grp', 'dukedc': 'dukedc.grp', 'nwinter': 'nwinte
 # install folder option, default folder, main data file.
 GAMES = {'fury': ('--fury-dir', Path.home() / '.local/share/Steam/steamapps/common/Ion Fury', 'fury.grp'),
          'awol': ('--awol-dir', Path.home() / 'LargeGames/Games/awol', 'awol.grp'),
-         'aa': ('--aa-dir', Path.home() / 'LargeGames/Games/alien_armageddon_566', 'AA.grp')}
+         'aa': ('--aa-dir', Path.home() / 'LargeGames/Games/alien_armageddon_566', 'AA.grp'),
+         'dt': ('--dt-dir', Path.home() / 'LargeGames/Games/demon_throne_303/Demon Throne v3.03', 'WGR2.grp'),
+         'amc': ('--amc-dir', Path.home() / 'LargeGames/Games/amcsquad_522/AMCSquad-EP5-5.2.2', 'AMCSQUAD.GRP')}
+# The game's VR profile folder (package/vr/games/<folder>) where it is not named like the set.
+PROFILE = {'dt': 'demonthrone'}
+# Sets whose player picks a character with its own hands (a bare --hands NAME applies to these).
+CHARACTER_SETS = ('aa', 'amc', 'dt')
 # work/vx2/mkscene2.py, the lab's close looks: [x, y, z, yaw, pitch, roll] (smoke_xr_scene.py quat()).
 GRIP = [0.15, 1.30, -0.40, 0, 0, 0]
 OFFHAND = [-0.45, 0.9, 0.1, 0, 0, 0]
@@ -96,6 +106,10 @@ def parse():
     p.add_argument('--frame', action='append', default=[], help='extra model frame to show (eye + side)')
     p.add_argument('--grp', type=Path, default=Path.home() / '.config/eduke32/DUKE3D.GRP')
     p.add_argument('--binary', type=Path, default=REPO / 'eduke32-xr')
+    p.add_argument('--binary-amc', type=Path, default=REPO / 'eduke32-xr-amc', help='the AMC Squad engine build (amc: set)')
+    p.add_argument('--hands', action='append', default=[],
+                   help='a character\'s own hands: NAME for the aa, amc and dt sets of the run, or SET:NAME (aa:bombshell, '
+                        'amc:james, dt:gunslinger); SET:list shows the names a set has')
     for game, (option, folder, _) in GAMES.items():
         p.add_argument(option, type=Path, default=folder, help=f'{game} install folder')
     p.add_argument('--size', default='1280x800', help='image size (the lab captures are 1280x800)')
@@ -148,6 +162,24 @@ def weapon_list(text):
             raise SystemExit(f'modelview: bad weapon {item!r}')
         out.append(dict(set=prefix or 'base', label=label, name=name, what=what, sprite=sprite))
     return out
+
+
+def apply_hands(items, hands):
+    """--hands NAME (every game set) / SET:NAME: each item's 'hands', its label suffixed with the name."""
+    chosen = {}
+    for h in hands:
+        prefix, _, name = h.rpartition(':')
+        if prefix and prefix not in GAMES:
+            raise SystemExit(f'modelview: --hands {h}: {prefix!r} is not a game set ({", ".join(GAMES)})')
+        if not name.replace('_', '').isalnum():
+            raise SystemExit(f'modelview: bad --hands {h!r}')
+        for game in ([prefix] if prefix else CHARACTER_SETS):
+            chosen[game] = name
+    for item in items:
+        item['hands'] = chosen.get(item['set'], '')
+        if item['hands'] and item['what']:
+            item['label'] += f'-{item["hands"]}'
+    return items
 
 
 # ---------------------------------------------------------------- outside the sandbox
@@ -206,7 +238,10 @@ def run_once(args, out):
         s, _, d = c.partition('=')
         inner += ['--compare', f'{s}={Path(d).resolve()}']
         inputs.append(Path(d).resolve())
-    inner += ['--grp', str(args.grp.resolve()), '--binary', str(args.binary.resolve())]
+    inner += ['--grp', str(args.grp.resolve()), '--binary', str(args.binary.resolve()), '--binary-amc', str(args.binary_amc.resolve())]
+    inputs.append(args.binary_amc.resolve())
+    for h in args.hands:
+        inner += ['--hands', h]
     for game, (option, _, _) in GAMES.items():
         folder = getattr(args, option[2:].replace('-', '_'))
         inner.append(f'{option}={folder.resolve()}')
@@ -245,9 +280,11 @@ def outside(args):
         raise SystemExit('modelview: give --pack PACK or --assets ASSETS [--pack-dir NAME]')
     if not args.binary.is_file():
         raise SystemExit(f'modelview: no binary {args.binary} (build eduke32-xr first)')
+    if any(i['set'] == 'amc' for i in weapon_list(args.weapons)) and not args.binary_amc.is_file():
+        raise SystemExit(f'modelview: AMC Squad needs its engine build {args.binary_amc} (make ... AMCSQUAD=1, --binary-amc)')
     if not shutil.which('bwrap') or not shutil.which('Xvfb'):
         raise SystemExit('modelview: needs bwrap and Xvfb')
-    weapon_list(args.weapons)   # validate early
+    apply_hands(weapon_list(args.weapons), args.hands)   # validate early
     out = args.out.resolve()
     if ' ' in str(out):
         raise SystemExit('modelview: the output path must not contain spaces')
@@ -331,6 +368,8 @@ def write_map(path):
 def spec_text(args, out_dir, items, width, height):
     lines = [f'size {width} {height}', f'out {out_dir}', f'list {out_dir}/{items[0]["set"]}-list.txt', 'map modelview.map', f'shade {args.shade}', 'hand 1',
              'eye left', 'ipd 0.063', f'key {KEY[0]} {KEY[1]} {KEY[2]}']
+    if items[0].get('hands'):
+        lines.append(f'hands {items[0]["hands"]}')
     views = [v.strip() for v in args.views.split(',') if v.strip()]
     shift = [float(v) for v in args.offset.split(',')]
     if len(shift) != 3:
@@ -373,13 +412,21 @@ def start_xvfb(work):
     Path('/tmp/.X11-unix').mkdir(mode=0o1777, exist_ok=True)   # the sandbox's private /tmp
     os.chmod('/tmp/.X11-unix', 0o1777)
     read, write = os.pipe()
-    xvfb = subprocess.Popen(['Xvfb', '-displayfd', str(write), '-screen', '0', '1920x1200x24', '-nolisten', 'tcp',
+    xvfb = subprocess.Popen(['Xvfb', '-displayfd', str(write), '-screen', '0', '1920x1200x24', '-nolisten', 'tcp', '-noreset',
                              '-ac'], pass_fds=(write,), env=dict(os.environ, **SOFTWARE_GL),
                             stdout=subprocess.DEVNULL, stderr=(work / 'xvfb.log').open('w'))
     os.close(write)
-    ready, _, _ = select.select([read], [], [], 10)
-    number = os.read(read, 16).decode().strip() if ready else ''
-    os.close(read)
+    # Read up to the newline and keep the pipe open while Xvfb runs: Xvfb may write the number and the newline
+    # separately, and a closed pipe makes its second write fatal ("Cannot write display number").
+    text, limit = b'', time.monotonic() + 10
+    while not text.endswith(b'\n') and time.monotonic() < limit:
+        ready, _, _ = select.select([read], [], [], max(0.0, limit - time.monotonic()))
+        chunk = os.read(read, 16) if ready else b''
+        if not chunk:
+            break
+        text += chunk
+    xvfb.displayfd = read   # closed with the process (the sandbox ends)
+    number = text.decode().strip()
     if not number.isdigit():
         xvfb.kill()
         raise RuntimeError('Xvfb did not start')
@@ -392,8 +439,8 @@ def run_set(args, out, set_name, items, display, width, height, procs):
         shutil.rmtree(work)
     (work / 'grp').mkdir(parents=True)
     write_map(work / 'modelview.map')
-    (work / 'eduke32.cfg').write_text(f'[Screen Setup]\nScreenBPP = 32\nScreenHeight = {height}\nScreenMode = 0\n'
-                                      f'ScreenWidth = {width}\n')
+    config = f'[Screen Setup]\nScreenBPP = 32\nScreenHeight = {height}\nScreenMode = 0\nScreenWidth = {width}\n'
+    (work / 'eduke32.cfg').write_text(config)
     grp = args.grp
     (work / 'grp' / grp.name).symlink_to(grp)
     # The game data, as eduke32-vr-play passes it (package/vr/games/<game> is the game's VR profile).
@@ -414,19 +461,42 @@ def run_set(args, out, set_name, items, display, width, height, procs):
         main = GAMES[set_name][2]
         if not (folder / main).is_file():
             raise SystemExit(f'modelview: no {main} in {folder} ({GAMES[set_name][0]})')
-        data = ['-j', str(folder)] + (['-j', str(REPO / 'package/vr/games' / set_name)]
-                                      if (REPO / 'package/vr/games' / set_name).is_dir() else []) + ['-gamegrp', main]
+        profile = REPO / 'package/vr/games' / PROFILE.get(set_name, set_name)
+        if set_name == 'amc':
+            # AMC Squad runs from its own folder and writes there (cfg, DATA/): a folder of links to the install.
+            link = work / 'game'
+            link.mkdir()
+            for entry in sorted(folder.iterdir()):
+                if entry.is_file() and entry.suffix.lower() in ('.cfg', '.ini'):
+                    continue
+                if entry.is_dir() and entry.name in ('DATA', 'savegames'):
+                    shutil.copytree(entry, link / entry.name, symlinks=True)
+                else:
+                    (link / entry.name).symlink_to(entry)
+            folder = link
+        data = ['-j', str(folder)]
+        if set_name == 'dt':
+            data += ['-j', str(folder / 'WGR2')]   # its scripts include files from WGR2/ (as eduke32-vr-play)
+        data += ['-j', str(profile)] if profile.is_dir() else []
+        if set_name == 'amc' and (profile / 'amc_vr_fixes.con').is_file():
+            data += ['-mx', 'amc_vr_fixes.con']
+        data += ['-gamegrp', main]
     (work / 'spec.txt').write_text(spec_text(args, out, items, width, height))
     env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': os.environ.get('HOME', str(work)), 'DISPLAY': display,
            'SDL_VIDEODRIVER': 'x11', 'SDL_AUDIODRIVER': 'dummy', 'XDG_SESSION_TYPE': 'x11',
            'WAYLAND_DISPLAY': 'modelview-no-wayland', 'XDG_RUNTIME_DIR': str(work), 'XDG_CONFIG_HOME': str(work),
            'XDG_CACHE_HOME': str(out / '.mv' / 'cache'), 'MESA_SHADER_CACHE_DIR': str(out / '.mv' / 'mesa-cache'),
            **SOFTWARE_GL, 'EDUKE32_TEST_PRIVATE_WINDOW': '1', 'EDUKE32_XR_MODELS': '1'}
-    command = [str(args.binary), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm',
+    binary, cwd = args.binary, work
+    if set_name == 'amc':
+        binary, cwd = args.binary_amc, work / 'game'
+        for name in ('eduke32.cfg', 'amcsquad.cfg'):
+            (cwd / name).write_text(config)
+    command = [str(binary), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm',
                '-j', str(out / '.mv' / 'root'), '-j', str(work), *data,
                '-vrpack', args.pack_name, '-vrmodelview', str(work / 'spec.txt')]
     log = (work / 'game.log').open('w')
-    proc = subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+    proc = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
     procs.append(proc)
     return proc, work
 
@@ -590,7 +660,7 @@ def inside(args):
         raise Refused('GPU device nodes are visible inside the sandbox: refusing to run')
     out = args.out
     width, height = (int(v) for v in args.size.split('x'))
-    items = weapon_list(args.weapons)
+    items = apply_hands(weapon_list(args.weapons), args.hands)
     sets = {}
     for item in items:
         sets.setdefault(item['set'], []).append(item)
@@ -667,7 +737,7 @@ def inside(args):
                         image, solid, lab_png, out / f'{label}-{view}-vs-lab.png'))
             if (out / f'{label}-sprite.ppm').exists() and not args.keep_ppm:
                 (out / f'{label}-sprite.ppm').unlink()
-            numbers = {k: report[k] for k in ('frame', 'hold', 'support', 'measure', 'palm_from', 'support_palm_from', 'time', 'error')
+            numbers = {k: report[k] for k in ('frame', 'hands', 'hold', 'support', 'measure', 'palm_from', 'support_palm_from', 'time', 'error')
                        if k in report}
             if 'pickup_silhouette_iou' in entry:
                 fit = entry['pickup_fit']

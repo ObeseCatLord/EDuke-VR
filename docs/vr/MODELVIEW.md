@@ -39,23 +39,39 @@ python3 tools/vr/modelview.py --pack PACK --out work/mv --weapons pistol,vacatio
   name with `vacation:`, `dukedc:` or `nwinter:` for an add-on reskin. That set's process loads the
   add-on's GRP, so the pack's add-on overlay applies exactly as in the game. Use `tile=N` for any
   held-model tile. Each game set runs as its own game process, and the sets run in parallel.
-- Other games: prefix `fury:` (Ion Fury), `awol:` (A.W.O.L.) or `aa:` (Alien Armageddon 5.66). The set's
-  process starts that game's own data the way `eduke32-vr-play` does:
+- Other games: prefix `fury:` (Ion Fury), `awol:` (A.W.O.L.), `aa:` (Alien Armageddon 5.66), `dt:` (Demon
+  Throne) or `amc:` (AMC Squad 5.2.2). The set's process starts that game's own data the way `eduke32-vr-play`
+  does:
   - Ion Fury: `-j <install> -j package/vr/games/fury -gamegrp fury.grp`, so the pack's `fury` game
     overlay loads (found by `fury.def`) with its DEF, hand rig and HUD-tile map.
   - A.W.O.L.: the same with `awol.grp` (overlay found by `data/awol_names.con`).
   - Alien Armageddon: Duke's GRP plus `-j <install> -j package/vr/aa566 -g AA.grp -x eduke32_vr_aa566.con`,
     so `vrpack_aa.def`, `hand-rig-aa.txt` and `hud-model-map-aa.txt` load.
+  - Demon Throne: `-j <install> -j <install>/WGR2 -j package/vr/games/demonthrone -gamegrp WGR2.grp`
+    (overlay `dt`, found by `WGR2/WGR2GAME.CON`).
+  - AMC Squad: the AMC engine build (`--binary-amc`, default `eduke32-xr-amc` beside `eduke32-xr`), run from a
+    folder of links to the install (AMC writes beside its data), with `-j package/vr/games/amc -mx
+    amc_vr_fixes.con -gamegrp AMCSQUAD.GRP` (overlay `amc`, found by `AMCSQUAD.DEF`). Its startup takes
+    about 15-20 s (its scripts and the 590 MB AMCART.GRP).
   - Install folders: `--fury-dir` (default the Steam folder), `--awol-dir` (`~/LargeGames/Games/awol`),
-    `--aa-dir` (`~/LargeGames/Games/alien_armageddon_566`). They are read-only in the sandbox.
+    `--aa-dir` (`~/LargeGames/Games/alien_armageddon_566`), `--dt-dir`
+    (`~/LargeGames/Games/demon_throne_303/Demon Throne v3.03`), `--amc-dir`
+    (`~/LargeGames/Games/amcsquad_522/AMCSquad-EP5-5.2.2`). They are read-only in the sandbox.
+- `--hands NAME` draws a character's own hands instead of the set's shared ones: `--hands aa:bombshell`
+  (also `wes`, `mando`, `deanova`), `--hands amc:james` (once `games/amc/hands/james` exists), `--hands
+  dt:knight` (once `games/dt/hands/knight` exists; until then both Demon Throne characters use the shared
+  `games/dt/hands`); a bare `--hands NAME` applies to the `aa`, `amc` and `dt` sets of the run. The output names get the character (`aa-glock-bombshell.png`), and the report
+  says which hands it drew (`hands bombshell (pchar 1)`). `SET:list` lists the characters the set has hands
+  for (`hands 0 james tiles=...`). A name the set has no hands for fails with the list of the ones it has.
 - Names in any set:
   - `NAME`: the model the set's hand rig holds as `hold_NAME`, or as the only `hold_*_NAME`
     (`fury:loverboy` is `hold_fury_loverboy`).
   - `hud=N`: the model HUD tile N shows, in the frame the HUD-tile map names for it.
   - `tile=N`: a held-model tile.
   - `/N` after any of them: the pickup sprite tile to compare in the `pickup` view (`fury:loverboy/210`).
-  - `SET:list`: write `OUT/<set>-list.txt`, every hold (tile, name, model) and the HUD-tile map
-    (HUD tile, model tile, frame name), without rendering.
+  - `SET:list`: write `OUT/<set>-list.txt`, every hold (tile, name, model), the character gamevar and the
+    characters with their own hands, and the HUD-tile map (HUD tile, model tile, frame name), without
+    rendering.
 - `--frame hud:N` shows the frame HUD tile N maps to, for the weapons whose model that HUD tile shows
   (others skip it); the report names it (`frame fire_02 2 from hud:5960`).
 - `--views` lists the views to render. The default is all of them.
@@ -212,9 +228,34 @@ The tool never launches anything on the desktop and never needs the lab lock. Li
 
 - The full IK body (`ikbody` rigs) is not drawn. The voxel-original rig has none; with such a rig the
   game would draw wrist-cut hands and the body's arms.
-- Game start-up time differs by set: base about 0.6 s, Ion Fury and A.W.O.L. about 2.5-3 s, Alien
-  Armageddon about 9 s (its scripts). Sets run in parallel. Not wired up: Demon Throne and AMC Squad
-  (AMC needs the `eduke32-xr-amc` build).
-- AA's other playable characters (`pchar` 1-7) have their own hands; the viewer shows Duke's (pchar 0).
+- Game start-up time differs by set: base about 0.6 s, Ion Fury and A.W.O.L. about 2.5-3 s, Demon Throne about
+  7 s, Alien Armageddon about 9 s (its scripts), AMC Squad 15-20 s. Sets run in parallel.
+- Without `--hands` a set draws its shared hands (AA: Duke's, pchar 0). AMC Squad has no shared hands in the
+  game (each character's own, else its 2D sprites); the viewer then draws the rig's shared shell.
 - `--watch` starts a new game process for each change (about a second). Models are not reloaded inside
   a running game.
+
+## Other games' models: where the files go (modellers)
+
+A game overlay of the pack (`build_vr_def.py --game=NAME`, written by `build_vr_pack.py` into
+`vrpack/addons/NAME`) holds that game's held models, hand rig and HUD-tile map. The game loads it when the
+named file is in its data (`build_vr_pack.GAME_SIGNATURES`: `awol` data/awol_names.con, `fury` fury.def, `dt`
+WGR2/WGR2GAME.CON, `amc` AMCSQUAD.DEF). A pack builds an overlay for every `exports/eduke32/games/<game>` folder
+that holds an MD3 (weapons, or only hands), whether or not pack.json lists it yet.
+
+- Weapons: `exports/eduke32/games/<game>/<weapon>.md3` with its record `metadata/assets/<game>_<weapon>.json`
+  (`md3`, `hold.name`, `hud_tiles` [[first, last, frame], ...]: the HUD tiles that show it; later ranges
+  win), as the A.W.O.L. and Ion Fury recipes write them. Up to 215 models per game.
+- Shared hands of the game: `exports/eduke32/games/<game>/hands/vr_hand_{left,right}_shell.{md3,png,skin}`.
+- A character's own hands: `exports/eduke32/games/<game>/hands/<character>/vr_hand_{left,right}_shell.*`
+  (the shared skeleton and skin format, so every hold and support pose applies). The game picks them by its
+  character gamevar (`build_vr_def.GAME_CHARACTERS`):
+  - AMC Squad (`CHAR`): james 0, zaxtor 1, merlijn 2, highwire 3, sang 4, rusty 5, geoffrey 6, mikko 7, cultist 9,
+    bombshell 10, maarten 11, jane 12, micky 13, snowfall 14, micky_nosuit 15, rosa 16, kagura 17, wheaton 18,
+    cassandra 20. AMC's weapon sprites draw each character's own arms, so a character without its own VR hands
+    keeps all its 2D weapon sprites (no held models, no VR hands); its models show once its hands exist.
+  - Demon Throne (`character`): gunslinger 0, knight 1; without their own folders both use `games/dt/hands`.
+  - Alien Armageddon (`pchar`): `exports/eduke32/characters/<name>/hands` with `metadata/characters.json`
+    (bombshell 1, wes 2, mando 3, deanova 4), as before.
+- AMC Squad's engine build moves the VR tiles up by 20400 (`vrtiles.h`); `build_vr_def.py` writes the `amc`
+  overlay's DEF with the moved tiles, the rig and HUD-tile map keep the logical numbers.

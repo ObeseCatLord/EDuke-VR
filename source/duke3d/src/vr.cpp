@@ -563,6 +563,7 @@ static bool loadHudModelMap()
     if (!loaded)
     {
         loaded=true;
+        if (g_vrPackSuppressed) return false;   // another game without its overlay in the pack
         auto path=sdlayer_xr_option("EDUKE32_XR_HUD_MODEL_MAP");
         if (!path && aaGame()) path="vrpack/hud-model-map-aa.txt";
         // Any other game: the map its model overlay brings (a pack's add-on / game overlay).
@@ -810,11 +811,15 @@ void G_XRWorldModelToggle(int spriteNum, int picnum)
 
 namespace
 {
+static bool characterHandsMissing();
 static int32_t hudMappedModelTile()
 {
     if (!G_XRModelsEnabled() || !loadHudModelMap()) return -1;
     auto const p=g_player[myconnectindex].ps;
     if (!p || p->curr_weapon!=hudPredictedWeapon || hudPredictedModel<0 || md_tilehasmodel(hudPredictedModel,0)<0) return -1;
+    // A game whose characters draw their own arms in their weapon sprites (AMC Squad): a character without its own
+    // VR hands keeps those sprites.
+    if (characterHandsMissing()) return -1;
     return hudPredictedModel;
 }
 // Native families first; a HUD-mapped model only for otherwise unsupported weapons.
@@ -837,8 +842,9 @@ static int weaponModelTile(XRWeaponFamily family)
 }
 // The mighty foot (KNEE_WEAPON and quick kicks) as a 3D boot on the VR tile reserved for weapon 0.
 constexpr int XRBootModelTile=XRHeldModelTileBase+KNEE_WEAPON;
-// Weapon slot 0 is Duke's mighty foot; Ion Fury's slot 0 is a held weapon (the Electrifryer, a HUD-mapped model).
-static bool footWeapon(int weapon) { return weapon==KNEE_WEAPON && !FURY; }
+// Weapon slot 0 is Duke's mighty foot; another game's slot 0 is its own (Ion Fury's Electrifryer, AMC Squad's and
+// Demon Throne's fists, A.W.O.L.'s knife): a HUD-mapped model like any other weapon.
+static bool footWeapon(int weapon) { return weapon==KNEE_WEAPON && !totalConversion(); }
 static bool bootModelAvailable() { return G_XRModelsEnabled() && md_tilehasmodel(XRBootModelTile,0)>=0; }
 // While the current weapon is shown in 3D (or is the mighty foot with the 3D boot) the native
 // 2D weapon display stays hidden as a whole: Duke's 2D hands, the kick knee, weapon lower/raise
@@ -3081,9 +3087,16 @@ struct HandRig
     // Wrist-cut shells (no forearm) used when the full IK body supplies the arms.
     std::array<int,2> wristShellTile{{-1,-1}};
     std::array<std::vector<ShellVertex>,2> wristShell;
-    // Per-character hands (Alien Armageddon pchar 1..7).
-    std::array<std::array<int,2>,8> charShellTile{};
-    std::array<std::array<std::vector<ShellVertex>,2>,8> charShell;
+    // Per-character hands: Alien Armageddon pchar 1..7, AMC Squad CHAR 0..20, Demon Throne character 0..1. The
+    // gamevar that names the character (rig line "charvar NAME", default pchar), the characters' names ("charname
+    // INDEX NAME", for the model viewer) and "charonly": a character without its own hands shows no held models
+    // (its 2D weapon sprites, which draw its own arms, stay).
+    static constexpr int MaxCharacters=32;
+    std::array<std::array<int,2>,MaxCharacters> charShellTile{};
+    std::array<std::array<std::vector<ShellVertex>,2>,MaxCharacters> charShell;
+    std::string charVar="pchar";
+    std::vector<std::pair<int,std::string>> charNames;
+    bool charOnly=false;
     // Full IK body (vr_duke_ik): skeleton in model space and a skin of up to four bones per vertex.
     struct IkBone { std::string name; int parent; XrVector3f position; XrQuaternionf rotation; };
     struct IkVertex { uint8_t count; uint8_t bone[4]; float weight[4]; XrVector3f local[4]; };
@@ -3118,8 +3131,10 @@ static HandRig const *handRig()
     if (loaded) return usable ? &rig : nullptr;
     loaded=true;
     for (auto &tiles:rig.charShellTile) tiles={{-1,-1}};
-    // The pack's rig (vrpack/hand-rig.txt; Alien Armageddon: hand-rig-aa.txt), or an override path.
+    // The pack's rig (vrpack/hand-rig.txt; Alien Armageddon: hand-rig-aa.txt), or an override path. None for another
+    // game whose overlay the pack does not have.
     auto path=sdlayer_xr_option("EDUKE32_XR_HAND_RIG");
+    if (!path && g_vrPackSuppressed) return nullptr;
     if (!path) path=aaGame() ? "vrpack/hand-rig-aa.txt" : "vrpack/hand-rig.txt";
     FILE *file=openPackFile(path);
     if (!file) return nullptr;
@@ -3155,9 +3170,9 @@ static HandRig const *handRig()
         {
             // shell <side> <tile> <skin file>: "skin 1 <n>" then n lines "j0 w0 x0 y0 z0 j1 x1 y1 z1".
             // charshell <pchar> <side> <tile> <skin file>
-            int side,tile,character=0;
+            int side,tile,character=-1;
             char skinPath[1024];
-            if (!Bstrcmp(word,"charshell") && (std::fscanf(file,"%d",&character)!=1 || character<=0 || character>=8)) break;
+            if (!Bstrcmp(word,"charshell") && (std::fscanf(file,"%d",&character)!=1 || character<0 || character>=HandRig::MaxCharacters)) break;
             if (std::fscanf(file,"%d %d %1023s",&side,&tile,skinPath)!=3 || unsigned(side)>=2 || unsigned(tile=XRTileFromFile(tile))>=MAXTILES) break;
             std::vector<HandRig::ShellVertex> vertices;
             if (FILE *skin=openPackFile(skinPath))
@@ -3181,7 +3196,7 @@ static HandRig const *handRig()
             }
             if (!vertices.empty())
             {
-                if (character) { rig.charShellTile[character][side]=tile; rig.charShell[character][side]=std::move(vertices); }
+                if (character>=0) { rig.charShellTile[character][side]=tile; rig.charShell[character][side]=std::move(vertices); }
                 else if (!Bstrcmp(word,"shellwrist")) { rig.wristShellTile[side]=tile; rig.wristShell[side]=std::move(vertices); }
                 else { rig.shellTile[side]=tile; rig.shell[side]=std::move(vertices); }
             }
@@ -3189,6 +3204,19 @@ static HandRig const *handRig()
         }
         else if (!Bstrcmp(word,"ikhands"))
             rig.ik.hands=true;
+        else if (!Bstrcmp(word,"charvar"))
+        {
+            if (std::fscanf(file,"%127s",name)!=1) break;
+            rig.charVar=name;
+        }
+        else if (!Bstrcmp(word,"charname"))
+        {
+            int character;
+            if (std::fscanf(file,"%d %127s",&character,name)!=2) break;
+            rig.charNames.emplace_back(character,name);
+        }
+        else if (!Bstrcmp(word,"charonly"))
+            rig.charOnly=true;
         else if (!Bstrcmp(word,"ikbody"))
         {
             // ikbody <tile> <skel> <skin> <headverts> <handverts_l> <handverts_r>
@@ -3294,12 +3322,37 @@ static struct HandJointCache
     std::array<std::array<XrVector3f,3>,eduke_xr::HandInput::JointCount> bases{};
 } handJoints[2];
 static bool fullBodyFrame;   // the IK body draws the arms this frame (wrist-cut hand shells)
-// Alien Armageddon's playable character (gamevar pchar; 0 Duke). Other mods: always Duke.
+// The playable character: the rig's charvar (Alien Armageddon pchar, 0 Duke; AMC Squad CHAR; Demon Throne
+// character). Without the gamevar: 0 (Duke).
 static int playerCharacter()
 {
     static int const missing=INT32_MIN;
-    int const value=Gv_GetVarByLabel("pchar",missing,g_player[myconnectindex].ps->i,myconnectindex);
+    auto const rig=handRig();
+    int const value=Gv_GetVarByLabel(rig ? rig->charVar.c_str() : "pchar",missing,g_player[myconnectindex].ps->i,myconnectindex);
     return value==missing ? 0 : value;
+}
+// The character's own hand shell tile for this side, or -1 (the rig's shared hands).
+static int characterShellTile(HandRig const &rig, int character, unsigned side)
+{
+    if (character<0 || character>=HandRig::MaxCharacters || side>1) return -1;
+    int const tile=rig.charShellTile[character][side];
+    return tile>=0 && md_tilehasmodel(tile,0)>=0 && !rig.charShell[character][side].empty() ? tile : -1;
+}
+static bool characterHandsMissing()
+{
+    auto const rig=handRig();
+    if (!rig || !rig->charOnly) return false;
+    int const character=playerCharacter();
+    bool const missing=characterShellTile(*rig,character,0)<0 || characterShellTile(*rig,character,1)<0;
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+    {
+        static int last=INT32_MIN;
+        if (last!=character)
+            LOG_F(INFO,"OpenXR character hands: %s=%d %s.",rig->charVar.c_str(),character,
+                  missing ? "has no VR hands: its 2D weapon sprites are drawn" : "has its own VR hands");
+        last=character;
+    }
+    return missing;
 }
 
 // Tracking-space vectors to Build for this frame's body camera (directions keep metres, z up).
@@ -3887,6 +3940,8 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
         || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || p->newowner>=0 || p->over_shoulder_on
         || p->dead_flag || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0
         || unsigned(body.sector)>=unsigned(numsectors)) return 0;
+    // (AMC Squad) a character without its own VR hands: none, never another character's.
+    if (characterHandsMissing()) return 0;
 
     TrackingToBuild const build(body);
     XrVector3f const axes[3]={{1,0,0},{0,1,0},{0,0,1}};
@@ -3985,8 +4040,7 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
     // full IK body the wrist-cut variant (no forearm) meets the body's own forearm.
     bool const wristCut=fullBodyFrame && rig->wristShellTile[hand]>=0 && md_tilehasmodel(rig->wristShellTile[hand],0)>=0;
     int const character=playerCharacter();
-    bool const ownHands=character>0 && character<8 && rig->charShellTile[character][hand]>=0
-        && md_tilehasmodel(rig->charShellTile[character][hand],0)>=0;
+    bool const ownHands=characterShellTile(*rig,character,hand)>=0;
     int const shellTile=ownHands ? rig->charShellTile[character][hand] : wristCut ? rig->wristShellTile[hand] : rig->shellTile[hand];
     {
         static std::vector<vec3f_t> deformed[2];
@@ -5625,7 +5679,7 @@ struct MvSpec
     int width=1280, height=800, shade=0, hand=1, eye=-1;   // eye: -1 left, 1 right, 0 centre
     float ipd=.063f;
     uint8_t key[3]={255,0,255};
-    std::string out=".", map="modelview.map", list;
+    std::string out=".", map="modelview.map", list, hands;   // hands: a character's own hands (the rig's charname)
     std::vector<MvWeapon> weapons;
 };
 
@@ -5656,6 +5710,7 @@ static bool mvReadSpec(char const *path, MvSpec &spec, std::string &error)
         if (!Bstrcmp(word,"size")) good=std::sscanf(line,"%*s %d %d",&spec.width,&spec.height)==2 && spec.width>=64 && spec.height>=64;
         else if (!Bstrcmp(word,"out")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.out=name; }
         else if (!Bstrcmp(word,"list")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.list=name; }
+        else if (!Bstrcmp(word,"hands")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.hands=name; }
         else if (!Bstrcmp(word,"map")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.map=name; }
         else if (!Bstrcmp(word,"shade")) good=std::sscanf(line,"%*s %d",&spec.shade)==1;
         else if (!Bstrcmp(word,"hand")) good=std::sscanf(line,"%*s %d",&spec.hand)==1 && unsigned(spec.hand)<2;
@@ -5827,6 +5882,32 @@ static int mvRun(char const *specPath)
     Camera const body{{0,0,0},0,F16(100),0,0.f};
     if (updatesector(0,0,&sector), sector!=0) { LOG_F(ERROR,"Model view: the board's sector 0 must hold the origin."); return 3; }
     auto const *rig=handRig();
+    // --hands NAME: that character's own hands (the rig's charshell / charname lines) in place of the shared ones.
+    static HandRig characterRig;
+    std::string handsUsed=rig ? "shared" : "none";
+    if (rig && !spec.hands.empty() && Bstrcasecmp(spec.hands.c_str(),"default"))
+    {
+        int character=-1;
+        for (auto const &c:rig->charNames) if (!Bstrcasecmp(c.second.c_str(),spec.hands.c_str())) character=c.first;
+        if (character<0 && spec.hands[0]>='0' && spec.hands[0]<='9') character=std::atoi(spec.hands.c_str());
+        if (character<0 || characterShellTile(*rig,character,0)<0 || characterShellTile(*rig,character,1)<0)
+        {
+            std::string known;
+            for (auto const &c:rig->charNames)
+                if (characterShellTile(*rig,c.first,0)>=0) known+=" "+c.second+"("+std::to_string(c.first)+")";
+            LOG_F(ERROR,"Model view: no hands \"%s\" in this set's hand rig (%s: %s).",spec.hands.c_str(),rig->charVar.c_str(),
+                  known.empty() ? "no character hands" : known.c_str());
+            return 2;
+        }
+        characterRig=*rig;
+        for (unsigned side=0;side<2;++side)
+        {
+            characterRig.shellTile[side]=rig->charShellTile[character][side];
+            characterRig.shell[side]=rig->charShell[character][side];
+        }
+        rig=&characterRig;
+        handsUsed=spec.hands+" ("+rig->charVar+" "+std::to_string(character)+")";
+    }
     bool const hudMap=loadHudModelMap();
     // A HUD tile's model and the model frame it shows (the game's HUD-frame-driven animation).
     auto const hudFrame=[&](int hud) -> std::string {
@@ -5838,6 +5919,17 @@ static int mvRun(char const *specPath)
         {
             // What this game set loaded: held models by hold name, and the HUD-tile map.
             std::fprintf(list,"rig %s\n",rig ? "yes" : "no");
+            if (rig)
+            {
+                std::fprintf(list,"charvar %s%s\n",rig->charVar.c_str(),rig->charOnly ? " charonly" : "");
+                for (int c=0;c<HandRig::MaxCharacters;++c)
+                    if (characterShellTile(*rig,c,0)>=0 || characterShellTile(*rig,c,1)>=0)
+                    {
+                        char const *label="-";
+                        for (auto const &n:rig->charNames) if (n.first==c) label=n.second.c_str();
+                        std::fprintf(list,"hands %d %s tiles=%d,%d\n",c,label,rig->charShellTile[c][0],rig->charShellTile[c][1]);
+                    }
+            }
             if (rig)
                 for (auto const &h:rig->holds)
                     std::fprintf(list,"hold %d %s model=%d\n",h.first,h.second.c_str(),md_tilehasmodel(h.first,0));
@@ -5899,7 +5991,7 @@ static int mvRun(char const *specPath)
         if (held.context.modelid<0) { fail("tile "+std::to_string(tile)+" has no model"); continue; }
         auto const m=(md3model_t *)models[held.context.modelid];
         if (m->mdnum!=3) { fail("the model is not an MD3"); continue; }
-        std::fprintf(report,"tile %d\nmodel %d\nframes",tile,held.context.modelid);
+        std::fprintf(report,"tile %d\nmodel %d\nhands %s\nframes",tile,held.context.modelid,handsUsed.c_str());
         for (int i=0;i<m->numframes;++i) std::fprintf(report," %.16s",m->head.frames[i].nam);
         std::fprintf(report,"\n");
         int frame=md3_getframeindex(held.context.modelid,frameName.c_str());
