@@ -156,7 +156,7 @@ def recipes(sets=SETS):
         for p in sorted((RECIPES / s).glob('*.py')):
             if p.name.startswith('_'):
                 continue
-            if release and s in GAMES and not re.search(r'^RELEASE\s*=\s*True\b', p.read_text(), re.M):
+            if release and s in GAMES + ('aa',) and not re.search(r'^RELEASE\s*=\s*True\b', p.read_text(), re.M):
                 continue
             out.append((s, p.stem))
     return out

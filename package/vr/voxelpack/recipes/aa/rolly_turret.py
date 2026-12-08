@@ -6,6 +6,8 @@ olive lens sits in each end cap (HUD 7728-7730). AA's pickup voxel (7727_turret)
 voxels long that does not survive the downsample to Voxel Duke density, so the shape is lathed again from kit
 primitives at half its resolution: all original (parts/rolly_turret_shell.vox, drawn by
 parts/src/rolly_turret.py); nothing from AA's voxel or Voxel Duke.
+With the AA install (since 2026-12-08) the model is AA's own pickup voxel at full resolution; the lathed shell is
+by_hand(), used without it.
 """
 
 RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, held by the rear cone (HUD 7725)

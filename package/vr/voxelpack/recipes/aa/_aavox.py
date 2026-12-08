@@ -215,3 +215,47 @@ def trace(m, tile, parts, flip=False, down=1):
         img = img[down // 2::down, down // 2::down]
     m.tiles = {tile: img}
     return m.trace(tile, parts, flip=flip)
+
+
+def paste_scaled(m, name, up, down, at=(0, 0, 0), box=None, orient=None, flip=(), occ_frac=0.45, note=None):
+    """AA's own voxel `name` resampled to up/down of its size and pasted at `at` (orient / flip as Model.aa, applied
+    before the resampling): for a piece that must sit beside parts drawn at another density (a hilt under a drawn
+    blade, a can on a drawn frame, a sleeve under a drawn hood). The voxel is filled solid, each cell repeated `up`
+    times, then down^3 blocks become one voxel (solid when >= occ_frac full; colour = the block's commonest surface
+    colour; AA's magenta marker colour takes its neighbour's). Returns the pasted size. False without the install."""
+    if getattr(m, 'aa_root', None) is None:
+        return False
+    from pathlib import Path
+    from scipy import ndimage
+    from kitbash import Piece
+    from kvx import fill_solid
+    from voxmodel import Shape
+    p = Piece(Path(m.aa_root) / 'voxels' / 'AA_voxels', name, box=[tuple(b) for b in box] if box else None)
+    if orient or flip:
+        p.orient(['xyz'.index(c) for c in orient] if orient else (0, 1, 2), flip)
+    c = p.rgb.astype(int)
+    bad = p.occ & (c[..., 0] > 180) & (c[..., 1] < 80) & (c[..., 2] > 180)
+    good = p.occ & ~bad
+    _, ind = ndimage.distance_transform_edt(~good, return_indices=True)
+    rgb = p.rgb[tuple(ind)]
+    solid = fill_solid(p.occ)
+    for ax in range(3):
+        solid, rgb = np.repeat(solid, up, ax), np.repeat(rgb, up, ax)
+    pads = [(0, (-n) % down) for n in solid.shape]
+    solid, rgb = np.pad(solid, pads), np.pad(rgb, pads + [(0, 0)])
+    X, Y, Z = (n // down for n in solid.shape)
+    ob = solid.reshape(X, down, Y, down, Z, down).transpose(0, 2, 4, 1, 3, 5).reshape(X, Y, Z, -1)
+    cb = rgb.reshape(X, down, Y, down, Z, down, 3).transpose(0, 2, 4, 1, 3, 5, 6).reshape(X, Y, Z, -1, 3)
+    occ = ob.mean(-1) >= occ_frac
+    key = cb[..., 0].astype(np.int32) * 65536 + cb[..., 1].astype(np.int32) * 256 + cb[..., 2]
+    sh = Shape((X, Y, Z))
+    sh.occ = occ
+    for i, j, k in np.argwhere(occ):
+        v, n = np.unique(key[i, j, k][ob[i, j, k]], return_counts=True)
+        best = int(v[np.argmax(n)])
+        sh.rgb[i, j, k] = (best >> 16, (best >> 8) & 255, best & 255)
+    m._paste(sh, at)
+    m._log('aa_voxel', file=f'voxels/AA_voxels/{name}.kvx', box=[list(b) for b in box] if box else None, at=list(at),
+           ops=[f'orient {orient} flip {tuple(flip)}', f'resample x{up}/{down} (solid fill, occupancy >= {occ_frac}, majority colour)'],
+           recolour=None, note=note, voxels=int(occ.sum()), credit="Alien Armageddon 5.66 (the player's install; never redistributed)")
+    return X, Y, Z

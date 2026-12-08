@@ -9,6 +9,8 @@ kept small and black like Dea's glove. All original parts (parts/dea_claw_*.vox,
 parts/src/dea_claw.py); nothing from AA's voxels or Voxel Duke.
 """
 
+RELEASE = True      # done (2026-12-08): follows tile 21919 / its HUD frames (AA has no pickup or voxel), HUD tiles mapped
+
 
 def build(m):
     m.part('dea_claw_mount')
@@ -18,3 +20,8 @@ def build(m):
     m.mark('muzzle', x=(0, 2))
     m.option(handlebar=True, flash=False)
     m.option(hold_note='worn on the hand / forearm, not held by a grip')
+    # HUD 21921-21926: no part moves on its own (lights / the shard's shimmer), all at rest.
+    from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+    from pathlib import Path as _P
+    _s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+    A.animate(m, hud=[(21921, 21926)])
