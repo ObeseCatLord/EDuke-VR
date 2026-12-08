@@ -1,0 +1,89 @@
+"""Shared by the Demon Throne recipes (the user's rule: the game's own voxels where it has them). Demon Throne
+(WGR2, on top of DUKE3D.GRP) ships its pickup voxels loose in WGR2/michaelvoxels/*.KVX (michaelvoxels.def maps
+them to the pickup tiles); they are read from the player's install at build time (EDUKE32_GAME_DT = the WGR2
+folder) and never shipped. Each recipe pastes one of them centred across its width, sets the grip / support /
+trigger / muzzle / casing marks in the pasted voxel's own coordinates (x from the muzzle, y left, z down), the moving
+parts and the HUD-tile frames (as recipes/fury/_gun.py: `hud` every HUD tile as `rest`, `frames` the tiles that show
+a moving part away from rest as fire_NN, NN >= 5, `poses` {NN: {part: key}}). Without the install nothing is built
+(the game draws its own 2D weapon)."""
+import os
+from pathlib import Path
+import numpy as np
+
+_ORG = np.array([96, 80, 96])
+
+
+def root():
+    src = os.environ.get('EDUKE32_GAME_DT')
+    if not src:
+        return None
+    p = Path(src)
+    for cand in (p / 'michaelvoxels', p / 'WGR2' / 'michaelvoxels'):
+        if cand.is_dir():
+            # copied once into the game cache outside the pack with a lower-case .kvx (the kit's reader's name)
+            cache = Path(os.environ.get('EDUKE32_GAME_CACHE', Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache'))
+                                        / 'eduke32-vr/gamecache')) / 'dt' / 'voxels'
+            cache.mkdir(parents=True, exist_ok=True)
+            for f in cand.iterdir():
+                if f.suffix.lower() == '.kvx' and not (cache / (f.stem + '.kvx')).is_file():
+                    (cache / (f.stem + '.kvx')).write_bytes(f.read_bytes())
+            return cache
+    return None
+
+
+def hud_ranges(lines):
+    tile = {}
+    for a, b, f in lines:
+        for t in range(a, b + 1):
+            tile[t] = f
+    out = []
+    for t in sorted(tile):
+        if out and out[-1][1] == t - 1 and out[-1][2] == tile[t]:
+            out[-1][1] = t
+        else:
+            out.append([t, t, tile[t]])
+    return out
+
+
+def paste(m, kvx, at=(0, 0, 0), orient=None, flip=(), box=None):
+    r = root()
+    if r is None:
+        return False
+    name = next((p.stem for p in r.iterdir() if p.stem.lower() == kvx.lower()), kvx)
+
+    def put(a):
+        p = m._piece(r, name, box, a, orient, flip, (), (), None, None, False, None, False)
+        m._log('game_voxel', file=f'WGR2/michaelvoxels/{name}.KVX', game='dt', box=None, at=list(a), ops=p.log['ops'],
+               voxels=int(p.occ.sum()), credit="Demon Throne: the game's own voxel model (the player's install)")
+    put(at)
+    idx = np.argwhere(m.occ) - _ORG
+    y0, y1 = idx[:, 1].min(), idx[:, 1].max()
+    if y0 + y1:
+        m.occ[:] = False
+        m.record.pop()
+        put((at[0], at[1] - int((y0 + y1) // 2), at[2]))
+    return True
+
+
+def gun(m, kvx, length_m, hud, grip, muzzle, trigger=None, support=None, support_hold=None, casing=None, note=None,
+        grip_axis=(0.2, 1.0), hold=None, frames=(), poses=None, parts=(), at=(0, 0, 0), orient=None, flip=(), after=None,
+        extra=None):
+    if not paste(m, kvx, at, orient, flip):
+        return False
+    if after:
+        after(m)
+    for group, x, y, z in parts:
+        m.assign(group, x, y, z)
+    m.mark('grip', **grip)
+    m.mark('muzzle', **muzzle)
+    for k, v in (('trigger', trigger), ('casing', casing), ('support', support)):
+        if v:
+            m.mark(k, **v)
+    if support and support_hold is not None:
+        m.option(support_hold=support_hold)
+    for part in sorted({g for pose in (poses or {}).values() for g in pose}):
+        m.animate(part, {n: dict(pose.get(part, {})) for n, pose in poses.items()})
+    m.option(length_m=length_m, grip_axis=grip_axis, hold=hold if hold is not None else dict(fist={}),
+             hud_tiles=hud_ranges([(a, b, 'rest') for a, b in hud] + [(a, b, 'fire_%02d' % n) for a, b, n in frames]),
+             **({'hold_note': note} if note else {}), **(extra or {}))
+    return True
