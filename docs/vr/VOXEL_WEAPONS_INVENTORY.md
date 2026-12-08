@@ -36,6 +36,45 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   x 89, is 11 voxels = 3.6 cm ahead of the spur's centre, x 100, i.e. just outside the box's front face at 3.5 cm;
   the cylinder swings out to the left on the reload frame only).
 
+**SESSION OF 2026-12-08, PART 2 (models only, viewer of `../eduke32-vr-mods`, no lab): ALIEN ARMAGEDDON DONE.**
+Commits `f05da69`..`fd38b4b` (+ this note). All 58 AA recipes say `RELEASE = True` and the release filter now reads it
+for set `aa` too (`build_recipes.recipes`: `s in GAMES + ('aa',)`; `EDUKE32_VOXEL_RELEASE=1` lists all 58). The 25 that
+were short:
+- **versa_bow**: an archer's hold. A roll about the bore cannot clear the string (its nocking point is on the bore
+  line behind the grip, the forearm runs along it: tried, roll 45 left the string 19 mm from the forearm's axis), so the
+  riser sits on the thumb side of the fist: `palm=(3, -9, 0)` (palm point 5.5 voxels = 3 cm right of the riser's right
+  face) with `hold=dict(fist=dict(half=0.033))` so the fingers still close round the riser's far face; yaw / pitch /
+  roll 0, thumb 85 mm past centre. `work/vx4/bowshell.py NAME [chars]` (FRAME=n) tests the string against the posed
+  hand shells: rest clear by 11.7 mm (Duke's / shared) and 18.1 mm (Wes); fire_05 grazes Wes's sleeve by 4 mm; fire_06 /
+  07 draw past the shell's end. Same lever for any bow (Demon Throne's).
+- **AA's own voxels at full resolution** (were resampled / 2x2x2 + primitives, kept as `resampled()`): disintegrator,
+  plasma_rifle (bullpup: fist on the front pistol grip with the trigger, the rear block is the butt), penetrator
+  (casing), railgun, incinerator, freezer_beam (+ `_aavox.handle` under the rear: the voxel has no grip),
+  dea_laser_minigun (barrel cage turns 30 / 60 / 90 on 21935-21937), rolly_turret (fist on the rear cone, HUD 7725).
+- **No AA voxel -> the pickup traced with hand-set sections** (new: recipe `AATRACE = <tile>` + `_aavox.trace(m, tile,
+  parts, flip, down)`; build_recipes skips the generic auto trace for it, the record keeps `traces_sprites`):
+  chronolator, goop_gun, carbonite_rifle, eviscerator (loop handle's rear bar), cluster_bomb (round, stood up),
+  thermal_detonator, ice_bomb (one ball as the pickup, its 70-px sprite at 4:1). Checked: no `.def` of the install maps
+  a voxel to 13004 / 19915 / 20717 / 22245 / 22262 / 20960 / 22276 (22262 is a tilefromtexture PNG only).
+- **AA voxel pieces under drawn parts** (`_aavox.paste_scaled(m, kvx, up, down, at, box, orient, flip)`: resampled to
+  the drawn parts' density): energy_saber (hilt 10934_vorpal 3:5 under the drawn blade; pitched -50 as wes_blade;
+  one-handed), mando_wrist (mando_glove's sleeve without its fist 2:3 under the drawn hood), juicer (17660_spray can laid
+  along the bore 3:5 on the drawn frame). These recipes now say `AAVOX` (skip the auto trace).
+- **Revisited, own voxel already full size**: circular_saw (handle added under the engine, disc spins 15 / 30 on
+  8860 / 8861, off hand on the top bar), duke_chainsaw, spider_mine (off hand on the stem: both hands on the rim as
+  the HUD), doll_bomb; **no pickup / no voxel, follow the HUD**: annihilator, dea_claw.
+- **HUD tiles mapped per family** (all at rest unless named): disintegrator 21190-21197, plasma 10420-10422,
+  penetrator 8187-8190 / 19907-19908, railgun 5335-5339, incinerator 7792 / 10399, freezer_beam 10395-10396,
+  rolly 7725 / 7776, chronolator 22246-22247, goop 22278-22283, carbonite 20962-20963, eviscerator 22263-22266,
+  cluster 13006-13007, thermal 20713, ice 19914, saber 10928-10939 / 10940-10945 / 20705-20710, wrist 20647-20650,
+  juicer 17656-17659 / 19675-19676 / 20968-20969 / 22274-22275, saw 8859-8861, chainsaw 7642-7644, spider 10704-10705 /
+  19913 / 20675 / 22139, doll 22005, annihilator 21240-21246, claw 21921-21926. Overlays (flames, scopes, heat,
+  glows) are not mapped.
+- Holds (viewer): yaw 0.0 and roll 0.0 on all but dea_claw (handlebar, roll 90) and mando_wrist (worn); pitch
+  -0.3..+0.4. Proof montages `work/vx4/g6_*.png` (full res), `g8_*.png` (traced), `g9_*.png` (the rest), `bow3.png`.
+- Known compromises: the saber's one model keeps the drawn pale-yellow blade (the HUD's blade is yellow / red / green
+  per character); carbonite_rifle's thumbhole struts run along the forearm; versa_bow's fire_05 grazes Wes's sleeve.
+
 **SESSION OF 2026-12-08 (models only, model viewer of `../eduke32-vr-mods`, no lab; read this first).** Commits
 `ec1f8cf`..HEAD. Tools (scratch, `work/vx4/`): `upd.sh aa/a,aa/b` (rebuild with `--aa` + holds into `work/vx/assets`,
 then `solve_supports.py` for those AA names: the builder solves no AA supports), `mv.sh OUT WEAPONS [viewer args]`
