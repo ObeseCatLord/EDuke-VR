@@ -259,8 +259,12 @@ def main():
                 continue
             tile = 30100 + index
             model(md3, md3.with_suffix('.png'), tile, f'vr_{game}_{index}')
+            # A record lists its whole HUD range as `rest` first, then the tiles that show a moving part away from
+            # rest (fire_NN): later ranges win. The game keeps the FIRST line per HUD tile, so write one line each.
+            frames = {}
             for first, last, frame in record.get('hud_tiles', []):
-                hud += [f'{t} {tile} {frame}' for t in range(int(first), int(last) + 1)]
+                frames.update((t, frame) for t in range(int(first), int(last) + 1))
+            hud += [f'{t} {tile} {frame}' for t, frame in sorted(frames.items())]
             holds.append((tile, f"hold_{record.get('hold', {}).get('name', meta.stem)}"))
             notes.append(f'{game} {meta.stem}: {md3}')
         (data / 'hud-model-map.txt').write_text('\n'.join(hud) + '\n')

@@ -3580,19 +3580,21 @@ static void updateCasingPort(WorldModelSample const *held)
         LOG_F(INFO,"OpenXR casing port: model=%d at %.0f,%.0f,%.0f.",reported,at[0],at[1],at[2]);
     }
 }
-struct CasingTrack { int sprite=-1; int32_t born=0; int lastXvel=0; float from[3]{}; CasingPort port; };
+// noted: another game's casing (vrgame.txt "casing"), followed until its sprite is reused for a new one (its
+// script may change the speed after the shot, so Duke's "faster again = a new casing" test does not apply).
+struct CasingTrack { int sprite=-1; int32_t born=0; int lastXvel=0; float from[3]{}; CasingPort port; bool noted=false; };
 static std::vector<CasingTrack> casingTracks;
-// Casings of another game the local player just shot (vrgame.txt "casing"): sprite, totalclock when shot.
-struct NotedCasing { int sprite; int32_t at; };
+// Casings of another game the local player just shot: sprite, totalclock and where it was spawned.
+struct NotedCasing { int sprite; int32_t at; float from[3]; };
 static std::vector<NotedCasing> notedCasings;
-static bool takeNotedCasing(int spriteNum, int32_t now)
+static bool takeNotedCasing(int spriteNum, int32_t now, NotedCasing &taken)
 {
     bool found=false;
     for (size_t k=0;k<notedCasings.size();)
     {
         auto const &c=notedCasings[k];
         bool const stale=now-c.at>60 || now<c.at;   // half a second: a casing shot out of view is left as it is
-        if (c.sprite==spriteNum && !stale) found=true;
+        if (c.sprite==spriteNum && !stale) { found=true; taken=c; }
         if (c.sprite==spriteNum || stale) { notedCasings[k]=notedCasings.back(); notedCasings.pop_back(); continue; }
         ++k;
     }
@@ -3606,7 +3608,11 @@ void G_XRNoteCasing(int playerNum, int tile, int spriteNum)
     auto const &tiles=gameProfile().casingTiles;
     if (std::find(tiles.begin(),tiles.end(),tile)==tiles.end()) return;
     if (notedCasings.size()>=32) notedCasings.erase(notedCasings.begin());
-    notedCasings.push_back({spriteNum,(int32_t)totalclock});
+    auto const &s=sprite[spriteNum];
+    notedCasings.push_back({spriteNum,(int32_t)totalclock,{float(s.x),float(s.y),float(s.z)}});
+    // The sprite slot of an older casing, reused: that one is gone.
+    casingTracks.erase(std::remove_if(casingTracks.begin(),casingTracks.end(),
+                                      [&](CasingTrack const &c) { return c.sprite==spriteNum; }),casingTracks.end());
 }
 
 void G_XRProfileCasingSprite(int spriteNum, tspritetype *t)
@@ -3629,7 +3635,7 @@ void G_XRShellSprite(int spriteNum, tspritetype *t)
     {
         auto &c=casingTracks[k];
         // A track ends with its sprite, after four seconds, or when its slot holds a newer casing.
-        bool const gone=now-c.born>480 || now<c.born || (c.sprite==spriteNum && s.xvel>c.lastXvel);
+        bool const gone=now-c.born>480 || now<c.born || (!c.noted && c.sprite==spriteNum && s.xvel>c.lastXvel);
         if (gone) { c=casingTracks.back(); casingTracks.pop_back(); continue; }
         if (c.sprite==spriteNum) track=&c;
         ++k;
@@ -3639,14 +3645,18 @@ void G_XRShellSprite(int spriteNum, tspritetype *t)
         // Fresh from the local player: the first tics of its flight (it leaves at 20 or 30, 32 faster from a
         // chaingun, slowing by one a tic, and has hardly begun to fall).
         int const v=s.xvel;
-        // Duke's: by their launch speeds. Another game's (vrgame.txt "casing"): noted when the player shot them.
-        bool const fresh=takeNotedCasing(spriteNum,now)
+        // Duke's: by their launch speeds. Another game's (vrgame.txt "casing"): noted when the player shot them,
+        // followed from where they were spawned.
+        NotedCasing noted{};
+        bool const fromNote=takeNotedCasing(spriteNum,now,noted);
+        bool const fresh=fromNote
             || (s.zvel<180 && ((v>=17 && v<=20) || (v>=27 && v<=30) || (v>=49 && v<=52) || (v>=59 && v<=62)));
         if (!casingPort.valid || s.owner!=p->i || !fresh || casingTracks.size()>=64) return;
         casingTracks.push_back({});
         track=&casingTracks.back();
-        track->sprite=spriteNum; track->born=now; track->lastXvel=v;
-        track->from[0]=float(t->x); track->from[1]=float(t->y); track->from[2]=float(t->z);
+        track->sprite=spriteNum; track->born=fromNote ? noted.at : now; track->lastXvel=v; track->noted=fromNote;
+        track->from[0]=fromNote ? noted.from[0] : float(t->x); track->from[1]=fromNote ? noted.from[1] : float(t->y);
+        track->from[2]=fromNote ? noted.from[2] : float(t->z);
         track->port=casingPort;
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
             LOG_F(INFO,"OpenXR casing: sprite=%d tile=%d from the port %.0f,%.0f,%.0f (game spawn %d,%d,%d).",spriteNum,int(s.picnum),
@@ -5400,8 +5410,10 @@ bool prepareHandModel(HandModelSample &sample)
         static int lastWeapon=-1, lastFrame=-1;
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
         if (weapon!=lastWeapon || frame!=lastFrame)
-            LOG_F(INFO,"OpenXR held model: weapon=%d family=%d model=%d frame=%d counter=%d.",weapon,
-                  int(sample.presentation.family),sample.context.modelid,frame,counter);
+            LOG_F(INFO,"OpenXR held model: weapon=%d family=%d model=%d frame=%d counter=%d hudframe=%s.",weapon,
+                  int(sample.presentation.family),sample.context.modelid,frame,counter,
+                  sample.presentation.family==XRWeaponFamily::HudMapped && (unsigned)hudPredictedFrame<hudFrameNames.size()
+                      ? hudFrameNames[hudPredictedFrame].c_str() : "-");
         lastWeapon=weapon; lastFrame=frame;
     }
     if (!md3_gettagposition(sample.context.modelid,"tag_muzzle",&sample.pivot)
@@ -5650,8 +5662,10 @@ static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade
         if (reported.size()<64 && std::find(reported.begin(),reported.end(),tile)==reported.end())
         {
             reported.push_back(tile);
-            LOG_F(INFO,"OpenXR HUD tile: tile=%d segment=%d mapped=%d weapon=%d.",tile,int(receipt.weaponSegment),
-                  (unsigned)tile<hudModelMap.size() ? hudModelMap[tile] : -1,g_player[myconnectindex].ps->curr_weapon);
+            LOG_F(INFO,"OpenXR HUD tile: tile=%d segment=%d mapped=%d frame=%s weapon=%d.",tile,int(receipt.weaponSegment),
+                  (unsigned)tile<hudModelMap.size() ? hudModelMap[tile] : -1,
+                  (unsigned)tile<hudModelFrame.size() && (unsigned)hudModelFrame[tile]<hudFrameNames.size()
+                      ? hudFrameNames[hudModelFrame[tile]].c_str() : "-",g_player[myconnectindex].ps->curr_weapon);
         }
     }
     if (!receipt.weaponSegment) return false;

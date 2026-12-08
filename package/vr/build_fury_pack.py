@@ -123,6 +123,8 @@ def modules_missing():
 
 def notify(text):
     """A desktop notification where there is one (Linux: notify-send); the console text is always printed."""
+    if os.environ.get('EDUKE32_VR_NOTIFY') == '0':   # (tests)
+        return
     if sys.platform.startswith('linux') and shutil.which('notify-send'):
         try:
             subprocess.run(['notify-send', '-a', 'EDuke VR', 'EDuke VR', text], timeout=5,
@@ -158,6 +160,14 @@ def hand_chars():
 
 def build(grp, assets, out, jobs, scratch):
     """Builds into scratch/PACK, then OUT/PACK.zip. Raises RuntimeError on failure."""
+    stub = os.environ.get('EDUKE32_VR_FURY_TEST_STUB')
+    if stub:   # launcher tests (tools/vr/test_fury_launch.py): no real build, a token set or a failure
+        if stub == 'fail':
+            raise RuntimeError('test stub: failing as asked')
+        with zipfile.ZipFile(out / f'{PACK}.zip', 'w') as z:
+            z.writestr('vrpack/pack.txt', f'name={PACK}\nonly_game={GAME}\naddon={GAME} {SIGNATURE}\n')
+            z.writestr(f'vrpack/addons/{GAME}.zip', b'')
+        return 0
     stage = scratch / PACK
     for sub in ('exports/eduke32', 'metadata/assets'):
         (stage / sub).mkdir(parents=True, exist_ok=True)
