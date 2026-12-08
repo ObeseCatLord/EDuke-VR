@@ -165,6 +165,9 @@ def copy_games(dest):
             shutil.copytree(game, dest / game.name)
     # Alien Armageddon 5.66 (a Duke add-on): its VR profile and input fix (package/vr/aa566/) as games/aa.
     shutil.copytree(HERE / 'aa566', dest / 'aa', ignore=shutil.ignore_patterns('README.md'))
+    # The game table the Mods menu reads (data/games.txt): how to find and start every game; the launchers' picker
+    # should read the same lines.
+    shutil.copy2(HERE / 'games.txt', dest.parent / 'games.txt')
 
 
 def copy_mods(dest):

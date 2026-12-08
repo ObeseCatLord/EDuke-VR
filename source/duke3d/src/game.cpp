@@ -38,6 +38,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "sdlayer.h"
 #include "duke3d.h"
 #include "input.h"
+#include "modswitch.h"
 #include "menus.h"
 #include "microprofile.h"
 //#include "minicoro.h"
@@ -376,6 +377,9 @@ void app_exit(int returnCode)
 #endif
     if (returnCode != EXIT_SUCCESS)
         Bexit(returnCode);
+
+    // The Mods menu chose another game: it replaces this process, now that this one has shut down.
+    G_ModSwitchExit();
 
     Bexit(EXIT_SUCCESS);
 }
@@ -7444,6 +7448,10 @@ int app_main(int argc, char const* const* argv)
     LOG_F(INFO, HEAD2 " %s", s_buildRev);
 
     PrintBuildInfo();
+
+    // The Mods menu's game switcher: this start's command line, and "Start in last game".
+    if (G_ModSwitchStartup(argc, argv))
+        app_exit(EXIT_SUCCESS);
 
     if (!g_useCwd)
         G_AddSearchPaths();

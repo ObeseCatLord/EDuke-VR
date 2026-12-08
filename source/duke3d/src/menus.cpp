@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //-------------------------------------------------------------------------
 
 #include "menus.h"
+#include "modswitch.h"
 
 #include "al_midi.h"
 #include "cheats.h"
@@ -463,6 +464,8 @@ MAKE_MENU_TOP_ENTRYLINK( s_NewGame, MEF_MainMenu, MAIN_NEWGAME_INGAME, MENU_NEWV
 static MenuLink_t MEO_MAIN_NEWGAME_NETWORK = { MENU_NETWORK, MA_Advance, };
 MAKE_MENU_TOP_ENTRYLINK( s_SaveGame, MEF_MainMenu, MAIN_SAVEGAME, MENU_SAVE );
 MAKE_MENU_TOP_ENTRYLINK( s_LoadGame, MEF_MainMenu, MAIN_LOADGAME, MENU_LOAD );
+// Mods: the games and mods found beside EDuke VR; choosing one restarts into it (modswitch.cpp).
+MAKE_MENU_TOP_ENTRYLINK( "Mods", MEF_MainMenu, MAIN_MODS, MENU_MODS );
 #ifndef NETCODE_DISABLE
 MAKE_MENU_TOP_ENTRYLINK( "Join Server", MEF_MainMenu, MAIN_JOINSERVER, MENU_NETJOIN );
 #endif
@@ -487,6 +490,7 @@ static MenuEntry_t *MEL_MAIN[] = {
     &ME_MAIN_JOINSERVER,
 #endif
     &ME_MAIN_LOADGAME,
+    &ME_MAIN_MODS,
     &ME_MAIN_OPTIONS,
     &ME_MAIN_HELP,
 #ifndef EDUKE32_RETAIL_MENU
@@ -506,6 +510,7 @@ static MenuEntry_t *MEL_MAIN_INGAME[] = {
 #endif
     &ME_MAIN_SAVEGAME,
     &ME_MAIN_LOADGAME,
+    &ME_MAIN_MODS,
     &ME_MAIN_OPTIONS,
     &ME_MAIN_HELP,
     &ME_MAIN_QUITTOTITLE,
@@ -1437,6 +1442,28 @@ static MenuEntry_t ME_LOAD_EMPTY = MAKE_MENUENTRY( NULL, &MF_Minifont, &MEF_Load
 static MenuEntry_t *ME_LOAD;
 static MenuEntry_t **MEL_LOAD;
 
+// Mods: two actions, then one entry per game found (Menu_PopulateMods).
+static MenuEntryFormat_t MEF_Mods = { 2<<16, -1, 112<<16 };
+static MenuMenuFormat_t MMF_Mods = { { 196<<16, 40<<16, }, 186<<16 };
+static MenuLink_t MEO_MODS_GAME = { MENU_MODSWITCHVERIFY, MA_Advance, };
+static MenuLink_t MEO_MODS_ACTION = { MENU_NULL, MA_None, };
+static MenuEntry_t ME_MODS_SCAN = MAKE_MENUENTRY( "Scan for games", &MF_Minifont, &MEF_Mods, &MEO_MODS_ACTION, Link );
+static char MenuModsAutostart[48];
+static MenuEntry_t ME_MODS_AUTOSTART = MAKE_MENUENTRY( MenuModsAutostart, &MF_Minifont, &MEF_Mods, &MEO_MODS_ACTION, Link );
+static MenuEntry_t ME_MODS_TEMPLATE = MAKE_MENUENTRY( NULL, &MF_Minifont, &MEF_Mods, &MEO_MODS_GAME, Link );
+static MenuEntry_t *ME_MODS;
+static MenuEntry_t **MEL_MODS;
+static constexpr int MODS_ACTIONS = 2;
+static char **MenuModsNames;
+static int MenuModsPreviewFor = -2;   // the game whose picture is in TILE_LOADSHOT
+static int MenuModsChosen = -1;
+static char MenuModsError[160];
+#ifdef USE_OPENXR
+static int m_vrPageFlick;             // a right-stick flick this frame (G_XRMenuPageFlick)
+#else
+static constexpr int m_vrPageFlick = 0;
+#endif
+
 static char const s_NewSaveGame[] = "(New Save Game)";
 static MenuString_t MEO_SAVE_TEMPLATE = MAKE_MENUSTRING( NULL, &MF_Minifont, MAXSAVEGAMENAME, 0 );
 static MenuString_t MEO_SAVE_NEW = MAKE_MENUSTRING( NULL, &MF_Minifont, MAXSAVEGAMENAME, 0 );
@@ -1952,6 +1979,7 @@ static MenuMenu_t M_SCREENSETUP = MAKE_MENUMENU( "HUD Setup", &MMF_BigOptions, M
 static MenuMenu_t M_DISPLAYSETUP = MAKE_MENUMENU( "Display Setup", &MMF_BigOptions, MEL_DISPLAYSETUP );
 static MenuMenu_t M_LOAD = MAKE_MENUMENU_CUSTOMSIZE( s_LoadGame, &MMF_LoadSave, MEL_LOAD );
 static MenuMenu_t M_SAVE = MAKE_MENUMENU_CUSTOMSIZE( s_SaveGame, &MMF_LoadSave, MEL_SAVE );
+static MenuMenu_t M_MODS = MAKE_MENUMENU_CUSTOMSIZE( "Mods", &MMF_Mods, MEL_MODS );
 static MenuMenu_t M_SOUND = MAKE_MENUMENU( "Sound Setup", &MMF_BigOptions, MEL_SOUND );
 static MenuMenu_t M_SOUND_DEVSETUP = MAKE_MENUMENU( "Device Configuration", &MMF_BigOptions, MEL_SOUND_DEVSETUP );
 #ifdef USE_VOICECHAT
@@ -2004,6 +2032,8 @@ static MenuVerify_t M_KEYOVERRIDEVERIFY = { CURSOR_BOTTOMRIGHT, MENU_KEYBOARDKEY
 #ifdef USE_OPENXR
 static MenuVerify_t M_VRRESTARTVERIFY = { CURSOR_CENTER_2LINE, MENU_VRSETUP, MA_None, };
 #endif
+static MenuVerify_t M_MODSWITCHVERIFY = { CURSOR_CENTER_3LINE, MENU_MODSWITCHBUILD, MA_None, };
+static MenuMessage_t M_MODSWITCHBUILD = { CURSOR_BOTTOMRIGHT, MENU_MODS, MA_Return, };
 
 static MenuMessage_t M_NETWAITMASTER = { CURSOR_BOTTOMRIGHT, MENU_NULL, MA_None, };
 static MenuMessage_t M_NETWAITVOTES = { CURSOR_BOTTOMRIGHT, MENU_NULL, MA_None, };
@@ -2093,6 +2123,7 @@ static Menu_t Menus[] = {
     { &M_VRSETUP, MENU_VRSETUP, MENU_OPTIONS, MA_Return, Menu },
 #endif
 #endif
+    { &M_MODS, MENU_MODS, MENU_MAIN, MA_Return, List },
     { &M_SAVESETUP, MENU_SAVESETUP, MENU_OPTIONS, MA_Return, Menu },
     { &M_SAVECLEANVERIFY, MENU_SAVECLEANVERIFY, MENU_SAVESETUP, MA_None, Verify },
     { &M_RESETSTATSVERIFY, MENU_RESETSTATSVERIFY, MENU_SAVESETUP, MA_None, Verify },
@@ -2122,6 +2153,8 @@ static Menu_t Menus[] = {
 #ifdef USE_OPENXR
     { &M_VRRESTARTVERIFY, MENU_VRRESTARTVERIFY, MENU_VRSETUP, MA_None, Verify },
 #endif
+    { &M_MODSWITCHVERIFY, MENU_MODSWITCHVERIFY, MENU_MODS, MA_None, Verify },
+    { &M_MODSWITCHBUILD, MENU_MODSWITCHBUILD, MENU_MODS, MA_Return, Message },
     { &M_ADULTPASSWORD, MENU_ADULTPASSWORD, MENU_GAMESETUP, MA_None, TextForm },
     { &M_RESETPLAYER, MENU_RESETPLAYER, MENU_CLOSE, MA_None, Verify },
     { &M_BUYDUKE, MENU_BUYDUKE, MENU_EPISODE, MA_Return, Message },
@@ -3202,6 +3235,8 @@ static void Menu_Pre(MenuID_t cm)
         MenuEntry_HideOnCondition(&ME_MAIN_JOINSERVER, !DUKE || g_netServer || g_netClient || ud.recstat == 2);
 # endif
 #endif
+        // A switch restarts the game: not in a multiplayer game (the others would be left behind).
+        MenuEntry_DisableOnCondition(&ME_MAIN_MODS, g_netServer || g_netClient || numplayers > 1);
         if ((g_netServer || ud.multimode > 1) && ud.recstat != 2)
         {
             ME_MAIN_NEWGAME.entry = &MEO_MAIN_NEWGAME_NETWORK;
@@ -3548,6 +3583,7 @@ static void Menu_PreDrawBackground(MenuID_t cm, const vec2_t origin)
             rotatesprite_fs(origin.x + (MENU_MARGIN_CENTER<<16), origin.y + (100<<16), 65536L,0,2504+cm-MENU_CREDITS,0,0,10+64);
         break;
 
+    case MENU_MODS:
     case MENU_LOAD:
     case MENU_SAVE:
         if (FURY)
@@ -3630,6 +3666,117 @@ static void msaveloadtext(const vec2_t& origin, int level, int volume, int skill
         Bsprintf(tempbuf, "%dhp", health);
         mminitext(origin.x + (xoffset2 << 16), origin.y + (yoffset << 16), tempbuf, MF_Minifont.pal_selected_right);
     }
+}
+
+static void Menu_UpdateModsAutostartName()
+{
+    Bsnprintf(MenuModsAutostart, sizeof(MenuModsAutostart), "Start in last game: %s", G_ModSwitchAutostart() ? "On" : "Off");
+}
+
+// The Mods list: the actions, then each game found (the running one marked).
+static void Menu_PopulateMods(bool rescan)
+{
+    int const count = G_ModSwitchScan(rescan);
+    if (MenuModsNames)
+    {
+        for (int i = 0; i < M_MODS.numEntries - MODS_ACTIONS; ++i) Xfree(MenuModsNames[i]);
+        Xfree(MenuModsNames);
+    }
+    MenuModsNames = (char **)Xcalloc(max(count, 1), sizeof(char *));
+    ME_MODS = (MenuEntry_t *)Xrealloc(ME_MODS, max(count, 1) * sizeof(MenuEntry_t));
+    MEL_MODS = (MenuEntry_t **)Xrealloc(MEL_MODS, (count + MODS_ACTIONS) * sizeof(MenuEntry_t *));
+    MEL_MODS[0] = &ME_MODS_SCAN;
+    MEL_MODS[1] = &ME_MODS_AUTOSTART;
+    Menu_UpdateModsAutostartName();
+    for (int i = 0; i < count; ++i)
+    {
+        auto const game = G_ModSwitchGame(i);
+        ME_MODS[i] = ME_MODS_TEMPLATE;
+        MenuModsNames[i] = Xstrdup(game->running ? (std::string("* ") + game->name).c_str() : game->name.c_str());
+        ME_MODS[i].name = MenuModsNames[i];
+        MenuEntry_DisableOnCondition(&ME_MODS[i], !game->problem.empty());
+        MEL_MODS[i + MODS_ACTIONS] = &ME_MODS[i];
+    }
+    M_MODS.entrylist = MEL_MODS;
+    M_MODS.numEntries = count + MODS_ACTIONS;
+    int const pick = G_ModSwitchLast() >= 0 ? G_ModSwitchLast() : G_ModSwitchRunning();
+    M_MODS.currentEntry = clamp(pick >= 0 ? pick + MODS_ACTIONS : (count ? MODS_ACTIONS : 0), 0, M_MODS.numEntries - 1);
+    Menu_AdjustForCurrentEntryAssignmentBlind(&M_MODS);
+    MenuModsPreviewFor = -2;
+}
+
+// Word-wrapped mini text; returns the next line's y.
+static int32_t Menu_DrawModsText(vec2_t const origin, int32_t x, int32_t y, int32_t yend, char const *text, int32_t pal, int32_t width = 42)
+{
+    std::string rest = text ? text : "";
+    while (!rest.empty() && y <= yend)
+    {
+        size_t cut = rest.size();
+        if ((int32_t)cut > width)
+        {
+            cut = rest.rfind(' ', width);
+            if (cut == std::string::npos || cut == 0) cut = width;
+        }
+        mminitext(origin.x + (x<<16), origin.y + (y<<16), rest.substr(0, cut).c_str(), pal);
+        rest = rest.substr(cut);
+        while (!rest.empty() && rest[0] == ' ') rest.erase(0, 1);
+        y += 8;
+    }
+    return y;
+}
+
+static void Menu_DrawMods(vec2_t const origin)
+{
+    Menu_BlackRectangle(origin.x + (14<<16), origin.y + (36<<16), 178<<16, 156<<16, 1);
+    int const game = M_MODS.currentEntry - MODS_ACTIONS;
+    auto const info = G_ModSwitchGame(game);
+    int32_t const pal = MF_Minifont.pal_deselected_right, palHi = MF_Minifont.pal_selected_right;
+    if (!info)
+    {
+        int32_t y = 44;
+        if (M_MODS.currentEntry == 0)
+            y = Menu_DrawModsText(origin, 20, y, 186, "Scan for games: look again for games and mods beside EDuke VR, in its play "
+                                  "folder's subfolders, in Duke 3D's data folder and in the folders named in data/modswitch.cfg "
+                                  "(\"path FOLDER\" lines).", pal);
+        else
+            y = Menu_DrawModsText(origin, 20, y, 186, "Start in last game: when on, starting Duke 3D (play.sh / play.bat) goes "
+                                  "straight on to the game you chose here last.", pal);
+        if (!G_ModSwitchCount())
+            Menu_DrawModsText(origin, 20, y + 8, 186, *G_ModSwitchTable() ? "No games found." : "No games.txt found beside EDuke VR.", palHi);
+        return;
+    }
+    if (MenuModsPreviewFor != game)
+    {
+        // The game's own picture (its title or menu art, or a picture in its folder) in TILE_LOADSHOT, stored the way
+        // a savegame's screenshot is (320x200, drawn turned and flipped).
+        walock[TILE_LOADSHOT] = CACHE1D_PERMANENT;
+        if (waloff[TILE_LOADSHOT] == 0)
+            g_cache.allocateBlock(&waloff[TILE_LOADSHOT], 320*200, &walock[TILE_LOADSHOT]);
+        tilesiz[TILE_LOADSHOT].x = 200;
+        tilesiz[TILE_LOADSHOT].y = 320;
+        if (waloff[TILE_LOADSHOT])
+        {
+            G_ModSwitchPreview(game, (uint8_t *)waloff[TILE_LOADSHOT]);
+            tileInvalidate(TILE_LOADSHOT, 0, 255);
+        }
+        MenuModsPreviewFor = game;
+    }
+    if (waloff[TILE_LOADSHOT])
+        rotatesprite_fs(origin.x + (103<<16), origin.y + (87<<16), 65536>>1, 512, TILE_LOADSHOT, -32, 0, 4+10+64);
+    int32_t y = 140;
+    std::string title = info->name;
+    if (info->running) title += "  (running now)";
+    y = Menu_DrawModsText(origin, 18, y, 186, title.c_str(), palHi);
+    std::string by;
+    if (!info->by.empty()) by = "By " + info->by;
+    if (!info->version.empty()) by += (by.empty() ? "Version " : ", version ") + info->version;
+    if (!by.empty()) y = Menu_DrawModsText(origin, 18, y, 186, by.c_str(), pal);
+    y = Menu_DrawModsText(origin, 18, y, 170, info->about.c_str(), pal);
+    y = Menu_DrawModsText(origin, 18, y, 178, ("VR: " + info->vr).c_str(), pal);
+    std::string const where = info->file.empty() ? info->dir : info->file;
+    std::string const shortWhere = where.size() > 42 ? "..." + where.substr(where.size() - 39) : where;
+    if (!info->problem.empty()) Menu_DrawModsText(origin, 18, y, 186, info->problem.c_str(), palHi);
+    else Menu_DrawModsText(origin, 18, y, 186, shortWhere.c_str(), pal, 44);
 }
 
 static void Menu_PreDraw(MenuID_t cm, MenuEntry_t* entry, const vec2_t origin)
@@ -3775,6 +3922,57 @@ static void Menu_PreDraw(MenuID_t cm, MenuEntry_t* entry, const vec2_t origin)
         Bsprintf(tempbuf, "Load last game:\n\"%s\"", g_quickload->name);
         Menu_DrawVerifyPrompt(origin.x, origin.y, tempbuf, 2);
         break;
+
+    case MENU_MODS:
+        Menu_DrawMods(origin);
+        break;
+
+    case MENU_MODSWITCHVERIFY:
+    {
+        videoFadeToBlack(1);
+        auto const game = G_ModSwitchGame(MenuModsChosen);
+        if (game)
+        {
+            Bsnprintf(tempbuf, sizeof(tempbuf), "%s %s?\nUnsaved progress will be lost.", game->running ? "Restart" : "Switch to",
+                      game->name.c_str());
+            Menu_DrawVerifyPrompt(origin.x, origin.y, tempbuf, 2);
+        }
+        break;
+    }
+
+    case MENU_MODSWITCHBUILD:
+    {
+        videoFadeToBlack(1);
+        auto const game = G_ModSwitchGame(MenuModsChosen);
+        if (MenuModsError[0])
+        {
+            mgametextcenter(origin.x, origin.y + (80<<16), game ? game->name.c_str() : "");
+            Menu_DrawModsText(origin, 40, 100, 150, MenuModsError, MF_Minifont.pal_selected_right, 58);
+            mgametextcenter(origin.x, origin.y + (160<<16), "Press a key to go back.");
+            break;
+        }
+        int const state = G_ModSwitchPreparing();
+        if (state == 1)
+        {
+            int32_t y = Menu_DrawModsText(origin, 30, 70, 130, G_ModSwitchPrepareNotice(), MF_Minifont.pal_selected_right, 62);
+            int const seconds = G_ModSwitchPrepareSeconds();
+            Bsnprintf(tempbuf, sizeof(tempbuf), "%d:%02d", seconds / 60, seconds % 60);
+            mgametextcenter(origin.x, origin.y + ((y + 8)<<16), tempbuf);
+            Menu_DrawModsText(origin, 30, y + 28, 160, G_ModSwitchPrepareLastLine(), MF_Minifont.pal_deselected_right, 62);
+            mgametextcenter(origin.x, origin.y + (176<<16), "Escape cancels.");
+            break;
+        }
+        // Ready: the game quits and starts the chosen one.
+        mgametextcenter(origin.x, origin.y + (90<<16), "Starting...");
+        if (game) mgametextcenter(origin.x, origin.y + (104<<16), game->name.c_str());
+        if (G_ModSwitchPending())
+        {
+            static int quitAsked;
+            if (!quitAsked++) LOG_F(INFO, "Mods: quitting to start %s.", game ? game->name.c_str() : "the chosen game");
+            quitevent = 1;   // quit as closing the window does (G_HandleWindowClose: no end screens)
+        }
+        break;
+    }
 
     case MENU_LOAD:
     {
@@ -4607,6 +4805,21 @@ static void Menu_EntryLinkActivate(MenuEntry_t *entry)
 {
     switch (g_currentMenu)
     {
+    case MENU_MODS:
+        if (entry == &ME_MODS_SCAN)
+            Menu_PopulateMods(true);
+        else if (entry == &ME_MODS_AUTOSTART)
+        {
+            G_ModSwitchSetAutostart(!G_ModSwitchAutostart());
+            Menu_UpdateModsAutostartName();
+        }
+        else
+        {
+            MenuModsChosen = M_MODS.currentEntry - MODS_ACTIONS;
+            MenuModsError[0] = 0;
+        }
+        break;
+
     case MENU_EPISODE:
         if (entry != &ME_EPISODE_USERMAP)
         {
@@ -5312,6 +5525,18 @@ static void Menu_Verify(int32_t input)
 {
     switch (g_currentMenu)
     {
+    case MENU_MODSWITCHVERIFY:
+        MenuModsError[0] = 0;
+        if (input)
+        {
+            // Remember the choice; run its prepare step (Ion Fury's model build) or get the relaunch ready. The
+            // build screen (MENU_MODSWITCHBUILD) then quits the game, which starts the chosen one.
+            std::string error;
+            if (!G_ModSwitchBegin(MenuModsChosen, error))
+                Bstrncpyz(MenuModsError, error.c_str(), sizeof(MenuModsError));
+        }
+        break;
+
     case MENU_SAVECLEANVERIFY:
         if (input)
         {
@@ -5994,6 +6219,14 @@ static void Menu_AboutToStartDisplaying(Menu_t * m)
         VM_OnEvent(EVENT_CSPOPULATEMENU, -1, myconnectindex);
         break;
 #endif
+
+    case MENU_MODS:
+        // Back from a cancelled build: the switch is off.
+        if (G_ModSwitchPreparing() == 1 || G_ModSwitchPending())
+            G_ModSwitchCancel();
+        if (g_previousMenu != MENU_MODSWITCHVERIFY && g_previousMenu != MENU_MODSWITCHBUILD)
+            Menu_PopulateMods(false);
+        break;
 
     case MENU_LOAD:
         if (FURY)
@@ -8564,7 +8797,7 @@ static void Menu_RunInput(Menu_t *cm)
                 Menu_AnimateChange(cm->parentID, cm->parentAnimation);
             }
 
-            if (I_CheckAllInput())
+            if (I_CheckAllInput() && !(g_currentMenu == MENU_MODSWITCHBUILD && !MenuModsError[0]))
             {
                 auto message = (MenuMessage_t*)cm->object;
 
@@ -8849,7 +9082,7 @@ static void Menu_RunInput(Menu_t *cm)
 
                     currentry = Menu_RunInput_Menu_Movement(menu, MM_Down);
                 }
-                else if (KB_KeyPressed(sc_PgUp) || MOUSE_GetButtons() & M_WHEELUP)
+                else if (KB_KeyPressed(sc_PgUp) || MOUSE_GetButtons() & M_WHEELUP || m_vrPageFlick < 0)
                 {
                     if (cm->type != List)
                         break;
@@ -8866,7 +9099,7 @@ static void Menu_RunInput(Menu_t *cm)
 
                     Menu_RunInput_Menu_MovementVerify(menu);
                 }
-                else if (KB_KeyPressed(sc_PgDn) || MOUSE_GetButtons() & M_WHEELDOWN)
+                else if (KB_KeyPressed(sc_PgDn) || MOUSE_GetButtons() & M_WHEELDOWN || m_vrPageFlick > 0)
                 {
                     if (cm->type != List)
                         break;
@@ -9078,6 +9311,10 @@ void M_DisplayMenus(void)
     if (mousestatus && g_mouseClickState == MOUSE_PRESSED)
         m_mousedownpos = m_mousepos;
 
+#ifdef USE_OPENXR
+    // A right-stick flick pages a long list (the Mods menu), as the mouse wheel and Page Up/Down do.
+    m_vrPageFlick = g_currentMenu == MENU_MODS ? G_XRMenuPageFlick() : 0;
+#endif
     Menu_RunInput(m_currentMenu);
 
     g_player[myconnectindex].ps->gm &= (0xff-MODE_TYPE);
