@@ -3,12 +3,12 @@
 A black recurve bow held upright in the fist, as the HUD frames show it: a dark skeleton riser with the arrow
 shelf and sight window above a wrapped grip, dark red marks on the riser, flat black limbs sweeping back to
 recurved tips, and the thin pale string behind them with a red nocking point (where the off hand draws).
-All original parts (parts/versa_bow_bow.vox, drawn by parts/src/versa_bow.py) at Voxel Duke density: AA's own
-pickup voxel (8938_bow) is twice as fine and its thin limbs and one-voxel string do not survive halving, so it
-was only looked at for the proportions. Nothing from AA's voxels or Voxel Duke is in the model.
+Built from AA's own pickup voxel (8938_bow) at full resolution; the hand-drawn bow
+(parts/versa_bow_bow.vox) is by_hand(), for builds without the AA install.
 The bow's length is its height: the v6 height is matched (scale_axis=2).
 """
 
+RELEASE = True      # done (2026-12-08): own voxel, archer's hold (string beside the forearm), string frames
 AAVOX = '8938_bow'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
 import math
 from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
@@ -40,7 +40,8 @@ def build(m):
                    marks=dict(grip=dict(x=(0, 6), y=(-3, 3), z=(-7, 7)), support=dict(x=(37, 41), y=(-2, 2), z=(-3, 3)),
                               muzzle=dict(x=(0, 2), z=(-3, 3))),
                    grip_axis=(0.0, 1.0), support_hold=dict(kind='peg'),
-                   note='a bow: the fist on the riser grip, the off hand on the string behind it (HUD 8930-8937)',
+                   hold=dict(fist=dict(half=0.033)),
+                   note='a bow: the fist on the riser grip with the riser on the thumb side of the fist so the string passes beside the forearm, the off hand on the string behind it (HUD 8930-8937)',
                    parts=[('string_u', (36, 42), (-3, 3), (-64, 0)), ('string_l', (36, 42), (-3, 3), (1, 66))],
                    hud=[(8930, 8937), (19280, 19287)],
                    frames=[(8933, 8933, 5), (8934, 8934, 6), (8935, 8936, 7), (19283, 19283, 5), (19284, 19284, 6),
@@ -48,3 +49,11 @@ def build(m):
                    poses={5: draw(8), 6: draw(16), 7: draw(24)}):
         return by_hand(m)
     m.option(scale_axis=2, flash=False)              # the bow's length is its height (v6's); no muzzle flash
+    # An archer's hold (the user's rule for bows, 2026-12-08): the riser lies across the fingers on the thumb side of
+    # the fist, so the bow's plane (and its string) passes BESIDE the forearm, not through it. Rolling the hand about
+    # the bore cannot do that (the string's nocking point is on the bore line behind the grip, the forearm runs along
+    # it): the palm point is set 5.5 voxels (3 cm) right of the riser's right face and the nominal handle widened
+    # (half 33 mm) so the fingers still close round the riser's far face. The forearm stays straight (yaw / pitch /
+    # roll 0). Checked with work/vx4/bowshell.py (string against the posed shells): rest 11.7 mm clear of Duke's /
+    # 18.1 mm of Wes's forearm; fire_05 grazes Wes's sleeve by 4 mm; fire_06 / 07 draw past the shell's end.
+    m.option(palm=(3, -3.5 - 5.5, 0))
