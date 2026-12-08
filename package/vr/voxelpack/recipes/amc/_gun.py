@@ -1,6 +1,7 @@
 """Shared by the AMC Squad recipes: a weapon traced from its side-view picture (the loadout screen's preview tile,
 CODE/GUI/LOADOUT/<CHAR>_LO.CON `rotatesprite 288 148 ... <tile>`: the weapon's left side, muzzle to the left, the
-same pictures the game shows for each gun; AMC Squad has no per-gun world pickup sprites), with hand-set
+same tile is the gun's pickup picture: WEAPON_TILE[slot] in CODE/PLAYER/CHAR/<NAME>.CON, shown on pickup by the
+generic slot pickups of ACTORS/ITEMS/WEAPONS.CON), with hand-set
 cross-sections, marks and the HUD tiles that show it (CODE/WEAP_DISP/WEP_<CHAR>.CON). Tile numbers are AMC's own
 (the AMC engine build moves the VR tiles by +20400; build_vr_def handles that). The art is read at build time from
 the player's AMCART.GRP (EDUKE32_GAME_AMC = a folder with its tiles*.art and PALETTE.DAT); nothing of AMC is kept.
