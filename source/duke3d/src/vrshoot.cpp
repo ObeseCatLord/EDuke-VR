@@ -2,6 +2,7 @@
 #include "duke3d.h"
 #include "vrshoot.h"
 #include <algorithm>
+#include <vector>
 #include <cmath>
 
 namespace
