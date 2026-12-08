@@ -4,7 +4,14 @@
 #
 #   eduke32-vr-play [--aa AA_DIR] [--game TC_DIR] [--grp DUKE3D.GRP] [--left] [--no-models] [--release] [--glow] [--pack NAME]
 #                   [--assets DUKE_VR_ASSETS] [--binary EDUKE32_XR] [--binary-amc EDUKE32_XR_AMC] [--voxel-zip ZIP] [--no-voxel-build]
-#                   [--no-fury-build] [--build-packs] [--desktop] [-- eduke32 args]
+#                   [--no-fury-build] [--build-packs] [--desktop] [--pick [N]] [--list-games] [--games-dir DIR]
+#                   [--dry-run] [-- eduke32 args]
+#
+# Games in one folder: --pick lists every game found in the folder EDuke VR is unpacked in and its subfolders
+# (--games-dir DIR another; links are followed): Duke Nukem 3D GRPs and the add-ons Life's a Beach, D.C. and
+# Nuclear Winter, Alien Armageddon, Demon Throne, AMC Squad, A.W.O.L. and Ion Fury, and starts the one you pick
+# by number (--pick N without asking). Started with no arguments at all from a terminal, it asks the same way.
+# --list-games only lists them; --dry-run prints what would start and starts nothing.
 #
 # Stock Duke: pass --grp (or run where DUKE3D.GRP is found natively).
 # Alien Armageddon 5.66: pass --aa with the install directory; the shipped
@@ -43,6 +50,8 @@ binary_amc="${EDUKE32_VR_BINARY_AMC:-}"
 [[ -z $binary_amc ]] || binary_amc=$(realpath -m "$binary_amc")   # absolute: the script cd's into the game folder
 aa="" game="" game_id="" grp="" models=1 release="" glow="" pack="" default_pack="" voxel_zip="" no_voxel="" build_only="" desktop=""
 no_fury="" force_fury=""
+pick="" pick_n="" list_games="" games_dir="" dry_run=""
+[[ $# -eq 0 && -t 0 && -t 1 ]] && pick=1   # no arguments from a terminal: the game picker
 # Personal defaults (never shipped): ~/.config/eduke32-vr/launcher.conf, e.g. "pack=dnf-private" or
 # "voxel_zip=/path/to/voxel_duke3d.zip". The pack is only the default; the game's VR Setup choice wins.
 conf="${XDG_CONFIG_HOME:-$HOME/.config}/eduke32-vr/launcher.conf"
@@ -53,8 +62,8 @@ fi
 args=()
 while (($#)); do
     case "$1" in
-        --aa) aa=$(cd "$2" && pwd); shift 2 ;;
-        --game) game=$(cd "$2" && pwd); shift 2 ;;
+        --aa) aa=$(cd -P "$2" && pwd); shift 2 ;;
+        --game) game=$(cd -P "$2" && pwd); shift 2 ;;   # -P: find does not enter a link given as its start
         --grp) grp=$(realpath "$2"); shift 2 ;;
         --left) export EDUKE32_XR_AIM="${EDUKE32_XR_AIM:-left}"; shift ;;
         --no-models) models=0; shift ;;
@@ -70,11 +79,49 @@ while (($#)); do
         --fury-build) force_fury=1; shift ;;   # build it even with --no-voxel-build (tests)
         --build-packs) build_only=1; shift ;;
         --desktop) desktop=1; shift ;;
+        --pick) pick=1; shift; [[ ${1:-} =~ ^[0-9]+$ ]] && { pick_n=$1; shift; } ;;
+        --list-games) list_games=1; shift ;;
+        --games-dir) games_dir=$(cd -P "$2" && pwd); shift 2 ;;
+        --dry-run) dry_run=1; shift ;;
         --) shift; args+=("$@"); break ;;
         -h|--help) sed -n '3,30p' "$0"; exit 0 ;;
         *) args+=("$1"); shift ;;
     esac
 done
+# The game picker: every game under the games folder (default: the folder EDuke VR is unpacked in, i.e. the one
+# holding this checkout or release tree), three folders down, links followed.
+if [[ -n $pick || -n $list_games ]]; then
+    [[ -n $games_dir ]] || games_dir=$(cd -P "$repo/.." && pwd)
+    mapfile -t found_games < <(find -L "$games_dir" -maxdepth 4 \( -path "$repo" -o -name .git -o -name 'duke-vr-assets' \) -prune -o -type f \
+        \( -iname fury.grp -o -iname WGR2.grp -o -iname AMCSQUAD.GRP -o -iname awol.grp -o -iname AA.grp -o -iname DUKE3D.GRP \
+        -o -iname vacation.grp -o -iname dukedc.grp -o -iname nwinter.grp \) -print 2>/dev/null | sort)
+    game_label() {
+        case "$(basename "$1" | tr '[:upper:]' '[:lower:]')" in
+            duke3d.grp) echo "Duke Nukem 3D" ;; vacation.grp) echo "Duke Nukem 3D: Life's a Beach" ;;
+            dukedc.grp) echo "Duke Nukem 3D: Duke It Out in D.C." ;; nwinter.grp) echo "Duke Nukem 3D: Nuclear Winter" ;;
+            aa.grp) echo "Alien Armageddon" ;; wgr2.grp) echo "Demon Throne" ;; amcsquad.grp) echo "AMC Squad" ;;
+            awol.grp) echo "A.W.O.L." ;; fury.grp) echo "Ion Fury" ;;
+        esac
+    }
+    ((${#found_games[@]})) || { echo "eduke32-vr-play: no games found in $games_dir" >&2; exit 2; }
+    for i in "${!found_games[@]}"; do printf '%2d) %s (%s)\n' $((i + 1)) "$(game_label "${found_games[i]}")" "${found_games[i]#"$games_dir"/}"; done
+    [[ -n $list_games ]] && exit 0
+    [[ -n $pick_n ]] || read -rp "Play which game (number)? " pick_n || exit 1
+    [[ $pick_n =~ ^[0-9]+$ ]] && ((pick_n >= 1 && pick_n <= ${#found_games[@]})) || { echo "eduke32-vr-play: no game $pick_n" >&2; exit 2; }
+    picked=${found_games[pick_n - 1]}; picked_dir=$(cd -P "$(dirname "$picked")" && pwd)   # a linked folder: its real path
+    base_grp=""
+    for g in "${found_games[@]}"; do [[ $(basename "$g" | tr '[:upper:]' '[:lower:]') == duke3d.grp ]] && { base_grp=$g; break; }; done
+    case "$(basename "$picked" | tr '[:upper:]' '[:lower:]')" in
+        duke3d.grp) grp=$picked ;;
+        vacation.grp|dukedc.grp|nwinter.grp)
+            [[ -n $grp || -z $base_grp ]] || grp=$base_grp
+            args+=(-j "$picked_dir" -grp "$(basename "$picked")")
+            [[ $(basename "$picked" | tr '[:upper:]' '[:lower:]') == nwinter.grp ]] && args+=(-x NWINTER.CON) ;;
+        aa.grp) aa=$picked_dir; [[ -n $grp || -z $base_grp ]] || grp=$base_grp ;;
+        *) game=$picked_dir ;;
+    esac
+    echo "eduke32-vr-play: $(game_label "$picked") (${picked#"$games_dir"/})" >&2
+fi
 # A total conversion: which one, by its main data file. Its art uses its own tile numbers, so no
 # Duke model pack is loaded (the VR hands and weapon cards are drawn from the game's own HUD art).
 game_grp="" game_dirs=()
@@ -263,6 +310,10 @@ fi
 # A model set chosen in the game's VR Setup menu asks for a restart: the game saves its choice,
 # writes this file and quits, and the next round loads it (a --pack given for the first run no
 # longer applies).
+if [[ -n $dry_run ]]; then
+    echo "eduke32-vr-play: would start $binary${game:+ with the game in $game}${aa:+ with Alien Armageddon from $aa}${grp:+ with $grp} (${desktop:+desktop}${desktop:-VR}); dry run, nothing started" >&2
+    exit 0
+fi
 voxel_pack
 fury_pack
 if [[ -n $build_only ]]; then

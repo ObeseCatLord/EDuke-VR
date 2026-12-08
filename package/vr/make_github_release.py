@@ -99,6 +99,9 @@ have a VR Setup option with a button fallback. Optional, for a voxel world and D
 Voxel Duke Nukem 3D (voxel_duke3d.zip, https://www.moddb.com/mods/voxel-duke-nukem-3d) next to the play
 script, in data/ or in Downloads. The play script builds a "Voxel Duke" model set from it once (about
 half an hour; needs Python 3 with numpy, scipy and Pillow); choose it in VR Setup > Models.
+All your games in one place: put this folder and your game and mod folders (Duke Nukem 3D with its add-on GRPs,
+Alien Armageddon, Demon Throne, AMC Squad, A.W.O.L., Ion Fury) in one folder, or put them inside this one, and run
+play-game with no arguments: it lists every game it finds and starts the one whose number you type.
 Ion Fury (play-game with its install folder): its 3D weapons are built on this computer from your own
 fury.grp the first time you start it (a few minutes; the same Python 3 with numpy, scipy and Pillow as Voxel
 Duke); no Ion Fury art is included in EDuke VR. Without them Ion Fury draws its own 2D weapons.

@@ -181,34 +181,103 @@ SH_PLAY = sh_script(r'''# ./play.sh [vr|desktop] [extra EDuke32 arguments]   (de
 mode=${1:-vr}; [[ $# -gt 0 ]] && shift
 run "$mode" "${grp[@]}" "$@"
 ''')
-SH_GAME = sh_script(r'''# ./play-game.sh GAME_FOLDER [vr|desktop]   another EDuke32 game you own, from its install folder:
+SH_GAME = sh_script(r'''# ./play-game.sh [GAME_FOLDER|NUMBER] [vr|desktop]   another EDuke32 game you own, from its install folder:
 #   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP), A.W.O.L. (awol.grp) or the Duke add-on
 #   Alien Armageddon 5.66 (AA.grp, with your DUKE3D.GRP). Its own HUD, menus and
 #   art; VR weapon and gadget wheels from data/games/. AMC Squad runs on its own engine build
 #   (linux/eduke32-vr-amc) from its folder, where it keeps savegames and progress: use a writable copy.
-dir=${1:?usage: play-game.sh GAME_FOLDER [vr|desktop]}; mode=${2:-vr}; shift $(( $# >= 2 ? 2 : 1 ))
-dir=$(cd "$dir" && pwd)
+# With no folder: the games in this folder and its subfolders (put EDuke VR and your game folders in one folder,
+# links are followed) are listed, Duke Nukem 3D and its add-ons too, and you pick one by its number.
+#   ./play-game.sh --list            only list them        ./play-game.sh --dry-run [...]   print, do not start
+dry_run=""; list_only=""
+while [[ ${1:-} == --dry-run || ${1:-} == --list ]]; do
+    [[ $1 == --dry-run ]] && dry_run=1 || list_only=1; shift
+done
+# Every game under this folder (games next to the release, up to three folders down; data/ and the builds skipped).
+discover() {
+    find -L "$here" -maxdepth 4 \( -path "$here/data" -o -path "$here/linux" -o -path "$here/linux-arm64" \
+        -o -path "$here/windows" -o -path "$here/voxelbuilder" -o -path "$here/licenses" \) -prune -o -type f \
+        \( -iname fury.grp -o -iname WGR2.grp -o -iname AMCSQUAD.GRP -o -iname awol.grp -o -iname AA.grp \
+        -o -iname DUKE3D.GRP -o -iname vacation.grp -o -iname dukedc.grp -o -iname nwinter.grp \) -print 2>/dev/null | sort
+}
+label() {   # label GRP_PATH: what the picker shows
+    local rel=${1#"$here"/}
+    case "$(basename "$1" | tr '[:upper:]' '[:lower:]')" in
+        duke3d.grp) echo "Duke Nukem 3D ($rel)" ;;
+        vacation.grp) echo "Duke Nukem 3D: Life's a Beach ($rel)" ;;
+        dukedc.grp) echo "Duke Nukem 3D: Duke It Out in D.C. ($rel)" ;;
+        nwinter.grp) echo "Duke Nukem 3D: Nuclear Winter ($rel)" ;;
+        aa.grp) echo "Alien Armageddon ($rel)" ;;
+        wgr2.grp) echo "Demon Throne ($rel)" ;;
+        amcsquad.grp) echo "AMC Squad ($rel)" ;;
+        awol.grp) echo "A.W.O.L. ($rel)" ;;
+        fury.grp) echo "Ion Fury ($rel)" ;;
+    esac
+}
+mapfile -t games < <(discover)
+# Duke Nukem 3D found here (no data/grp): the add-ons and Alien Armageddon use it. Only the GRP is exposed (a
+# private folder with a link to it), so loose files beside it (World Tour's GAME.CON, maps/) do not override it.
+if [[ ${#grp[@]} -eq 0 ]]; then
+    for g in "${games[@]}"; do
+        if [[ $(basename "$g" | tr '[:upper:]' '[:lower:]') == duke3d.grp ]]; then
+            mkdir -p "$data/local/grp"; ln -sfn "$g" "$data/local/grp/DUKE3D.GRP"
+            grp=(-j "$data/local/grp" -gamegrp DUKE3D.GRP); break
+        fi
+    done
+fi
+if [[ -n $list_only || -z ${1:-} || ${1:-} =~ ^[0-9]+$ ]]; then
+    ((${#games[@]})) || { echo "play-game: no games found in $here (put your game folders next to play-game.sh)" >&2; exit 2; }
+    for i in "${!games[@]}"; do printf '%2d) %s\n' $((i + 1)) "$(label "${games[i]}")"; done
+    [[ -n $list_only ]] && exit 0
+    choice=${1:-}; [[ -n $choice ]] && shift
+    if [[ -z $choice ]]; then read -rp "Play which game (number)? " choice || exit 1; fi
+    [[ $choice =~ ^[0-9]+$ ]] && ((choice >= 1 && choice <= ${#games[@]})) || { echo "play-game: no game $choice" >&2; exit 2; }
+    picked=${games[choice - 1]}
+    mode=${1:-vr}; [[ $# -gt 0 ]] && shift
+    case "$(basename "$picked" | tr '[:upper:]' '[:lower:]')" in
+        duke3d.grp)
+            mkdir -p "$data/local/grp"; ln -sfn "$picked" "$data/local/grp/DUKE3D.GRP"
+            set -- "$mode" -j "$data/local/grp" -gamegrp DUKE3D.GRP "$@"; game_cmd=duke ;;
+        vacation.grp|dukedc.grp|nwinter.grp)
+            addon=(-j "$(dirname "$picked")" -grp "$(basename "$picked")")
+            [[ $(basename "$picked" | tr '[:upper:]' '[:lower:]') == nwinter.grp ]] && addon+=(-x NWINTER.CON)
+            set -- "$mode" "${grp[@]}" "${addon[@]}" "$@"; game_cmd=duke ;;
+        *) set -- "$(dirname "$picked")" "$mode" "$@"; game_cmd="" ;;
+    esac
+    if [[ -n $game_cmd ]]; then
+        [[ -n $dry_run ]] && { echo "play-game: would start $(label "$picked") in $1 mode: $bin/$exe -j $data ${*:2}"; exit 0; }
+        run "$@"; exit
+    fi
+fi
+dir=${1:?usage: play-game.sh [GAME_FOLDER|NUMBER] [vr|desktop]}; mode=${2:-vr}; shift $(( $# >= 2 ? 2 : 1 ))
+dir=$(cd -P "$dir" && pwd)   # a linked folder: its real path (find does not enter a link given as its start)
 found=""
 for name in fury.grp WGR2.grp AMCSQUAD.GRP awol.grp AA.grp; do
     found=$(find "$dir" -maxdepth 1 -iname "$name" -print -quit)
     [[ -n $found ]] && break
 done
+# --dry-run: say what would start, start nothing (no model build either).
+dry() { [[ -n $dry_run ]] || return 1; echo "play-game: would start $1 from $dir in $mode mode: $bin/$exe ${*:2}"; exit 0; }
 case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
-    fury.grp) game=(-j "$dir" -j "$data/games/fury"); fury_build "$dir" ;;   # its weapon models, built from fury.grp
+    fury.grp) game=(-j "$dir" -j "$data/games/fury"); dry "Ion Fury" "${game[@]}" -gamegrp fury.grp; fury_build "$dir" ;;   # its weapon models, built from fury.grp
     wgr2.grp) game=(-j "$dir" -j "$dir/WGR2" -j "$data/games/demonthrone"); game_models=1 ;;   # its scripts include from WGR2/; the set's overlay has its hands
     awol.grp) game=(-j "$dir" -j "$data/games/awol"); game_models=1 ;;   # the voxel set has A.W.O.L.'s weapons
     aa.grp)
         # A Duke add-on: Duke's model sets apply, Duke's own mods do not; data/games/aa holds AA's VR profile
         # and eduke32_vr_aa566.con (AA's scripts, included from the AA folder, with a per-player input fix).
+        dry "Alien Armageddon" -j "$dir" -j "$data/games/aa" -g "$found" -x eduke32_vr_aa566.con "${grp[@]}"
         addon_game=1; run "$mode" -j "$dir" -j "$data/games/aa" -g "$found" -x eduke32_vr_aa566.con "${grp[@]}" "$@"; exit ;;
     amcsquad.grp)
         [[ -x $bin/eduke32-vr-amc ]] || { echo "play-game: this bundle has no AMC Squad engine build ($bin/eduke32-vr-amc)" >&2; exit 1; }
-        exe=eduke32-vr-amc; game=(-j "$dir" -j "$data/games/amc"); [[ -f $data/games/amc/amc_vr_fixes.con ]] && game+=(-mx amc_vr_fixes.con); game_models=1; cd "$dir" ;;
+        exe=eduke32-vr-amc; game=(-j "$dir" -j "$data/games/amc"); [[ -f $data/games/amc/amc_vr_fixes.con ]] && game+=(-mx amc_vr_fixes.con); game_models=1 ;;
     *) echo "play-game: no supported game in $dir (Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp)" >&2; exit 2 ;;
 esac
+dry "$(label "$found")" "${game[@]}" -gamegrp "$(basename "$found")"
+[[ $exe == eduke32-vr-amc ]] && cd "$dir"
 other_game=1
 run "$mode" "${game[@]}" -gamegrp "$(basename "$found")" "$@"
 ''')
+
 SH_JOIN_ANY = sh_script(r'''# ./join.sh HOST[:PORT] [vr|desktop]   join a multiplayer server (default port 23513)
 server=${1:?usage: join.sh HOST[:PORT] [vr|desktop]}; mode=${2:-vr}; shift $(( $# >= 2 ? 2 : 1 ))
 run "$mode" "${grp[@]}" -connect "$server" "$@"
@@ -455,20 +524,59 @@ goto rest
 set "XARGS=!GRP!"
 call :run %M% !REST!
 ''')
-BAT_GAME = bat(r'''rem play-game.bat GAME_FOLDER [vr|desktop]   another EDuke32 game you own, from its install folder:
+BAT_GAME = bat(r'''rem play-game.bat [GAME_FOLDER|NUMBER] [vr|desktop]   another EDuke32 game you own, from its install folder:
 rem   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP), A.W.O.L. (awol.grp) or the Duke add-on
 rem   Alien Armageddon 5.66 (AA.grp, with your DUKE3D.GRP). Its own HUD, menus and art;
 rem   VR weapon and gadget wheels from data\games\. AMC Squad runs on its own engine build
 rem   (windows\eduke32-vr-amc.exe) from its folder, where it keeps savegames and progress: use a writable copy.
+rem With no folder: the games in this folder and its subfolders (put EDuke VR and your game folders in one folder)
+rem are listed, Duke Nukem 3D and its add-ons too, and you pick one by its number.
+rem   play-game.bat --list    only list them        play-game.bat --dry-run [...]   print, do not start
+set "DRY="
+set "LISTONLY="
+:args
+if /i "%~1"=="--dry-run" (set "DRY=1" & shift & goto args)
+if /i "%~1"=="--list" (set "LISTONLY=1" & shift & goto args)
 set "G=%~1"
 set "M=%~2"
 if "%M%"=="" set "M=vr"
-if "!G!"=="" (echo usage: play-game.bat GAME_FOLDER [vr^|desktop] & exit /b 2)
+set /a N=0
+for /f "delims=" %%f in ('dir /s /b /a-d "!HERE!*.grp" 2^>nul') do call :addgame "%%f"
+if not defined GRP if defined DUKEGRP set GRP=-j "!DUKEGRP:~0,-1!" -gamegrp DUKE3D.GRP
+set "PICKED="
+if defined LISTONLY goto pick
+if "!G!"=="" goto pick
+echo !G!| findstr /r "^[0-9][0-9]*$" >nul && goto pick
+goto folder
+:pick
+if !N!==0 (echo play-game: no games found in !HERE! ^(put your game folders next to play-game.bat^) & exit /b 2)
+for /l %%i in (1,1,!N!) do echo  %%i^) !LABEL%%i!
+if defined LISTONLY exit /b 0
+set "CH=!G!"
+if "!CH!"=="" set /p "CH=Play which game (number)? "
+set "PICKED="
+if defined GAME!CH! call set "PICKED=%%GAME!CH!%%"
+if not defined PICKED (echo play-game: no game !CH! & exit /b 2)
+for %%i in ("!PICKED!") do (set "PN=%%~nxi" & set "PD=%%~dpi")
+set "PD=!PD:~0,-1!"
+set "XARGS="
+if /i "!PN!"=="DUKE3D.GRP" set XARGS=-j "!PD!" -gamegrp DUKE3D.GRP
+if /i "!PN!"=="vacation.grp" set XARGS=!GRP! -j "!PD!" -grp vacation.grp
+if /i "!PN!"=="dukedc.grp" set XARGS=!GRP! -j "!PD!" -grp dukedc.grp
+if /i "!PN!"=="nwinter.grp" set XARGS=!GRP! -j "!PD!" -grp nwinter.grp -x NWINTER.CON
+if defined XARGS (
+    if defined DRY (echo play-game: would start !PICKED! in !M! mode: "!EXE!" !XARGS! & exit /b 0)
+    call :run %M%
+    exit /b
+)
+set "G=!PD!"
+:folder
+if "!G!"=="" (echo usage: play-game.bat [GAME_FOLDER^|NUMBER] [vr^|desktop] & exit /b 2)
 for %%i in ("!G!") do set "G=%%~fi"
 set "XARGS="
 if exist "!G!\fury.grp" set XARGS=-j "!G!" -j "!DATA!\games\fury" -gamegrp fury.grp
 rem Ion Fury: its VR weapon models, built from your fury.grp on the first launch (see :fury).
-if exist "!G!\fury.grp" call :fury
+if exist "!G!\fury.grp" if not defined DRY call :fury
 if exist "!G!\WGR2.grp" set XARGS=-j "!G!" -j "!G!\WGR2" -j "!DATA!\games\demonthrone" -gamegrp WGR2.grp
 if exist "!G!\awol.grp" set XARGS=-j "!G!" -j "!DATA!\games\awol" -gamegrp awol.grp
 if exist "!G!\awol.grp" set "GAMEMODELS=1"
@@ -479,6 +587,7 @@ rem Alien Armageddon: a Duke add-on (Duke's model sets apply, Duke's own mods do
 if exist "!G!\AA.grp" (
     set XARGS=-j "!G!" -j "!DATA!\games\aa" -g "!G!\AA.grp" -x eduke32_vr_aa566.con !GRP!
     set "ADDONGAME=1"
+    if defined DRY (echo play-game: would start Alien Armageddon from !G! in !M! mode: "!EXE!" !XARGS! & exit /b 0)
     call :run %M%
     exit /b
 )
@@ -487,12 +596,40 @@ if exist "!G!\AMCSQUAD.GRP" (
     set XARGS=-j "!G!" -j "!DATA!\games\amc" -gamegrp AMCSQUAD.GRP
     if exist "!DATA!\games\amc\amc_vr_fixes.con" set XARGS=!XARGS! -mx amc_vr_fixes.con
     set "EXE=!HERE!windows\eduke32-vr-amc.exe"
-    cd /d "!G!"
+    if not defined DRY cd /d "!G!"
 )
 if not defined XARGS (echo play-game: no supported game in !G! ^(Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp^) & exit /b 2)
+if defined DRY (echo play-game: would start the game in !G! in !M! mode: "!EXE!" !XARGS! & exit /b 0)
 set "OTHERGAME=1"
 call :run %M%
+exit /b
+
+rem :addgame PATH   one GRP found under this folder: a game to offer (the release's own folders skipped)
+:addgame
+set "F=%~1"
+set "NX=%~nx1"
+set "REL=!F!"
+call set "REL=%%REL:!HERE!=%%"
+if /i "!REL:~0,5!"=="data\" exit /b
+if /i "!REL:~0,8!"=="windows\" exit /b
+if /i "!REL:~0,13!"=="voxelbuilder\" exit /b
+set "L="
+if /i "!NX!"=="DUKE3D.GRP" (set "L=Duke Nukem 3D" & if not defined DUKEGRP set "DUKEGRP=%~dp1")
+if /i "!NX!"=="vacation.grp" set "L=Duke Nukem 3D: Life's a Beach"
+if /i "!NX!"=="dukedc.grp" set "L=Duke Nukem 3D: Duke It Out in D.C."
+if /i "!NX!"=="nwinter.grp" set "L=Duke Nukem 3D: Nuclear Winter"
+if /i "!NX!"=="AA.grp" set "L=Alien Armageddon"
+if /i "!NX!"=="WGR2.grp" set "L=Demon Throne"
+if /i "!NX!"=="AMCSQUAD.GRP" set "L=AMC Squad"
+if /i "!NX!"=="awol.grp" set "L=A.W.O.L."
+if /i "!NX!"=="fury.grp" set "L=Ion Fury"
+if not defined L exit /b
+set /a N+=1
+set "GAME!N!=!F!"
+set "LABEL!N!=!L! (!REL!)"
+exit /b
 ''')
+
 BAT_JOIN_ANY = bat(r'''rem join.bat HOST[:PORT] [vr|desktop]   join a multiplayer server (default port 23513)
 set "S=%~1"
 set "M=%~2"

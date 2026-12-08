@@ -344,6 +344,13 @@ turns it on and off too.
 
 ## Other EDuke32 games (Ion Fury, Demon Throne, AMC Squad, A.W.O.L.)
 
+**All games in one folder:** put the release and your game and mod folders in one folder (links are
+followed). `play-game.sh` / `play-game.bat` with no arguments lists every game found there and in its subfolders
+(Duke Nukem 3D GRPs and the add-ons Life's a Beach, Duke It Out in D.C. and Nuclear Winter, Alien Armageddon,
+Demon Throne, AMC Squad, A.W.O.L., Ion Fury) and starts the one whose number you type; `play-game.sh N [vr|desktop]`
+starts number N, `--list` only lists, `--dry-run` prints what would start. From source, `eduke32-vr-play --pick`
+does the same for the folder that holds the checkout (`--games-dir DIR` for another).
+
 `play-game.sh GAME_FOLDER [vr|desktop]` (Windows: `play-game.bat`), or `eduke32-vr-play --game
 GAME_FOLDER` from source, runs another game built on EDuke32 from its own install folder: Ion Fury
 (`fury.grp`), Demon Throne (`WGR2.grp`), AMC Squad 5.2.2 (`AMCSQUAD.GRP`) and A.W.O.L. v1.3 (`awol.grp`, on the normal engine build; the engine starts it as a standalone game by its CRC, without a Duke add-on and without `DUKE3D.GRP`, and its extra options are in Game Setup). The game keeps its own scripts, HUD, menus and art; the

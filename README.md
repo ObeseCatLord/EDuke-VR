@@ -65,8 +65,16 @@ voxel set. Either set can be picked in **Options > VR Setup > Models**.
 ## Other EDuke32 games
 
 Ion Fury and Demon Throne also play in VR, with their own HUD, menus and weapons. Their HUD goes
-on your wrists, the weapon wheel shows their weapons, and your shots leave from your hand. Run them
-from the game's install folder:
+on your wrists, the weapon wheel shows their weapons, and your shots leave from your hand.
+
+**Easiest: put EDuke VR and your game and mod folders in one folder.** For example, unpack EDuke VR into
+`Games/EDuke VR/` and put (or link) `alien_armageddon_566/`, `demon_throne_303/`, `amcsquad_522/`, `awol/`, your
+Ion Fury folder and your Duke Nukem 3D folder (with `DUKE3D.GRP` and any add-on GRPs) inside it. Then run
+`./play-game.sh` or `play-game.bat` with no arguments. It lists every game it finds in that folder and its
+subfolders: Duke Nukem 3D and its add-ons, Alien Armageddon, Demon Throne, AMC Squad, A.W.O.L. and Ion Fury.
+Type a number to play. `./play-game.sh 3 desktop` starts game 3 directly, and `--list` only lists them.
+
+You can also run a game from its install folder:
 
 ```
 ./play-game.sh "/path/to/Ion Fury" vr          play-game.bat "C:\Games\Ion Fury" vr
