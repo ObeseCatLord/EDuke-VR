@@ -59,7 +59,10 @@ MAX_CHARACTERS = 32   # vr.cpp HandRig::MaxCharacters; hands on tiles 30270 + 2 
 TILE_OFFSET = {'amc': 20400}
 # Held models of another game: 30100.. plus the free stretches of the VR block (30200-30333 are the hands, 30400-30431
 # name tags, 30450 the wrist map, 30500-30540 rings).
-GAME_MODEL_TILES = [(30100, 100), (30334, 66), (30451, 49)]
+GAME_MODEL_TILES = [(30100, 100), (30334, 66), (30451, 29)]
+# A character's other looks (games/<game>/hands/<look>, named in games/<game>/hands/looks.txt): two tiles each.
+LOOK_TILES = list(range(30432, 30450)) + list(range(30480, 30500))
+LOOK_MODES = ('is', 'not', 'below', 'above', 'bits')
 
 
 def game_model_tile(index):
@@ -460,6 +463,37 @@ def main():
                     if (number, name) not in char_names:
                         char_names.append((number, name))
                         notes.append(f'{game} character hands: {name} ({spec["var"]} {number})')
+        # A character's other looks (AMC Squad's per-episode outfits): games/<game>/hands/looks.txt lines
+        # "FOLDER CHARACTER GAMEVAR MODE VALUE" (MODE is / not / below / above / bits; the first that holds wins,
+        # else the character's own folder), e.g. "james_bionic james CHAR_APP is 503".
+        look_lines = []
+        looks_file = pack_root / 'exports/eduke32/games' / game / 'hands/looks.txt' if game in GAME_CHARACTERS else None
+        if looks_file and looks_file.is_file():
+            spec = GAME_CHARACTERS[game]
+            free = list(LOOK_TILES)
+            for number_line, line in enumerate(looks_file.read_text().splitlines(), 1):
+                words = line.split('#', 1)[0].split()
+                if not words:
+                    continue
+                if len(words) != 5 or words[1] not in spec['names'] or words[3] not in LOOK_MODES:
+                    sys.exit(f'build_vr_def: {looks_file}:{number_line}: want "FOLDER CHARACTER GAMEVAR {"|".join(LOOK_MODES)} VALUE"')
+                folder_name, who, var, mode, value = words
+                int(value)
+                stems = {side: pack_root / 'exports/eduke32/games' / game / 'hands' / folder_name / f'vr_hand_{side}_shell'
+                         for side in ('left', 'right')}
+                if not all(stem.with_name(stem.name + ext).is_file() for stem in stems.values() for ext in ('.md3', '.png', '.skin')):
+                    notes.append(f'{game} look {folder_name}: no hands folder, skipped')
+                    continue
+                if len(free) < 2:
+                    sys.exit(f'build_vr_def: more than {len(LOOK_TILES) // 2} looks')
+                for side_index, side in enumerate(('left', 'right')):
+                    stem = stems[side]
+                    tile = free.pop(0)
+                    label = f'vr_hand_{side}_{game}_{folder_name}'
+                    model(stem.with_name(stem.name + '.md3'), stem.with_name(stem.name + '.png'), tile, label, frame='bind')
+                    link(stem.with_name(stem.name + '.skin'), label + '.skin')
+                    look_lines.append(f'charlook {spec["names"][who]} {side_index} {tile} {label}.skin {var} {mode} {value} {folder_name}')
+                notes.append(f'{game} look {folder_name}: {who} while {var} {mode} {value}')
         rig_lines += [f'hold {tile} {name}' for tile, name in holds]
         # Two-handed aiming: the off hand's support grip on the same model, when the pack solved one.
         posed = rig.get('poses', {})
@@ -471,6 +505,7 @@ def main():
             rig_lines += [f'charname {number} {name}' for number, name in char_names]
             if GAME_CHARACTERS[game]['charonly']:
                 rig_lines.append('charonly')
+            rig_lines += look_lines
         elif aa and chars.is_file():
             rig_lines += [f'charname {int(info.get("pchar", 0))} {name}' for name, info in json.loads(chars.read_text()).items()
                           if 0 < int(info.get('pchar', 0)) < 8]

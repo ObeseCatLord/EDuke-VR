@@ -659,7 +659,7 @@ static void G_LoadVRPack(void)
     // Another game built on EDuke32 (not Duke: Ion Fury, A.W.O.L., Demon Throne, AMC Squad) takes only the pack's
     // overlay for it; without one the pack is not used at all (Duke's models, rig and world data are on that
     // game's own tiles), as with no pack.
-    bool const otherGame = !(g_gameType & GAMEFLAG_DUKE);
+    bool const otherGame = !(g_gameType & GAMEFLAG_DUKE) && !aa;   // (Alien Armageddon is a Duke add-on: its own set)
     if (!otherGame && (!games[0] || contains(games, aa ? "aa566" : "duke3d")))
         G_LoadVRPackAutoload();
     if (!aa)
