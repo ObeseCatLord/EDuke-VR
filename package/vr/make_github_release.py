@@ -44,9 +44,10 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import make_personal_bundle as mpb  # noqa: E402  (shared scripts and copy helpers)
+import release_gate  # noqa: E402  (no Ion Fury data in a release)
 
 # The Voxel Duke builder and the original-set files it reads (skeleton, hand rig, poses).
-BUILDER_SCRIPTS = ('build_voxel_pack.py', 'build_vr_pack.py', 'build_vr_def.py', 'money_wad.py')
+BUILDER_SCRIPTS = ('build_voxel_pack.py', 'build_fury_pack.py', 'build_vr_pack.py', 'build_vr_def.py', 'money_wad.py')
 BUILDER_ASSETS = ('v6-original', 'v7-original')
 # Third-party license texts on the build host (Arch Linux packages), by bundled component.
 LINUX_LICENSES = {
@@ -231,6 +232,13 @@ def main():
         win = tree(scratch / 'windows', args.version, 'windows', None, args.windows_dir, release)
         subprocess.run(['zip', '-qr', str(out / f'{name}-windows-x64.zip'), win.name], cwd=win.parent, check=True)
     archives = sorted(str(p) for p in out.iterdir())
+    # Gate: Ion Fury's weapon models are built on the player's machine from their fury.grp, never shipped. Nothing
+    # made from it (or the game's data) may be in any archive, nor in a model set or overlay zipped inside one.
+    leaks = [item for archive in archives for item in release_gate.scan(archive)]
+    if leaks:
+        for archive in archives:
+            Path(archive).unlink()
+        sys.exit('make_github_release: Ion Fury data in the release (archives deleted):\n  ' + '\n  '.join(leaks[:20]))
     print(json.dumps({'version': args.version, 'archives': archives}, indent=1))
 
 

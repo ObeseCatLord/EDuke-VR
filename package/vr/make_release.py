@@ -57,10 +57,7 @@ def main():
     parser.add_argument('--awol', type=Path, default=Path.home() / 'LargeGames/Games/awol',
                         help='the release builder\'s A.W.O.L. install: its weapons are traced from its loadout icons into the '
                         'voxel set (left out, with a note, when the folder is missing)')
-    parser.add_argument('--fury', type=Path, default=None,
-                        help='OPT-IN: an Ion Fury install (fury.grp): its finished weapons (recipes/fury with RELEASE = True) are '
-                        'built from Ion Fury\'s own voxel models into the voxel set. Off by default: shipping models made from '
-                        'the game\'s voxels needs the user\'s explicit decision (as for Alien Armageddon\'s --aa)')
+    parser.add_argument('--fury', type=Path, default=None, help=argparse.SUPPRESS)   # refused: see below
     parser.add_argument('--voxel-sets', default='base,vacation', help='recipe sets of the voxel set (default: the traced ones; '
                         'aa = the Alien Armageddon drafts, not traced yet)')
     parser.add_argument('--hand-modelled', action='store_true', help='build the voxel set without game data: the recipes\' '
@@ -69,6 +66,11 @@ def main():
                         'build_original_voxel_pack.py (the hold solving takes most of an hour): packed and gated as it is')
     parser.add_argument('--no-voxel', action='store_true', help='skip building the "Voxel (original)" set (quick tree for tests)')
     args = parser.parse_args()
+    if args.fury:
+        # The user's decision (2026-12-07): Ion Fury is commercial, so no model made from its art is in a release.
+        # The play scripts build them on the player's machine from the player's own fury.grp (build_fury_pack.py).
+        sys.exit('make_release: --fury is refused: Ion Fury\'s weapon models are built at launch from the player\'s '
+                 'fury.grp (build_fury_pack.py) and never shipped')
     out = args.out.resolve()
     if out.exists() and any(out.iterdir()):
         sys.exit(f'make_release: {out} is not empty')
@@ -81,7 +83,8 @@ def main():
 
     # Engine side.
     (game / 'package/vr').mkdir(parents=True)
-    for name in ('eduke32-vr-play', 'build_vr_def.py', 'build_vr_pack.py', 'build_voxel_pack.py', 'build_original_voxel_pack.py', 'money_wad.py'):
+    for name in ('eduke32-vr-play', 'build_vr_def.py', 'build_vr_pack.py', 'build_voxel_pack.py', 'build_original_voxel_pack.py',
+                 'build_fury_pack.py', 'money_wad.py'):
         shutil.copy2(REPO / 'package/vr' / name, game / 'package/vr' / name)
     # Code only: the Voxel Duke pack is built on the player's machine from their own download.
     shutil.copytree(REPO / 'package/vr/voxelpack', game / 'package/vr/voxelpack', ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
@@ -171,7 +174,6 @@ def main():
                                   str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
                                   '--sets', args.voxel_sets + (',aa' if args.aa and 'aa' not in args.voxel_sets else ''),
                                   *(['--awol', str(args.awol)] if args.awol.is_dir() and not args.hand_modelled else []),
-                                  *(['--fury', str(args.fury)] if args.fury and (args.fury / 'fury.grp').is_file() and not args.hand_modelled else []),
                                   *(['--aa', str(args.aa)] if args.aa else []),
                                   *([] if args.hand_modelled else ['--game-data', str(args.game_data)])], capture_output=True, text=True)
         if run.returncode:
@@ -186,6 +188,9 @@ def main():
             kinds = {part.get('kind', '') for part in record.get('parts', []) if isinstance(part, dict)}
             if source.get('uses_voxel_duke') or any(kind.startswith('voxel_duke') for kind in kinds) or 'PRIVATE' in str(record.get('source')):
                 tainted.append(meta.stem)
+            # Ion Fury's own voxels (or any other commercial game's): never in a release (built at launch instead).
+            if source.get('uses_game_voxels') or record.get('game') == 'fury' or 'game_voxel' in kinds:
+                tainted.append(meta.stem)
             if source.get('uses_aa_voxels'):
                 with_aa.append(meta.stem)
         traced = json.loads((voxel / 'pack.json').read_text()).get('sprite_traced', [])
@@ -194,8 +199,8 @@ def main():
                      '--hand-modelled for the fallbacks)')
         (voxel / 'SPRITE-TRACED.txt').write_text('Models of this set whose sides are traced from the game\'s pickup sprites:\n'
                                                  + ''.join(f'  {name}\n' for name in traced))
-        if tainted or (voxel / 'source').exists():
-            sys.exit('make_release: the voxel set holds Voxel Duke data: ' + ', '.join(tainted))
+        if tainted or (voxel / 'source').exists() or (voxel / 'exports/eduke32/games/fury').exists():
+            sys.exit('make_release: the voxel set holds Voxel Duke or Ion Fury data: ' + ', '.join(tainted))
         (voxel / 'AA-VOXELS.txt').write_text('Models of this set built with pieces of Alien Armageddon 5.66\'s own voxels:\n'
                                              + ''.join(f'  {name}\n' for name in with_aa) if with_aa else 'None of this set\'s models use Alien Armageddon voxel data.\n')
         shutil.rmtree(voxel / 'previews', ignore_errors=True)
@@ -211,6 +216,12 @@ def main():
         print(f'make_release: voxel set: {len(list((voxel / "exports/eduke32").rglob("*.md3")))} models, '
               f'{len(with_aa)} with Alien Armageddon voxel pieces, '
               f'{(game / "vrpacks/voxel-original.zip").stat().st_size / 1e6:.1f} MB zipped')
+    # Gate: no Ion Fury data anywhere in the tree (the Ion Fury models are built at launch from the player's fury.grp).
+    sys.path.insert(0, str(REPO / 'package/vr'))
+    import release_gate
+    leaks = release_gate.scan(out)
+    if leaks:
+        sys.exit('make_release: Ion Fury data in the release:\n  ' + '\n  '.join(leaks[:20]))
     print(json.dumps({'out': str(out), 'asset_files': len(copied), 'packs': sorted(p.name for p in (game / 'vrpacks').glob('*.zip')),
                       'binary': (game / 'eduke32-xr').is_file(), 'binary_amc': (game / 'eduke32-xr-amc').is_file(),
                       'source_archive': (game / 'eduke32-vr-source.tar.gz').is_file()}, indent=1))

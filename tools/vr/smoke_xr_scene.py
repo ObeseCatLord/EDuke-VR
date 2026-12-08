@@ -73,6 +73,10 @@ def main():
                         'symlinks to every entry of this install, real copies of its .cfg files (the install stays untouched)')
     parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 install folder (launcher --aa)')
     parser.add_argument('--copy', action='append', default=[], type=Path, help='file copied into the lab directory (e.g. a save game)')
+    parser.add_argument('--vrpack', action='append', default=[], type=Path,
+                        help='a model set zip copied into the lab\'s vrpacks (e.g. a prebuilt voxel-fury.zip; then --pack voxel-fury)')
+    parser.add_argument('--fury-build', action='store_true', help='Ion Fury: let the launcher build its weapon models from fury.grp '
+                        '(build_fury_pack.py, a few minutes of the run), as on a first launch')
     args = parser.parse_args()
     steps = json.loads(args.script.read_text())
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -109,18 +113,28 @@ def main():
     level = ['-map', args.map] if args.map else [] if args.level == 'title' else ['-v' + args.level.split(',')[0], '-l' + args.level.split(',')[1]]
     pack = [] if args.pack == 'default' else ['--pack', args.pack]
     server, bots, flat = None, [], None
+    # A total conversion's server and bots load it the way the launcher does: -j FOLDER -gamegrp NAME.
+    tc = []
+    if args.game:
+        grps = [n for n in ('fury.grp', 'WGR2.grp', 'AMCSQUAD.GRP', 'awol.grp') if (args.game / n).exists()]
+        tc = ['-j', str(args.game.resolve())] + (['-gamegrp', grps[0]] if grps else [])
+    # Model sets put where the launcher's own builds go (e.g. a prebuilt voxel-fury.zip).
+    for source in args.vrpack:
+        (lab / 'data/eduke32-vr/vrpacks').mkdir(parents=True, exist_ok=True)
+        (lab / 'data/eduke32-vr/vrpacks' / source.name).write_bytes(source.read_bytes())
     if args.server:
         # Dedicated co-op server, flat, in its own directory; the VR game joins it.
         host = lab / 'server'; host.mkdir()
         (host / 'eduke32.cfg').write_text(CONFIG)
-        (host / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
+        if not args.game:
+            (host / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
         if args.map and (lab / args.map).is_file():
             (host / args.map).write_bytes((lab / args.map).read_bytes())
         flat = {k: v for k, v in env.items() if not k.startswith('XR_') and k not in
                 ('EDUKE32_XR', 'EDUKE32_XR_CAPTURE_REQUEST', 'EDUKE32_XR_CONSOLE_REQUEST', 'EDUKE32_XR_TEST_HELD')}
         server_log = (host / 'game.log').open('w')
         server = subprocess.Popen([str((args.server_binary or args.binary).resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-dedicated',
-                                   '-port', str(args.server), '-c2', *level, '-s1', *args.args.split()],
+                                   '-port', str(args.server), '-c2', *tc, *level, '-s1', *args.args.split()],
                                   cwd=host, env=flat, stdin=subprocess.PIPE, stdout=server_log, stderr=subprocess.STDOUT)
         server_text = lambda: (host / 'game.log').read_text(errors='replace')
         limit = time.monotonic() + 60
@@ -133,7 +147,7 @@ def main():
         assets += ['--game', str(args.game.resolve())]
     if args.aa:
         assets += ['--aa', str(args.aa.resolve())]
-    command = [str(launcher), '--no-voxel-build', '--binary', str(args.binary.resolve()), *pack, *assets, '--',
+    command = [str(launcher), '--no-voxel-build', *(['--fury-build'] if args.fury_build else []), '--binary', str(args.binary.resolve()), *pack, *assets, '--',
                '-usecwd', '-noautoload', '-nologo', *level, *([] if args.server else ['-s1']), *args.args.split()]
     log_path = lab / 'game.log'
     text = lambda: log_path.read_text(errors='replace')
@@ -184,10 +198,11 @@ def main():
                 # Flat players: the plain binary in its own directory (no launcher, no input).
                 bot = lab / f'bot{n}'; bot.mkdir()
                 (bot / 'eduke32.cfg').write_text(CONFIG + f'\n[Comm Setup]\nPlayerName = "Bot{n}"\n')
-                (bot / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
+                if not args.game:
+                    (bot / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
                 if args.map and (lab / args.map).is_file():
                     (bot / args.map).write_bytes((lab / args.map).read_bytes())
-                bots.append(subprocess.Popen([str(args.binary.resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm',
+                bots.append(subprocess.Popen([str(args.binary.resolve()), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm', *tc,
                                               '-connect', f'127.0.0.1:{args.server}', *args.args.split()],
                                              cwd=bot, env=dict(flat, EDUKE32_XR_CONSOLE_REQUEST=str(bot / 'console-request')), stdin=subprocess.DEVNULL, stdout=(bot / 'game.log').open('w'),
                                              stderr=subprocess.STDOUT))
