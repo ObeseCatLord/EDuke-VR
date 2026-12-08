@@ -285,6 +285,24 @@ class HandsPerGame(Scratch):
         self.assertIn('shell 1 30265 vr_hand_right_shell.skin', (data / 'hand-rig.txt').read_text())
 
 
+class HandChoice(Scratch):
+    """build_fury_pack.hand_chars: Duke's hands, plus the character recipes/fury/_hands.py names when build_hands.py has it."""
+    def chars(self, **env):
+        code = ('import sys; sys.path.insert(0, sys.argv[1]); import build_fury_pack as b; print(",".join(b.hand_chars()))')
+        return subprocess.run([sys.executable, '-c', code, str(self.vr)], env=dict(self.env, **env), capture_output=True,
+                              text=True, check=True).stdout.strip()
+
+    def test_contract(self):
+        hands = self.vr / 'voxelpack/recipes/fury/_hands.py'
+        self.assertEqual(self.chars(), 'duke')                         # no _hands.py yet: Duke's
+        hands.write_text("HANDS = 'shelly'\n")
+        self.assertEqual(self.chars(), 'duke')                         # named, but build_hands.py has no such character
+        hands.write_text("HANDS = 'bombshell'\n")
+        self.assertEqual(self.chars(), 'duke,bombshell')
+        hands.unlink()
+        self.assertEqual(self.chars(EDUKE32_VR_FURY_HANDS='bombshell'), 'duke,bombshell')
+
+
 class Gate(Scratch):
     def zip_bytes(self, files):
         buf = io.BytesIO()

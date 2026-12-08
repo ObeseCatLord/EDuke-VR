@@ -16,6 +16,9 @@
  {"buttons": {"left": {"b_click": 1}}}, {"wait": 0.4},
  {"buttons": {"left": {"b_click": 0}}}, {"wait": 4},
  {"capture": "coop-next"},
+ {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}}, {"wait": 2.0},
+ {"capture": "coop-next-fire"},
+ {"buttons": {"right": {"trigger_value": 0.0, "trigger_click": 0}}}, {"wait": 2},
  {"console": "xr_where"},
  {"until": "VR where: player=", "timeout": 60},
  {"wait": 2}

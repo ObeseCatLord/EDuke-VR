@@ -3593,7 +3593,9 @@ static bool takeNotedCasing(int spriteNum, int32_t now, NotedCasing &taken)
     for (size_t k=0;k<notedCasings.size();)
     {
         auto const &c=notedCasings[k];
-        bool const stale=now-c.at>60 || now<c.at;   // half a second: a casing shot out of view is left as it is
+        // Two seconds: the track starts from where and when the casing was shot, so a late first sight (a slow
+        // frame, a casing out of view) still flies from the port; after that it is left as the game has it.
+        bool const stale=now-c.at>240 || now<c.at;
         if (c.sprite==spriteNum && !stale) { found=true; taken=c; }
         if (c.sprite==spriteNum || stale) { notedCasings[k]=notedCasings.back(); notedCasings.pop_back(); continue; }
         ++k;
