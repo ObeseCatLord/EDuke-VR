@@ -3765,8 +3765,8 @@ static void Menu_DrawMods(vec2_t const origin)
         MenuModsPreviewFor = game;
     }
     if (waloff[TILE_LOADSHOT])
-        rotatesprite_fs(origin.x + (103<<16), origin.y + (87<<16), 65536>>1, 512, TILE_LOADSHOT, -32, 0, 4+10+64);
-    int32_t y = 140;
+        rotatesprite_fs(origin.x + (103<<16), origin.y + (80<<16), 26214, 512, TILE_LOADSHOT, -32, 0, 4+10+64);   // 128x80
+    int32_t y = 124;
     std::string title = info->name;
     if (info->running) title += "  (running now)";
     y = Menu_DrawModsText(origin, 18, y, 186, title.c_str(), palHi);
@@ -3774,8 +3774,8 @@ static void Menu_DrawMods(vec2_t const origin)
     if (!info->by.empty()) by = "By " + info->by;
     if (!info->version.empty()) by += (by.empty() ? "Version " : ", version ") + info->version;
     if (!by.empty()) y = Menu_DrawModsText(origin, 18, y, 186, by.c_str(), pal);
-    y = Menu_DrawModsText(origin, 18, y, 170, info->about.c_str(), pal);
-    y = Menu_DrawModsText(origin, 18, y, 178, ("VR: " + info->vr).c_str(), pal);
+    y = Menu_DrawModsText(origin, 18, y, 164, info->about.c_str(), pal);
+    y = Menu_DrawModsText(origin, 18, y, 172, ("VR: " + info->vr).c_str(), pal);
     std::string const where = info->file.empty() ? info->dir : info->file;
     std::string const shortWhere = where.size() > 42 ? "..." + where.substr(where.size() - 39) : where;
     if (!info->problem.empty()) Menu_DrawModsText(origin, 18, y, 186, info->problem.c_str(), palHi);

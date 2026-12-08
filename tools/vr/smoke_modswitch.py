@@ -22,7 +22,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / 'package/vr'))
-from monado_remote import Remote          # noqa: E402
+from monado_remote import Remote, Vec2    # noqa: E402
 from smoke_world import CONFIG            # noqa: E402
 from smoke_multiplayer import X11         # noqa: E402
 from smoke_xr_scene import quat           # noqa: E402
@@ -99,9 +99,14 @@ def main():
     parser.add_argument('--skip', action='append', default=[], help='game folder names not linked')
     parser.add_argument('--loose-map', type=Path, help='a .map put loose in the play folder')
     parser.add_argument('--fury-stub', action='store_true')
+    parser.add_argument('--start-game', help='start with play-game.sh FOLDER (a game folder name in --games) instead of play.sh; '
+                        'the Mods menu is then opened directly (console xr_menu 706) and the new game is waited for at its menu')
+    parser.add_argument('--flick', action='store_true', help='in the list, flick the right stick down and up (pages of 6)')
     parser.add_argument('--duke-data', type=Path, help="Duke 3D's own data folder (~/.config/eduke32): its GRPs are linked into the "
                         "lab's (Duke 3D, its add-ons)")
     parser.add_argument('--target', required=True, help='regex for the game name to switch to')
+    parser.add_argument('--autostart', metavar='ID=FOLDER', help='"Start in last game" on, with this game (a games.txt id and its '
+                        'folder name in --games) as the last one chosen: play.sh must go straight on to it (no menu steps)')
     parser.add_argument('--after', default=r'OpenXR menu presentation: 60 frames',
                         help='regex the new game logs once it is up (after the switch)')
     parser.add_argument('--level', default='1,1', help='episode,level Duke starts in (eye captures need a level; the Mods menu '
@@ -121,6 +126,9 @@ def main():
         for grp in args.duke_data.iterdir():
             if grp.suffix.lower() == '.grp':
                 (user / grp.name).symlink_to(grp.resolve())
+    if args.autostart:
+        game_id, folder = args.autostart.split('=', 1)
+        (root / 'data/modswitch.cfg').write_text(f'last {game_id}|{os.path.realpath(root / folder)}|\nautostart 1\n')
     capture, console = lab / 'capture-request', lab / 'console-request'
     env = dict(os.environ, DISPLAY=args.display, SDL_VIDEODRIVER='x11', SDL_AUDIODRIVER='dummy',
                EDUKE32_XR_CAPTURE_REQUEST=str(capture), EDUKE32_XR_CONSOLE_REQUEST=str(console),
@@ -132,7 +140,16 @@ def main():
     text = lambda: log_path.read_text(errors='replace')
     import subprocess
     level = [] if args.level == 'title' else ['-v' + args.level.split(',')[0], '-l' + args.level.split(',')[1], '-s1']
-    process = subprocess.Popen(['bash', str(root / 'play.sh'), 'vr', '-usecwd', '-nologo', '-noautoload', *level],
+    if args.start_game:
+        # The game's own folder (one level down for AMC Squad and Demon Throne: where its GRP is).
+        start = root / args.start_game
+        for inner in [start, *sorted(start.iterdir())]:
+            if inner.is_dir() and any(f.suffix.lower() == '.grp' for f in inner.iterdir()):
+                start = inner; break
+        launch = ['bash', str(root / 'play-game.sh'), str(start), 'vr', '-usecwd', '-nologo', '-noautoload']
+    else:
+        launch = ['bash', str(root / 'play.sh'), 'vr', '-usecwd', '-nologo', '-noautoload', *level]
+    process = subprocess.Popen(launch,
                                cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=log_path.open('w'), stderr=subprocess.STDOUT)
     remote = None
 
@@ -191,14 +208,18 @@ def main():
         inside = []
         for pitch in [x * .5 for x in range(50, -60, -1)]:
             p = aim(yaw, pitch, .9)
-            hit = p and int(p[7]) == menu and int(p[8]) == entry
+            hit = p and p[1] == '1' and int(p[7]) == menu and int(p[8]) == entry
             if hit:
                 inside.append(pitch)
-            elif inside:
+            elif inside or (p and p[1] == '0' and pitch < 0):
                 break
         if not inside:
             return None
+        # (Past the last entry the hover stays on it: an entry is about four steps tall.)
+        inside = inside[:4]
         pitch = (inside[0] + inside[-1]) / 2
+        # Hover follows the pointer moving onto an entry: come back down from the entry above.
+        aim(yaw, inside[0] + 1.5, .9)
         p = aim(yaw, pitch, .9)
         return (yaw, pitch, p) if p and int(p[7]) == menu and int(p[8]) == entry else None
 
@@ -217,8 +238,19 @@ def main():
         result['captures'].append(str(stem) + '-left.ppm')
 
     try:
-        up = 'OpenXR menu presentation: 60 frames' if args.level == 'title' else 'OpenXR world oracle: 60 frames'
-        note('Duke 3D up', wait(lambda: up in text(), 300))
+        if args.autostart:
+            # The first process only hands over: the game named in modswitch.cfg starts in its place.
+            note('handed over to the last game', wait(lambda: 'Mods: starting the last game played' in text(), 120))
+            note('the last game started', wait(lambda: 'Mods: started by the Mods menu as' in text(), 120))
+            start = text().rfind('Mods: started by the Mods menu as')
+            result['started_line'] = text()[start:].splitlines()[0]
+            pid = game_pid()
+            result['new_exe'] = os.readlink(f'/proc/{pid}/exe') if pid else None
+            note('new game up', wait(lambda: re.search(args.after, text()[start:]) is not None, 300))
+            result['passed'] = True
+            raise StopIteration
+        up = 'OpenXR menu presentation: 60 frames' if args.level == 'title' or args.start_game else 'OpenXR world oracle: 60 frames'
+        note('first game up', wait(lambda: up in text(), 300))
         pid = game_pid()
         result['first_pid'] = pid
         result['first_exe'] = os.readlink(f'/proc/{pid}/exe') if pid else None
@@ -228,7 +260,9 @@ def main():
             hand.pose.position.x, hand.pose.position.y, hand.pose.position.z = (-.2 if side == 'left' else .2), 1.3, -.35
             hand.pose.orientation = quat()
         remote.send(); time.sleep(3)
-        if args.level == 'title':
+        if args.start_game:
+            menu = None
+        elif args.level == 'title':
             # "Mods" in the main menu: New Game, Join Server, Load Game, Mods, ...
             menu, entry = 0, 3
         else:
@@ -237,15 +271,35 @@ def main():
             console.write_text('xr_menu 50\n'); wait(lambda: not console.exists(), 30)
             time.sleep(2)
             shot('pause-menu')
-        found = seek(menu, entry, .5)
-        note('laser on Mods in the main menu', found, pose=found[:2] if found else None)
         mark = len(text())
-        trigger()
+        if menu is None:
+            console.write_text('xr_menu 706\n'); wait(lambda: not console.exists(), 30)
+        else:
+            found = seek(menu, entry, .5)
+            note('laser on Mods in the main menu', found, pose=found[:2] if found else None)
+            mark = len(text())
+            trigger()
         note('Mods list opened', wait(lambda: re.search(r'Mods: \d+ games found', text()) and 'menu=706' in text()[mark:], 120))
         listed = [m for m in LISTED.findall(text())]
         result['listed'] = [{'id': m[0], 'name': m[1], 'where': m[2]} for m in listed]
         wait(lambda: 'Mods: preview of' in text()[mark:] or 'Mods: no preview' in text()[mark:], 60)
         shot('mods-list')
+        if args.flick:
+            # A right-stick flick pages the list (the laser held still off the list, so hover does not move it).
+            aim(-60, 10)
+            def stick(y):
+                hand = remote.packet.right
+                hand.thumbstick = Vec2(0.0, y); hand.thumbstick_touch = True; remote.send(); time.sleep(1.2)
+                hand.thumbstick = Vec2(0.0, 0.0); remote.send(); time.sleep(1.5)
+                m = len(text()); wait(lambda: len(POINTER.findall(text()[m:])) >= 1, 5)
+                p = pointer(m)
+                return int(p[8]) if p else None
+            before = (POINTER.findall(text()) or [None])[-1]
+            first = int(before[8]) if before else None
+            down = stick(-1.0)
+            up = stick(1.0)
+            result['flick'] = {'before': first, 'after_down': down, 'after_up': up}
+            note('right-stick flick pages the list', down is not None and first is not None and down > first and up is not None and up < down)
         index = next((i for i, m in enumerate(listed) if re.search(args.target, m[1])), None)
         note(f'target {args.target} listed', index is not None, index=index)
         found = seek(706, index + 2, .78)
@@ -281,6 +335,8 @@ def main():
         except RuntimeError:
             pass
         result['passed'] = True
+    except StopIteration:
+        pass
     except RuntimeError as error:
         result['error'] = str(error)
     finally:

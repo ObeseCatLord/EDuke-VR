@@ -666,9 +666,9 @@ void addEntry(int row, std::string const &dir, std::string const &file, std::str
         models = isFile(joinPath(S.dataDir, "vrpacks/" + pack + ".zip")) ? "3D weapons built from your files" : "3D weapons built on its first start";
     }
     else if (r.pack == "none") models = "its own 2D weapons";
-    else if (r.flag("duke")) models = "Duke's 3D model set";
-    else models = "the model set's extras for it";
-    e.vr = (r.flag("duke") ? std::string("Duke's VR controls") : hasProfile ? std::string("VR profile") : std::string("no VR profile")) + ", " + models;
+    else if (r.flag("duke")) models = "Duke's 3D models";
+    else models = "3D models from the model set";
+    e.vr = (r.flag("duke") ? std::string("Duke's controls") : hasProfile ? std::string("its own profile") : std::string("no profile")) + ", " + models;
     // can it start?
     std::string const exe = engineExe(r.engine);
     if (!isFile(exe))
