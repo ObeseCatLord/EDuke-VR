@@ -144,7 +144,8 @@ def frame_label(frame):
 def weapon_list(text):
     """-> items: set (base, an add-on or a game), label, name, what (the engine's model spec), sprite.
 
-    NAME / ADDON:NAME for the base weapons; for any set also hold:NAME, i.e. a bare name the set's hand rig
+    NAME / ADDON:NAME for the base weapons; gear=shield / shieldguard / boot / bootN (worn gear: the set's shield on
+    the off hand, its kick boot, character N's boot); for any set also hold:NAME, i.e. a bare name the set's hand rig
     holds as hold_NAME (e.g. fury:loverboy, aa:glock, awol:beretta), hud=N (the model and frame HUD tile N
     shows) or tile=N; a /N suffix names the pickup sprite tile to compare (fury:loverboy/210)."""
     out = []
@@ -162,6 +163,14 @@ def weapon_list(text):
         elif name.startswith('fat='):   # a tile's solid pickup (the engine's vr_fatsprites fallback)
             what, label = f'fat:{name[4:]}', f'{dash}fat{name[4:]}'
             sprite = int(name[4:]) if sprite < 0 else sprite
+        elif name.startswith('gear='):   # worn gear: gear=shield, gear=shieldguard, gear=boot, gear=bootN (character N's)
+            g = name[5:]
+            spec = {'shield': 'shield', 'shieldguard': 'shield-guard', 'boot': 'boot'}.get(g)
+            if spec is None and g.startswith('boot') and g[4:].isdigit():
+                spec = f'boot={g[4:]}'
+            if spec is None:
+                raise SystemExit(f'modelview: bad gear {item!r} (shield, shieldguard, boot, bootN)')
+            what, label = f'gear:{spec}', f'{dash}gear-{g}'
         elif name.startswith('hud='):
             what, label = f'hud:{name[4:]}', f'{dash}hud{name[4:]}'
         elif name in WEAPONS and prefix not in GAMES:

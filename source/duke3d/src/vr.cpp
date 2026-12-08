@@ -299,7 +299,28 @@ struct VRGameProfile
         float length=0.f;
         int userdata=0;   // userdata MASK: the weapon's Shoots is a custom projectile with these PROJ_USERDATA bits
         int throwActor=-1, throwHold=-1;   // throwactor TILE [hold FUNC]: the trigger throws the weapon as that actor
+        // fist: no held object, the character's own VR hand is the weapon (closed into a fist while the slot is out; the
+        // hit volume is the fist, `length` long, out to the game's reach). hide TILES: the game's 2D art of it (not drawn).
+        bool fist=false;
+        std::vector<int> hideTiles;
     };
+    // shield block FUNC [hand off|weapon] [weapons N,N...] [when|not|above|below VAR V] [hide TILES] [actor TILE]
+    // [sounds S,S...]: a shield worn on that hand (the pack's shield model, rig line `shieldmodel TILE`) while the
+    // conditions hold; raised into the guard zone (meleeGuardZone, its face towards the front) it holds FUNC (Swing
+    // mode). hide: the game's 2D shield (dropped while the model is drawn); actor: the game's blocking actor, turned
+    // towards where the shield faces; sounds: the game's blocked-hit sounds (a haptic on the shield hand).
+    struct Shield
+    {
+        bool present=false;
+        int block=-1;
+        bool weaponHand=false;
+        std::vector<int> weapons;
+        std::vector<Melee::Cond> conds;
+        std::vector<int> hideTiles, sounds;
+        int actor=-1;
+        int stateVar=-1;   // state VAR: the game's shield gamevar; a block sound counts only while it is above 0
+    } shield;
+    std::vector<int> kickTiles;        // kicktiles TILES: the game's own 2D kick art, dropped while the 3D boot is drawn
     struct Akimbo
     {
         int weapon=-1; uint8_t rules=0; int var=-1, value=0;
@@ -366,6 +387,35 @@ static int profileValue(char const *token)
     if (end && end!=token && !*end) return int(number);
     int const label=hash_find(&h_labels,token);
     return label>=0 && (labeltype[label] & LABEL_DEFINE) ? labelcode[label] : -1;
+}
+
+// A list token "A,B,C-D" (numbers or defines; C-D a range of numbers) appended to out.
+static bool profileList(char const *token, std::vector<int> &out, int limit=MAXTILES)
+{
+    if (!token) return false;
+    std::string const all=token;
+    size_t at=0;
+    bool good=true;
+    while (at<=all.size())
+    {
+        size_t const comma=all.find(',',at);
+        std::string const item=all.substr(at,comma==std::string::npos ? std::string::npos : comma-at);
+        size_t const dash=item.find('-',1);
+        if (dash!=std::string::npos && dash>0)
+        {
+            int const a=profileValue(item.substr(0,dash).c_str()), b=profileValue(item.substr(dash+1).c_str());
+            if (a<0 || b<a || b>=limit || b-a>256) good=false;
+            else for (int v=a;v<=b;++v) out.push_back(v);
+        }
+        else
+        {
+            int const v=profileValue(item.c_str());
+            if ((unsigned)v>=unsigned(limit)) good=false; else out.push_back(v);
+        }
+        if (comma==std::string::npos) break;
+        at=comma+1;
+    }
+    return good;
 }
 
 // A game function by its stock name (Look_Up ...), also after the game renamed it with definegamefuncname
@@ -626,10 +676,48 @@ static VRGameProfile const &gameProfile()
                 else if (!Bstrcasecmp(option,"userdata")) entry.userdata=profileValue(next());
                 else if (!Bstrcasecmp(option,"cycle")) entry.cycleTics=profileValue(next());
                 else if (!Bstrcasecmp(option,"length")) { char const *v=next(); entry.length=v ? float(std::atof(v)) : 0.f; }
+                else if (!Bstrcasecmp(option,"fist")) entry.fist=true;
+                else if (!Bstrcasecmp(option,"hide")) { if (!profileList(next(),entry.hideTiles)) { LOG_F(WARNING,"vrgame.txt: melee: bad hide list."); good=false; } }
                 else { LOG_F(WARNING,"vrgame.txt: melee: unknown option %s.",option); good=false; }
             }
             if (good && profile.melee.size()<64) profile.melee.push_back(entry);
             else LOG_F(WARNING,"vrgame.txt: melee line ignored.");
+        }
+        else if (!Bstrcasecmp(word,"shield"))
+        {
+            auto &shield=profile.shield;
+            shield=VRGameProfile::Shield{};
+            bool good=true;
+            while (char const *option=next())
+            {
+                if (!Bstrcasecmp(option,"block")) { char const *name=next(); shield.block=stockGameFunction(name); good=good && shield.block>=0; }
+                else if (!Bstrcasecmp(option,"hand"))
+                {
+                    char const *which=next();
+                    if (which && !Bstrcasecmp(which,"weapon")) shield.weaponHand=true;
+                    else if (!which || Bstrcasecmp(which,"off")) good=false;
+                }
+                else if (!Bstrcasecmp(option,"weapons")) good=profileList(next(),shield.weapons,MAX_WEAPONS) && good;
+                else if (!Bstrcasecmp(option,"hide")) good=profileList(next(),shield.hideTiles) && good;
+                else if (!Bstrcasecmp(option,"sounds")) good=profileList(next(),shield.sounds,1<<16) && good;
+                else if (!Bstrcasecmp(option,"actor")) { shield.actor=profileValue(next()); good=good && (unsigned)shield.actor<MAXTILES; }
+                else if (!Bstrcasecmp(option,"state")) { char const *var=next(); shield.stateVar=var ? hash_find(&h_gamevars,var) : -1; good=good && shield.stateVar>=0; }
+                else if (!Bstrcasecmp(option,"when") || !Bstrcasecmp(option,"not") || !Bstrcasecmp(option,"above") || !Bstrcasecmp(option,"below"))
+                {
+                    char const *var=next();
+                    int const id=var ? hash_find(&h_gamevars,var) : -1;
+                    int const value=profileValue(next());
+                    int const mode=!Bstrcasecmp(option,"when") ? 0 : !Bstrcasecmp(option,"not") ? 1 : !Bstrcasecmp(option,"above") ? 2 : 3;
+                    if (id<0) good=false; else shield.conds.push_back({id,value,mode});
+                }
+                else { LOG_F(WARNING,"vrgame.txt: shield: unknown option %s.",option); good=false; }
+            }
+            shield.present=good && shield.block>=0;
+            if (!shield.present) LOG_F(WARNING,"vrgame.txt: shield line ignored.");
+        }
+        else if (!Bstrcasecmp(word,"kicktiles"))
+        {
+            if (!profileList(next(),profile.kickTiles)) LOG_F(WARNING,"vrgame.txt: kicktiles: bad tile list.");
         }
         else if (!Bstrcasecmp(word,"akimbo"))
         {
@@ -769,6 +857,9 @@ static VRGameProfile const &gameProfile()
         LOG_F(INFO,"VR game profile: %d crosshair tile(s) drawn at the aim point.",int(profile.crosshairTiles.size()));
         polymost_xrRotateSpriteFilter=G_XRProfileCrosshairFilter;
     }
+    if (profile.shield.present)
+        LOG_F(INFO,"VR game profile: shield (block function %d, %d weapon(s), actor %d, %d sound(s)); %d kick tile(s).",profile.shield.block,
+              int(profile.shield.weapons.size()),profile.shield.actor,int(profile.shield.sounds.size()),int(profile.kickTiles.size()));
     return profile;
 }
 
@@ -1110,8 +1201,12 @@ static int weaponModelTile(XRWeaponFamily family)
 constexpr int XRBootModelTile=XRHeldModelTileBase+KNEE_WEAPON;
 // Weapon slot 0 is Duke's mighty foot; another game's slot 0 is its own (Ion Fury's Electrifryer, AMC Squad's and
 // Demon Throne's fists, A.W.O.L.'s knife): a HUD-mapped model like any other weapon.
-static bool footWeapon(int weapon) { return weapon==KNEE_WEAPON && !otherGame(); }
-static bool bootModelAvailable() { return G_XRModelsEnabled() && md_tilehasmodel(XRBootModelTile,0)>=0; }
+// Another game's slot 0 is a foot too when its profile says `melee 0 kick` (Demon Throne's gunslinger).
+static bool profileKickSlot();
+static bool footWeapon(int weapon) { return weapon==KNEE_WEAPON && (!otherGame() || profileKickSlot()); }
+// The boot drawn for kicks: the character's own (rig `charboot`, Demon Throne's knight), else the game's.
+static int bootModelTile();
+static bool bootModelAvailable() { return G_XRModelsEnabled() && md_tilehasmodel(bootModelTile(),0)>=0; }
 // While the current weapon is shown in 3D (or is the mighty foot with the 3D boot) the native
 // 2D weapon display stays hidden as a whole: Duke's 2D hands, the kick knee, weapon lower/raise
 // animations, fist/tip/access-card hands. Only a weapon without any model falls back to its 2D
@@ -1476,6 +1571,9 @@ static void armMeleeThrow(int function)
 }
 // Slot 0 is a hand weapon (fists, a blade, a saw) per the profile, not the mighty foot: no 3D boot for it.
 static bool meleeHandSlot() { return xrMelee.kind==VRGameProfile::MeleeSwing || xrMelee.kind==VRGameProfile::MeleeSaw || xrMelee.kind==VRGameProfile::MeleeCharge; }
+static bool profileKickSlot() { return xrMelee.kind==VRGameProfile::MeleeKick; }
+// The held melee weapon is the bare hand (`melee ... fist`): no held model, the VR hand closes into a fist.
+static bool fistMode() { return xrMelee.kind==VRGameProfile::MeleeSwing && xrMelee.geometry.entry && xrMelee.geometry.entry->fist; }
 
 // The held weapon's geometry and weight (see the comment above).
 static MeleeWeapon meleeWeapon(VRGameProfile::Melee const *entry, int kind)
@@ -1490,7 +1588,9 @@ static MeleeWeapon meleeWeapon(VRGameProfile::Melee const *entry, int kind)
     // The held model: front of the grip to its far end, back to its butt, radius across.
     if (entry && entry->length>0.f) w.front=entry->length;
     auto const family=mountedWeaponFamily();
-    int const model=family!=XRWeaponFamily::Unsupported && G_XRModelsEnabled() ? md_tilehasmodel(weaponModelTile(family),0) : -1;
+    // A bare fist has no held model (a HUD-mapped one still predicted from the weapon before must not count).
+    int const model=!(entry && entry->fist) && family!=XRWeaponFamily::Unsupported && G_XRModelsEnabled()
+        ? md_tilehasmodel(weaponModelTile(family),0) : -1;
     vec3f_t palm{}, mins{}, maxs{};
     if (model>=0 && md3_getframebounds(model,0,&mins,&maxs)
         && (md3_gettagposition(model,"tag_palm_right",&palm) || md3_gettagposition(model,"tag_grip",&palm)))
@@ -1564,6 +1664,99 @@ static bool meleeRaising(int hand)
     if (!g.gripVelocityValid) return false;
     float const speed=vlength(g.gripVelocity);
     return speed>.5f && g.gripVelocity.y>.6f*speed;
+}
+
+// ---- The worn shield (profile `shield`; docs/vr/MELEE.md "Demon Throne's shield") ----
+// Shown on its hand (the off hand) while the game's shield is available (the profile's weapons and conditions);
+// raised into the guard zone with its face to the front it holds the game's block input (Swing mode). The game's own
+// blocking actor is turned towards where the shield faces; the game's blocked-hit sounds give a haptic on that hand.
+namespace
+{
+struct ShieldState
+{
+    bool guard=false; double since=0.;
+    bool hapticPending=false; int hapticSound=-1; double lastBlock=-10.;
+    bool angleValid=false; int16_t buildAngle=0; uint32_t angleFrame=0;   // the shield's face, Build angle (draw pass)
+    uint32_t shownFrame=~0u;
+    int blocks=0;
+} xrShield;
+}
+static bool shieldHolds()
+{
+    auto const &sh=gameProfile().shield;
+    auto const p=g_player[myconnectindex].ps;
+    if (!sh.present || !p || (unsigned)p->i>=MAXSPRITES || (unsigned)p->curr_weapon>=MAX_WEAPONS) return false;
+    if (!sh.weapons.empty() && std::find(sh.weapons.begin(),sh.weapons.end(),int(p->curr_weapon))==sh.weapons.end()) return false;
+    for (auto const &c:sh.conds)
+    {
+        int const v=Gv_GetVar(c.var,p->i,myconnectindex);
+        if (!(c.mode==0 ? v==c.value : c.mode==1 ? v!=c.value : c.mode==2 ? v>c.value : v<c.value)) return false;
+    }
+    return true;
+}
+static int shieldHand()
+{
+    int const aim=aimHand();
+    bool const weapon=gameProfile().shield.weaponHand;
+    return aim<0 ? (weapon ? 1 : 0) : weapon ? aim : 1-aim;
+}
+// Out of the back of the hand (tracking space): the shield's face. OpenXR grip +X leaves the left hand's palm and
+// enters the right hand's, so the back of the left hand is -X and of the right +X.
+static XrVector3f shieldFace(int hand)
+{
+    return rotate(rawInput.hands[hand].gripPose.orientation,{hand==0 ? -1.f : 1.f,0.f,0.f});
+}
+// The face looks to the front: its direction against the head's horizontal forward (cos of up to about 70 degrees).
+static bool shieldFacesFront(int hand, float &facing)
+{
+    auto const look=rotate(rawInput.headPose.orientation,{0,0,-1});
+    float const h=std::hypot(look.x,look.z);
+    facing=h>1e-3f ? dot(shieldFace(hand),XrVector3f{look.x/h,0.f,look.z/h}) : 0.f;
+    return facing>=.35f;
+}
+static void shieldSoundHook(int sound, int spriteNum)
+{
+    static_cast<void>(spriteNum);
+    auto const &sh=gameProfile().shield;
+    if (!sh.present || std::find(sh.sounds.begin(),sh.sounds.end(),sound)==sh.sounds.end()) return;
+    if (xrShield.shownFrame==~0u || g_frameCounter-xrShield.shownFrame>4 || !shieldHolds()) return;
+    // Other actors' shields play the same sounds: only while the player's own shield is up.
+    auto const p=g_player[myconnectindex].ps;
+    if (sh.stateVar>=0 && Gv_GetVar(sh.stateVar,p->i,myconnectindex)<=0) return;
+    xrShield.hapticPending=true; xrShield.hapticSound=sound; ++xrShield.blocks;
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+        LOG_F(INFO,"VR shield block: sound=%d guard=%d blocks=%d.",sound,int(xrShield.guard),xrShield.blocks);
+}
+// After each game tic's actors ran: the game's blocking actor (placed by its script ahead of the player along the body's
+// angle) is turned, at the same distance and height, to where the shield's face looks (single player only: it is game state).
+static void shieldWorldMoved()
+{
+    auto const &sh=gameProfile().shield;
+    auto const p=g_player[myconnectindex].ps;
+    if (!vr_melee || sh.actor<0 || !xrShield.guard || !xrShield.angleValid || g_frameCounter-xrShield.angleFrame>4
+        || ud.multimode>1 || ud.recstat || !p || (unsigned)p->i>=MAXSPRITES)
+        return;
+    for (bssize_t SPRITES_OF(STAT_ACTOR,i))
+    {
+        if (sprite[i].picnum!=sh.actor) continue;
+        double const dx=sprite[i].x-p->pos.x, dy=sprite[i].y-p->pos.y;
+        double const distance=std::hypot(dx,dy);
+        if (distance>2048.) continue;
+        int const angle=xrShield.buildAngle&2047;
+        vec3_t const position={p->pos.x+int32_t(std::lround(distance*std::cos(angle*Pi/1024.))),
+                               p->pos.y+int32_t(std::lround(distance*std::sin(angle*Pi/1024.))),sprite[i].z};
+        setsprite(i,&position);
+        sprite[i].ang=angle;
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+        {
+            static int32_t lastLog=-1000;
+            if (int32_t(lockclock)-lastLog>=TICRATE)
+            {
+                lastLog=int32_t(lockclock);
+                LOG_F(INFO,"VR shield actor: sprite=%d distance=%.0f angle=%d body=%d.",int(i),distance,angle,fix16_to_int(p->q16ang)&2047);
+            }
+        }
+    }
 }
 
 // One hand's swing (the weapon hand's, or the off hand's own melee): the weapon's inertia, the tip speed, swing
@@ -1735,6 +1928,8 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     uint64_t press=0;
     double const now=meleeNow();
     g_vrMeleeHitHook=meleeHitHook;
+    g_vrSoundHook=shieldSoundHook;
+    g_vrWorldMovedHook=shieldWorldMoved;
     int kind=-1;
     auto const entry=meleeEntry(kind);
     auto const p=g_player[myconnectindex].ps;
@@ -1773,10 +1968,36 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
         static double lastWhy;
         if (vr_melee && kind>=0 && now-lastWhy>2. && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
         { lastWhy=now; LOG_F(INFO,"VR melee idle: cursor=%d playing=%d.",int(cursorOn),int(playing)); }
-        xrMelee.simValid=false; xrMelee.guard=false; return 0;
+        xrMelee.simValid=false; xrMelee.guard=false;
+        if (xrShield.guard && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE")) LOG_F(INFO,"VR shield guard: down (melee idle).");
+        xrShield.guard=false;
+        return 0;
     }
     auto const &w=xrMelee.geometry;
     int const hand=aimHand();
+    // ---- the worn shield: raised into the guard zone, its face to the front, it holds the game's block ----
+    {
+        bool up=false;
+        float facing=0.f;
+        int const shield=shieldHand();
+        if (shieldHolds() && unsigned(shield)<2 && rawInput.hands[shield].gripValid && validPose(rawInput.hands[shield].gripPose))
+        {
+            // Not while the weapon hand's attack is pressed and its hit frames run (the game drops its shield to attack,
+            // and Demon Throne throws the hammer when its fire comes with the block held).
+            bool const attacking=xrMelee.swinging || meleeLatched(xrMelee,now) || xrMelee.throwHeld || xrMelee.holdFunction>=0
+                || xrMelee.throwPulseFunction>=0;
+            bool const facesFront=shieldFacesFront(shield,facing);
+            up=meleeGuardZone(shield) && facesFront && !attacking;
+        }
+        if (up!=xrShield.guard && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+        {
+            if (up) LOG_F(INFO,"VR shield guard: up hand=%d facing=%.2f.",shield,facing);
+            else LOG_F(INFO,"VR shield guard: down after %.2f s (facing=%.2f).",now-xrShield.since,facing);
+        }
+        if (up && !xrShield.guard) xrShield.since=now;
+        xrShield.guard=up;
+        if (up) press|=uint64_t(1)<<gameProfile().shield.block;
+    }
     // ---- hand velocity history (throws) ----
     if (hand>=0 && rawInput.hands[hand].gripVelocityValid)
         xrMelee.vrecent[xrMelee.vnext++%16]={now,rawInput.hands[hand].gripVelocity};
@@ -3272,7 +3493,16 @@ static void publishInput()
     {
         // Immersive melee: swings press the game's input, the trigger stops attacking with a swung weapon.
         uint64_t strip=0;
-        uint64_t const press=updateMelee(down,cursorOn,strip);
+        uint64_t press=updateMelee(down,cursorOn,strip);
+        // A swing that starts this frame with the shield up lets the shield go in the same input (the game drops its
+        // shield to attack anyway, and Demon Throne throws the hammer when its Fire comes with alt fire held).
+        if (xrShield.guard && (xrMelee.swinging || meleeLatched(xrMelee,meleeNow())) && gameProfile().shield.block>=0)
+        {
+            press&=~(uint64_t(1)<<gameProfile().shield.block);
+            strip|=uint64_t(1)<<gameProfile().shield.block;
+            xrShield.guard=false;
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE")) LOG_F(INFO,"VR shield guard: down (the weapon hand attacks).");
+        }
         buttons=(buttons&~strip)|press|updateFanning(cursorOn);
         if (testPressFunction>=0 && meleeNow()<testPressUntil) buttons|=uint64_t(1)<<testPressFunction;
     }
@@ -4482,6 +4712,10 @@ struct HandRig
     std::array<std::array<std::vector<ShellVertex>,2>,MaxCharacters> charShell;
     std::string charVar="pchar";
     std::vector<std::pair<int,std::string>> charNames;
+    // A character's own kick boot ("charboot CHARACTER TILE", instead of the boot on XRBootModelTile) and the game's
+    // worn shield ("shieldmodel TILE", model frame: the hand's grip, +X forward, +Y out of the back of the hand, +Z up).
+    std::array<int,MaxCharacters> charBootTile=[]{ std::array<int,MaxCharacters> a; a.fill(-1); return a; }();
+    int shieldTile=-1;
     bool charOnly=false;
     // A character's other looks (AMC Squad's per-episode outfits): "charlook CHARACTER SIDE TILE SKIN VAR MODE VALUE",
     // used instead of its own hands while gamevar VAR is / is not / is below / is above / has the bits VALUE.
@@ -4607,6 +4841,20 @@ static HandRig const *handRig()
         }
         else if (!Bstrcmp(word,"charonly"))
             rig.charOnly=true;
+        else if (!Bstrcmp(word,"charboot"))
+        {
+            int character, tile;
+            if (std::fscanf(file,"%d %d",&character,&tile)!=2) break;
+            tile=XRTileFromFile(tile);
+            if (character>=0 && character<HandRig::MaxCharacters && (unsigned)tile<MAXTILES) rig.charBootTile[character]=tile;
+        }
+        else if (!Bstrcmp(word,"shieldmodel"))
+        {
+            int tile;
+            if (std::fscanf(file,"%d",&tile)!=1) break;
+            tile=XRTileFromFile(tile);
+            if ((unsigned)tile<MAXTILES) rig.shieldTile=tile;
+        }
         else if (!Bstrcmp(word,"charlook"))
         {
             // charlook <character> <side> <tile> <skin file> <gamevar> is|not|below|above|bits <value> <name>
@@ -4756,6 +5004,8 @@ static struct HandJointCache
     std::array<std::array<XrVector3f,3>,eduke_xr::HandInput::JointCount> bases{};
 } handJoints[2];
 static bool fullBodyFrame;   // the IK body draws the arms this frame (wrist-cut hand shells)
+static uint8_t handFistMode[2];   // this frame: 1 the bare-hand weapon (a fist, points with the grip alone), 2 holds the shield
+static uint32_t fistHandFrame=~0u;   // the last frame the bare-hand weapon's VR hand was drawn as the weapon
 // The playable character: the rig's charvar (Alien Armageddon pchar, 0 Duke; AMC Squad CHAR; Demon Throne
 // character). Without the gamevar: 0 (Duke).
 static int playerCharacter()
@@ -5496,7 +5746,7 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
         placeHandJoints(pinch,false,wire.frame,roots,bases);
         source="pinch";
     }
-    else if (input.jointsValid && sdlayer_xr_option("EDUKE32_XR_FINGER_TRACKING") && !Bstrcmp(sdlayer_xr_option("EDUKE32_XR_FINGER_TRACKING"),"1"))
+    else if (input.jointsValid && handFistMode[hand]!=2 && sdlayer_xr_option("EDUKE32_XR_FINGER_TRACKING") && !Bstrcmp(sdlayer_xr_option("EDUKE32_XR_FINGER_TRACKING"),"1"))
     {
         for (unsigned joint=0;joint<eduke_xr::HandInput::JointCount;++joint) fromLocal(joint,input.joints[joint]);
         // Others see tracked fingers as the relaxed pose on the grip.
@@ -5509,6 +5759,9 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
         uint32_t const buttons=input.buttons & input.activeButtons;
         bool const trigger=buttons & eduke_xr::ButtonSelect, grip=buttons & eduke_xr::ButtonGrip;
         char const *name=grip && trigger ? "fist" : grip ? "point" : trigger ? "trigger" : "relaxed";
+        // A hand holding the shield keeps its fist round the handle; the bare-hand weapon is a fist too, except while
+        // the grip alone is held (the hand points at the game's menus and panels as always).
+        if (handFistMode[hand]==2 || (handFistMode[hand]==1 && !(grip && !trigger))) name="fist";
         auto const *pose=rig->pose(hand,name);
         if (!pose) { pose=rig->pose(hand,"relaxed"); name="relaxed"; }
         if (!pose || pose->weaponFrame) return 0;
@@ -5831,6 +6084,19 @@ static bool prepareLaser(HandSegmentSample &sample, Camera const &body, eduke_xr
     return true;
 }
 
+static int bootModelTile()
+{
+    if (otherGame())
+        if (auto const rig=handRig())
+        {
+            int const character=playerCharacter();
+            if (character>=0 && character<HandRig::MaxCharacters && rig->charBootTile[character]>=0
+                && md_tilehasmodel(rig->charBootTile[character],0)>=0)
+                return rig->charBootTile[character];
+        }
+    return XRBootModelTile;
+}
+
 // The mighty foot (quick kick or KNEE_WEAPON): Duke's boot swings out from under the body toward
 // where the head looks, the sole facing forward at full extension. Presentation only; the kick
 // itself is the native one (aimed with the head direction of the shot sample).
@@ -5850,8 +6116,12 @@ static bool prepareKickBoot(HandSegmentSample &sample, Camera const &body, eduke
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     if (counter>=0 && (lastCounter<0 || counter<lastCounter)) started=now-counter/30.;
     lastCounter=counter;
-    if (counter<0 || started<0.) return false;
-    float const t=float(std::min(1.,(now-started)/(14./30.)));
+    // Test hook EDUKE32_XR_TEST_KICK_HOLD=SECONDS: the boot stays at full extension that long after a kick starts (a
+    // slow software lab draws too few frames of a 0.47 s kick to capture one).
+    static double const hold=sdlayer_getenv_cached("EDUKE32_XR_TEST_KICK_HOLD") ? std::atof(sdlayer_getenv_cached("EDUKE32_XR_TEST_KICK_HOLD")) : 0.;
+    bool const held=hold>0. && started>=0. && now-started<hold;
+    if ((counter<0 && !held) || started<0.) return false;
+    float const t=held ? .5f : float(std::min(1.,(now-started)/(14./30.)));
     float const extend=std::sin(Pi*t);
     if (extend<=.02f) return false;
 
@@ -5879,10 +6149,11 @@ static bool prepareKickBoot(HandSegmentSample &sample, Camera const &body, eduke
     XrVector3f const toe={forward.x*std::cos(elevation+Pi/2),std::sin(elevation+Pi/2),forward.z*std::cos(elevation+Pi/2)};
     XrVector3f const shin={-leg.x,-leg.y,-leg.z};
     XrVector3f const left=cross(shin,toe);
-    int const modelid=md_tilehasmodel(XRBootModelTile,0);
+    int const bootTile=bootModelTile();
+    int const modelid=md_tilehasmodel(bootTile,0);
     sample.context.instance=122;
     sample.context.modelid=modelid;
-    sample.context.skinnum=tile2model[Ptile2tile(XRBootModelTile,0)].skinnum;
+    sample.context.skinnum=tile2model[Ptile2tile(bootTile,0)].skinnum;
     sample.context.shade=min<int32_t>(sprite[p->i].shade,24);
     sample.context.cframe=sample.context.nframe=0;
     sample.context.modelToEye[0]=sample.context.modelToEye[5]=sample.context.modelToEye[10]=sample.context.modelToEye[15]=1.f;
@@ -5901,6 +6172,67 @@ static bool prepareKickBoot(HandSegmentSample &sample, Camera const &body, eduke
     {
         static int logged;
         if (logged++%30==0) LOG_F(INFO,"OpenXR kick boot: t=%.2f extend=%.2f counter=%d.",t,extend,counter);
+    }
+    return true;
+}
+
+// The worn shield (profile `shield`, the rig's `shieldmodel`): on its hand's grip, its face out of the back of the hand
+// (model +X forward along the fist, +Y the face, +Z up for the left hand; on a right hand it is turned over about the
+// fist so the model is never mirrored). Also notes where its face looks in Build angles for the game's blocking actor.
+static bool prepareShieldModel(HandSegmentSample &sample, Camera const &body, eduke_xr::Runtime *runtime)
+{
+    auto const p=g_player[myconnectindex].ps;
+    auto const rig=handRig();
+    int const hand=shieldHand();
+    if (!rig || rig->shieldTile<0 || !G_XRModelsEnabled() || md_tilehasmodel(rig->shieldTile,0)<0 || !shieldHolds()
+        || !overlayEnabled() || !recentered || !inputValid() || inputRuntime!=runtime || inputGeneration!=runtime->generation()
+        || unsigned(hand)>=2 || !rawInput.hands[hand].gripValid || !validPose(rawInput.hands[hand].gripPose)
+        || screenpeek!=myconnectindex || ud.recstat || ud.overhead_on || ud.camerasprite>=0 || wheel.open
+        || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || p->newowner>=0 || p->over_shoulder_on || p->dead_flag
+        || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || unsigned(body.sector)>=unsigned(numsectors))
+        return false;
+    auto const tracking=multiply(pitchRoll(nativePitch(body.horizon),body.roll),inverseYaw);
+    float const yaw=fix16_to_float(body.angle)*Pi/1024.f, co=std::cos(yaw), si=std::sin(yaw);
+    auto const toBuild=[&](XrVector3f v) {
+        v=rotate(tracking,v);
+        return XrVector3f{(-v.z*co-v.x*si)*UnitsPerMetre,(-v.z*si+v.x*co)*UnitsPerMetre,-v.y*ZUnitsPerMetre};
+    };
+    // The rig's hand in grip space (its poses): the forearm runs to +Y (the wrist), the fist's tube along Z (little finger
+    // +Z to thumb -Z), the palm faces +X on the left hand. The shield lies along the forearm: model +X forward = -Y, its
+    // face out of the back of the hand, model +Z along the tube to the thumb on the left hand (turned over on the right).
+    auto const &grip=rawInput.hands[hand].gripPose;
+    XrVector3f const forward=rotate(grip.orientation,{0,-1,0});
+    XrVector3f const face=shieldFace(hand);
+    XrVector3f const up=rotate(grip.orientation,{0.f,0.f,hand==0 ? -1.f : 1.f});
+    int const modelid=md_tilehasmodel(rig->shieldTile,0);
+    sample.context.instance=126;
+    sample.context.modelid=modelid;
+    sample.context.skinnum=tile2model[Ptile2tile(rig->shieldTile,0)].skinnum;
+    sample.context.shade=min<int32_t>(sprite[p->i].shade,24);
+    sample.context.cframe=sample.context.nframe=0;
+    sample.context.modelToEye[0]=sample.context.modelToEye[5]=sample.context.modelToEye[10]=sample.context.modelToEye[15]=1.f;
+    if (!md3_preflightcontext(&sample.context)) return false;
+    auto const d=toBuild({grip.position.x-origin.x,grip.position.y-origin.y,grip.position.z-origin.z});
+    sample.root={body.pos.x+int32_t(std::lround(d.x)),body.pos.y+int32_t(std::lround(d.y)),body.pos.z+int32_t(std::lround(d.z))};
+    sample.sector=body.sector;
+    sample.pivot={0,0,0};
+    XrVector3f const axes[3]={forward,face,up};
+    for (unsigned axis=0;axis<3;++axis)
+    {
+        auto const b=toBuild(axes[axis]);
+        sample.basis[axis]={b.x/64.f,b.y/64.f,b.z/64.f};
+    }
+    auto const faceBuild=toBuild(face);
+    if (std::hypot(faceBuild.x,faceBuild.y)>1.f)
+    {
+        xrShield.buildAngle=int16_t(int(std::lround(std::atan2(faceBuild.y,faceBuild.x)*1024./Pi))&2047);
+        xrShield.angleValid=true; xrShield.angleFrame=g_frameCounter;
+    }
+    xrShield.shownFrame=g_frameCounter;
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+    {
+        static int logged;
+        if (logged++%60==0) LOG_F(INFO,"OpenXR shield model: hand=%d tile=%d face angle=%d.",hand,rig->shieldTile,int(xrShield.buildAngle));
     }
     return true;
 }
@@ -6980,6 +7312,7 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
 {
     bool const offHand=&visual==&crosshairViews.offWeapon;
     if (offHand && (!visual.selected || !visual.valid)) return false;   // akimbo: only on the off hand's resolved muzzle
+    if (fistMode()) return false;   // the bare hand is the weapon
     auto weapon=sdlayer_xr_option("EDUKE32_XR_WEAPON");
     if (!G_XRModelsEnabled() || !weapon || Bstrcmp(weapon,"1") || !overlayEnabled()
         || !usemodels || aimHand()<0 || !localAimCamera() || !aimPoseUsable() || !handShotsRequested()
@@ -7144,7 +7477,7 @@ bool prepareHandModelFallback(HandModelSample &sample, Camera const &body, eduke
         || !recentered || !inputValid() || inputRuntime!=runtime || inputGeneration!=runtime->generation()
         || screenpeek!=myconnectindex || ud.overhead_on || ud.camerasprite>=0 || ud.drawweapon!=1
         || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || p->newowner>=0 || p->over_shoulder_on || p->dead_flag
-        || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || p->holster_weapon || footWeapon(p->curr_weapon)
+        || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || p->holster_weapon || footWeapon(p->curr_weapon) || fistMode()
         // Duke puts the weapon away to tip, use an access card or punch a button.
         || p->tipincs || p->access_incs || p->fist_incs || p->knuckle_incs
         || unsigned(body.sector)>=unsigned(numsectors)) return false;
@@ -7536,6 +7869,102 @@ static int mvRun(char const *specPath)
         if (!report) { LOG_F(ERROR,"Model view: cannot write %s.txt",prefix.c_str()); ++failures; continue; }
         auto fail=[&](std::string const &why) { std::fprintf(report,"error %s\n",why.c_str()); std::fclose(report);
                                                  LOG_F(ERROR,"Model view %s: %s",w.label.c_str(),why.c_str()); ++failures; };
+        if (!w.what.compare(0,5,"gear:"))
+        {
+            // gear:shield / gear:shield-guard (the worn shield on the off hand: the grip line's pose mirrored to the left,
+            // or raised across the face), gear:boot / gear:boot=CHARACTER (the kick boot, ankle 1 m up, toe forward):
+            // placed as prepareShieldModel / prepareKickBoot place them, the shield hand closed in the rig's fist.
+            std::string const item=w.what.substr(5);
+            bool const shield=!item.compare(0,6,"shield");
+            int gearTile=-1;
+            if (shield) gearTile=rig ? rig->shieldTile : -1;
+            else if (item=="boot") gearTile=XRBootModelTile;
+            else if (!item.compare(0,5,"boot="))
+            {
+                int const c=std::atoi(item.c_str()+5);
+                gearTile=rig && c>=0 && c<HandRig::MaxCharacters ? rig->charBootTile[c] : -1;
+            }
+            HandSegmentSample gear;
+            gear.context.modelid=unsigned(gearTile)<MAXTILES ? md_tilehasmodel(gearTile,0) : -1;
+            if (gear.context.modelid<0) { fail("gear "+item+" has no model in this set (rig shieldmodel / charboot)"); continue; }
+            gear.context.instance=126;
+            gear.context.skinnum=tile2model[Ptile2tile(gearTile,0)].skinnum;
+            gear.context.shade=spec.shade;
+            gear.context.cframe=gear.context.nframe=0;
+            gear.context.modelToEye[0]=gear.context.modelToEye[5]=gear.context.modelToEye[10]=gear.context.modelToEye[15]=1.f;
+            if (!md3_preflightcontext(&gear.context)) { fail("md3_preflightcontext refused the model"); continue; }
+            unsigned const side=shield ? 1-unsigned(spec.hand) : unsigned(spec.hand);
+            // shield: the left hand at the grip line's spot mirrored, held as a controller is (the fist's tube up and a
+            // little forward: pitch 65); shield-guard: the forearm across the face, fist to the right, face to the front.
+            float pose6[6]={-w.grip[0],w.grip[1],w.grip[2],-w.grip[3],w.grip[4]+65.f,-w.grip[5]};
+            if (!shield) { float const g[6]={0.f,1.0f,-.6f,0.f,0.f,0.f}; Bmemcpy(pose6,g,sizeof(g)); }
+            XrPosef g=mvPose(pose6);
+            if (item=="shield-guard")
+            {
+                g.position={.08f,1.5f,-.34f};
+                g.orientation=quatFromAxes({0,0,1},{-1,0,0},{0,-1,0});   // grip X back, Y (the forearm) left, Z down
+            }
+            TrackingToBuild const build(body);
+            auto const d=build.offset({g.position.x-origin.x,g.position.y-origin.y,g.position.z-origin.z});
+            gear.root={int32_t(std::lround(d.x)),int32_t(std::lround(d.y)),int32_t(std::lround(d.z))};
+            gear.sector=0; gear.pivot={0,0,0};
+            XrVector3f const axes[3]={shield ? rotate(g.orientation,{0,-1,0}) : rotate(g.orientation,{0,0,-1}),
+                                      shield ? rotate(g.orientation,{side==0 ? -1.f : 1.f,0,0}) : rotate(g.orientation,{-1,0,0}),
+                                      shield ? rotate(g.orientation,{0.f,0.f,side==0 ? -1.f : 1.f}) : rotate(g.orientation,{0,1,0})};
+            for (unsigned axis=0;axis<3;++axis)
+            {
+                auto const b=build.offset(axes[axis]);
+                gear.basis[axis]={b.x/64.f,b.y/64.f,b.z/64.f};
+            }
+            MvHands hands;
+            if (shield && rig)
+                if (auto const *fist=rig->pose(side,"fist"))
+                {
+                    HandFrame frame;
+                    frame.root[0]=float(body.pos.x)+d.x; frame.root[1]=float(body.pos.y)+d.y; frame.root[2]=float(body.pos.z)+d.z;
+                    XrVector3f const units[3]={{1,0,0},{0,1,0},{0,0,1}};
+                    for (unsigned axis=0;axis<3;++axis) frame.axes[axis]=build.offset(rotate(g.orientation,units[axis]));
+                    if (!fist->weaponFrame && mvHand(hands,side,*rig,fist->joints,false,frame,spec.shade,0)) hands.source[side]="fist";
+                }
+            vec3f_t lo{}, hi{};
+            if (md3_getframebounds(gear.context.modelid,0,&lo,&hi))
+            {
+                float const k=(hi.x-lo.x)>256.f ? 1.f/4096.f : 1.f/64.f;
+                std::fprintf(report,"gear %s tile %d model %d bounds %.3f %.3f %.3f %.3f %.3f %.3f hand %u %s\n",item.c_str(),gearTile,
+                             gear.context.modelid,lo.x*k,lo.y*k,lo.z*k,hi.x*k,hi.y*k,hi.z*k,side,hands.drawn[side] ? "fist" : "-");
+            }
+            for (auto const &v:w.views)
+            {
+                std::vector<WorldModelSample *> drawList{&gear};
+                if (v.hands)
+                {
+                    for (unsigned h=0;h<2;++h) if (hands.shellUsed[h]) drawList.push_back(&hands.shell[h]);
+                    for (auto &seg:hands.segments) drawList.push_back(&seg);
+                }
+                XrPosef head;
+                float fov[4];
+                if (v.orbit)
+                {
+                    float const pose[6]={0,0,0,v.orbitYaw,v.orbitPitch,0};
+                    head=mvPose(pose);
+                    float const tanV=std::tan(v.orbitFov*Pi/360.f), tanH=tanV*float(xdim)/float(ydim);
+                    float const radius=shield ? .36f : .2f;
+                    float const distance=radius/std::sin(std::atan(std::min(tanV,tanH)))*1.04f;
+                    auto const forward=rotate(head.orientation,{0,0,-1});
+                    XrVector3f const target=shield ? XrVector3f{g.position.x-axes[0].x*.085f,g.position.y-axes[0].y*.085f,g.position.z-axes[0].z*.085f}
+                                                   : XrVector3f{g.position.x+axes[0].x*.07f,g.position.y+.06f,g.position.z+axes[0].z*.07f};
+                    head.position={target.x-forward.x*distance,target.y-forward.y*distance,target.z-forward.z*distance};
+                    fov[0]=-std::atan(tanH); fov[1]=std::atan(tanH); fov[2]=std::atan(tanV); fov[3]=-std::atan(tanV);
+                }
+                else { head=mvPose(v.head); Bmemcpy(fov,v.fov,sizeof(fov)); }
+                std::string const path=prefix+"-"+v.name+".ppm";
+                if (!mvRender(spec,drawList,body,head,fov,float(spec.eye)*spec.ipd*.5f,path,error))
+                { std::fprintf(report,"view %s error %s\n",v.name.c_str(),error.c_str()); ++failures; continue; }
+                std::fprintf(report,"view %s %s\n",v.name.c_str(),path.c_str());
+            }
+            std::fclose(report);
+            continue;
+        }
         int tile=-1;
         std::string frameName=w.frame;
         if (!w.what.compare(0,5,"hold:"))
@@ -7926,9 +8355,33 @@ static bool consumeAAWeaponTile(int32_t tile,int32_t uniqueID,int32_t shade,int3
 // mapped HUD tile, and hide the segment while its HUD-mapped model is shown.
 static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade,int32_t palette,
                                      int32_t flags,int32_t angle,int32_t alpha,int32_t blend);
+// The game's own 2D art of something the headset shows in 3D (profile `shield ... hide`, `kicktiles`, `melee ...
+// fist hide`): not drawn while the 3D shield / boot was drawn in the last frames, or while the bare hand is the weapon.
+static uint32_t shieldDrawnFrame=~0u, bootDrawnFrame=~0u;
+static bool replacedHudTile(int32_t tile)
+{
+    auto const &profile=gameProfile();
+    auto const listed=[tile](std::vector<int> const &tiles) { return std::find(tiles.begin(),tiles.end(),tile)!=tiles.end(); };
+    auto const recent=[](uint32_t frame) { return frame!=~0u && g_frameCounter-frame<=2; };
+    if (recent(shieldDrawnFrame) && listed(profile.shield.hideTiles)) return true;
+    if (recent(bootDrawnFrame) && listed(profile.kickTiles)) return true;
+    return fistMode() && recent(fistHandFrame) && !characterHandsMissing() && listed(xrMelee.geometry.entry->hideTiles);
+}
+static bool profileHidesHudTiles()
+{
+    auto const &profile=gameProfile();
+    if (!profile.shield.hideTiles.empty() || !profile.kickTiles.empty()) return true;
+    for (auto const &entry:profile.melee) if (!entry.hideTiles.empty()) return true;
+    return false;
+}
+static bool hideOnlyTile(int32_t tile,int32_t,int32_t,int32_t,int32_t,int32_t,int32_t,int32_t)
+{
+    return handModelReceipt.weaponSegment && (replacedHudTile(tile) || handModelReceipt.hideNative);
+}
 static bool weaponSegmentTile(int32_t tile,int32_t uniqueID,int32_t shade,int32_t palette,
                               int32_t flags,int32_t angle,int32_t alpha,int32_t blend)
 {
+    if (handModelReceipt.weaponSegment && replacedHudTile(tile)) return true;
     bool const handled=weaponSegmentTileReceipt(tile,uniqueID,shade,palette,flags,angle,alpha,blend);
     if (!wheel.open && handModelReceipt.weaponSegment && hudPrimaryFlip>=0 && (flags & RS_YFLIP)!=hudPrimaryFlip
         && handModelReceipt.presentation.family==XRWeaponFamily::HudMapped && !offModelShown)
@@ -8688,6 +9141,7 @@ bool G_XRBeginWeapon()
         hudObservedModel=-1; hudObservedFrame=-1; hudSegmentObserved=false; hudPrimaryFlip=-1;
         polymost_xrWeaponTileConsumer=weaponSegmentTile;
     }
+    else if (profileHidesHudTiles()) polymost_xrWeaponTileConsumer=hideOnlyTile;
     return true;
 }
 
@@ -9648,6 +10102,14 @@ static void updateHaptics(eduke_xr::Runtime *runtime)
     {
         gadgetWheel.hapticPending=false;
         runtime->vibrate(1-hand,.6f,.05f);
+    }
+    if (xrShield.hapticPending)
+    {
+        // A hit the shield blocked (the game's blocked-hit sound): a strong pulse on the shield hand.
+        xrShield.hapticPending=false;
+        bool const applied=runtime->vibrate(unsigned(shieldHand())&1,1.f,.08f);
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HAPTICS") || sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
+            LOG_F(INFO,"OpenXR haptic: shield block hand=%d sound=%d applied=%d.",shieldHand(),xrShield.hapticSound,int(applied));
     }
     bool const spent=weapon==lastWeapon && ammo<lastAmmo;
     // (a swung melee weapon pulses when it hits instead: the bonk)
@@ -11181,12 +11643,12 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         // carries Duke's own hand) on the controller, so that hand's 3D model stays hidden.
         auto const cardOption=sdlayer_xr_option("EDUKE32_XR_WEAPON");
         bool const cardHand=!weaponModel && !wheel.open && cardOption && !Bstrcmp(cardOption,"1")
-            && !footWeapon(g_player[myconnectindex].ps->curr_weapon) && !nativeWeaponHidden();
+            && !footWeapon(g_player[myconnectindex].ps->curr_weapon) && !nativeWeaponHidden() && !fistMode();
         // Another game's 2D weapon sprites draw the character's own arms (AMC Squad, Demon Throne, A.W.O.L., Ion
         // Fury): while its weapon has no model and the game draws that sprite, the hand holding it has no VR mesh
         // (no second pair of arms); with a model, VR hands and the model.
         bool const spriteArms=!weaponModel && !wheel.open && otherGame() && weaponSpriteSeen
-            && g_frameCounter-weaponSpriteFrame<=2 && g_frameCounter-weaponCardFrame<=2 && !nativeWeaponHidden();
+            && g_frameCounter-weaponSpriteFrame<=2 && g_frameCounter-weaponCardFrame<=2 && !nativeWeaponHidden() && !fistMode();
         if (spriteArms!=lastSpriteArms && sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
             LOG_F(INFO,"OpenXR 2D weapon arms: %s (weapon %d).",spriteArms ? "the game's sprite, no VR hand mesh on the weapon hand" : "VR hands",
                   g_player[myconnectindex].ps->curr_weapon);
@@ -11197,11 +11659,20 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         handWire[0]=handWire[1]=HandWire{};
         HandModelSample detonator;
         unsigned detonatorHand=2;
+        // The worn shield (its hand closes on the handle) and the bare-hand weapon (that hand closes into a fist).
+        HandSegmentSample shieldModel;
+        bool const shieldShown=good && !fixtureTest && prepareShieldModel(shieldModel,body,runtime);
+        if (shieldShown) shieldDrawnFrame=g_frameCounter;
+        handFistMode[0]=handFistMode[1]=0;
+        if (shieldShown) handFistMode[shieldHand()&1]=2;
+        if (fistMode() && !wheel.open && aimHand()>=0 && !G_VRCursorActive() && !(g_player[myconnectindex].ps->gm & MODE_MENU))
+            handFistMode[aimHand()]=1;
         // Test hook: sight pictures without the hand that holds the weapon (only while it is aimed down the sights).
         bool const holdingTestHidden=sdlayer_getenv_cached("EDUKE32_XR_TEST_HIDE_HELD_HAND") && G_XRSightsAimed();
         for (unsigned hand=0;hand<2 && good && !fixtureTest;++hand)
         {
-            if ((cardHand || spriteArms) && (int(hand)==aimHand() || (akimboActive() && int(hand)==akimboOffHand()))) continue;   // akimbo: a card in each hand
+            if ((cardHand || spriteArms) && int(hand)==aimHand()) continue;
+            if (cardHand && akimboActive() && int(hand)==akimboOffHand()) continue;   // akimbo: a card in each hand
             if (holdingTestHidden && weaponModel && int(hand)==aimHand()) continue;
             bool const holding=weaponModel && int(hand)==aimHand();
             bool const offHolding=offWeaponModel && int(hand)==akimboOffHand();
@@ -11217,6 +11688,8 @@ bool G_XRDrawRooms(int32_t smoothRatio)
             if (prepareGripModel(grips[hand],hand,body,runtime))
             { models[modelCount++]=&grips[hand]; gripMask|=1u<<hand; }
         }
+        // The bare-hand weapon's 2D art is dropped only while its VR hand was really drawn (not with models off).
+        for (unsigned hand=0;hand<2;++hand) if (handFistMode[hand]==1 && handJoints[hand].valid) fistHandFrame=g_frameCounter;
         if (good && !fixtureTest) { prepareWheel(wheel,segments,body,runtime); prepareWheel(gadgetWheel,segments,body,runtime); }
         HandSegmentSample tipWad;
         if (good && !fixtureTest && prepareTipWad(tipWad,body)) segments.push_back(tipWad);
@@ -11224,7 +11697,8 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         if (good && !fixtureTest && prepareLaser(laser,body,runtime)) segments.push_back(laser);
         HandSegmentSample offLaser;
         if (good && !fixtureTest && !wheel.open && prepareLaser(offLaser,body,runtime,true)) segments.push_back(offLaser);
-        if (good && !fixtureTest && !fullBodyFrame && prepareKickBoot(boot,body,runtime)) segments.push_back(boot);
+        if (good && !fixtureTest && !fullBodyFrame && prepareKickBoot(boot,body,runtime)) { segments.push_back(boot); bootDrawnFrame=g_frameCounter; }
+        if (shieldShown) segments.push_back(shieldModel);
         for (auto &segment:segments)
             if (modelCount<MaxWorldModels-1) models[modelCount++]=&segment;
         HandSegmentSample ikBody;

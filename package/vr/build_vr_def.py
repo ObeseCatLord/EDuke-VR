@@ -218,13 +218,13 @@ def main():
     # Mighty Foot boot (vr_boot) on the held-weapon tile of weapon 0 (KNEE_WEAPON), drawn by the
     # engine during kicks.
     reskin = pack_root / 'exports/eduke32/addons' / addon if addon else None
-    own_boot = pack_root / 'exports/eduke32/games' / game if game else None
     if game:
-        # Another game's own foot (recipes/<game>/_boot.py, e.g. Demon Throne's gunslinger: games/dt/vr_boot), drawn
-        # for that game's kicks; a game without one gets no boot (never Duke's).
-        if (own_boot / 'vr_boot.md3').is_file() and (own_boot / 'vr_boot.png').is_file():
-            model(own_boot / 'vr_boot.md3', own_boot / 'vr_boot.png', 30020, f'vr_boot_{game}')
-            notes.append(f'boot ({game}): {own_boot / "vr_boot.md3"}')
+        # Another game's own foot (games/<game>/vr_boot, e.g. Demon Throne's gunslinger): its kicks (`melee 0 kick`,
+        # quick kicks) show it as Duke's Mighty Foot shows his. A character's own boot: games/<game>/vr_boot_<name>.
+        gdir = pack_root / 'exports/eduke32/games' / game
+        if (gdir / 'vr_boot.md3').is_file() and (gdir / 'vr_boot.png').is_file():
+            model(gdir / 'vr_boot.md3', gdir / 'vr_boot.png', 30020, f'vr_boot_{game}')
+            notes.append(f'{game} boot: {gdir / "vr_boot.md3"}')
     elif reskin and (reskin / 'vr_boot.md3').is_file() and (reskin / 'vr_boot.png').is_file():
         model(reskin / 'vr_boot.md3', reskin / 'vr_boot.png', 30020, f'vr_boot_{addon}')
         notes.append(f'boot ({addon}): {reskin / "vr_boot.md3"}')
@@ -288,6 +288,7 @@ def main():
             model(body_md3, body_png, 30066, f'vr_duke_body{duke_tag}', frame='stand')
 
     holds = []
+    gear_rig = []   # worn gear rig lines (last: an older game stops reading its rig at a word it does not know)
     if autoload and not aa:
         # The world data a pack autoloads (e.g. voxels and map hacks) comes with its own duke3d.def.
         out.insert(0, 'include "duke3d.def"')
@@ -310,6 +311,24 @@ def main():
             holds.append((tile, f"hold_{record.get('hold', {}).get('name', meta.stem)}"))
             notes.append(f'{game} {meta.stem}: {md3}')
         (data / 'hud-model-map.txt').write_text('\n'.join(hud) + '\n')
+        # Worn gear (build_gear.py): the game's shield (rig `shieldmodel TILE`, shown on the hand the game profile's
+        # `shield` line names) and the characters' own kick boots (rig `charboot CHARACTER TILE`).
+        next_index = len(metas)
+        gdir = pack_root / 'exports/eduke32/games' / game
+        if (gdir / 'vr_shield.md3').is_file() and (gdir / 'vr_shield.png').is_file():
+            tile = game_model_tile(next_index)
+            next_index += 1
+            model(gdir / 'vr_shield.md3', gdir / 'vr_shield.png', tile, f'vr_{game}_shield')
+            gear_rig.append(f'shieldmodel {tile}')
+            notes.append(f'{game} shield: {gdir / "vr_shield.md3"}')
+        for name, number in sorted(GAME_CHARACTERS.get(game, {}).get('names', {}).items(), key=lambda item: item[1]):
+            boot = gdir / f'vr_boot_{name}.md3'
+            if boot.is_file() and boot.with_suffix('.png').is_file():
+                tile = game_model_tile(next_index)
+                next_index += 1
+                model(boot, boot.with_suffix('.png'), tile, f'vr_{game}_boot_{name}')
+                gear_rig.append(f'charboot {number} {tile}')
+                notes.append(f'{game} boot of {name}: {boot}')
     elif aa:
         out.insert(0, 'include "duke3d.def"')
         # Family ids and AA HUD tile numbers; v6 ships its own copy.
@@ -520,6 +539,7 @@ def main():
         elif aa and chars.is_file():
             rig_lines += [f'charname {int(info.get("pchar", 0))} {name}' for name, info in json.loads(chars.read_text()).items()
                           if 0 < int(info.get('pchar', 0)) < 8]
+    rig_lines += gear_rig
     (data / 'hand-rig.txt').write_text('\n'.join(rig_lines) + '\n')
 
     # Tipping: a wad of bills made from the game's own MONEY art in the user's GRP (--grp=PATH).

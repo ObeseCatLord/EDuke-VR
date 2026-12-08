@@ -113,6 +113,11 @@ bool G_VRMeleeThrow(int player, float direction[3], float &speed);
 void G_VRMeleeUseThrow(int player);
 // The local game's own melee shot hit something (client: bonk and haptics; set by the VR layer).
 extern void (*g_vrMeleeHitHook)(int player, int sprite, int wall, vec3_t const &position);
+// A sound the game starts (before its sound toggle: also with sound off), and the end of a game tic's world move
+// (G_MoveWorld, after the actors ran): the VR layer's worn shield (its blocked-hit haptic, its blocking actor turned
+// towards the shield). Null outside the headset.
+extern void (*g_vrSoundHook)(int soundNum, int spriteNum);
+extern void (*g_vrWorldMovedHook)(void);
 void G_VRMeleeHit(int player, int spriteNum, int wall, vec3_t const &position);
 bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input);
 void G_VREncodeShot(VRShotInput const &input, uint8_t *bytes);

@@ -9589,6 +9589,8 @@ void G_MoveWorld(void)
         G_MoveFX();  //ST 11
     }
 
+    if (g_vrWorldMovedHook) g_vrWorldMovedHook();
+
     worldTime = timerGetFractionalTicks() - worldTime;
 
     if (g_frameCounter != framecnt)

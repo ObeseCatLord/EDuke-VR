@@ -137,6 +137,8 @@ def main():
             run('build_boot.py', ['addon=vacation'], stage, env, "modelling Life's a Beach's sandal foot")
         if 'dt' in sets.split(',') and any((stage / 'exports/eduke32/games/dt').glob('*.md3')):
             run('build_boot.py', ['game=dt'], stage, env, "modelling Demon Throne's gunslinger's foot")
+            run('build_gear.py', ['game=dt', 'item=boot_knight'], stage, env, "modelling Demon Throne's knight's armoured foot")
+            run('build_gear.py', ['game=dt', 'item=shield'], stage, env, "modelling Demon Throne's knight's shield")
         run('build_hands.py', ['chars=all'], stage, env, "voxelising the hands (Duke, the Alien Armageddon characters, Ion Fury's Shelly)")
         if args.release and not args.fury:
             # Ion Fury's Shelly is built at launch from the player's fury.grp (build_fury_pack.py), never shipped.

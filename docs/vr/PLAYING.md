@@ -296,6 +296,9 @@ and the KHR simple controller.
   bonks on a hit. Kicks and chainsaws stay on the trigger; every throw (grenades, throwing knives, Demon
   Throne's spear) is the pipebomb's hold-swing-release; raise a weapon or shield in front of you to block
   where the game has a block. Duke 3D itself has only the mighty foot, so nothing changes there.
+  Demon Throne's knight wears his shield on the off hand (raise it in front of your face, its face to the front,
+  to block; lower it to let go) and fights with the weapon hand; his gauntlet punches are your own hand, closed
+  into a fist and swung. Both heroes' kicks show their boots like the mighty foot.
   Details and per-weapon tuning: [MELEE.md](MELEE.md).
 - **Tipping** ("shake it baby"): use on a dancer and your off hand holds a wad
   of bills, made at launch from the game's own MONEY art in your GRP.
