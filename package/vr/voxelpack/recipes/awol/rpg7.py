@@ -37,6 +37,7 @@ def build(m):
     # rear sight: the loop (top row 0 at x 100, y -1..1) and its hole through the block's top rows
     m.box((100, 100), (-1, 1), (0, 0), 'black', shade=2)
     m.box((95, 106), (0, 0), (1, 2), None)
+    m.box((107, 120), (0, 0), (0, 2), None)                 # nothing on the line between the sight and the eye
     m.mark('sight_front', x=(59, 64), y=(0, 0), z=(2, 2))
     m.mark('sight_rear', x=(96, 104), y=(-1, 1), z=(2, 2))
     m.option(sight_zero_m=100)

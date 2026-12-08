@@ -3,7 +3,7 @@ over the top; HUD 5280-5309, reload 5320-5332). Traced from the icon. Widths: re
 pump 9, barrel and magazine tube round, pistol grip 7, trigger guard 3; the folded stock is two side arms and a
 U-shaped butt (9 wide, open in the middle) so the sight line runs between them as on the real gun.
 Sights (HUD 5300: the rear ghost ring on the receiver, the front post seen in it): the front post (x 13, top row 6,
-on the barrel) and a ghost ring on the receiver top (x 96-98, hidden from the side by the stock arms), its hole one
+on the barrel) and a ghost ring on the receiver top (x 112-114, the receiver's rear, hidden from the side by the stock arms), its hole one
 voxel wide and two rows tall (rows 5-6), the line through the hole's centre and the post's top; zeroed at 25 m.
 Moving parts per HUD tile (display_spas12: idle 5280 / ADS 5300; the shot itself is drawn on the idle tile, so no
 tile can carry the muzzle flash; recoil base + 1 / 2; the pump base + 3 .. 9 for w_count 11-24, shell out at 16):
@@ -35,10 +35,10 @@ def build(m):
     m.box((11, 15), (-1, -1), (4, 7), None); m.box((11, 15), (1, 1), (4, 7), None)   # the front post one voxel thick
     m.box((68, 131), (-2, 2), (0, 7), None)                      # the stock's open middle (arms at |y| 3-4)
     # the ghost ring: a square ring on the receiver top, rows 4-8, hole rows 5-6 at y 0
-    m.box((96, 98), (-1, 1), (4, 8), 'black', shade=2)
-    m.box((96, 98), (0, 0), (5, 6), None)
+    m.box((112, 114), (-1, 1), (4, 8), 'black', shade=2)
+    m.box((112, 114), (0, 0), (5, 6), None)
     m.mark('sight_front', x=(12, 14), y=(0, 0), z=(6, 6))
-    m.mark('sight_rear', x=(96, 98), y=(-1, 1), z=(6, 6))
+    m.mark('sight_rear', x=(112, 114), y=(-1, 1), z=(6, 6))
     m.option(sight_zero_m=25)
     m.assign('pump', (35, 81), (-9, 9), (8, 22))
     G.poses(m, {5: {'pump': dict(move=(5, 0, 0))}, 6: {'pump': dict(move=(10, 0, 0))}, 7: {}})
