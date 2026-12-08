@@ -14,18 +14,19 @@ glove's wrist strap, raised by `offsets`), forearm (sleeve or bare arm)."""
 CHARACTERS = {
     # James (CHAR 0), the default look (JAMES.CON's last branch: C_PISTOL_R 8988, C_PUNCH 5186, C_ARM_1..3 5182 /
     # 9007 / 5350): black leather fingerless gloves (pale bare fingers from the middle joint, 5186 / 9426), a
-    # darker strap round the wrist, a long charcoal sleeve. A lean, athletic man: the fist in 5186 side on is
-    # 0.95 of Duke's HUD fist width, the sleeve by the wrist narrow (0.9) and the forearm only slightly fuller
-    # (5350 / 9007), so slimmer than Duke's bulk. Skin pale (5186 fingers).
+    # darker strap round the wrist, a long charcoal sleeve. Proportions measured on 5186 (side on, wrist at the strap
+    # 105,72 -> knuckles 20,40, L = 91 px; work/t/amcj1/prof.png): the arm at the wrist is 0.93 of the fist's
+    # thickness half a length on, so the sleeve meets the glove almost flush (thicker at the wrist than Duke's
+    # tapered bare wrist) and the forearm runs on without a bulge; a slightly lighter hand than Duke's. Skin pale
+    # (5186 fingers). The glove's leather is smooth (no gloss streaks: they read as speckle in the viewer).
     'amc_james': dict(
         pchar=None, label='James (AMC Squad)', rig='amc/hands/james',
         look='black leather fingerless gloves with a raised wrist strap, pale bare fingers from the middle joint, a '
-             'long charcoal sleeve; lean athletic proportions',
-        shape=dict(palm_w=0.95, finger_w=0.93, thumb_w=0.95, wrist=0.90, forearm=0.86, elbow=0.95,
+             'long charcoal sleeve; the sleeve flush with the glove at the wrist',
+        shape=dict(palm_w=0.95, finger_w=0.93, thumb_w=0.95, wrist=0.97, forearm=0.90, elbow=0.95,
                    bands=[(0.006, 0.022, 0.0)]),
         glove_end=0.022,
         offsets=[((0.006, 0.022), False, 0.0025), ((0.022, 0.30), False, 0.0015)],      # wrist strap, sleeve
-        gloss=(60, 56, 60),
         regions=dict(hand=((8, 8, 4), (16, 12, 16), (24, 24, 24), (36, 32, 32), (44, 40, 44)),
                      skin=((109, 93, 80), (141, 117, 105), (157, 133, 121), (182, 157, 141), (226, 198, 178)),
                      nail=((157, 133, 121), (182, 157, 141), (200, 175, 160), (214, 190, 172), (232, 210, 196)),
