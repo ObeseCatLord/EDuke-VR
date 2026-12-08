@@ -9,8 +9,11 @@ level through the window at the dot; zeroed at 50 m.
 Frames per HUD tile (draw_laser_xm9, weaponcount): 5254 idle (rest); 5255 the shot (fire_01, the laser flash; the
 glow overlays 5179 / 5227 are not the rifle, unmapped); 5256 recoil / the reload's start (rest); 5231 the reload, the
 rifle turned with the battery pack drawn apart (5259): the pack is out (fire_06, the magazine hidden) on 5231.
-Casings: a laser, none (no tag_casing)."""
-RELEASE = False     # until the offline bar is checked
+Casings: a laser, none (no tag_casing). The trigger hand's wrist pitches to the grip's measured 14-deg rake
+(work/t/rake.py) so the forearm runs under the deep stock (a little clipping at its bottom edge by the wrist).
+The sight picture check lists the window's roof (x 59-64, row 0) above the line: that is the reflex housing over the
+window, not on the line (the view through the window is open)."""
+RELEASE = True      # meets the bar offline (viewer, sight picture, side check, frames); in-game proof by the coordinator
 CONTRACT = 'shotgun'
 WRIST_PITCH = -14.0
 from importlib.util import spec_from_file_location, module_from_spec
