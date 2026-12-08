@@ -837,6 +837,8 @@ static int weaponModelTile(XRWeaponFamily family)
 }
 // The mighty foot (KNEE_WEAPON and quick kicks) as a 3D boot on the VR tile reserved for weapon 0.
 constexpr int XRBootModelTile=XRHeldModelTileBase+KNEE_WEAPON;
+// Weapon slot 0 is Duke's mighty foot; Ion Fury's slot 0 is a held weapon (the Electrifryer, a HUD-mapped model).
+static bool footWeapon(int weapon) { return weapon==KNEE_WEAPON && !FURY; }
 static bool bootModelAvailable() { return G_XRModelsEnabled() && md_tilehasmodel(XRBootModelTile,0)>=0; }
 // While the current weapon is shown in 3D (or is the mighty foot with the 3D boot) the native
 // 2D weapon display stays hidden as a whole: Duke's 2D hands, the kick knee, weapon lower/raise
@@ -848,7 +850,7 @@ static bool nativeWeaponHidden()
     if (!G_XRModelsEnabled()) return false;
     auto const p=g_player[myconnectindex].ps;
     if (!p) return false;
-    if (p->curr_weapon==KNEE_WEAPON) return bootModelAvailable();
+    if (footWeapon(p->curr_weapon)) return bootModelAvailable();
     auto const family=effectiveWeaponFamily();
     if (family==XRWeaponFamily::Unsupported || md_tilehasmodel(weaponModelTile(family),0)<0) return false;
     // Never leave the hand empty: hide the 2D art only when the 3D weapon was drawn, or during the
@@ -4231,7 +4233,7 @@ static bool prepareKickBoot(HandSegmentSample &sample, Camera const &body, eduke
         || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || unsigned(body.sector)>=unsigned(numsectors))
     { lastCounter=-1; return false; }
     int const counter=p->quick_kick>0 ? 14-p->quick_kick
-        : p->curr_weapon==KNEE_WEAPON && p->kickback_pic>0 ? std::min<int>(p->kickback_pic,14) : -1;
+        : footWeapon(p->curr_weapon) && p->kickback_pic>0 ? std::min<int>(p->kickback_pic,14) : -1;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     if (counter>=0 && (lastCounter<0 || counter<lastCounter)) started=now-counter/30.;
     lastCounter=counter;
@@ -4725,7 +4727,7 @@ static float localKickExtend()
     static double kickStart=-1.;
     static int lastCounter=-1;
     int const counter=p->quick_kick>0 ? 14-p->quick_kick
-        : p->curr_weapon==KNEE_WEAPON && p->kickback_pic>0 ? std::min<int>(p->kickback_pic,14) : -1;
+        : footWeapon(p->curr_weapon) && p->kickback_pic>0 ? std::min<int>(p->kickback_pic,14) : -1;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     if (counter>=0 && (lastCounter<0 || counter<lastCounter)) kickStart=now-counter/30.;
     lastCounter=counter;
@@ -5500,7 +5502,7 @@ bool prepareHandModelFallback(HandModelSample &sample, Camera const &body, eduke
         || !recentered || !inputValid() || inputRuntime!=runtime || inputGeneration!=runtime->generation()
         || screenpeek!=myconnectindex || ud.overhead_on || ud.camerasprite>=0 || ud.drawweapon!=1
         || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || p->newowner>=0 || p->over_shoulder_on || p->dead_flag
-        || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || p->holster_weapon || p->curr_weapon==KNEE_WEAPON
+        || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || p->holster_weapon || footWeapon(p->curr_weapon)
         // Duke puts the weapon away to tip, use an access card or punch a button.
         || p->tipincs || p->access_incs || p->fist_incs || p->knuckle_incs
         || unsigned(body.sector)>=unsigned(numsectors)) return false;
@@ -6745,7 +6747,7 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
         static double hiddenSince=-1.;
         static int reports;
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
-        bool const gunOut=p->curr_weapon!=KNEE_WEAPON && !(p->gm & MODE_MENU) && sprite[p->i].extra>0 && !wheel.open && !gadgetWheel.open;
+        bool const gunOut=!footWeapon(p->curr_weapon) && !(p->gm & MODE_MENU) && sprite[p->i].extra>0 && !wheel.open && !gadgetWheel.open;
         if (visible && hit.sect>=0 || !gunOut) hiddenSince=-1.;
         else if (hiddenSince<0.) hiddenSince=now;
         else if (now-hiddenSince>1.5 && reports<40)
@@ -8481,7 +8483,7 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         // carries Duke's own hand) on the controller, so that hand's 3D model stays hidden.
         auto const cardOption=sdlayer_xr_option("EDUKE32_XR_WEAPON");
         bool const cardHand=!weaponModel && !wheel.open && cardOption && !Bstrcmp(cardOption,"1")
-            && g_player[myconnectindex].ps->curr_weapon!=KNEE_WEAPON && !nativeWeaponHidden();
+            && !footWeapon(g_player[myconnectindex].ps->curr_weapon) && !nativeWeaponHidden();
         // True full body this frame: the IK body draws arms/legs; hands attach as wrist-cut shells.
         fullBodyFrame=good && !fixtureTest && fullBodyAvailable();
         handJoints[0].valid=handJoints[1].valid=false;
