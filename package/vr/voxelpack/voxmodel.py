@@ -884,6 +884,25 @@ class Model:
                   credit='Alien Armageddon 5.66 (the player\'s install; never redistributed)')
         return p.occ.shape
 
+    def game_voxel(self, name, box=None, at=(0, 0, 0), centre_y=True, orient=None, flip=(), stretch=(), drop=(),
+                   recolour=None, keep=None, under=False, note=None):
+        """Another game's own voxel model (Ion Fury's pickup voxels inside fury.grp, extracted from the player's
+        install into the game cache: build_recipes.game_voxels), with the arguments of vd(). Those KVX files already
+        follow the kit's convention (x from the muzzle, y to the left, z down, one sprite pixel per voxel), so with
+        centre_y the voxel is pasted as it is, centred across its width on y = 0 like a traced model."""
+        if getattr(self, 'game_voxels', None) is None:
+            raise RuntimeError("the game's voxels are not available (EDUKE32_GAME_<GAME>)")
+        root, game = self.game_voxels
+        if centre_y and box is None:
+            from kitbash import load
+            w = load(root, name)['grid'].shape[1]
+            at = (at[0], at[1] - (w - 1) // 2, at[2])
+        p = self._piece(root, name, box, at, orient, flip, stretch, drop, recolour, keep, under, None, False)
+        self._log('game_voxel', file=f'voxels/{name}.kvx', game=game, box=[list(b) for b in box] if box else None,
+                  at=list(at), ops=p.log['ops'], recolour=recolour, note=note, voxels=int(p.occ.sum()),
+                  credit=f'{game}: the game\'s own voxel model (the player\'s install)')
+        return p.occ.shape
+
     def save_vox(self, path, x=None, y=None, z=None, display=None):
         """Write the model (or the voxels inside a box) as a MagicaVoxel .vox with the kit palette (vox.py):
         to look at it or edit it in MagicaVoxel, or to keep a piece as parts/<name>.vox. One palette row per

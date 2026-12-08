@@ -125,6 +125,25 @@ def game_art(name):
     return _Tiles(art), art.palette
 
 
+def game_voxels(name):
+    """(folder, game) with another game's own KVX voxels (fury.grp's voxels/*.kvx), extracted once into the game
+    cache outside the pack, or None."""
+    src = os.environ.get(f'EDUKE32_GAME_{name.upper()}')
+    if not src:
+        return None
+    import zipfile
+    cache = Path(os.environ.get('EDUKE32_GAME_CACHE', Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache')) / 'eduke32-vr/gamecache')) / name / 'voxels'
+    if not any(cache.glob('*.kvx')):
+        cache.mkdir(parents=True, exist_ok=True)
+        for grp in sorted(Path(src).glob('*.grp')) + sorted(Path(src).glob('*.GRP')):
+            if zipfile.is_zipfile(grp):
+                with zipfile.ZipFile(grp) as z:
+                    for info in z.infolist():
+                        if info.filename.lower().startswith('voxels/') and info.filename.lower().endswith('.kvx'):
+                            (cache / Path(info.filename).name).write_bytes(z.read(info))
+    return (cache, name) if any(cache.glob('*.kvx')) else None
+
+
 def recipes(sets=SETS):
     """(set, name) of every recipe of the sets. A release build (EDUKE32_VOXEL_RELEASE=1, set by
     build_original_voxel_pack.py --release) takes only the finished models of the other games' sets: a recipe in
@@ -165,6 +184,8 @@ def model(set_, name, pal=None):
         pal = game_pal                                # the game's own palette, so traced sprite colours are exact
     m = Model(pal if pal is not None else palette(), None if ORIGINAL else VOX, aa_root)
     m.tiles = tiles
+    if set_ in GAMES:
+        m.game_voxels = game_voxels(set_)
     if not (set_ == 'aa' and auto_trace_aa(m, name, aa_root)):
         mod.build(m)
     if 'grip' not in m.marks:
@@ -291,6 +312,7 @@ def build(set_, name, pal=None, vox_dir=None):
     source = dict(recipe=f'recipes/{set_}/{name}.py', modelled='by hand for EDuke32 VR (original parts + recipe)',
                   uses_voxel_duke=any(r['kind'] == 'voxel_duke' for r in m.record),
                   uses_aa_voxels=any(r['kind'] == 'aa_voxel' for r in m.record),
+                  uses_game_voxels=sorted({r['file'] for r in m.record if r['kind'] == 'game_voxel'}),
                   traces_sprites=sorted(m.traced))
     rec = BW.build(name if set_ in ('base', 'aa') else f'{set_}_{name}', spec=spec, k=k, flashes=flashes,
                    collapsed=con['collapsed'], flash_colours=opt.get('flash_colours'), extra=extra, source=source,
