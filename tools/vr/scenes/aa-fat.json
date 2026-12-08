@@ -43,6 +43,12 @@
 "console": "god"
 },
 {
+"console": "xr_setvar pchar 2"
+},
+{
+"wait": 2
+},
+{
 "console": "xr_weapons"
 },
 {
