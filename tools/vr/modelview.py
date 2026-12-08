@@ -46,6 +46,13 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+import resource as _resource
+# No core dumps from anything this tool starts: lab teardown crashes wrote 100+ MB cores each into
+# /var/lib/systemd/coredump and filled the disk. Children inherit the limit (systemd-coredump honours it).
+try:
+    _resource.setrlimit(_resource.RLIMIT_CORE, (0, 0))
+except (ValueError, OSError):
+    pass
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
