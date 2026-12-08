@@ -134,16 +134,34 @@ def pickup(m, tile, rot=1, peel=2):
     if img is None:
         return False
     img = img.copy()
-    for _ in range(peel):
-        op = img != 255
-        pad = np.pad(op, 1)
-        edge = op & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:])
-        tot = np.bincount(img[op].ravel(), minlength=256)
-        on_edge = np.bincount(img[edge].ravel(), minlength=256)
-        outline = (on_edge >= 3) & (on_edge >= 0.6 * np.maximum(tot, 1))
-        img[edge & outline[img.astype(int).clip(0, 255)]] = 255
+    if peel:
+        from scipy import ndimage
+        depth = ndimage.distance_transform_cdt(img != 255, metric='taxicab')    # 1 = on the edge
+        rim = (img != 255) & (depth <= peel + 1)
+        tot = np.bincount(img[img != 255].ravel(), minlength=256)
+        on_rim = np.bincount(img[rim].ravel(), minlength=256)
+        outline = (on_rim >= 4) & (on_rim >= 0.8 * np.maximum(tot, 1))         # colours that live on the rim only
+        img[rim & outline[img.astype(int)]] = 255
     op = img != 255
     ys, xs = np.nonzero(op)
     img = np.rot90(img[ys.min():ys.max() + 1, xs.min():xs.max() + 1], rot)
     m.tiles = {tile: np.ascontiguousarray(img)}            # the recipe traces this one tile
+    return True
+
+
+def melee(m, tile, parts, grip, length_m, hud, rot=1, peel=3, pitch_deg=-50.0, note=None, frames=(), poses=None):
+    """A Demon Throne hand weapon with no voxel (the knight's swords, hammer, axe): its pickup sprite (pickup()) traced
+    with hand-set sections, the tip / head at the muzzle end. Held as Alien Armageddon's swords: the fist round the
+    handle, pitched `pitch_deg` point-up so the handle lies in the fist like a raked grip and the weapon rises forward
+    as the HUD carries it; one-handed (the off hand stays free); no flash. `length_m` is the pitched model's length
+    along the bore (about 0.65 of the weapon's own length for a slim one). False without the art."""
+    if not pickup(m, tile, rot, peel) or not m.trace(tile, parts):
+        return False
+    for part in sorted({g for pose in (poses or {}).values() for g in pose}):
+        m.animate(part, {n: dict(pose.get(part, {})) for n, pose in poses.items()})
+    m.mark('grip', **grip)
+    m.mark('muzzle', x=(0, 2))
+    m.option(length_m=length_m, pitch_deg=pitch_deg, flash=False, support_hold=False, hold=dict(fist={}),
+             hud_tiles=hud_ranges([(a, b, 'rest') for a, b in hud] + [(a, b, 'fire_%02d' % n) for a, b, n in frames]),
+             **({'hold_note': note} if note else {}))
     return True
