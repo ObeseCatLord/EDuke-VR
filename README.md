@@ -6,7 +6,10 @@
 <h1 align="center">EDuke VR</h1>
 
 Duke Nukem 3D in VR, built on [EDuke32](https://www.eduke32.com/). This port focuses on multiplayer
-and mod comaptibility.
+and mod compatibility.
+
+**Version 1.0: stable and tested, with a complete set of 3D models included and optional Voxel Duke
+support.**
 
 You need your own copy of Duke Nukem 3D (for example the 20th Anniversary World Tour on Steam). No
 game data is included.
@@ -17,10 +20,19 @@ game data is included.
 
 - Hold and aim weapons with your hands, aim with both hands, throw pipebombs and kick with the
   mighty foot.
-- A full Duke body that you and other players can see.
+- A complete set of 3D voxel weapons and hands included ("Voxel (original)", made for this port):
+  Duke Nukem 3D, its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad's James.
+  Weapons animate with the game, have real iron sights and eject their shell casings.
+- Any weapon still without a model is held as a solid object made from its pickup picture ("fat
+  sprites"), so every gun is something you hold, never a flat card.
+- Ion Fury's weapon models are built on your computer from your own copy of Ion Fury the first time
+  you start it (none of its art is in the download).
+- Swing melee (kick, knife, swords and hammers by swinging your hand), throw grenades and knives by
+  hand, akimbo guns with one gun in each hand, Ion Fury's revolver fanning by sweeping your off hand
+  over the hammer, and automatic aim-down-sights when you raise a gun to your eye.
 - Co-op and DukeMatch with voice chat. VR and desktop players can play together.
 - Weapon and gadget wheels, and a wrist HUD.
-- Duke's full 3D body, hands and weapons, made from Voxel Duke (see below).
+- Optional: Duke's full 3D body, hands and weapons made from Voxel Duke (see below).
 - Snap or smooth turning and room-scale movement.
 - Supports most EDuke32 mods, including Alien Armageddon, Ion Fury,
   Demon Throne, AMC Squad and A.W.O.L.
@@ -38,15 +50,17 @@ remembers the last server, so rejoining is one click), or run `join.bat HOST` or
 Windows right-click `update.ps1` > **Run with PowerShell**. Your settings, saves and model sets are
 kept.
 
-## Full body with Voxel Duke
+## Full body with Voxel Duke (optional)
 
-Duke's 3D full body, hands and weapons are made on your computer from
+The included voxel set has weapons, hands and the mighty foot but no Duke body (other players and
+mirrors show Duke's sprites). For a full 3D Duke body, Duke's body, hands and weapons can be made on
+your computer from
 [Voxel Duke Nukem 3D](https://www.moddb.com/mods/voxel-duke-nukem-3d/addons/voxel-duke-3d), which is
 not included. Download `voxel_duke3d.zip` and put it next to `play.sh`/`play.bat` (or leave it in
 Downloads). The next time you start the game it builds them once, which takes about half an hour,
 and the game world becomes voxels too. It needs [Python 3](https://www.python.org/downloads/) with
-numpy, scipy and Pillow (`pip install numpy scipy pillow`). Without it you play with Duke's
-original sprites.
+numpy, scipy and Pillow (`pip install numpy scipy pillow`). Without it you play with the included
+voxel set. Either set can be picked in **Options > VR Setup > Models**.
 
 ## Other EDuke32 games
 

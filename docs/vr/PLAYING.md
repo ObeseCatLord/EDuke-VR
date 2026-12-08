@@ -1,7 +1,19 @@
 # Playing EDuke32 VR
 
-Experimental Linux/OpenXR build. Single-player and native multiplayer use the
-same binary; a dedicated server needs no XR runtime.
+**Version 1.0**: stable and tested, with a complete set of 3D models included and optional Voxel Duke
+support. Single-player and native multiplayer use the same binary; a dedicated server needs no XR runtime.
+
+What 1.0 brings together:
+- **Voxel (original)**, the included model set: weapons, hands and the Mighty Foot for Duke Nukem 3D and its
+  expansions, Alien Armageddon, Demon Throne (both heroes), A.W.O.L. and AMC Squad (James's weapons, every
+  character's own hands); animated with the game, real iron sights, shell casings (below).
+- **Fat sprites** ("solid pickups", VR Setup > Weapons without a model): any weapon still without a model
+  (most of AMC Squad's guns, a mod's custom weapons) is held as its pickup picture made solid.
+- **Ion Fury**'s weapon models (and Shelly's hands) are built at launch from your own `fury.grp` (below).
+- **Swing melee and hand throws** (VR Setup > Melee), **akimbo guns** in both hands (VR Setup > Akimbo guns),
+  **Ion Fury's revolver fanning** by hand (VR Setup > Revolver fanning) and **automatic aim-down-sights**
+  (VR Setup > Aim down sights), each with a button fallback.
+- **Voxel Duke** stays an option: build it from your own download for Duke's full 3D body (below).
 
 ## Build
 
@@ -122,8 +134,10 @@ the same way.
   builder gives `make_release.py` the game data (`--game-data DIR`, default `~/.config/eduke32`).
 - **A.W.O.L.:** the set has its Beretta, MP5, SPAS-12, M4, AK-47, RPG-7 and knife (traced from its
   loadout icons, with iron sights on the eye line when you raise the gun); `eduke32-vr-play --game DIR`
-  and the release's `play-game` keep the model set for it. Ion Fury has its own set (below); Demon Throne
-  and AMC Squad still draw their own 2D weapons.
+  and the release's `play-game` keep the model set for it. Ion Fury has its own set (below). Demon Throne
+  has all of its weapons (the gunslinger's and the knight's), both heroes' hands and the gunslinger's foot
+  for kicks; AMC Squad has James's default loadout and every character's own hands (per look); its other
+  guns are fat sprites.
 - **Aim down sights** (games that have such a mode, e.g. A.W.O.L.): **Options > VR Setup > Aim down sights**.
   - **Automatic** (the default, `vr_ads 1`): the game's aim-down-sights mode switches on by itself when you
     bring an eye to the held weapon's sights (within 3.5 cm of the line through the rear and front sight,
@@ -457,9 +471,12 @@ hand points, on the surface it meets.
   itself, is held in your hand and the weapon wheel becomes a ring of pickup
   sprites in front of you. `eduke32-vr-play --no-models` starts without
   loading any VR models.
-- A weapon that has no 3D model in the asset pack (e.g. a mod's custom gun)
-  gets the same 2D sprite on the controller on its own, and that hand's 3D
-  model hides so there are never two hands. Verified with
+- **Fat sprites** (`vr_fatsprites 1`, the default; VR Setup > Weapons without a model: **Solid pickup**):
+  a weapon that has no 3D model in the model set (e.g. a mod's custom gun) is held as its pickup picture
+  extruded into a solid object (`vr_fatwidth` / Solid pickup width sets its thickness), with the VR hands
+  and its muzzle flash on the shot. It is made at run time from the game's own picture (nothing is
+  shipped). With **2D sprite** (`vr_fatsprites 0`) such a weapon gets the 2D HUD sprite on the
+  controller instead, and that hand's 3D model hides so there are never two hands. Verified with
   `tools/vr/smoke_xr_models_toggle.py` (also with `--assets` lacking a model).
 
 ## Monke movement
@@ -608,7 +625,7 @@ Verified across a real network with `tools/vr/smoke_xr_remote_coop.py`. That tes
 
 ## Multiplayer compatibility
 
-Only identical, current builds play together. The network protocol (NETVERSION 18, since the swing melee; 17 from v0.1.15) always carries the VR shot sample (hand ray, head direction and the melee block: swing, throw, guard) in every input update; flat clients send it inactive. It also has voice and VR body pose channels. There is no negotiation and no support for older clients or servers, which are refused at connect.
+Only identical, current builds play together. The network protocol (NETVERSION 21 in 1.0: the swing melee, akimbo and revolver fanning blocks; 17 from v0.1.15) always carries the VR shot sample (hand ray, head direction, the melee block: swing, throw, guard, the akimbo off hand's aim and the fan state) in every input update; flat clients send it inactive. It also has voice and VR body pose channels. There is no negotiation and no support for older clients or servers, which are refused at connect.
 
 ## Hit Feedback mod
 

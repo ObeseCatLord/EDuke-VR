@@ -89,9 +89,13 @@ Update:  {update}
          does not carry stay: your game data, other model sets, settings and saved games.
 
 In VR: Options > VR Setup (model set, snap turn, hand used for weapons, voice chat...).
-Hands and 3D weapons come with the game: the "Voxel (original)" model set (data/vrpacks), the default.
-What it has no model for is drawn as the game's own sprite, and "2D sprites (no models)" in VR Setup >
-Models turns the models off. Optional, for a voxel world and Duke's full voxel body: put your copy of
+Version 1.0 is stable and tested, with a complete set of 3D models included and optional Voxel Duke support.
+Hands and 3D weapons come with the game: the "Voxel (original)" model set (data/vrpacks), the default, for
+Duke Nukem 3D and its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad's James. A weapon
+it has no model for is held as a solid object made from its pickup picture (VR Setup > Weapons without a
+model: Solid pickup, or 2D sprite), and "2D sprites (no models)" in VR Setup > Models turns the models off.
+Melee by swinging, hand throws, akimbo guns, Ion Fury's revolver fanning and automatic aim-down-sights each
+have a VR Setup option with a button fallback. Optional, for a voxel world and Duke's full voxel body: put your copy of
 Voxel Duke Nukem 3D (voxel_duke3d.zip, https://www.moddb.com/mods/voxel-duke-nukem-3d) next to the play
 script, in data/ or in Downloads. The play script builds a "Voxel Duke" model set from it once (about
 half an hour; needs Python 3 with numpy, scipy and Pillow); choose it in VR Setup > Models.
