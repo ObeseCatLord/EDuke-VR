@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Release gate: no Ion Fury data in a release.
+
+    release_gate.py PATH...      (folders, .zip, .tar.gz archives; exits 1 and lists what it found)
+
+Ion Fury is a commercial game: its weapon models are built on the player's machine from the player's own fury.grp
+(build_fury_pack.py) and must never be in a download. This looks through folders and archives, and through the
+zips inside them (model sets and their game overlays), for:
+  - Ion Fury's data: fury.grp, any KVX voxel, an extracted game cache;
+  - the built set: voxel-fury(.zip), vr_fury_* models, a "fury" game overlay (vrpack/addons/fury[.zip], pack.txt
+    "addon=fury" / "only_game=fury"), exports/eduke32/games/fury/;
+  - model records made from a game's voxels (metadata JSON with "game": "fury", "uses_game_voxels" or "game_voxel"
+    parts).
+The code that builds them (voxelpack/recipes/fury/*.py, build_fury_pack.py) and Ion Fury's VR profile
+(games/fury/vrgame.txt: tile names, no art) are allowed.
+"""
+import io
+import json
+import re
+import sys
+import tarfile
+import zipfile
+from pathlib import Path
+
+ALLOWED = (re.compile(r'(^|/)voxelpack/recipes/fury/[^/]+\.py$'), re.compile(r'(^|/)games/fury/[^/]+\.(txt|con|md)$'),
+           re.compile(r'(^|/)build_fury_pack\.py$'))
+NAMES = (re.compile(r'(^|/)fury\.grp$'), re.compile(r'\.kvx$'), re.compile(r'(^|/)voxel-fury(\.zip|\.built|\.failed|/|$)'),
+         re.compile(r'(^|/)\.?voxel-fury\.build(/|$)'), re.compile(r'(^|/)vr_fury_[^/]*$'), re.compile(r'(^|/)gamecache(/|$)'),
+         re.compile(r'(^|/)vrpack/addons/fury(\.zip|/|$)'), re.compile(r'(^|/)exports/eduke32/games/fury(/|$)'),
+         re.compile(r'(^|/)vr_hand_(left|right)_shell_fury\.'))
+
+
+def check_member(name, read, where, found):
+    """name: a path inside WHERE; read(): its bytes (only called when needed)."""
+    path = name.replace('\\', '/').lower()
+    label = f'{where}:{name}' if where else name
+    if any(rule.search(path) for rule in ALLOWED):
+        return
+    if any(rule.search(path) for rule in NAMES):
+        found.append(label)
+        return
+    if path.endswith('vrpack/pack.txt'):
+        text = read().decode('utf-8', 'replace')
+        if re.search(r'^(addon=fury\b|only_game=fury\b)', text, re.M | re.I):
+            found.append(label + ' (an Ion Fury overlay)')
+    elif path.endswith('.json') and '/metadata/' in '/' + path:
+        try:
+            record = json.loads(read())
+        except ValueError:
+            return
+        records = [record] + (list(record.values()) if isinstance(record, dict) else [])
+        for r in records:
+            if not isinstance(r, dict):
+                continue
+            source = r.get('source') if isinstance(r.get('source'), dict) else {}
+            parts = r.get('parts') if isinstance(r.get('parts'), list) else []   # (some records count parts)
+            kinds = {p.get('kind') for p in parts if isinstance(p, dict)}
+            if r.get('game') == 'fury' or source.get('uses_game_voxels') or 'game_voxel' in kinds:
+                found.append(label + ' (a model made from a game\'s own voxels)')
+                return
+    elif path.endswith(('.zip', '.pk3')):
+        try:
+            data = read()
+            with zipfile.ZipFile(io.BytesIO(data)) as inner:
+                scan_zip(inner, label, found)
+        except zipfile.BadZipFile:
+            pass
+
+
+def scan_zip(archive, where, found):
+    for info in archive.infolist():
+        if not info.is_dir():
+            check_member(info.filename, lambda info=info: archive.read(info), where, found)
+
+
+def scan(path, found=None):
+    """Every Ion Fury leak in a folder, zip or tar archive (recursing into zips)."""
+    found = [] if found is None else found
+    path = Path(path)
+    if path.is_dir():
+        for entry in sorted(path.rglob('*')):
+            if entry.is_file():
+                check_member(entry.relative_to(path).as_posix(), entry.read_bytes, str(path), found)
+            elif entry.is_dir() and any(r.search(entry.relative_to(path).as_posix().lower() + '/') for r in NAMES):
+                found.append(f'{path}:{entry.relative_to(path).as_posix()}/')
+    elif zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as archive:
+            scan_zip(archive, str(path), found)
+    elif tarfile.is_tarfile(path):
+        with tarfile.open(path) as archive:
+            for member in archive:
+                if member.isfile():
+                    check_member(member.name, lambda m=member: archive.extractfile(m).read(), str(path), found)
+    return found
+
+
+def main():
+    if not sys.argv[1:]:
+        raise SystemExit(__doc__)
+    found = []
+    for path in sys.argv[1:]:
+        scan(path, found)
+    for item in found:
+        print('release_gate: Ion Fury data:', item, file=sys.stderr)
+    return 1 if found else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

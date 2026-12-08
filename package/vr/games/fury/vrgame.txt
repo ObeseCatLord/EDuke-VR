@@ -39,3 +39,6 @@ akimbo 3 script sync above other_smg_toggle 0
 # the volley leaves the gun for each locked target and the script never turns the view.
 # vr_fanning 2: each sweep presses Fire once (the revolver's tapped cycle, 8 tics; weapons.con 6670-6760).
 fan 1 hold Alt_Fire state weapon1_alt lock 12 targets num_targets input Fire speed 0.7
+# Spent casings: the scripts shoot A_SHELL1 from the player (weapons.con); with a held model they leave its
+# ejection port (the Penetrator's and the Chaingun's tag_casing).
+casing A_SHELL1

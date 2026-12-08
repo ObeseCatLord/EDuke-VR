@@ -66,6 +66,9 @@ def main():
     parser.add_argument('--no-holds', action='store_true', help='skip solving the hand poses (models keep the previous or v6 holds)')
     parser.add_argument('--no-pack', action='store_true', help='stop after the asset folder (no build_vr_pack.py)')
     args = parser.parse_args()
+    if args.fury and args.release:
+        raise SystemExit('build_original_voxel_pack: --fury with --release is refused: models made from Ion Fury\'s voxels are '
+                         'never shipped (the play scripts build them from the player\'s fury.grp: build_fury_pack.py)')
     assets = args.assets.resolve()
     if not (assets / 'v6-original/exports/eduke32/vr_pistol.md3').is_file() or not (assets / 'v7-original/exports/eduke32/hands').is_dir():
         raise SystemExit(f'build_original_voxel_pack: {assets} does not hold the original model sets (v6-original, v7-original)')

@@ -458,6 +458,22 @@ static bool G_MountVRPackGroup(char const *path, char const *name)
     int32_t const length = kfilelength(fd);
     struct Bstat st;
     bool fresh = Bstat(cached, &st) != 0 || st.st_size != length;
+    if (!fresh && length > 0)
+    {
+        // Same size: a rebuilt set (e.g. Ion Fury's, made again from a new fury.grp) can still differ. A zip ends
+        // with its central directory, every member's CRC: compare the last 64 KiB.
+        int32_t const tail = min<int32_t>(length, 65536);
+        char *ours = (char *)Xmalloc(tail), *theirs = (char *)Xmalloc(tail);
+        FILE *in = Bfopen(cached, "rb");
+        bool const same = in && klseek(fd, length - tail, SEEK_SET) == length - tail && kread(fd, ours, tail) == tail
+                          && fseek(in, length - tail, SEEK_SET) == 0 && fread(theirs, 1, tail, in) == size_t(tail)
+                          && !memcmp(ours, theirs, tail);
+        if (in) Bfclose(in);
+        Xfree(ours);
+        Xfree(theirs);
+        fresh = !same;
+        klseek(fd, 0, SEEK_SET);
+    }
     if (fresh)
     {
         // Create the cache folder level by level (~/.cache may not exist yet).
@@ -554,6 +570,24 @@ static void G_LoadVRPackAddons(void)
 }
 #endif
 
+#ifdef USE_OPENXR
+// Ion Fury's weapon models are never shipped: the play scripts build "voxel-fury" on the player's machine from
+// their own fury.grp (package/vr/build_fury_pack.py). Says in the log / console which set Ion Fury got, and why
+// none (EDUKE32_VR_FURY_MODELS: the play script's note, e.g. that the build failed).
+static void G_LogFuryModels(void)
+{
+    if (!FURY)
+        return;
+    char const *const note = getenv("EDUKE32_VR_FURY_MODELS");
+    if (g_vrLoadedPack[0] && testkopen("vrpack/hud-model-map.txt", 0))
+        LOG_F(INFO, "Ion Fury VR weapon models: model set \"%s\"%s.", g_vrLoadedPack,
+              !Bstrcasecmp(g_vrLoadedPack, "voxel-fury") ? " (built on this machine from your fury.grp)" : "");
+    else
+        LOG_F(INFO, "Ion Fury VR weapon models: none; the game's own 2D weapon sprites are drawn%s%s%s.",
+              note && *note ? " (" : "", note && *note ? note : "", note && *note ? ")" : "");
+}
+#endif
+
 static void G_LoadVRPack(void)
 {
 #ifdef USE_OPENXR
@@ -561,13 +595,18 @@ static void G_LoadVRPack(void)
     {
         // The chosen pack, else the default: the port's own voxel set ("Voxel (original)", shipped), else
         // Voxel Duke when the player has built it from their copy of that mod (build_voxel_pack.py), else
-        // the shipped low-res original set.
+        // the shipped low-res original set. Ion Fury: only its own set (Duke's sets have no Ion Fury weapons).
         char const *const fallback = getenv("EDUKE32_XR_DEFAULT_PACK");
         char const *const chosen = g_vrModelPackOverride[0] ? g_vrModelPackOverride
                                  : g_vrModelPack[0] ? g_vrModelPack : fallback && *fallback ? fallback : nullptr;
         if (chosen && !Bstrcasecmp(chosen, "none"))
+        {
+            G_LogFuryModels();
             return;
-        char const *const candidates[] = { chosen, "voxel-original", "voxel", "original-lowres" };
+        }
+        bool const fury = FURY;
+        char const *const candidates[] = { chosen, fury ? "voxel-fury" : "voxel-original", fury ? nullptr : "voxel",
+                                           fury ? nullptr : "original-lowres" };
         for (char const *name : candidates)
         {
             if (!name || !*name)
@@ -594,7 +633,10 @@ static void G_LoadVRPack(void)
                 LOG_F(WARNING, "VR model pack \"%s\" not found in vrpacks/; using the default.", name);
         }
         if (!testkopen("vrpack.def", 0))
+        {
+            G_LogFuryModels();
             return;
+        }
     }
     char filter[32] = "", games[128] = "";
     Bstrncpyz(g_vrLoadedPack, "pack", sizeof(g_vrLoadedPack));
@@ -613,6 +655,7 @@ static void G_LoadVRPack(void)
         G_LoadVRPackAddons();
     if (filter[0] && !SDL_getenv("EDUKE32_XR_MODEL_FILTER"))
         SDL_setenv("EDUKE32_XR_MODEL_FILTER", filter, 0);
+    G_LogFuryModels();
 #endif
 }
 

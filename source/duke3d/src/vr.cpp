@@ -219,6 +219,9 @@ static bool profileWheel();
 //                                    cursor too. Turning and look input are zeroed meanwhile (the game's
 //                                    script adds them to the cursor), and the trigger is Fire (the click)
 //                                    and never a hand shot.
+//   casing TILE [TILE...]           projectiles the game's scripts shoot from the player as spent shell casings
+//                                    (Ion Fury: A_SHELL1): a fresh one of the local player leaves the held
+//                                    model's ejection port (tag_casing), as Duke's casings do.
 //   screen when VAR [is V | ...] [when VAR ...]
 //                                    other full-screen screens the game draws over play without a
 //                                    cursor (a title, a cutscene card): while any `when` holds they float
@@ -329,6 +332,7 @@ struct VRGameProfile
     std::vector<RestGate> screenGates; // screen when ...: any one true: a full-screen screen is up
     float restWristBand=0.f;   // wristhud rest Y: EVENT_DISPLAYREST sprites below Y (screen fraction) go to the wrists
     std::vector<int> crosshairTiles;   // crosshair TILE...: reticle ART the game draws itself, replayed at the aim point
+    std::vector<int> casingTiles;      // casing TILE...: shell casings the game's scripts shoot from the player
     float crosshairScale=1.f;          // crosshair ... scale N: replayed bigger by N about the screen centre
     bool present=false;
 };
@@ -496,6 +500,17 @@ static VRGameProfile const &gameProfile()
                 int const tile=profileValue(token);
                 if ((unsigned)tile<MAXTILES && profile.crosshairTiles.size()<16) profile.crosshairTiles.push_back(tile);
                 else LOG_F(WARNING,"vrgame.txt: crosshair %s ignored (unknown tile).",token);
+            }
+        }
+        else if (!Bstrcasecmp(word,"casing"))
+        {
+            // casing TILE...: the projectile(s) the game's scripts shoot from the player as ejected shell casings
+            // (Ion Fury: A_SHELL1). Drawn from the held model's ejection port (tag_casing) like Duke's.
+            while (char const *token=next())
+            {
+                int const tile=profileValue(token);
+                if ((unsigned)tile<MAXTILES && profile.casingTiles.size()<8) profile.casingTiles.push_back(tile);
+                else LOG_F(WARNING,"vrgame.txt: casing %s ignored (unknown tile).",token);
             }
         }
         else if (!Bstrcasecmp(word,"screen"))
@@ -781,6 +796,9 @@ static bool hudSegmentObserved;
 static std::vector<std::string> hudFrameNames;
 static std::vector<int16_t> hudModelFrame;   // indexed by HUD tile: index into hudFrameNames or -1
 static int hudObservedFrame=-1, hudPredictedFrame=-1;
+// The mirror bit (RS_YFLIP) of the segment's first mapped tile: a gun drawn mirrored after it is a second gun
+// (Ion Fury's second Penetrator), which has no model of its own: it stays the game's 2D art. -1: none yet.
+static int hudPrimaryFlip=-1;
 static bool loadHudModelMap()
 {
     static bool loaded;
@@ -933,6 +951,10 @@ std::vector<ModelSet> const &modelSets()
     static std::vector<ModelSet> sets=[]() {
         std::vector<ModelSet> list;
         auto add=[&](std::string name, std::string title) {
+            // The Ion Fury set (built from the player's fury.grp, build_fury_pack.py) has only Ion Fury's weapons, and
+            // Duke's sets none of them: Ion Fury lists only its own, the Duke games every other.
+            bool const furySet=!Bstrcasecmp(name.c_str(),"voxel-fury");
+            if (furySet!=bool(FURY)) return;
             for (auto const &set:list) if (!Bstrcasecmp(set.name.c_str(),name.c_str())) return;
             list.push_back({name,title});
         };
@@ -1061,6 +1083,8 @@ static int weaponModelTile(XRWeaponFamily family)
 }
 // The mighty foot (KNEE_WEAPON and quick kicks) as a 3D boot on the VR tile reserved for weapon 0.
 constexpr int XRBootModelTile=XRHeldModelTileBase+KNEE_WEAPON;
+// Weapon slot 0 is Duke's mighty foot; Ion Fury's slot 0 is a held weapon (the Electrifryer, a HUD-mapped model).
+static bool footWeapon(int weapon) { return weapon==KNEE_WEAPON && !FURY; }
 static bool bootModelAvailable() { return G_XRModelsEnabled() && md_tilehasmodel(XRBootModelTile,0)>=0; }
 // While the current weapon is shown in 3D (or is the mighty foot with the 3D boot) the native
 // 2D weapon display stays hidden as a whole: Duke's 2D hands, the kick knee, weapon lower/raise
@@ -1072,7 +1096,7 @@ static bool nativeWeaponHidden()
     if (!G_XRModelsEnabled()) return false;
     auto const p=g_player[myconnectindex].ps;
     if (!p) return false;
-    if (p->curr_weapon==KNEE_WEAPON) return bootModelAvailable();
+    if (footWeapon(p->curr_weapon)) return bootModelAvailable();
     auto const family=effectiveWeaponFamily();
     if (family==XRWeaponFamily::Unsupported || md_tilehasmodel(weaponModelTile(family),0)<0) return false;
     // Never leave the hand empty: hide the 2D art only when the 3D weapon was drawn, or during the
@@ -4791,8 +4815,58 @@ static void updateCasingPort(WorldModelSample const *held)
         LOG_F(INFO,"OpenXR casing port: model=%d at %.0f,%.0f,%.0f.",reported,at[0],at[1],at[2]);
     }
 }
-struct CasingTrack { int sprite=-1; int32_t born=0; int lastXvel=0; float from[3]{}; CasingPort port; };
+// noted: another game's casing (vrgame.txt "casing"), followed until its sprite is reused for a new one (its
+// script may change the speed after the shot, so Duke's "faster again = a new casing" test does not apply).
+struct CasingTrack { int sprite=-1; int32_t born=0; int lastXvel=0; float from[3]{}; CasingPort port; bool noted=false; };
 static std::vector<CasingTrack> casingTracks;
+// Casings of another game the local player just shot: sprite, totalclock and where it was spawned.
+struct NotedCasing { int sprite; int32_t at; float from[3]; };
+static bool profileCasingTile(int tile)
+{
+    auto const &tiles=gameProfile().casingTiles;
+    return std::find(tiles.begin(),tiles.end(),tile)!=tiles.end();
+}
+static std::vector<NotedCasing> notedCasings;
+static bool casingLog()
+{
+    static int lines;
+    return sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD") && lines++<400;
+}
+static bool takeNotedCasing(int spriteNum, int32_t now, NotedCasing &taken)
+{
+    bool found=false;
+    for (size_t k=0;k<notedCasings.size();)
+    {
+        auto const &c=notedCasings[k];
+        // Two seconds: the track starts from where and when the casing was shot, so a late first sight (a slow
+        // frame, a casing out of view) still flies from the port; after that it is left as the game has it.
+        bool const stale=now-c.at>240 || now<c.at;
+        if (c.sprite==spriteNum && !stale) { found=true; taken=c; }
+        if (stale && casingLog()) LOG_F(INFO,"OpenXR casing note dropped: sprite=%d age=%d.",c.sprite,int(now-c.at));
+        if (c.sprite==spriteNum || stale) { notedCasings[k]=notedCasings.back(); notedCasings.pop_back(); continue; }
+        ++k;
+    }
+    return found;
+}
+}
+
+void G_XRNoteCasing(int playerNum, int tile, int spriteNum)
+{
+    if (playerNum!=myconnectindex || (unsigned)spriteNum>=MAXSPRITES || !profileCasingTile(tile)) return;
+    if (notedCasings.size()>=32) notedCasings.erase(notedCasings.begin());
+    auto const &s=sprite[spriteNum];
+    notedCasings.push_back({spriteNum,(int32_t)totalclock,{float(s.x),float(s.y),float(s.z)}});
+    if (casingLog()) LOG_F(INFO,"OpenXR casing noted: sprite=%d clock=%d.",spriteNum,int(totalclock));
+    // The sprite slot of an older casing, reused: that one is gone.
+    casingTracks.erase(std::remove_if(casingTracks.begin(),casingTracks.end(),
+                                      [&](CasingTrack const &c) { return c.sprite==spriteNum; }),casingTracks.end());
+}
+
+void G_XRProfileCasingSprite(int spriteNum, tspritetype *t)
+{
+    if ((notedCasings.empty() && casingTracks.empty()) || (unsigned)spriteNum>=MAXSPRITES) return;
+    if (profileCasingTile(sprite[spriteNum].picnum))
+        G_XRShellSprite(spriteNum,t);
 }
 
 void G_XRShellSprite(int spriteNum, tspritetype *t)
@@ -4806,8 +4880,12 @@ void G_XRShellSprite(int spriteNum, tspritetype *t)
     for (size_t k=0;k<casingTracks.size();)
     {
         auto &c=casingTracks[k];
-        // A track ends with its sprite, after four seconds, or when its slot holds a newer casing.
-        bool const gone=now-c.born>480 || now<c.born || (c.sprite==spriteNum && s.xvel>c.lastXvel);
+        // A track ends with its sprite, after four seconds, or when its slot holds a newer casing. Another game's
+        // (noted) casing may lie on the floor for good (Ion Fury queues them): it keeps its track, so it does not
+        // jump back to the game's spot, until its sprite is deleted or reused (G_XRNoteCasing).
+        auto const &cs=sprite[c.sprite];
+        bool const gone=now<c.born || (c.noted ? cs.statnum==MAXSTATUS || !profileCasingTile(cs.picnum)
+                                               : now-c.born>480 || (c.sprite==spriteNum && s.xvel>c.lastXvel));
         if (gone) { c=casingTracks.back(); casingTracks.pop_back(); continue; }
         if (c.sprite==spriteNum) track=&c;
         ++k;
@@ -4817,12 +4895,28 @@ void G_XRShellSprite(int spriteNum, tspritetype *t)
         // Fresh from the local player: the first tics of its flight (it leaves at 20 or 30, 32 faster from a
         // chaingun, slowing by one a tic, and has hardly begun to fall).
         int const v=s.xvel;
-        bool const fresh=s.zvel<180 && ((v>=17 && v<=20) || (v>=27 && v<=30) || (v>=49 && v<=52) || (v>=59 && v<=62));
-        if (!casingPort.valid || s.owner!=p->i || !fresh || casingTracks.size()>=64) return;
+        // Duke's: by their launch speeds. Another game's (vrgame.txt "casing"): noted when the player shot them,
+        // followed from where they were spawned.
+        NotedCasing noted{};
+        bool const fromNote=takeNotedCasing(spriteNum,now,noted);
+        bool const fresh=fromNote
+            || (s.zvel<180 && ((v>=17 && v<=20) || (v>=27 && v<=30) || (v>=49 && v<=52) || (v>=59 && v<=62)));
+        if (fromNote && (!casingPort.valid || s.owner!=p->i) && casingLog())
+            LOG_F(INFO,"OpenXR casing not taken: sprite=%d port=%d owner=%d player=%d.",spriteNum,int(casingPort.valid),int(s.owner),int(p->i));
+        if (!casingPort.valid || s.owner!=p->i || !fresh) return;
+        if (casingTracks.size()>=64)
+        {
+            if (!fromNote) return;
+            // The oldest track gives way (it then lies where the game has it).
+            auto oldest=std::min_element(casingTracks.begin(),casingTracks.end(),
+                                         [](CasingTrack const &a, CasingTrack const &b) { return a.born<b.born; });
+            *oldest=casingTracks.back(); casingTracks.pop_back();
+        }
         casingTracks.push_back({});
         track=&casingTracks.back();
-        track->sprite=spriteNum; track->born=now; track->lastXvel=v;
-        track->from[0]=float(t->x); track->from[1]=float(t->y); track->from[2]=float(t->z);
+        track->sprite=spriteNum; track->born=fromNote ? noted.at : now; track->lastXvel=v; track->noted=fromNote;
+        track->from[0]=fromNote ? noted.from[0] : float(t->x); track->from[1]=fromNote ? noted.from[1] : float(t->y);
+        track->from[2]=fromNote ? noted.from[2] : float(t->z);
         track->port=casingPort;
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
             LOG_F(INFO,"OpenXR casing: sprite=%d tile=%d from the port %.0f,%.0f,%.0f (game spawn %d,%d,%d).",spriteNum,int(s.picnum),
@@ -5395,7 +5489,7 @@ static bool prepareKickBoot(HandSegmentSample &sample, Camera const &body, eduke
         || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || unsigned(body.sector)>=unsigned(numsectors))
     { lastCounter=-1; return false; }
     int const counter=p->quick_kick>0 ? 14-p->quick_kick
-        : p->curr_weapon==KNEE_WEAPON && p->kickback_pic>0 && !meleeHandSlot() ? std::min<int>(p->kickback_pic,14) : -1;
+        : footWeapon(p->curr_weapon) && p->kickback_pic>0 && !meleeHandSlot() ? std::min<int>(p->kickback_pic,14) : -1;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     if (counter>=0 && (lastCounter<0 || counter<lastCounter)) started=now-counter/30.;
     lastCounter=counter;
@@ -5889,7 +5983,7 @@ static float localKickExtend()
     static double kickStart=-1.;
     static int lastCounter=-1;
     int const counter=p->quick_kick>0 ? 14-p->quick_kick
-        : p->curr_weapon==KNEE_WEAPON && p->kickback_pic>0 && !meleeHandSlot() ? std::min<int>(p->kickback_pic,14) : -1;
+        : footWeapon(p->curr_weapon) && p->kickback_pic>0 && !meleeHandSlot() ? std::min<int>(p->kickback_pic,14) : -1;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     if (counter>=0 && (lastCounter<0 || counter<lastCounter)) kickStart=now-counter/30.;
     lastCounter=counter;
@@ -6601,12 +6695,14 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
     if (offHand) sample.context.instance=123;   // its own interpolation state
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD") && !offHand)
     {
-        static int lastWeapon=-1, lastFrame=-1;
+        static int lastWeapon=-1, lastFrame=-1, lastModel=-1;
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
-        if (weapon!=lastWeapon || frame!=lastFrame)
-            LOG_F(INFO,"OpenXR held model: weapon=%d family=%d model=%d frame=%d counter=%d.",weapon,
-                  int(sample.presentation.family),sample.context.modelid,frame,counter);
-        lastWeapon=weapon; lastFrame=frame;
+        if (weapon!=lastWeapon || frame!=lastFrame || sample.context.modelid!=lastModel)
+            LOG_F(INFO,"OpenXR held model: weapon=%d family=%d model=%d frame=%d counter=%d hudframe=%s.",weapon,
+                  int(sample.presentation.family),sample.context.modelid,frame,counter,
+                  sample.presentation.family==XRWeaponFamily::HudMapped && (unsigned)hudPredictedFrame<hudFrameNames.size()
+                      ? hudFrameNames[hudPredictedFrame].c_str() : "-");
+        lastWeapon=weapon; lastFrame=frame; lastModel=sample.context.modelid;
     }
     if (!md3_gettagposition(sample.context.modelid,"tag_muzzle",&sample.pivot)
         || (!md3_gettagposition(sample.context.modelid,"tag_grip",&sample.grip)
@@ -6664,7 +6760,7 @@ bool prepareHandModelFallback(HandModelSample &sample, Camera const &body, eduke
         || !recentered || !inputValid() || inputRuntime!=runtime || inputGeneration!=runtime->generation()
         || screenpeek!=myconnectindex || ud.overhead_on || ud.camerasprite>=0 || ud.drawweapon!=1
         || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || p->newowner>=0 || p->over_shoulder_on || p->dead_flag
-        || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || p->holster_weapon || p->curr_weapon==KNEE_WEAPON
+        || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0 || p->holster_weapon || footWeapon(p->curr_weapon)
         // Duke puts the weapon away to tip, use an access card or punch a button.
         || p->tipincs || p->access_incs || p->fist_incs || p->knuckle_incs
         || unsigned(body.sector)>=unsigned(numsectors)) return false;
@@ -6839,6 +6935,9 @@ static bool weaponSegmentTile(int32_t tile,int32_t uniqueID,int32_t shade,int32_
                               int32_t flags,int32_t angle,int32_t alpha,int32_t blend)
 {
     bool const handled=weaponSegmentTileReceipt(tile,uniqueID,shade,palette,flags,angle,alpha,blend);
+    if (!wheel.open && handModelReceipt.weaponSegment && hudPrimaryFlip>=0 && (flags & RS_YFLIP)!=hudPrimaryFlip
+        && handModelReceipt.presentation.family==XRWeaponFamily::HudMapped)
+        return false;   // the mirrored second gun: drawn as the game draws it (a card), not hidden with the model
     return handled || (handModelReceipt.weaponSegment && handModelReceipt.hideNative);
 }
 static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade,int32_t palette,
@@ -6854,8 +6953,10 @@ static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade
         if (reported.size()<64 && std::find(reported.begin(),reported.end(),tile)==reported.end())
         {
             reported.push_back(tile);
-            LOG_F(INFO,"OpenXR HUD tile: tile=%d segment=%d mapped=%d weapon=%d.",tile,int(receipt.weaponSegment),
-                  (unsigned)tile<hudModelMap.size() ? hudModelMap[tile] : -1,g_player[myconnectindex].ps->curr_weapon);
+            LOG_F(INFO,"OpenXR HUD tile: tile=%d segment=%d mapped=%d frame=%s weapon=%d.",tile,int(receipt.weaponSegment),
+                  (unsigned)tile<hudModelMap.size() ? hudModelMap[tile] : -1,
+                  (unsigned)tile<hudModelFrame.size() && (unsigned)hudModelFrame[tile]<hudFrameNames.size()
+                      ? hudFrameNames[hudModelFrame[tile]].c_str() : "-",g_player[myconnectindex].ps->curr_weapon);
         }
     }
     if (!receipt.weaponSegment) return false;
@@ -6864,6 +6965,18 @@ static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade
     {
         hudObservedModel=hudModelMap[tile];
         hudObservedFrame=hudModelFrame[tile];
+        hudPrimaryFlip=flags & RS_YFLIP;
+    }
+    else if ((unsigned)tile<hudModelMap.size() && hudModelMap[tile]==hudObservedModel && (flags & RS_YFLIP)==hudPrimaryFlip)
+    {
+        // Overlays: a game may draw a weapon as a base tile plus overlay tiles over it (Ion Fury's Chaingun: base
+        // 6034 with a barrel overlay 6035-6040 and belt overlays 6042-6048). Another tile of the same model and
+        // the same side takes the frame when it says more: no frame name < "rest" < a moving-part frame; among
+        // moving-part frames the first drawn stays. A single-tile weapon (every other game) is unaffected.
+        auto const rank=[](int frame) {
+            return (unsigned)frame>=hudFrameNames.size() ? 0 : hudFrameNames[frame]=="rest" ? 1 : 2;
+        };
+        if (rank(hudModelFrame[tile])>rank(hudObservedFrame)) hudObservedFrame=hudModelFrame[tile];
     }
     if (receipt.presentation.family==XRWeaponFamily::HudMapped && receipt.runtime && weaponReceiptOwned())
     {
@@ -7512,7 +7625,7 @@ bool G_XRBeginWeapon()
     }
     if (loadHudModelMap())
     {
-        hudObservedModel=-1; hudObservedFrame=-1; hudSegmentObserved=false;
+        hudObservedModel=-1; hudObservedFrame=-1; hudSegmentObserved=false; hudPrimaryFlip=-1;
         polymost_xrWeaponTileConsumer=weaponSegmentTile;
     }
     return true;
@@ -8183,7 +8296,7 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
         static double hiddenSince=-1.;
         static int reports;
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
-        bool const gunOut=p->curr_weapon!=KNEE_WEAPON && !(p->gm & MODE_MENU) && sprite[p->i].extra>0 && !wheel.open && !gadgetWheel.open;
+        bool const gunOut=!footWeapon(p->curr_weapon) && !(p->gm & MODE_MENU) && sprite[p->i].extra>0 && !wheel.open && !gadgetWheel.open;
         if (visible && hit.sect>=0 || !gunOut) hiddenSince=-1.;
         else if (hiddenSince<0.) hiddenSince=now;
         else if (now-hiddenSince>1.5 && reports<40)
@@ -9993,7 +10106,7 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         // carries Duke's own hand) on the controller, so that hand's 3D model stays hidden.
         auto const cardOption=sdlayer_xr_option("EDUKE32_XR_WEAPON");
         bool const cardHand=!weaponModel && !wheel.open && cardOption && !Bstrcmp(cardOption,"1")
-            && g_player[myconnectindex].ps->curr_weapon!=KNEE_WEAPON && !nativeWeaponHidden();
+            && !footWeapon(g_player[myconnectindex].ps->curr_weapon) && !nativeWeaponHidden();
         // True full body this frame: the IK body draws arms/legs; hands attach as wrist-cut shells.
         fullBodyFrame=good && !fixtureTest && fullBodyAvailable();
         handJoints[0].valid=handJoints[1].valid=false;

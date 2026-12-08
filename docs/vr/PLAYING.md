@@ -122,8 +122,8 @@ the same way.
   builder gives `make_release.py` the game data (`--game-data DIR`, default `~/.config/eduke32`).
 - **A.W.O.L.:** the set has its Beretta, MP5, SPAS-12, M4, AK-47, RPG-7 and knife (traced from its
   loadout icons, with iron sights on the eye line when you raise the gun); `eduke32-vr-play --game DIR`
-  and the release's `play-game` keep the model set for it. The other games (Ion Fury, Demon Throne, AMC
-  Squad) still draw their own 2D weapons.
+  and the release's `play-game` keep the model set for it. Ion Fury has its own set (below); Demon Throne
+  and AMC Squad still draw their own 2D weapons.
 - **Aim down sights** (games that have such a mode, e.g. A.W.O.L.): **Options > VR Setup > Aim down sights**.
   - **Automatic** (the default, `vr_ads 1`): the game's aim-down-sights mode switches on by itself when you
     bring an eye to the held weapon's sights (within 3.5 cm of the line through the rear and front sight,
@@ -336,10 +336,27 @@ Duke model sets and the Hit Feedback mod are left out.
 weapon and gadget wheels, its own screens on the menu laser, its actions on VR controls) and Duke's model
 sets. From source: `eduke32-vr-play --aa AA_FOLDER`.
 
+**Ion Fury's 3D weapons** are made on your computer from your own copy of Ion Fury: Ion Fury is a
+commercial game, so none of its art is in EDuke VR's download. The first time you start Ion Fury,
+`play-game` (or `eduke32-vr-play --game`) builds "Voxel (Ion Fury)" from the game's own weapon voxels in
+`fury.grp` (Loverboy, Penetrator, Disperser, grenade launcher, Chaingun, Ion Bow, Electrifryer, with their
+moving parts following the game's HUD animation and Duke's hands until Shelly's are made) into
+`data/vrpacks/voxel-fury.zip` and then starts the game. The console says so: "Building Ion Fury VR weapon
+models from your copy of Ion Fury (first launch only, about 4 minutes; the game starts after)", with each
+step and its time (on Linux also as a desktop notification). It needs Python 3 with numpy, scipy and
+Pillow (`pip install numpy scipy pillow`), the same as Voxel Duke. It is built again when EDuke VR's Ion
+Fury recipes or your `fury.grp` change. When it cannot be built (no Python, a failed build: the console
+says why) Ion Fury plays with its own 2D weapons, and a failed build is not retried until EDuke VR or
+`fury.grp` changes (or you delete `data/vrpacks/voxel-fury.failed`). `EDUKE32_VR_FURY_BUILD=0` skips it.
+In the game, the log and console say which set Ion Fury got ("Ion Fury VR weapon models: model set
+"voxel-fury"" or "...: none; the game's own 2D weapon sprites are drawn (the reason)"); VR Setup >
+Models lists only that set while Ion Fury runs, and 2D sprites turns them off. The models are local
+only: in co-op the other players see the game's own sprites, as before.
+
 In VR:
 
-- Weapons are held as cards from the game's own art, and their shots (the game's own projectiles)
-  leave from your hand.
+- Weapons without a 3D model are held as cards from the game's own art, and their shots (the game's
+  own projectiles) leave from your hand.
 - The HUD is split onto the wrists: Ion Fury's (drawn in its status bar event) by screen half,
   Demon Throne's (drawn with the rest of its screen) from the bottom band of the screen, while its
   messages and pictures stay in front.

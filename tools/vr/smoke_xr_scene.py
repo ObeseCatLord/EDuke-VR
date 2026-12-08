@@ -74,6 +74,10 @@ def main():
                         'symlinks to every entry of this install, real copies of its .cfg files (the install stays untouched)')
     parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 install folder (launcher --aa)')
     parser.add_argument('--copy', action='append', default=[], type=Path, help='file copied into the lab directory (e.g. a save game)')
+    parser.add_argument('--vrpack', action='append', default=[], type=Path,
+                        help='a model set zip copied into the lab\'s vrpacks (e.g. a prebuilt voxel-fury.zip; then --pack voxel-fury)')
+    parser.add_argument('--fury-build', action='store_true', help='Ion Fury: let the launcher build its weapon models from fury.grp '
+                        '(build_fury_pack.py, a few minutes of the run), as on a first launch')
     args = parser.parse_args()
     steps = json.loads(args.script.read_text())
     args.work_dir.mkdir(parents=True, exist_ok=True)
@@ -115,6 +119,10 @@ def main():
     if args.game:
         grps = [n for n in ('fury.grp', 'WGR2.grp', 'AMCSQUAD.GRP', 'awol.grp') if (args.game / n).exists()]
         tc = ['-j', str(args.game.resolve())] + (['-gamegrp', grps[0]] if grps else [])
+    # Model sets put where the launcher's own builds go (e.g. a prebuilt voxel-fury.zip).
+    for source in args.vrpack:
+        (lab / 'data/eduke32-vr/vrpacks').mkdir(parents=True, exist_ok=True)
+        (lab / 'data/eduke32-vr/vrpacks' / source.name).write_bytes(source.read_bytes())
     if args.server:
         # Dedicated co-op server, flat, in its own directory; the VR game joins it.
         host = lab / 'server'; host.mkdir()
@@ -140,7 +148,7 @@ def main():
         assets += ['--game', str(args.game.resolve())]
     if args.aa:
         assets += ['--aa', str(args.aa.resolve())]
-    command = [str(launcher), '--no-voxel-build', '--binary', str(args.binary.resolve()), *pack, *assets, '--',
+    command = [str(launcher), '--no-voxel-build', *(['--fury-build'] if args.fury_build else []), '--binary', str(args.binary.resolve()), *pack, *assets, '--',
                '-usecwd', '-noautoload', '-nologo', *level, *([] if args.server else ['-s1']), *args.args.split()]
     log_path = lab / 'game.log'
     text = lambda: log_path.read_text(errors='replace')
@@ -278,7 +286,9 @@ def main():
                         raise RuntimeError('no game window for key input')
                     for key in step['keys']:
                         try:
-                            x11.press(window, key, .08, True)
+                            # "hold": seconds each key stays down (default 0.08; a slow lab frame can take
+                            # a quick tap's press and release together, so the game never sees it)
+                            x11.press(window, key, float(step.get('hold', .08)), True)
                         except RuntimeError:
                             # The window went away under the key (e.g. the game quit to relaunch).
                             break

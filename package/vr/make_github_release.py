@@ -17,7 +17,8 @@ all three published as one GitHub release, tag vX.Y.Z (update.sh/ps1 take the ne
 their platform's archive). Each has voxelbuilder/ (build_voxel_pack.py and what it reads: the
 original sets' skeleton, hand rig and poses, never offered as a model set), licenses/, README.txt
 and VERSION (read by update.sh/ps1). No model set is included: play.sh/play.bat build Voxel Duke
-from the player's own voxel_duke3d.zip.
+from the player's own voxel_duke3d.zip, and play-game.sh/.bat Ion Fury's weapons from the player's own
+fury.grp (build_fury_pack.py); release_gate.py refuses an archive with any Ion Fury data in it.
 
 No game data and no private model sets. The builder's assets come from make_release.py (run here
 unless --release names its output), which copies only the original sets and enforces their release
@@ -44,9 +45,10 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import make_personal_bundle as mpb  # noqa: E402  (shared scripts and copy helpers)
+import release_gate  # noqa: E402  (no Ion Fury data in a release)
 
 # The Voxel Duke builder and the original-set files it reads (skeleton, hand rig, poses).
-BUILDER_SCRIPTS = ('build_voxel_pack.py', 'build_vr_pack.py', 'build_vr_def.py', 'money_wad.py')
+BUILDER_SCRIPTS = ('build_voxel_pack.py', 'build_fury_pack.py', 'build_vr_pack.py', 'build_vr_def.py', 'money_wad.py')
 BUILDER_ASSETS = ('v6-original', 'v7-original')
 # Third-party license texts on the build host (Arch Linux packages), by bundled component.
 LINUX_LICENSES = {
@@ -93,6 +95,9 @@ Models turns the models off. Optional, for a voxel world and Duke's full voxel b
 Voxel Duke Nukem 3D (voxel_duke3d.zip, https://www.moddb.com/mods/voxel-duke-nukem-3d) next to the play
 script, in data/ or in Downloads. The play script builds a "Voxel Duke" model set from it once (about
 half an hour; needs Python 3 with numpy, scipy and Pillow); choose it in VR Setup > Models.
+Ion Fury (play-game with its install folder): its 3D weapons are built on this computer from your own
+fury.grp the first time you start it (a few minutes; the same Python 3 with numpy, scipy and Pillow as Voxel
+Duke); no Ion Fury art is included in EDuke VR. Without them Ion Fury draws its own 2D weapons.
 Multiplayer: all players need the same version (the server too) and the same game data.
 
 Licenses: EDuke32 and EDuke VR are under the GNU GPL version 2 (licenses/gpl-2.0.txt). The Build
@@ -231,6 +236,13 @@ def main():
         win = tree(scratch / 'windows', args.version, 'windows', None, args.windows_dir, release)
         subprocess.run(['zip', '-qr', str(out / f'{name}-windows-x64.zip'), win.name], cwd=win.parent, check=True)
     archives = sorted(str(p) for p in out.iterdir())
+    # Gate: Ion Fury's weapon models are built on the player's machine from their fury.grp, never shipped. Nothing
+    # made from it (or the game's data) may be in any archive, nor in a model set or overlay zipped inside one.
+    leaks = [item for archive in archives for item in release_gate.scan(archive)]
+    if leaks:
+        for archive in archives:
+            Path(archive).unlink()
+        sys.exit('make_github_release: Ion Fury data in the release (archives deleted):\n  ' + '\n  '.join(leaks[:20]))
     print(json.dumps({'version': args.version, 'archives': archives}, indent=1))
 
 
