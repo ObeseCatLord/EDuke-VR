@@ -74,12 +74,26 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   bands; now a five-step ramp sampled from his own HUD hands (DUKE3D.GRP 2563-2565, 2570-2572; constants) and the
   same per-voxel mottle. Shape unchanged (the v7 shell). Proof `work/sheets/hands/duke_painting.png` (before / now /
   his HUD hands). The dev tree's `exports/eduke32/hands` holds the new shells; the release pack needs a rebuild.
-- **Hands still to do (user's expansion, same rules), per character, own proportions from its HUD arm sprites +
-  painting, proof sheet beside its HUD sprite:** Alien Armageddon's Bombshell (her AA uniform), Wes, Mando, Dea Nova
-  (their entries in `build_hands.CHARS` have hand-set shapes and three-colour constants "chosen by looking", now
-  mottled but not measured / sampled); Demon Throne's and AMC Squad's characters and A.W.O.L.'s soldier (no entries
-  yet; their HUD tiles not yet located). Tools: `work/vx3/armprof.py` (sprite arm widths along the wrist-knuckle
-  axis), `work/vx3/shellprof.py` (the shell's widths per character in the same units).
+- **Hands per character (user's expansion; `9bbc652`, `a0e0125` and the A.W.O.L. / Demon Throne commit):** every
+  hand is now form-shaded (light from the thumb side and over the back, from the smoothed voxel shape; broad
+  occlusion in the creases) under a light 2x2x2 mottle, with five-step ramps sampled from that character's own HUD
+  hands (constants measured once; nothing of any game is read). Proportions per character from its HUD hands
+  (`work/vx3/armprof.py`), as width factors on the shared skeleton (holds and supports stay valid):
+  Shelly (Ion Fury; forearm tapered toward the elbow, near-black sleeve with folds), Bombshell (AA: slim, black
+  gloves, bare tan forearm), Wes, Mando (armour cuff wider than the glove), Dea Nova (AA), the Demon Throne hero
+  (`dt`: his HUD hands are Duke's drawings in black gloves, so Duke's proportions; bare tan forearm;
+  `games/dt/hands`), A.W.O.L.'s soldier (`awol`: brown skin, a lean forearm; `games/awol/hands`,
+  `recipes/awol/_hands.py HANDS = 'awol'`). Proof sheets, each beside its HUD art, in `work/sheets/hands/`:
+  `shelly_vs_duke_fury.png`, `shelly_grips_fury.png`, `duke_painting.png`, `aa_bombshell.png`, `aa_wes.png`,
+  `aa_mando.png`, `aa_deanova.png`, `awol.png`, `dt.png` (viewer renders with that hand set swapped in:
+  `work/vx3/mkchar.sh`, `mkgame.sh`). Wiring: Ion Fury via `_hands.py` (engine branch); A.W.O.L. / Demon Throne
+  hands are picked up by the engine branch's `build_vr_def.py` default `games/<game>/hands` (not on this branch);
+  the AA characters' `characters/<name>/hands` were already the AA rig's (`charshell` lines).
+  **Not done: AMC Squad** (17 playable characters: Bombshell, Cultist, Geoffrey, Highwire, James, Jane, Kagura, Maartn,
+  Merlijn, Micky, Mikko, Rosa, Rusty, Sang, Snowfall, Wheaton, Zaxtor; `CODE/WEAP_DISP/WEP_<NAME>.CON`, art in
+  `AMCART.GRP`, extracted for reading to `work/vx3/amc-art`; James's bare-arm melee tile 5186 is a black glove and a
+  dark sleeve; most characters' arms are inside their weapon tiles). The port has no AMC Squad recipes, overlay or
+  per-character hand slot yet, so nothing would draw them.
 - **Ion Fury:** Shelly's hands (`build_hands.py chars=shelly` -> `games/fury/hands`; a from-nothing pack build runs
   `chars=all`, which includes `shelly`, so every built pack carries them: constants only, nothing read from fury.grp, record `metadata/assets/fury_hands.json`;
   navy-black fingerless gloves, bare tan fingers and thumb from the middle joint, brown wrist strap, dark navy sleeve;

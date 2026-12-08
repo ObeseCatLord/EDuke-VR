@@ -123,6 +123,25 @@ CHARS = {
                                  cuff=((6, 6, 6), (16, 12, 16), (24, 24, 24), (32, 32, 32), (56, 52, 48)),
                                  forearm=((56, 64, 36), (109, 117, 64), (145, 174, 89), (153, 194, 97), (172, 212, 112)),
                                  bangle=((165, 80, 0), (206, 105, 24), (214, 117, 48), (222, 133, 64), (255, 170, 72)))),
+    # Demon Throne's hero (HUD 2563-2565, 2570-2572, 2617-2619 of the mod's WGR2 art): his HUD hands are Duke's own
+    # hand drawings in black leather gloves (2564 matches Duke's 2564 outline), with a bare, muscular tan forearm
+    # (2617), so Duke's proportions; the gloves to just past the wrist. Ramps sampled there (constants only).
+    'dt': dict(pchar=None, label='Demon Throne hero',
+               look="Duke's proportions in black leather gloves to the wrist, a bare muscular tan forearm",
+               shape=dict(bands=[(0.000, 0.012, 0.0)]),
+               regions=dict(hand=((4, 4, 4), (12, 12, 20), (24, 24, 24), (36, 32, 32), (48, 44, 48)),
+                            cuff=((4, 4, 4), (12, 12, 20), (24, 24, 24), (36, 32, 32), (48, 44, 48)),
+                            forearm=((113, 64, 40), (153, 101, 68), (170, 117, 80), (186, 145, 105), (206, 174, 129)))),
+    # A.W.O.L.'s soldier (HUD 5120 knife hand, 5130, 5160 pistol hands of awol.grp): bare brown hands and forearms; a
+    # lean male hand, the forearm narrowing into the wrist without Duke's bulk (5120, side on: wrist 0.71 L of the
+    # wrist-knuckle length, the forearm by the wrist 0.47 L). Skin ramp sampled there (constants only).
+    'awol': dict(pchar=None, label="A.W.O.L.'s soldier",
+                 look='bare brown hands and forearms, a lean male hand and a forearm slimmer than Duke\'s',
+                 shape=dict(palm_w=0.95, finger_w=0.95, thumb_w=0.95, wrist=0.92, forearm=0.86, elbow=0.95),
+                 regions=dict(hand=((60, 32, 20), (85, 48, 28), (105, 60, 36), (121, 68, 44), (145, 93, 60)),
+                              nail=((105, 60, 36), (121, 68, 44), (140, 88, 58), (155, 104, 72), (172, 124, 90)),
+                              forearm=((60, 32, 20), (85, 48, 28), (105, 60, 36), (121, 68, 44), (145, 93, 60)),
+                              cuff=((60, 32, 20), (85, 48, 28), (105, 60, 36), (121, 68, 44), (145, 93, 60)))),
     # Ion Fury's Shelly (the game's own first-person arms, HUD 6983-6985 bare arm and the hands on every weapon,
     # e.g. 6912, 6006): navy-black fingerless gloves (the fingers and the thumb bare from their middle joint), a
     # brown leather strap round the wrist, a long dark navy sleeve. Colours: dark / median / light (10th / 50th /
@@ -155,8 +174,8 @@ CHARS = {
                                 forearm=((6, 6, 6), (8, 8, 8), (11, 11, 12), (15, 14, 17), (26, 24, 33)),
                                 fold=((4, 4, 4), (5, 5, 5), (7, 7, 7), (9, 9, 10), (14, 13, 16)))),
 }
-GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024)   # m past the wrist joint
-GAME_RIGS = dict(shelly='fury')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
+GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024, dt=0.012, awol=None)   # m past the wrist joint
+GAME_RIGS = dict(shelly='fury', dt='dt', awol='awol')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
 
 
 # ------------------------------------------------------------------ source
