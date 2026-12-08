@@ -5751,9 +5751,19 @@ static int mvRun(char const *specPath)
         for (int i=0;i<m->numframes;++i) std::fprintf(report," %.16s",m->head.frames[i].nam);
         std::fprintf(report,"\n");
         int frame=md3_getframeindex(held.context.modelid,w.frame.c_str());
+        std::string used=w.frame;
         if (frame<0 && w.frame=="rest") frame=0;   // the legacy stock idle (prepareHandModel)
+        // As prepareHandModel: a counter-keyed set may author only key counters, and the game holds
+        // the nearest earlier authored fire_NN.
+        int counter=0;
+        if (frame<0 && std::sscanf(w.frame.c_str(),"fire_%d",&counter)==1)
+            for (int c=counter-1;c>0 && frame<0;--c)
+            {
+                char name[16]; Bsnprintf(name,sizeof(name),"fire_%02d",c);
+                if ((frame=md3_getframeindex(held.context.modelid,name))>=0) used=name;
+            }
         if (frame<0) { fail("no frame "+w.frame); continue; }
-        std::fprintf(report,"frame %s %d\n",w.frame.c_str(),frame);
+        std::fprintf(report,"frame %s %d%s%s\n",used.c_str(),frame,used!=w.frame ? " held for " : "",used!=w.frame ? w.frame.c_str() : "");
         held.context.skinnum=tile2model[Ptile2tile(tile,0)].skinnum;
         held.context.cframe=held.context.nframe=frame;
         held.context.shade=spec.shade;
