@@ -376,6 +376,21 @@ OFFSETS = {   # (region in the wrist frame: z range m, dorsal only, offset m alo
 }
 
 
+# Other games' characters kept with their recipes (data only): recipes/<game>/_hands.py CHARACTERS = {name: dict(the
+# CHARS entry's keys, glove_end=..., rig='<game>/hands/<character>')}; rig is the folder under exports/eduke32/games
+# (AMC Squad: games/amc/hands/<character>, the engine's per-character slot).
+for _f in sorted((HERE / 'recipes').glob('*/_hands.py')):
+    _ns = {}
+    exec(compile(_f.read_text(), str(_f), 'exec'), _ns)
+    for _n, _c in _ns.get('CHARACTERS', {}).items():
+        _c = dict(_c)
+        GLOVE_END[_n] = _c.pop('glove_end', None)
+        GAME_RIGS[_n] = _c.pop('rig')
+        OFFSETS[_n] = _c.pop('offsets', [])
+        if 'gloss' in _c:
+            GLOSS[_n] = _c.pop('gloss')
+        CHARS[_n] = _c
+
 def vertex_normals(P, tris):
     n = np.zeros_like(P)
     fn = np.cross(P[tris[:, 1]] - P[tris[:, 0]], P[tris[:, 2]] - P[tris[:, 0]])
@@ -736,7 +751,8 @@ def build_char(name, palette, wrist=False):
     if look:
         rec['voxel_duke'] = look                 # which Voxel Duke voxels and palette indices were used
     out_dir = EXP / 'hands' if name == 'duke' else \
-        EXP / 'games' / GAME_RIGS[name] / 'hands' if name in GAME_RIGS else EXP / 'characters' / name / 'hands'
+        (EXP / 'games' / GAME_RIGS[name] if '/' in GAME_RIGS[name] else EXP / 'games' / GAME_RIGS[name] / 'hands') \
+        if name in GAME_RIGS else EXP / 'characters' / name / 'hands'
     rel = out_dir.relative_to(ROOT).as_posix()
     rec['hands'] = f'{rel}/vr_hand_{{side}}_shell'
     rec['files'] = {}
@@ -770,7 +786,7 @@ def main():
     data = {n: build_char(n, palette, wrist=args.get('wrist') == '1') for n in names}
     (ROOT / 'metadata' / 'assets').mkdir(parents=True, exist_ok=True)
     for n in [n for n in names if n in GAME_RIGS]:          # another game's own hands: their own record
-        (ROOT / 'metadata' / 'assets' / f'{GAME_RIGS[n]}_hands.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
+        (ROOT / 'metadata' / 'assets' / f'{GAME_RIGS[n].replace("/hands/", "_").replace("/", "_")}_hands.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
     if 'duke' in data:
         (ROOT / 'metadata' / 'assets' / 'duke_hands.json').write_text(json.dumps(data['duke'], indent=1))
     if any(n != 'duke' for n in data):

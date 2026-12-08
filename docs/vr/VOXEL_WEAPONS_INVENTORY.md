@@ -422,8 +422,12 @@ python3 tools/vr/software_xr_lab.py --deps $PWD/work/software-xr/deps --work-dir
 
 ## A.W.O.L. and AMC Squad models (branch `vr-voxel-awol`, worktree `../eduke32-vr-awol`; crash-recovery ledger, keep current)
 
-Own section of the A.W.O.L. / AMC modeller so merges with `voxel-original` stay easy. **Shared-tool changes: none so
-far** (everything is in `recipes/awol/`; scratch tools in `work/t/`, not committed).
+Own section of the A.W.O.L. / AMC modeller so merges with `voxel-original` stay easy. Scratch tools in `work/t/`
+(not committed). **Shared-tool changes (merge with care): one, `build_hands.py`** (commit "AMC Squad: James's own
+hands"): after `OFFSETS` it reads `recipes/<game>/_hands.py` `CHARACTERS = {name: CHARS entry + glove_end, offsets,
+gloss, rig}` into `CHARS` / `GLOVE_END` / `OFFSETS` / `GLOSS` / `GAME_RIGS`; a rig value with a `/`
+(`amc/hands/james`) is the folder under `exports/eduke32/games` as it is (else `games/<rig>/hands` as before), and
+its record is `metadata/assets/<rig with / -> _>_hands.json`. Nothing else in the shared tools changed.
 
 **Tag contract with the engine side (`vr-mod-support`, A.W.O.L. sights / ADS / PiP; the names of `dbed73e`):**
 
@@ -478,6 +482,35 @@ knife sheet's colour check is 5.6 / 255 (guard strip, lighting), the others <= 0
 Working set-up: `work/vx/assets` (copy of `../eduke32-vr/work/vx/assets/voxel-original` + links), rebuild
 `work/t/upd.sh awol/<gun>[,..] [--no-holds]` (about a minute with the hold), view `work/t/mv.sh OUT awol:<gun>/<icon>
 [--frame hud:N]` (the mods worktree's viewer; it retries the occasional Xvfb "Cannot write display number" start).
+
+### AMC Squad (5.2.2, `recipes/amc/`; engine side `vr-mod-support` 756d697: overlay `amc`, AMC tiles +20400 in its build)
+
+Where things are: weapon display code `CODE/WEAP_DISP/WEP_<CHAR>.CON` (one `draw_*` state per gun, `display_<char>_weapons`
+picks them per slot and `SPECIALIST_EQUIPMENT[]` / upgrade flags); side-view pictures (the trace source; AMC has no
+per-gun world pickups) in the loadout screens `CODE/GUI/LOADOUT/<CHAR>_LO.CON` (`rotatesprite 288 148 ... <tile>`, e.g.
+James's Glock 5210); HUD weapon tiles show the gun only, the character's hands are separate tiles set per look in
+`CODE/PLAYER/CHAR/<NAME>.CON` (`C_PISTOL_R`, `C_PUNCH`, `C_ARM_1..3`, `CHOLDING_R`). Art: `AMCART.GRP` (a Build GRP, not
+a zip): its 156 `tiles*.art` extracted to `work/amcart` with the install's `PALETTE.DAT`; builds set
+`EDUKE32_GAME_AMC=work/amcart` (`work/t/upd_amc.sh amc/<name>`; the builder's `--update` path passes the env through).
+Viewer: `work/t/mv.sh OUT amc:<name>/<picture> --hands amc:<character>` (AMC set start about 15-20 s).
+
+Inventory (draw states per character, from WEP_<CHAR>.CON; a few are helper states, not guns): James 49, Highwire 22,
+Mikko 26, Sang 26, Rusty 32, Micky 30, Zaxtor 29, Geoffrey 25, Merlijn 22, Kagura 21, Wheaton 19, Snowfall 16, Jane 11,
+Cultist 11, Rosa 9, Bombshell 8, Maartn 7, thrown items (WEP_THROW) 9: about 370 guns in all, each with its own HUD
+tiles. Scoped guns (will need `tag_scope` / `tag_scope_eye`): at least Bombshell's M99, Kagura's PSG1, Rosa's AWM,
+Mikko's AWMS, Wheaton's photon DMR, Highwire's Pribor; not yet checked one by one.
+Default hand tiles (C_PISTOL_R / C_PUNCH): James 8988 / 5186 (bionic-arm and Abyssal looks 8991), Zaxtor 8993 / 5965,
+Merlijn 32268 or 8992, Highwire 8990 / 5961, Sang 8994 / 23895, Rusty 38237 or 8995, Geoffrey 8997 / 12234, Mikko
+8989 / 12240, Cultist 8987 / 12237, Bombshell 8999 / 12243, Maarten 38282 / 38278, Jane 8998 / 15089, Micky 38325,
+8990 or 16621, Snowfall 8996, Rosa 9000 / 32342, Kagura 27300 / 27294, Wheaton 35920 / 35925 (several characters
+switch tiles with suits: read the CHAR file's branches).
+
+| AMC item | State |
+| --- | --- |
+| `amc/_gun.py` | done: trace from the loadout picture, HUD-tile map, picture colours restored on cut sights (`side_colours`) |
+| James's Glock 18 (`james_glock`, picture 5210, HUD 5120-5124) | done, RELEASE: viewer yaw 0.0 / pitch 0.2 / roll 0.0, pickup IoU 1.0; side check 0 / 0 / 0; sights notch + post cut from the flat slide top, zero 15 m (`zero_deg` 0.0959 / `dip_deg` 0.0971); slide on 5121 (flash) / 5122 / 5123; the magazine cannot move (one tilted tile for the whole reload); the upgraded Glock's tiles 5165-5166 / 5183-5185 unmapped (a different gun) |
+| James's hands (`amc_james` -> `games/amc/hands/james`) | done: black fingerless leather gloves, pale bare fingers, raised wrist strap, charcoal sleeve, lean (palm 0.95, wrist 0.90, forearm 0.86 of Duke's); ramps from 5186 / 8988; viewer `work/mv/amc3/f.png` beside 5186 / 9007 |
+| the other ~369 guns, the other 16 characters' hands | todo (see the report) |
 
 ## Done per game (what the 1.0 release may ship; keep this current)
 
