@@ -294,7 +294,9 @@ class HandChoice(Scratch):
 
     def test_contract(self):
         hands = self.vr / 'voxelpack/recipes/fury/_hands.py'
-        self.assertEqual(self.chars(), 'duke')                         # no _hands.py yet: Duke's
+        self.assertEqual(self.chars(), 'duke,shelly')                  # the shipped contract: Shelly's hands
+        hands.unlink()
+        self.assertEqual(self.chars(), 'duke')                         # no _hands.py: Duke's
         hands.write_text("HANDS = 'shelly'\n")
         self.assertEqual(self.chars(), 'duke')                         # named, but build_hands.py has no such character
         hands.write_text("HANDS = 'bombshell'\n")
