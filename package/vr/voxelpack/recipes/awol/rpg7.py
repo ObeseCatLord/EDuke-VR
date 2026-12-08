@@ -13,6 +13,10 @@ corr 2-7, 5504 empty; reload 5510 + reloadcount / 2):
   fire_08 (5501-5504, 5510-5520): no rocket; fire_09 5521-5523: the new rocket held 30 voxels (21 cm) ahead of the
   tube; fire_10 5524-5526: 15 ahead; fire_11 5527-5529: 5 ahead; from 5530 seated (rest).
 No casing."""
+# Wrist pitch (coordinator's decision 2026-12-08 for stocked long guns): yaw / roll stay 0, the wrist pitches as on a
+# real pistol grip so the forearm clears the stock: the grip's rake measured on the icon (work/t/rake.py: the
+# grip's mid line 5 deg from vertical), the knuckle line along it and the forearm down-back by the same angle.
+WRIST_PITCH = -5.0
 RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'rpg'
 from importlib.util import spec_from_file_location, module_from_spec
@@ -29,6 +33,7 @@ def build(m):
                     dict(x=(0, 188), section='round', small=1.5)],                              # tube, warhead, shields
           frames=[(5501, 5504, 8), (5510, 5520, 8), (5521, 5523, 9), (5524, 5526, 10), (5527, 5529, 11)],
           length_m=1.30, hud=[(5500, 5538)],
+          grip_axis=(0.09, 1.0), hold=dict(fist={}, wrist_pitch_deg=WRIST_PITCH),
           grip=dict(x=(80, 86), y=(-4, 4), z=(21, 33)), trigger=dict(x=(77, 78), z=(15, 19)), muzzle=dict(x=(0, 3)),
           support=dict(x=(103, 107), z=(14, 26)), support_hold=dict(kind='peg'),
           note="an RPG-7's trigger grip is the forward one (HUD 5500); the rear grip is the off hand's")

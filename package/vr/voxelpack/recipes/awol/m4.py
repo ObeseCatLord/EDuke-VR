@@ -14,6 +14,12 @@ carry the muzzle flash; recoil base + 1..4; reload reloadcount / 2: 1-7 -> 5370-
   (14 down); fire_08 5380: going in (5 down); 5381-5383 seated; fire_09 5384-5386: the charging handle pulled
   (9 voxels = 5 cm); 5387-5388 rest.
 Casings (CASING_RIFLE) leave the ejection port on the upper receiver's right."""
+# Wrist pitch (coordinator's decision 2026-12-08 for stocked long guns): yaw / roll stay 0, the wrist pitches as on a
+# real pistol grip so the forearm clears the stock: the grip's rake measured on the icon (work/t/rake.py: the
+# grip's mid line 27 deg from vertical), the knuckle line along it and the forearm down-back. The hold solver turns
+# the hand within the grip by at most 45 deg (poses.py), and the forearm square to a 27-deg grip already rises 27 deg,
+# so 18 deg down is the most it reaches: the recipe asks for that (viewer pitch 18.0, the stock cleared).
+WRIST_PITCH = -18.0
 RELEASE = True      # meets the bar offline (viewer, sight picture, frames, sheet; see the ledger); in-game proof by the coordinator
 CONTRACT = 'shotgun'
 from importlib.util import spec_from_file_location, module_from_spec
@@ -34,6 +40,7 @@ def build(m):
                     dict(x=(80, 125), z=(8, 30), section='box', half=3.5, chamfer=1)],          # receivers
           frames=[(5371, 5371, 5), (5372, 5377, 6), (5378, 5379, 7), (5380, 5380, 8), (5384, 5386, 9)],
           length_m=0.84, hud=[(5360, 5388)],
+          grip_axis=(0.51, 1.0), hold=dict(fist={}, wrist_pitch_deg=WRIST_PITCH),
           grip=dict(x=(108, 121), y=(-4, 4), z=(30, 43)), trigger=dict(x=(103, 104), z=(25, 28)), muzzle=dict(x=(0, 2), z=(12, 15)),
           support=dict(x=(46, 74), z=(12, 19)), support_hold=dict(kind='cradle', wrist_back_deg=70.0),
           casing=dict(x=(95, 103), y=(-4, -3), z=(12, 16)))
