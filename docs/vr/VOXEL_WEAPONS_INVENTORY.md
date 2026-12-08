@@ -11,6 +11,17 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
 ## Handoff note (state at the commit that carries this note; read this first on a restart)
 
+**For the Ion Fury engine agent (`vr-fury-models`), names fixed by the model side (2026-12-07 evening):**
+
+- **Shelly's hands** (rig `shelly`, `build_hands.py chars=shelly`): the pack's
+  `exports/eduke32/games/fury/hands/vr_hand_{left,right}_shell.{md3,png,skin}`, the same skeleton, skin format and
+  frame `bind` as Duke's `exports/eduke32/hands/vr_hand_*_shell.*` (so every hold / support pose applies unchanged).
+  The Ion Fury overlay's DEF / rig should load these instead of Duke's (`shell <side> <tile> vr_hand_<side>_shell.skin`
+  lines as `build_vr_def.py` writes for Duke). Not wired by the model side (launcher / DEF files are yours).
+- **Loverboy hammer**: MD3 tag `tag_hammer` on `games/fury/loverboy.md3` (also `tags_m.tag_hammer` in
+  `metadata/assets/fury_loverboy.json`), at the hammer spur on the rear top of the frame behind the cylinder, on
+  voxels that never move (present in every frame).
+
 **The base game + official expansions set has been taken through its pass (2026-12-07) and the work is STOPPED
 there for the user's release decision.** What was done, what passed and what is still short of the bar is in
 "Checks" below (the table and "Known gaps"). The user cuts the release; do not push, tag or upload.
