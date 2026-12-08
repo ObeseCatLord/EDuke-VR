@@ -48,11 +48,11 @@
   "console": "xr_select 4"
  },
  {
-  "until": "OpenXR held model: weapon=4 ",
-  "timeout": 30
+  "until": "OpenXR HUD tile: tile=(603[4-9]|604[0-8]) .*weapon=4\\.",
+  "timeout": 60
  },
  {
-  "wait": 6
+  "wait": 2
  },
  {
   "buttons": {
@@ -60,17 +60,21 @@
     "trigger_value": 1.0,
     "trigger_click": 1
    }
-  }
+  },
+  "mark": true
+ },
+ {
+  "wait": 0.5
  },
  {
   "until": "OpenXR held model: weapon=4 .*hudframe=fire_(01|02|05|08|11|12)",
-  "timeout": 30
+  "timeout": 40
  },
  {
   "capture": "chaingun-spin"
  },
  {
-  "wait": 2.0
+  "wait": 1.5
  },
  {
   "buttons": {
@@ -81,17 +85,21 @@
   }
  },
  {
-  "wait": 1.5
+  "until": "OpenXR held model: weapon=4 .*hudframe=rest",
+  "timeout": 60
+ },
+ {
+  "wait": 2
  },
  {
   "console": "xr_select 2"
  },
  {
-  "until": "OpenXR held model: weapon=2 ",
-  "timeout": 30
+  "until": "OpenXR HUD tile: tile=(595[4-9]|59[67][0-9]) .*weapon=2\\.",
+  "timeout": 60
  },
  {
-  "wait": 6
+  "wait": 2
  },
  {
   "buttons": {
@@ -99,7 +107,8 @@
     "trigger_value": 1.0,
     "trigger_click": 1
    }
-  }
+  },
+  "mark": true
  },
  {
   "wait": 1.5
@@ -114,10 +123,14 @@
  },
  {
   "until": "OpenXR held model: weapon=2 .*hudframe=fire_(05|06|07|08|10)",
-  "timeout": 25
+  "timeout": 40
  },
  {
   "capture": "disperser-fire"
+ },
+ {
+  "until": "OpenXR held model: weapon=2 .*hudframe=rest",
+  "timeout": 60
  },
  {
   "wait": 2
@@ -126,27 +139,31 @@
   "keys": [
    "r"
   ],
-  "hold": 0.8
+  "hold": 1.0
  },
  {
   "until": "OpenXR held model: weapon=2 .*hudframe=fire_(11|12|14|16)",
-  "timeout": 25
+  "timeout": 60
  },
  {
   "capture": "disperser-reload"
  },
  {
-  "wait": 3
+  "until": "OpenXR held model: weapon=2 .*hudframe=rest",
+  "timeout": 60
+ },
+ {
+  "wait": 2
  },
  {
   "console": "xr_select 0"
  },
  {
-  "until": "OpenXR held model: weapon=0 ",
-  "timeout": 30
+  "until": "OpenXR HUD tile: tile=(69[78][0-9]|699[0-6]) .*weapon=0\\.",
+  "timeout": 60
  },
  {
-  "wait": 6
+  "wait": 2
  },
  {
   "buttons": {
@@ -154,7 +171,8 @@
     "trigger_value": 1.0,
     "trigger_click": 1
    }
-  }
+  },
+  "mark": true
  },
  {
   "wait": 1.5
@@ -169,10 +187,14 @@
  },
  {
   "until": "OpenXR held model: weapon=0 .*hudframe=fire_0[1-6]",
-  "timeout": 25
+  "timeout": 40
  },
  {
   "capture": "electrifryer"
+ },
+ {
+  "until": "OpenXR held model: weapon=0 .*hudframe=rest",
+  "timeout": 60
  },
  {
   "wait": 2
@@ -181,11 +203,11 @@
   "console": "xr_select 7"
  },
  {
-  "until": "OpenXR held model: weapon=7 ",
-  "timeout": 30
+  "until": "OpenXR HUD tile: tile=(606[0-7]) .*weapon=7\\.",
+  "timeout": 60
  },
  {
-  "wait": 6
+  "wait": 2
  },
  {
   "buttons": {
@@ -193,10 +215,11 @@
     "trigger_value": 1.0,
     "trigger_click": 1
    }
-  }
+  },
+  "mark": true
  },
  {
-  "wait": 1.5
+  "wait": 2.0
  },
  {
   "buttons": {
@@ -208,10 +231,14 @@
  },
  {
   "until": "OpenXR held model: weapon=7 .*hudframe=fire_(05|06|07|08|10|11)",
-  "timeout": 25
+  "timeout": 40
  },
  {
   "capture": "ionbow"
+ },
+ {
+  "until": "OpenXR held model: weapon=7 .*hudframe=rest",
+  "timeout": 60
  },
  {
   "wait": 2
@@ -220,11 +247,11 @@
   "console": "xr_select 5"
  },
  {
-  "until": "OpenXR held model: weapon=5 ",
-  "timeout": 30
+  "until": "OpenXR HUD tile: tile=(69[34][0-9]) .*weapon=5\\.",
+  "timeout": 60
  },
  {
-  "wait": 6
+  "wait": 2
  },
  {
   "buttons": {
@@ -232,11 +259,12 @@
     "trigger_value": 1.0,
     "trigger_click": 1
    }
-  }
+  },
+  "mark": true
  },
  {
   "until": "OpenXR held model: weapon=5 .*hudframe=fire_06",
-  "timeout": 25
+  "timeout": 40
  },
  {
   "capture": "bowlingbomb-fuse"
