@@ -7,6 +7,8 @@ the left shoulder, three orange lamps on each flank, a fore-grip block and a pis
 pickup voxel, which is coarser than Voxel Duke, resampled to 5/4 of its size; rebuilt by hand with kit
 primitives: the round nozzles with bores and rings, the lit fuel cells, the hose, the lamps, the trigger guard
 and trigger. Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
 
 RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer

@@ -7,6 +7,8 @@ chrome reactor sphere with a lit orange band, a skeleton stock. The body is AA's
 3/5 of its size (Voxel Duke density); rebuilt by hand with kit primitives: the round barrel and muzzle collar,
 the lit sight screen and readout, the lit orange chevrons, coil and sphere band, the pistol grip (wide enough
 for a hand), trigger guard and trigger. Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
 
 RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer

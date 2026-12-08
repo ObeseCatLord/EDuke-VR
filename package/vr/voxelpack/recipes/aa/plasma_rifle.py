@@ -7,6 +7,8 @@ grip in the middle and the tall power pack behind it. The body is AA's own picku
 its size (Voxel Duke density); rebuilt by hand with kit primitives: the round barrel and emitter rod, the top
 slabs, vent holes, the lit red bars, the pistol grip (wide enough for a hand), trigger and its opening.
 Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
 
 RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer

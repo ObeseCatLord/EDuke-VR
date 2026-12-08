@@ -8,6 +8,8 @@ pickup voxel resampled to 2/3 of its size (Voxel Duke density); rebuilt by hand 
 coolant tube, pipes and gauge balls, the lit emitter rings, the carrying bar with its caps and hoses. AA's
 voxel has no handle at all, so a pistol grip, trigger guard and trigger are added under the tail (the rear
 pods are cut short to make room for the hand). Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
 
 RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer

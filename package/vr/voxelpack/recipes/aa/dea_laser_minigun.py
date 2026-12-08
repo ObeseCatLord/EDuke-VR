@@ -8,6 +8,8 @@ is twice as fine as Voxel Duke's). What the downsample broke is redrawn with kit
 the round barrel cluster with its rings, grooves and emitters, the round drum with its bright band and end
 caps, the grip with trigger and guard, the yellow edge lines of the cover. Nothing from Voxel Duke, no part
 files.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
 
 RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer

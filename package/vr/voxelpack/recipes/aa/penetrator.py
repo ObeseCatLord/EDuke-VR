@@ -6,6 +6,8 @@ the pistol grip and blue energy strips along the barrel and receiver. The body i
 its size (Voxel Duke density); rebuilt by hand with kit primitives: the round barrel with its lit blue strips,
 the muzzle brake, the scope (bell, tube, rings, turrets, lit eyepiece), the ribbed top cover, the pistol grip,
 trigger guard and trigger. Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
 
 RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer

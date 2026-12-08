@@ -5,6 +5,8 @@ whose blue eyepiece fills the HUD frames. The body is AA's own pickup voxel, whi
 resampled to 5/4 of its size; rebuilt by hand with kit primitives: the round scope (bell, tube, rings, turret,
 lit blue eyepiece, mounts), the round muzzle with its bore, the pistol grip (wide enough for a hand), the
 trigger guard and trigger. Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
 
 RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer
