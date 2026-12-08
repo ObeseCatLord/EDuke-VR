@@ -69,7 +69,8 @@ def main():
     parser.add_argument('--pack', default='original-lowres', help='model pack (launcher --pack); "default": the game\'s own choice')
     parser.add_argument('--assets', type=Path, help='duke-vr-assets folder for the launcher (e.g. a scratch one with a test pack)')
     parser.add_argument('--cvar', action='append', default=[], help='NAME=VALUE written to the lab settings.cfg (e.g. r_precache=0)')
-    parser.add_argument('--game', type=Path, help='a total conversion install folder (launcher --game; --grp is then ignored)')
+    parser.add_argument('--game', type=Path, help='a total conversion install folder (launcher --game; --grp is then only passed on '
+                        'for a conversion that runs on Duke\'s GRP, Serious Sam TC)')
     parser.add_argument('--game-link', type=Path, help='like --game, but plays from a writable folder inside the lab: '
                         'symlinks to every entry of this install, real copies of its .cfg files (the install stays untouched)')
     parser.add_argument('--aa', type=Path, help='an Alien Armageddon 5.66 install folder (launcher --aa)')
@@ -146,6 +147,9 @@ def main():
     assets = ['--assets', str(args.assets.resolve())] if args.assets else []
     if args.game:
         assets += ['--game', str(args.game.resolve())]
+        # A total conversion on Duke's own GRP (Serious Sam TC) without one in its folder: --grp is passed on.
+        if args.grp:
+            assets += ['--grp', str(args.grp.resolve())]
     if args.aa:
         assets += ['--aa', str(args.aa.resolve())]
     command = [str(launcher), '--no-voxel-build', *(['--fury-build'] if args.fury_build else []), '--binary', str(args.binary.resolve()), *pack, *assets, '--',

@@ -277,6 +277,68 @@ void removesearchpaths_withuser(int32_t usermask)
     }
 }
 
+#if !defined(_WIN32) && !defined(USE_PHYSFS)
+#include <dirent.h>
+#include <string>
+#include <unordered_map>
+#include <vector>
+// Case-insensitive lookup of a relative path under a base directory (EDuke VR): mods made on Windows name their files
+// in any case (Serious Sam TC: "include DATA/SS3DCONS/WEAPHUD.CON" for WEAPHUD.con, "TILES/tiles000/47.PNG" in a
+// Tiles000 folder), which the all-lower / all-upper tries below do not cover when the case is mixed per component.
+// Only used once every exact try failed; directory listings are cached (lower-case name -> name on disk).
+static bool findfrompath_anycase(std::string const &base, char const *rel, std::string &out)
+{
+    static std::unordered_map<std::string, std::unordered_map<std::string, std::string>> listings;
+    std::string path = base.empty() ? std::string("./") : base;
+    if (path.back() != '/')
+        path += '/';
+    char const *component = rel;
+    while (*component)
+    {
+        // (A Windows path's backslashes separate components too: Serious Sam TC's DEF names some files so.)
+        char const *slash = component;
+        while (*slash && *slash != '/' && *slash != '\\') ++slash;
+        if (!*slash) slash = nullptr;
+        std::string const name = slash ? std::string(component, slash - component) : std::string(component);
+        component = slash ? slash + 1 : component + strlen(component);
+        if (name.empty() || name == ".")
+            continue;
+        auto found = listings.find(path);
+        if (found == listings.end())
+        {
+            std::unordered_map<std::string, std::string> entries;
+            if (DIR *const dir = opendir(path.c_str()))
+            {
+                while (struct dirent const *const entry = readdir(dir))
+                {
+                    std::string lower = entry->d_name;
+                    for (char &c : lower) c = (char)tolower((unsigned char)c);
+                    entries.emplace(lower, entry->d_name);
+                }
+                closedir(dir);
+            }
+            if (listings.size() > 4096)
+                listings.clear();
+            found = listings.emplace(path, std::move(entries)).first;
+        }
+        std::string lower = name;
+        for (char &c : lower) c = (char)tolower((unsigned char)c);
+        auto const match = found->second.find(lower);
+        if (match == found->second.end())
+            return false;
+        path += match->second;
+        if (*component || slash)
+            path += '/';
+    }
+    if (!path.empty() && path.back() == '/')
+        path.pop_back();
+    if (!buildvfs_exists(path.c_str()))
+        return false;
+    out = path;
+    return true;
+}
+#endif
+
 int32_t findfrompath(const char *fn, char **where)
 {
     // pathsearchmode == 0: tests current dir and then the dirs of the path stack
@@ -382,6 +444,23 @@ int32_t findfrompath(const char *fn, char **where)
 #endif
         Xfree(tfn);
     }
+
+#if !defined(_WIN32) && !defined(USE_PHYSFS)
+    // Last: each path component in any case (the current directory, then the search paths).
+    if (!strstr(ffn, "../"))
+    {
+        std::string found;
+        bool ok = findfrompath_anycase(std::string(), ffn, found);
+        for (searchpath_t *sp = searchpathhead; !ok && sp; sp = sp->next)
+            ok = findfrompath_anycase(sp->path, ffn, found);
+        if (ok)
+        {
+            Xfree(pfn); Xfree(ffn);
+            *where = Xstrdup(found.c_str());
+            return 0;
+        }
+    }
+#endif
 
     Xfree(pfn); Xfree(ffn);
     return -1;

@@ -139,6 +139,12 @@ extern char g_vrModelPack[64], g_vrModelPackOverride[64], g_vrLoadedPack[64];
 extern int g_vrPackOverlay;
 // ... and none for another game built on EDuke32: the pack is not used.
 extern int g_vrPackSuppressed;
+// A total conversion that runs on Duke's own GRP and replaces its art, weapons and HUD with its own (Serious Sam:
+// The Build Engine Encounter, found by its scripts' folder): treated like another game (no Duke model pack, its
+// custom projectiles leave the hand, its VR profile drives the wheels). 0: none.
+enum { DUKECONVERSION_NONE, DUKECONVERSION_SERIOUSTC };
+extern int g_dukeConversion;
+extern void G_DetectDukeConversion(void);
 extern buildvfs_kfd kopen4loadfrommod(const char *filename, char searchfirst);
 extern void G_AddSearchPaths(void);
 extern void G_CleanupSearchPaths(void);

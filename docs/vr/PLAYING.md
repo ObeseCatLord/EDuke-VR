@@ -327,7 +327,7 @@ square on a dark backing, just above the health watch: the areas you have seen, 
 other players with their names. Tap again to hide it. VR Setup **Wrist map** (`vr_wristmap`)
 turns it on and off too.
 
-## Other EDuke32 games (Ion Fury, Demon Throne, AMC Squad, A.W.O.L.)
+## Other EDuke32 games (Ion Fury, Demon Throne, AMC Squad, A.W.O.L., Serious Sam TC)
 
 `play-game.sh GAME_FOLDER [vr|desktop]` (Windows: `play-game.bat`), or `eduke32-vr-play --game
 GAME_FOLDER` from source, runs another game built on EDuke32 from its own install folder: Ion Fury
@@ -400,6 +400,13 @@ game runs from its own folder, where it keeps savegames and progress (the script
 that folder must be writable, as AMC Squad itself requires. Its profile (`data/games/amc/vrgame.txt`) has one weapon wheel per character, with each
 slot's icon read from the loadout the player bought, and keeps the game's full-screen terminals, menus
 and character select whole in front instead of splitting them onto the wrists.
+
+**Serious Sam: The Build Engine Encounter** (Bruno Lombard's total conversion; point `play-game` at its `SERIOUSTC`
+folder) runs on Duke's `DUKE3D.GRP` (Atomic 1.5), which its own setup tells you to copy into that folder; else your
+usual `DUKE3D.GRP` is used. It has no 3D weapon models: each weapon is its own 2D art, Sam's hands included, held on a
+card in your hand, and the two Schofields are one in each hand, each firing from its own hand with its own crosshair.
+NETRICSA (left X opens it, left Y closes it) floats in front: move the laser up or down to step through it, pull the
+trigger to choose. Details: `docs/vr/SERIOUSTC.md`.
 
 **A.W.O.L.**'s profile (`data/games/awol/vrgame.txt`) gives it a weapon wheel (the knife and the guns you
 carry), a gadget wheel (bandages, grenades and throwing knives, with their counts) and its own controls:

@@ -411,6 +411,26 @@ static int32_t G_LoadGrpDependencyChain(grpfile_t const * const grp)
 // autoload) is used as it is.
 char g_vrModelPack[64], g_vrModelPackOverride[64], g_vrLoadedPack[64];
 int g_vrPackOverlay, g_vrPackSuppressed;
+int g_dukeConversion;
+
+// Total conversions on Duke's own GRP (it stays the main data file, so the game type is Duke): each by a file only it
+// has. Called once the game's search paths and groups are in place (the dedicated server too: shots depend on it).
+void G_DetectDukeConversion(void)
+{
+    static struct { int id; char const *signature; char const *name; } const conversions[] = {
+        { DUKECONVERSION_SERIOUSTC, "DATA/SS3DCONS/SS3DVARS.CON", "Serious Sam: The Build Engine Encounter" },
+    };
+    g_dukeConversion = DUKECONVERSION_NONE;
+    if (!(g_gameType & GAMEFLAG_DUKE))
+        return;
+    for (auto const &conversion : conversions)
+        if (testkopen(conversion.signature, 0))
+        {
+            g_dukeConversion = conversion.id;
+            LOG_F(INFO, "Total conversion on Duke's data: %s (%s found).", conversion.name, conversion.signature);
+            return;
+        }
+}
 
 static void G_ReadVRPackInfo(char const *path, char *name, size_t nameSize, char *filter, size_t filterSize,
                              char *games, size_t gamesSize)
@@ -659,7 +679,8 @@ static void G_LoadVRPack(void)
     // Another game built on EDuke32 (not Duke: Ion Fury, A.W.O.L., Demon Throne, AMC Squad) takes only the pack's
     // overlay for it; without one the pack is not used at all (Duke's models, rig and world data are on that
     // game's own tiles), as with no pack.
-    bool const otherGame = !(g_gameType & GAMEFLAG_DUKE) && !aa;   // (Alien Armageddon is a Duke add-on: its own set)
+    // A total conversion on Duke's GRP (g_dukeConversion: Serious Sam TC) replaces Duke's art: another game too.
+    bool const otherGame = (!(g_gameType & GAMEFLAG_DUKE) || g_dukeConversion) && !aa;   // (Alien Armageddon is a Duke add-on: its own set)
     if (!otherGame && (!games[0] || contains(games, aa ? "aa566" : "duke3d")))
         G_LoadVRPackAutoload();
     if (!aa)
@@ -793,6 +814,7 @@ void G_LoadGroups(int32_t autoload)
     }
     pathsearchmode = bakpathsearchmode;
 
+    G_DetectDukeConversion();
     G_LoadVRPack();
 }
 

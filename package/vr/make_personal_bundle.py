@@ -182,7 +182,8 @@ mode=${1:-vr}; [[ $# -gt 0 ]] && shift
 run "$mode" "${grp[@]}" "$@"
 ''')
 SH_GAME = sh_script(r'''# ./play-game.sh GAME_FOLDER [vr|desktop]   another EDuke32 game you own, from its install folder:
-#   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP), A.W.O.L. (awol.grp) or the Duke add-on
+#   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP), A.W.O.L. (awol.grp), Serious Sam: The Build
+#   Engine Encounter (its SERIOUSTC folder, with your DUKE3D.GRP in it as its setup says) or the Duke add-on
 #   Alien Armageddon 5.66 (AA.grp, with your DUKE3D.GRP). Its own HUD, menus and
 #   art; VR weapon and gadget wheels from data/games/. AMC Squad runs on its own engine build
 #   (linux/eduke32-vr-amc) from its folder, where it keeps savegames and progress: use a writable copy.
@@ -193,6 +194,14 @@ for name in fury.grp WGR2.grp AMCSQUAD.GRP awol.grp AA.grp; do
     found=$(find "$dir" -maxdepth 1 -iname "$name" -print -quit)
     [[ -n $found ]] && break
 done
+# Serious Sam TC: loose scripts and art in its folder and DATA/, on Duke's DUKE3D.GRP (in that folder, else the bundled
+# or installed one); its own 2D weapons (it has no 3D weapon models), no model set.
+if [[ -z $found && -f $dir/DATA/SS3DCONS/SS3DVARS.CON ]]; then
+    tcgrp=$(find "$dir" -maxdepth 1 -iname duke3d.grp -print -quit)
+    if [[ -n $tcgrp ]]; then tcgrp=(-gamegrp "$(basename "$tcgrp")"); else tcgrp=("${grp[@]}"); fi
+    other_game=1
+    run "$mode" -j "$dir" -j "$dir/DATA" -j "$data/games/serioustc" -h ss3ddefs.def "${tcgrp[@]}" "$@"; exit
+fi
 case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
     fury.grp) game=(-j "$dir" -j "$data/games/fury"); fury_build "$dir" ;;   # its weapon models, built from fury.grp
     wgr2.grp) game=(-j "$dir" -j "$dir/WGR2" -j "$data/games/demonthrone"); game_models=1 ;;   # its scripts include from WGR2/; the set's overlay has its hands
@@ -204,7 +213,7 @@ case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
     amcsquad.grp)
         [[ -x $bin/eduke32-vr-amc ]] || { echo "play-game: this bundle has no AMC Squad engine build ($bin/eduke32-vr-amc)" >&2; exit 1; }
         exe=eduke32-vr-amc; game=(-j "$dir" -j "$data/games/amc"); [[ -f $data/games/amc/amc_vr_fixes.con ]] && game+=(-mx amc_vr_fixes.con); game_models=1; cd "$dir" ;;
-    *) echo "play-game: no supported game in $dir (Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp)" >&2; exit 2 ;;
+    *) echo "play-game: no supported game in $dir (Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp, Serious Sam TC: DATA/SS3DCONS)" >&2; exit 2 ;;
 esac
 other_game=1
 run "$mode" "${game[@]}" -gamegrp "$(basename "$found")" "$@"
@@ -456,7 +465,8 @@ set "XARGS=!GRP!"
 call :run %M% !REST!
 ''')
 BAT_GAME = bat(r'''rem play-game.bat GAME_FOLDER [vr|desktop]   another EDuke32 game you own, from its install folder:
-rem   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP), A.W.O.L. (awol.grp) or the Duke add-on
+rem   Ion Fury (fury.grp), Demon Throne (WGR2.grp), AMC Squad (AMCSQUAD.GRP), A.W.O.L. (awol.grp), Serious Sam: The Build
+rem   Engine Encounter (its SERIOUSTC folder, with your DUKE3D.GRP in it as its setup says) or the Duke add-on
 rem   Alien Armageddon 5.66 (AA.grp, with your DUKE3D.GRP). Its own HUD, menus and art;
 rem   VR weapon and gadget wheels from data\games\. AMC Squad runs on its own engine build
 rem   (windows\eduke32-vr-amc.exe) from its folder, where it keeps savegames and progress: use a writable copy.
@@ -489,7 +499,13 @@ if exist "!G!\AMCSQUAD.GRP" (
     set "EXE=!HERE!windows\eduke32-vr-amc.exe"
     cd /d "!G!"
 )
-if not defined XARGS (echo play-game: no supported game in !G! ^(Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp^) & exit /b 2)
+rem Serious Sam TC: loose scripts and art in its folder and DATA\, on Duke's DUKE3D.GRP (in that folder, else the bundled
+rem or installed one); its own 2D weapons (no 3D weapon models), no model set.
+if not defined XARGS if exist "!G!\DATA\SS3DCONS\SS3DVARS.CON" (
+    set XARGS=-j "!G!" -j "!G!\DATA" -j "!DATA!\games\serioustc" -h ss3ddefs.def !GRP!
+    if exist "!G!\DUKE3D.GRP" set XARGS=-j "!G!" -j "!G!\DATA" -j "!DATA!\games\serioustc" -h ss3ddefs.def -gamegrp DUKE3D.GRP
+)
+if not defined XARGS (echo play-game: no supported game in !G! ^(Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp, Serious Sam TC: DATA\SS3DCONS^) & exit /b 2)
 set "OTHERGAME=1"
 call :run %M%
 ''')
