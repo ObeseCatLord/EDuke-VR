@@ -28,12 +28,12 @@ def build(m):
     # handle x 201-254. The fist on the handle by the guard; the off hand behind it toward the pommel (HUD 19456 /
     # 19460 hold it two-handed), so the support is behind the grip (hold_note). Pitched 50 degrees point-up so the
     # handle lies in the fist like a raked grip, the blade forward and up as HUD 19458 carries it.
-    # HUD 19456-19466: strikes and the charged (blue) blade; nothing on the sword moves (every tile is `rest`).
+    # HUD 19456-19465: strikes and the charged (blue) blade (19466 / 19467 are the kick); nothing on the sword moves.
     if not A.aavox(m, AAVOX,
                    marks=dict(grip=dict(x=(202, 226), y=(-4, 4), z=(1, 9)), support=dict(x=(230, 252), y=(-4, 4), z=(1, 9)),
                               muzzle=dict(x=(0, 2))),
                    grip_axis=None, support_hold=dict(kind='peg'),
                    note='a sword: the fist by the guard, the off hand behind it on the hilt (HUD 19456 / 19460)',
-                   hud=[(19456, 19466)]):
+                   hud=[(19456, 19465)]):
         return by_hand(m)
     m.option(pitch_deg=-50.0, flash=False)

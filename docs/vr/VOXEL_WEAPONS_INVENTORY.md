@@ -85,7 +85,10 @@ each mark), `mont.py` (montages).
   - **(3) Casings** (`casing` mark on the ejection side): glock, both Shelly pistols, SPAS, both M4s, combat
     shotgun, Benelli, Uzi, SCAR, minigun, mando_pmp, slugthrower, dea_shotgun, heavy pistol, penetrator. None on
     revolvers, energy weapons, launchers, bows.
-  - Proof renders: `work/vx4/r1..r10`, `all1` (every family: pickup, side, thumb), montages `work/vx4/m3..m8.png`.
+  - Proof renders: `work/vx4/r1..r10`, `all1` (every family: pickup, side, thumb), montages `work/vx4/m3..m8.png`
+    (copies `work/sheets/aa/session1208_m*.png`); every animated family at rest and fire_05..09 side by side:
+    `work/vx4/frg1..frg4.png` (`fr1..fr5`, `frgrid.py`). No HUD tile is claimed by two models (AA ranges against
+    every family's reference tiles, DT ranges against each other).
 - **Demon Throne (started; the gunslinger's arsenal done, the knight's not).** Data: `WGR2/` of the install (loose
   `tiles*.art` in both cases, `michaelvoxels/*.KVX` mapped to pickup tiles by `michaelvoxels.def`), on top of
   DUKE3D.GRP. Two heroes (`character`: gunslinger 0, knight 1) with separate HUD code (`WGR2HUD.CON` states
@@ -93,10 +96,11 @@ each mark), `mont.py` (montages).
   - **Gunslinger, 10 weapons, `recipes/dt/*.py`, `RELEASE = True`**, each from the game's own pickup voxel
     (`recipes/dt/_gun.py`: read from `EDUKE32_GAME_DT` = the WGR2 folder, copied once into
     `~/.cache/eduke32-vr/gamecache/dt/voxels` with a lower-case `.kvx`; never shipped): shotgun (SHOTGUN, HUD
-    5453-5464; pump back on 5460-5463, fire_05..08), sawedoff (SAWED-OFF, 351-368; barrels drop open on 354-367,
-    fire_06), minigun (MACHINEGUN, 2536-2540; barrels spin 15 degrees a tile), launcher (RLAUNCER, 2544-2547),
-    pipebomb (PIPEBOMB, 2573-2575, upright), bfg (BFG, 5376-5387), lasergun (LASERGUN, 2510-2513 / 2675-2678),
-    tripmine (TRIPMINE, 2563-2565, upright), gauss (GAUSSRIFLE, 3547-3553), pistols (PISTOLS, the pair: a revolver
+    5453-5464; pump back on 5460-5463, fire_05..08), sawedoff (SAWED-OFF, 352-368; barrels drop open on 354-367,
+    fire_06; 351 is the muzzle flash weapons 1-3 share, left unmapped), minigun (MACHINEGUN, 2536-2540; barrels spin 15 degrees a tile), launcher (RLAUNCER, 2544-2547),
+    pipebomb (PIPEBOMB, 2573-2575, upright), bfg (BFG, 5376-5387), gauss (GAUSSRIFLE: weapon 7, the pickup
+    FLAMETHROWERSPRITE 29 gives DEVISTATOR_WEAPON; its gun bodies 2510 / 2511, 2676 / 2677), lasergun (LASERGUN:
+    weapon 9, PLASMASPRITE 24 gives FREEZE_WEAPON; 3547-3553), tripmine (TRIPMINE, 2563-2565, upright), pistols (PISTOLS, the pair: a revolver
     in each hand, `hold_note`; 2680-2686, 5434 / 5435). Casings on the shotgun and minigun. Viewer (`dt:` of the mods
     worktree, Demon Throne's shared hands): every hold yaw 0.0, pitch 0.0..+0.5, roll 0.0; pickup IoU shotgun 0.99,
     launcher 0.95, tripmine 0.95, bfg 0.94, lasergun 0.94, pipebomb 0.86, minigun 0.80, sawedoff 0.73, gauss 0.72,

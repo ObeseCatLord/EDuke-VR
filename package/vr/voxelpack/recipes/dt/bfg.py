@@ -2,7 +2,7 @@
 5376-5387). The green-cored cannon with its ring of chain round the middle; the pistol grip under the rear (x 70-80),
 the off hand under the fore-body. HUD (WGR2HUD.CON, currentweapon 6): 5376-5383 the core charging and glowing, 5384-5387
 the green blast: lights, nothing moves, every tile is `rest`. No casing."""
-CONTRACT = 'devastator'
+CONTRACT = 'shrinker'
 RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing checked in the model viewer (ledger)
 from importlib.util import spec_from_file_location, module_from_spec
 from pathlib import Path
