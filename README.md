@@ -5,11 +5,10 @@
 
 <h1 align="center">EDuke VR</h1>
 
-Duke Nukem 3D in VR, built on [EDuke32](https://www.eduke32.com/). This port focuses on multiplayer
+Duke Nukem 3D, along with Ion Fury and other TCs in VR, built on [EDuke32](https://www.eduke32.com/). This port focuses on multiplayer
 and mod compatibility.
 
-**Version 1.0: stable and tested, with a complete set of 3D models included and optional Voxel Duke
-support.**
+**Version 1.0: stable and tested, with a complete set of 3D models included **
 
 You need your own copy of Duke Nukem 3D (for example the 20th Anniversary World Tour on Steam). No
 game data is included.
