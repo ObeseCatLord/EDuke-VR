@@ -458,6 +458,22 @@ static bool G_MountVRPackGroup(char const *path, char const *name)
     int32_t const length = kfilelength(fd);
     struct Bstat st;
     bool fresh = Bstat(cached, &st) != 0 || st.st_size != length;
+    if (!fresh && length > 0)
+    {
+        // Same size: a rebuilt set (e.g. Ion Fury's, made again from a new fury.grp) can still differ. A zip ends
+        // with its central directory, every member's CRC: compare the last 64 KiB.
+        int32_t const tail = min<int32_t>(length, 65536);
+        char *ours = (char *)Xmalloc(tail), *theirs = (char *)Xmalloc(tail);
+        FILE *in = Bfopen(cached, "rb");
+        bool const same = in && klseek(fd, length - tail, SEEK_SET) == length - tail && kread(fd, ours, tail) == tail
+                          && fseek(in, length - tail, SEEK_SET) == 0 && fread(theirs, 1, tail, in) == size_t(tail)
+                          && !memcmp(ours, theirs, tail);
+        if (in) Bfclose(in);
+        Xfree(ours);
+        Xfree(theirs);
+        fresh = !same;
+        klseek(fd, 0, SEEK_SET);
+    }
     if (fresh)
     {
         // Create the cache folder level by level (~/.cache may not exist yet).

@@ -54,7 +54,8 @@ def check_member(name, read, where, found):
             if not isinstance(r, dict):
                 continue
             source = r.get('source') if isinstance(r.get('source'), dict) else {}
-            kinds = {p.get('kind') for p in r.get('parts', []) if isinstance(p, dict)}
+            parts = r.get('parts') if isinstance(r.get('parts'), list) else []   # (some records count parts)
+            kinds = {p.get('kind') for p in parts if isinstance(p, dict)}
             if r.get('game') == 'fury' or source.get('uses_game_voxels') or 'game_voxel' in kinds:
                 found.append(label + ' (a model made from a game\'s own voxels)')
                 return

@@ -554,6 +554,9 @@ static bool hudSegmentObserved;
 static std::vector<std::string> hudFrameNames;
 static std::vector<int16_t> hudModelFrame;   // indexed by HUD tile: index into hudFrameNames or -1
 static int hudObservedFrame=-1, hudPredictedFrame=-1;
+// The mirror bit (RS_YFLIP) of the segment's first mapped tile: a gun drawn mirrored after it is a second gun
+// (Ion Fury's second Penetrator), which has no model of its own: it stays the game's 2D art. -1: none yet.
+static int hudPrimaryFlip=-1;
 static bool loadHudModelMap()
 {
     static bool loaded;
@@ -3586,7 +3589,17 @@ struct CasingTrack { int sprite=-1; int32_t born=0; int lastXvel=0; float from[3
 static std::vector<CasingTrack> casingTracks;
 // Casings of another game the local player just shot: sprite, totalclock and where it was spawned.
 struct NotedCasing { int sprite; int32_t at; float from[3]; };
+static bool profileCasingTile(int tile)
+{
+    auto const &tiles=gameProfile().casingTiles;
+    return std::find(tiles.begin(),tiles.end(),tile)!=tiles.end();
+}
 static std::vector<NotedCasing> notedCasings;
+static bool casingLog()
+{
+    static int lines;
+    return sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD") && lines++<400;
+}
 static bool takeNotedCasing(int spriteNum, int32_t now, NotedCasing &taken)
 {
     bool found=false;
@@ -3597,6 +3610,7 @@ static bool takeNotedCasing(int spriteNum, int32_t now, NotedCasing &taken)
         // frame, a casing out of view) still flies from the port; after that it is left as the game has it.
         bool const stale=now-c.at>240 || now<c.at;
         if (c.sprite==spriteNum && !stale) { found=true; taken=c; }
+        if (stale && casingLog()) LOG_F(INFO,"OpenXR casing note dropped: sprite=%d age=%d.",c.sprite,int(now-c.at));
         if (c.sprite==spriteNum || stale) { notedCasings[k]=notedCasings.back(); notedCasings.pop_back(); continue; }
         ++k;
     }
@@ -3606,12 +3620,11 @@ static bool takeNotedCasing(int spriteNum, int32_t now, NotedCasing &taken)
 
 void G_XRNoteCasing(int playerNum, int tile, int spriteNum)
 {
-    if (playerNum!=myconnectindex || (unsigned)spriteNum>=MAXSPRITES) return;
-    auto const &tiles=gameProfile().casingTiles;
-    if (std::find(tiles.begin(),tiles.end(),tile)==tiles.end()) return;
+    if (playerNum!=myconnectindex || (unsigned)spriteNum>=MAXSPRITES || !profileCasingTile(tile)) return;
     if (notedCasings.size()>=32) notedCasings.erase(notedCasings.begin());
     auto const &s=sprite[spriteNum];
     notedCasings.push_back({spriteNum,(int32_t)totalclock,{float(s.x),float(s.y),float(s.z)}});
+    if (casingLog()) LOG_F(INFO,"OpenXR casing noted: sprite=%d clock=%d.",spriteNum,int(totalclock));
     // The sprite slot of an older casing, reused: that one is gone.
     casingTracks.erase(std::remove_if(casingTracks.begin(),casingTracks.end(),
                                       [&](CasingTrack const &c) { return c.sprite==spriteNum; }),casingTracks.end());
@@ -3620,8 +3633,7 @@ void G_XRNoteCasing(int playerNum, int tile, int spriteNum)
 void G_XRProfileCasingSprite(int spriteNum, tspritetype *t)
 {
     if ((notedCasings.empty() && casingTracks.empty()) || (unsigned)spriteNum>=MAXSPRITES) return;
-    auto const &tiles=gameProfile().casingTiles;
-    if (std::find(tiles.begin(),tiles.end(),int(sprite[spriteNum].picnum))!=tiles.end())
+    if (profileCasingTile(sprite[spriteNum].picnum))
         G_XRShellSprite(spriteNum,t);
 }
 
@@ -3636,8 +3648,12 @@ void G_XRShellSprite(int spriteNum, tspritetype *t)
     for (size_t k=0;k<casingTracks.size();)
     {
         auto &c=casingTracks[k];
-        // A track ends with its sprite, after four seconds, or when its slot holds a newer casing.
-        bool const gone=now-c.born>480 || now<c.born || (!c.noted && c.sprite==spriteNum && s.xvel>c.lastXvel);
+        // A track ends with its sprite, after four seconds, or when its slot holds a newer casing. Another game's
+        // (noted) casing may lie on the floor for good (Ion Fury queues them): it keeps its track, so it does not
+        // jump back to the game's spot, until its sprite is deleted or reused (G_XRNoteCasing).
+        auto const &cs=sprite[c.sprite];
+        bool const gone=now<c.born || (c.noted ? cs.statnum==MAXSTATUS || !profileCasingTile(cs.picnum)
+                                               : now-c.born>480 || (c.sprite==spriteNum && s.xvel>c.lastXvel));
         if (gone) { c=casingTracks.back(); casingTracks.pop_back(); continue; }
         if (c.sprite==spriteNum) track=&c;
         ++k;
@@ -3653,7 +3669,17 @@ void G_XRShellSprite(int spriteNum, tspritetype *t)
         bool const fromNote=takeNotedCasing(spriteNum,now,noted);
         bool const fresh=fromNote
             || (s.zvel<180 && ((v>=17 && v<=20) || (v>=27 && v<=30) || (v>=49 && v<=52) || (v>=59 && v<=62)));
-        if (!casingPort.valid || s.owner!=p->i || !fresh || casingTracks.size()>=64) return;
+        if (fromNote && (!casingPort.valid || s.owner!=p->i) && casingLog())
+            LOG_F(INFO,"OpenXR casing not taken: sprite=%d port=%d owner=%d player=%d.",spriteNum,int(casingPort.valid),int(s.owner),int(p->i));
+        if (!casingPort.valid || s.owner!=p->i || !fresh) return;
+        if (casingTracks.size()>=64)
+        {
+            if (!fromNote) return;
+            // The oldest track gives way (it then lies where the game has it).
+            auto oldest=std::min_element(casingTracks.begin(),casingTracks.end(),
+                                         [](CasingTrack const &a, CasingTrack const &b) { return a.born<b.born; });
+            *oldest=casingTracks.back(); casingTracks.pop_back();
+        }
         casingTracks.push_back({});
         track=&casingTracks.back();
         track->sprite=spriteNum; track->born=fromNote ? noted.at : now; track->lastXvel=v; track->noted=fromNote;
@@ -5649,6 +5675,9 @@ static bool weaponSegmentTile(int32_t tile,int32_t uniqueID,int32_t shade,int32_
                               int32_t flags,int32_t angle,int32_t alpha,int32_t blend)
 {
     bool const handled=weaponSegmentTileReceipt(tile,uniqueID,shade,palette,flags,angle,alpha,blend);
+    if (!wheel.open && handModelReceipt.weaponSegment && hudPrimaryFlip>=0 && (flags & RS_YFLIP)!=hudPrimaryFlip
+        && handModelReceipt.presentation.family==XRWeaponFamily::HudMapped)
+        return false;   // the mirrored second gun: drawn as the game draws it (a card), not hidden with the model
     return handled || (handModelReceipt.weaponSegment && handModelReceipt.hideNative);
 }
 static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade,int32_t palette,
@@ -5676,6 +5705,7 @@ static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade
     {
         hudObservedModel=hudModelMap[tile];
         hudObservedFrame=hudModelFrame[tile];
+        hudPrimaryFlip=flags & RS_YFLIP;
     }
     if (receipt.presentation.family==XRWeaponFamily::HudMapped && receipt.runtime && weaponReceiptOwned())
     {
@@ -6205,7 +6235,7 @@ bool G_XRBeginWeapon()
     }
     if (loadHudModelMap())
     {
-        hudObservedModel=-1; hudObservedFrame=-1; hudSegmentObserved=false;
+        hudObservedModel=-1; hudObservedFrame=-1; hudSegmentObserved=false; hudPrimaryFlip=-1;
         polymost_xrWeaponTileConsumer=weaponSegmentTile;
     }
     return true;
