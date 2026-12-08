@@ -74,9 +74,21 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   bands; now a five-step ramp sampled from his own HUD hands (DUKE3D.GRP 2563-2565, 2570-2572; constants) and the
   same per-voxel mottle. Shape unchanged (the v7 shell). Proof `work/sheets/hands/duke_painting.png` (before / now /
   his HUD hands). The dev tree's `exports/eduke32/hands` holds the new shells; the release pack needs a rebuild.
+- **Hands, second user pass (2026-12-08): slender women, no speckle.** Shelly, Bombshell and Dea Nova (the women)
+  now: wrist 47 mm wide (Dea 49) x 27-28 mm 2.5 cm past the wrist joint, forearm 58 / 65 / 67 mm (Dea 61 / 67 / 69)
+  at 10 / 15 / 20 cm, depth 43 / 49 / 51 mm (an oval), palm about 68 mm (was Shelly 55 / 68 / 72 / 70 mm, Duke 76 /
+  107 / 122 / 128 mm); factors palm 0.76, fingers 0.74, wrist 0.63, forearm 0.54, elbow 0.97 (Dea 0.78 / 0.76 /
+  0.65 / 0.56). Checked against the forearm-to-hand ratio of her HUD arm (6943 palm on: the sleeve by the wrist is
+  0.81 of the palm; 68 mm x 0.81 = 55 mm). Voxel size: the builder already takes the finest that fits the vertex
+  cap: 2.75 mm for the women (Duke 3.25, Wes / Mando 3.5), 17-24 voxels across a forearm. Painting: the mottle is
+  gone for every character; smooth form shading only (a continuous position on the five-step ramp from the light
+  and a broad occlusion term, interpolated between the steps), painted details only from the regions (stitching,
+  straps, cuffs, folds, nails, bangles); the faint forearm rings were the shading normals following the voxel steps
+  (now from a 3-voxel smoothed shape). Holds unchanged (shared skeleton); `shelly_grips_fury.png` shows the fingers
+  round the grips. All sheets in `work/sheets/hands/` re-rendered (`work/vx3/allhands.sh`, `handsheets.py`).
 - **Hands per character (user's expansion; `9bbc652`, `a0e0125` and the A.W.O.L. / Demon Throne commit):** every
   hand is now form-shaded (light from the thumb side and over the back, from the smoothed voxel shape; broad
-  occlusion in the creases) under a light 2x2x2 mottle, with five-step ramps sampled from that character's own HUD
+  occlusion in the creases), no mottle (second pass, above), with five-step ramps sampled from that character's own HUD
   hands (constants measured once; nothing of any game is read). Proportions per character from its HUD hands
   (`work/vx3/armprof.py`), as width factors on the shared skeleton (holds and supports stay valid):
   Shelly (Ion Fury; forearm tapered toward the elbow, near-black sleeve with folds), Bombshell (AA: slim, black
