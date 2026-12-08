@@ -767,8 +767,19 @@ picture's top row, or hand-built aperture / reflex as in `james_m4_masterkey` / 
 (7) RELEASE = True, ledger row, commit; delete the viewer output dir after looking (disk is nearly full).
 Pitfalls met: a trigger / casing mark on transparent pixels or outside the section's half-width fails the build
 (`zero-size array`) or validate (`not a point`); a commit right after a failed python edit carries the file unfinished.
-**Next:** the other characters' default loadouts (the coordinator: most-played characters first), then James's
-alternatives; report per character.
+**Next (coordinator's order, 2026-12-08):** the default loadouts of Zaxtor, Merlijn, Highwire, Sang, Rusty, Geoffrey,
+Mikko, Bombshell, Maarten, Jane, Micky, Snowfall, Rosa, Kagura, Wheaton, Cassandra, Cultist (skip a gun already built),
+then James's alternatives; report per character. Session tools added: `work/t/asc.py TILE [x0 x1]` (the picture as
+letters a-p by brightness, '.' transparent, with an x ruler: pick part boxes from it), `work/t/chk.sh NAME TILE` (side
+check, sight picture to `work/t/sp_NAME.png`, framediff, holdaxis, validate's entry in one go). View every non-rest
+frame once (`work/t/mv.sh OUT amc:NAME/PIC --hands amc:CHAR --frame hud:N --views side`) and the fist once per
+character (`--no-support --views rear,thumb`). Measure the rake with the grip box only (leave the guard junction out).
+Zaxtor (ZAXTOR.CON last branches; WEP_ZAXTOR.CON states): slot 1 5388 displayzaxrifle (2524-2530) **done**; 2 11107
+draw_z_shotgun (11108-11112); 3 5389 drawzsmg + OTHERONE4 (akimbo flame SMGs 5581-5586 / 5625-5626: one model, the
+right-hand tiles mapped, the left flagged); 4 5443 draw_z_rpg (2544 / 2545, orb 12003 / 18143-18144: check for a zoom
+mode before scope tags); 5 5387 DISP_zax_pike (tilenum 2573-2576, thrown); 6 5386 draw_zax_shrinker (2554-2557, glow
+6240); 7 5464 DISP_zaxdevi (2510 / 2511); 8 5450 the shared displaytripbomb (read it before tracing the briefcase);
+9 5385 draw_petrify (2549-2553). Slots 10 / 11 (detonator, expander) have no WEAPON_TILE: outside the loadout.
 
 | AMC item | State |
 | --- | --- |
@@ -787,6 +798,8 @@ alternatives; report per character.
 | James's pipe bomb (`james_pipebomb`, slot 5, picture 5215, HUD hand tiles 1498 / 1502-1510) | done, RELEASE: the squared charge traced standing as held (110 mm: the size the hand tiles draw it in the fist), viewer yaw / pitch / roll 0 / 0 / 0, pickup IoU 1.0; side check 0 / 0 / 0; held (1498, 1502, 1503; bionic 1506-1508: rest), gone once thrown (1504-1505, bionic 1509-1510: fire_10, the bomb hidden; `'all'` cannot hide, so the whole bomb is one part); 1499-1501 are the other hand (unmapped); holdaxis thumb 49.5 mm. Viewer `work/mv/pipe2` |
 | James's proximity charge (`james_proxbomb`, slot 8 default, picture 5217, HUD 5470-5472 / 5175 / 1504 / 1509-1510 / 19865) | done, RELEASE: the dynamite bundle traced lying, stood up and held upright in the fist as HUD 5470 shows it (200 mm), viewer yaw / pitch / roll 0 / 0 / 0, pickup IoU 0.998; held with its blinking-light overlays (rest), hidden once placed (fire_10); holdaxis thumb 80 mm (wrapped round the bundle). |
 | James's batch (default loadout, WEAPON_TILE "else" branches of JAMES.CON) | default loadout done (all 9 RELEASE); next: the loadout alternatives (slot 1 1911 / Beretta / FN57 / OTs-33 / Jericho / PPK, slot 2 Jackhammer / KSG / CAWS / Auto-5, slot 3 MP5 / PP19 / UMP / plasma SMG, slot 6/7/9 the rest) |
+| Zaxtor's assault rifle (`zaxtor_rifle`, slot 1 default, picture 5388, HUD 2524-2525 / 2528-2530) | done, RELEASE: viewer yaw 0.0 / pitch 29.2 (the grip's measured 29-deg rake, the guard junction left out; stock cleared) / roll 0.0, pickup IoU 0.995; side check 0 / 0 / 0; winged front post (x 31, row 0) and the rear block's notch (x 80, row 1, its centre above row 2 opened), zero 50 m (0.1026 / 0.1029), line clear; fire_01 on the shot tile 2525; the magazine below the well's lip hidden on 2530 (fire_06, the reload's magazine-out tile, viewed side on at --frame hud:2530: the well stays; 2529, the magazine drawn over it, is never first); trigger blade x 85-86; the GL / glow upgrade tiles 5431-5440 unmapped; off hand cradles the handguard; holdaxis thumb 24.4 mm (closed fist in Zaxtor's clawed hand, rear / thumb views) |
+| Zaxtor's pump shotgun (`zaxtor_shotgun`, slot 2 default, picture 11107, HUD 11108-11112) | done, RELEASE: a pistol-grip pump gun with a box magazine; viewer yaw 0.0 / pitch 37.1 (no stock: the grip's measured 37-deg rake) / roll 0.0, pickup IoU 0.999; side check 0 / 0 / 0; front bead (x 6-7, row 0) and a notch at the receiver top's back (x 111-113), row 0 grooved between, zero 25 m (0.0622 / 0.0626), line clear; flash keyed to 11109 (fire_01; 11108 is drawn first on the shot, so in game the shot shows rest); the pump stroke 11110 / 11111 / 11112 = fire_05-07 (4 / 8 / 12 voxels back, up to 67 mm), a gunmetal core fills the tube under the forend; off hand cradles the forend at rest; holdaxis thumb 49.0 mm |
 | the other ~360 guns | todo |
 
 ## Done per game (what the 1.0 release may ship; keep this current)
