@@ -99,3 +99,5 @@ project.xcworkspace/
 ._*
 /source/voidwrap/sdk/
 /package/vr/__pycache__/
+/eduke32-xr-portable
+/eduke32-xr-amc-portable
