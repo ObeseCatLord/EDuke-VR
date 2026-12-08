@@ -161,7 +161,7 @@
   "hold": 0.8
  },
  {
-  "until": "OpenXR held model: weapon=1 .*hudframe=fire_02",
+  "until": "OpenXR held model: weapon=1 .*hudframe=fire_10",
   "timeout": 40
  },
  {
@@ -218,14 +218,14 @@
   "hold": 0.8
  },
  {
-  "until": "OpenXR held model: weapon=3 .*hudframe=fire_04",
+  "until": "OpenXR held model: weapon=3 .*hudframe=fire_0[67]",
   "timeout": 40
  },
  {
   "capture": "penetrator-mag-out"
  },
  {
-  "until": "OpenXR held model: weapon=3 .*hudframe=fire_0[56]",
+  "until": "OpenXR held model: weapon=3 .*hudframe=fire_08",
   "timeout": 40
  },
  {
