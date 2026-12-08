@@ -176,6 +176,11 @@ CHARS = {
 }
 GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024, dt=0.012, awol=None)   # m past the wrist joint
 GAME_RIGS = dict(shelly='fury', dt='dt', awol='awol')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
+# The forearm (2 cm past the wrist on) is voxelised in 2x2x2 blocks to save vertices; a character listed here keeps
+# single voxels there and smooths the shell's occupancy along the forearm first (sigma in voxels), so its bare
+# forearm's outline tapers without the 2-voxel terraces and the source rings' bumps (the Demon Throne hero:
+# the user's review of 2026-12-08, "the forearm outline shows slight steps").
+FOREARM_SMOOTH = dict(dt=1.6)
 
 
 # ------------------------------------------------------------------ source
@@ -575,6 +580,13 @@ def voxel_hand(src, P, tris, name, palette, s_mm):
     inside = _winding_grid(P, tris, lo, s_u / sub, tuple(n * sub))
     n0 = n.copy()
     frac = inside.reshape(n[0], sub, n[1], sub, n[2], sub).mean((1, 3, 5))
+    smooth = FOREARM_SMOOTH.get(name)
+    if smooth:
+        R1_, t1_ = src['B'][1]
+        cz_ = ((lo + (np.indices(tuple(n)).transpose(1, 2, 3, 0) + 0.5) * s_u - t1_) @ R1_)[..., 2] / U
+        fs = ndimage.gaussian_filter(frac, smooth)
+        w = np.clip((cz_ - 0.015) / 0.015, 0, 1)                # blended in from 1.5 to 3 cm past the wrist
+        frac = frac * (1 - w) + fs * w
     solid = frac >= 0.5
     # the forearm (2 cm past the wrist and on) is decided per 2x2x2 block: half the steps, so the vertex
     # budget goes to the fingers; still one grid and one closed shell
@@ -587,7 +599,14 @@ def voxel_hand(src, P, tris, name, palette, s_mm):
     cz = ((lo + (np.indices(tuple(n0)).transpose(1, 2, 3, 0) + 0.5) * s_u - t1) @ R1)[..., 2] / U
     zb = np.pad(cz, pads, mode='edge').reshape(X, 2, Y, 2, Z, 2).min((1, 3, 5))
     far = np.repeat(np.repeat(np.repeat(zb > 0.02, 2, 0), 2, 1), 2, 2)[:n0[0], :n0[1], :n0[2]]
-    solid = np.where(far, up, solid)
+    if not smooth:
+        solid = np.where(far, up, solid)
+    else:                                          # the forearm (along the grid's z, the wrist frame's axis) in runs of
+        k = 4                                      # 4 slices: single voxels across it (no 2-voxel terraces in the
+        pz = (-n0[2]) % k                          # outline), fewer vertices along it
+        fz = np.pad(frac, [(0, 0), (0, 0), (0, pz)], mode='edge')
+        run = np.repeat(fz.reshape(n0[0], n0[1], -1, k).mean(3), k, 2)[:, :, :n0[2]] >= 0.5
+        solid = np.where(far, run, solid)
     cells = np.argwhere(solid)
     centres = lo + (cells + 0.5) * s_u
     segs = bone_segments(src, P)
