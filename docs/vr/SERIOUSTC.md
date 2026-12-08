@@ -109,8 +109,11 @@ All in `package/vr/games/serioustc/vrgame.txt` (comments cite the CON) unless no
   D-6.GRO "cursed" screens float in front (`screen when ...`).
 - **Crosshair:** the engine's own (2523, the TC only hides it in some states: `EVENT_DISPLAYCROSSHAIR`,
   `WEAPHUD.con` 4641), so VR's crosshair segment places it at the aim; two with the Schofields.
-- **Wrist HUD:** the TC uses the native status bar numbers, which VR's wrist HUD already splits onto the wrists
-  (health/armour left, ammo right).
+- **Wrist HUD:** the native status bar numbers go onto the wrists as for Duke (health/armour left, ammo right), and
+  `wristhud rest 0.8` moves the TC's own bottom-of-screen HUD (Sam's animated head, power-up icons; EVENT_DISPLAYREST)
+  onto the wrists too, except while its full-screen screens are up.
+- **No VR hands:** no model set loads on this game, so there is no VR hand rig: the off hand shows nothing (except the
+  second Schofield), and the weapon hand is Sam's own gloved hand when the TC's weapon frame draws one.
 - **Intro movie and cutscenes:** `LOGO.ivf` is EDuke32's own startup movie (played when present), which the usual VR
   movie skip covers. The TC's in-game camera scenes (DukePlus cameras, `DPEFFECT.CON` 63-97) with ZVEL 0 skip on Use
   (`ifhitspace`): the left grip. The story intro (volume 0, INTRO1-3) cannot be skipped by the TC's own design (its
@@ -139,11 +142,12 @@ Captures and logs were deleted after these results were taken (disk).
 | Serious Bomb throw | `serioustc-weapons` | Hold trigger, swing, release: "VR physical throw sample speedUnits=4" -> "VR native pipebomb ... mode=2" from the hand; the bomb lies 3 m ahead, the detonator in hand. |
 | NETRICSA | `serioustc-netricsa` | Left X opens it (menutoggle 1, the panel floats); beam down 4 steps: menuitem 0 -> 4; up 2 -> 2; head pitched +-15 degrees: stays 2; trigger: Open -> "inventory data files" page (menutoggle 4); left-stick flick: 23 -> 24; left Y: closed (menutoggle 0). |
 | Avatar choice (intro) | `serioustc-intro`, `-avatar` (`--level 1,3`) | Camera scenes, then the avatar screen at ~27 s (NETTIEINTROPROFILVAR 1, floating, list active); beam down two steps: "VR list: choice 1", "choice 2"; trigger: NETRICSA_EXIT_MENU -> screen closed with avatar 2 kept; the camera scenes go on (camerasprite 21 -> 22) with left-grip presses. |
+| Wheel variants | `serioustc-wheelpick` (`xr_wheelpick ITEM`: what committing a slice does) | From the kick: single Schofield (pistol up, DBPISTOLSSELECTED 1 -> 0), then two Schofields (0 -> 1, still slot 1), Thompson (slot 3, MINIGUNSELECTED 1 -> 0), minigun (-> 1), coach gun (slot 2, DBSHOTGUNSELECTED 1), pump (-> 0), plasma thrower (slot 9, SBCCANNONSELECTED -> 0), SBC cannon (-> 1), RAPTOR (slot 11), lasergun (slot 6): every pick ended on the right weapon and variant (the wheel presses the key until `is` holds). |
 | Wheels, wrists | `serioustc-weapons`, `-projectiles` | Weapon wheel opened with 14 slots and the TC's icons (no item picked in the lab). Wrist HUD: the native numbers split (health/armour left, ammo right); with `wristhud rest 0.8` Sam's head moves next to the ammo on the right wrist ("rest HUD: band=0.80 left=empty right=drawn"). |
 | Sniper zoom | `serioustc-weapons` | Right stick click: USESCOPE 1 (the TC's quote "SNIPER SCOPE ZOOM"); the TC then hides the rifle and the crosshair and draws no scope picture (its ZOOMHD tile 7635 is defined but never drawn by its scripts). |
 | Stock Duke regression | `duke-regress-serioustc` (World Tour GRP, E1L1, voxel pack) | Unchanged: the Voxel Duke set loads, the held pistol with the VR hands ("OpenXR held model: weapon=1 family=1"), its shot from the hand ("VR hand hitscan"), the shell, the shotgun model, the menu laser hovers and clicks native menu entries (the "abort this game?" prompt). |
 | World Tour GRP | `serioustc-akimbo` with the Steam World Tour `DUKE3D.GRP` | Starts and plays the same (TC detected, the akimbo Schofields fire right/left from their hands, cards in each hand, the single Schofield in the hand). The TC's manual asks for Atomic 1.5; nothing different was seen in this run. |
-| Lab teardown | stock Duke and World Tour runs | Both logged "Caught signal: SIGSEGV" only after "Fatal IO error ... on X server :105" at the scene's end: the harness stops the launcher, the lab then removes Xvfb under the still-running game. Not a game crash (the scenes had passed). |
+| Lab teardown | stock Duke and World Tour runs | Both logged "Caught signal: SIGSEGV" only after "Fatal IO error ... on X server :105" at the scene's end: the harness stops the launcher, the lab then removes Xvfb under the still-running game. Not a game crash (the scenes had passed); the same pair is in earlier labs of other branches (e.g. `eduke32-vr/work/lab-aa-1796609131`, `eduke32-vr-melee/work/fansp-1796701148`). |
 | Title menus | `serioustc-title` (`--level title`) | The TC's restyled main menu floats; the laser hovers its entries as the beam moves (entry 4, 5, 6 logged), the trigger clicks (entry 6 opened the quit prompt, menu 500). |
 
 ## Not done / not working
@@ -157,9 +161,10 @@ Captures and logs were deleted after these results were taken (disk).
   VR); it only raises the bullet's damage. Right stick click still toggles it (and the flashlight on other weapons).
 - **Crosshairs are small** (the TC's own 2523 at its scale; `crosshairscale` in the game's options enlarges them).
 - **Cards stick out:** big TC weapons (the SBC cannon, the flamethrower) are large cards, as on the flat screen.
-- **Untested:** the full START GAME intro from INTRO1 (INTRO3 and its avatar choice were run), the weapon wheel actually picking a variant (`is` lines: only opened), the gadget wheel, the `LOGO.ivf`
+- **Untested:** the full START GAME intro from INTRO1 (INTRO3 and its avatar choice were run), picking a slice by hand pose (the wheel's commit was driven by the `xr_wheelpick` test hook), the gadget wheel, the `LOGO.ivf`
   movie skip (labs start with `-nologo`), `play-game.sh` / `.bat` (syntax checked only; the launcher `eduke32-vr-play`
-  ran every lab), the Use dot, the Nharre card (empty at its capture, mid-fire), a real headset, Windows.
+  ran every lab), the flashlight (right stick click with a weapon other than the RAPTOR; the TC hides its crosshair
+  while the flashlight is on), the Use dot, the Nharre card (empty at its capture, mid-fire), a real headset, Windows.
 - **Multiplayer:** not done. The TC keeps its weapon state in global gamevars (`var DBPISTOLSSELECTED 0 0`,
   `GOTMINIGUN`, `menutoggle`... in `SS3DVARS.CON`, flags 0 = shared by all players), its manual has no multiplayer, and
   Duke's co-op would mix every player's arsenal; so single player only.

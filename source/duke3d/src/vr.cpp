@@ -10342,6 +10342,16 @@ static void runConsoleRequest()
             }
             continue;
         }
+        if (!command.compare(0,13,"xr_wheelpick "))
+        {
+            // Test hook: what committing weapon wheel slice ITEM does (a profile line's item is 1000 + its index):
+            // the wheel presses its key until that weapon / variant is in hand.
+            int const item=std::atoi(command.c_str()+13);
+            double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+            wheel.target=item; wheel.deadline=now+(itemEntry(item) ? 4.0 : 1.5); wheel.pressUntil=wheel.waitUntil=0; wheel.lastCurrent=-2;
+            LOG_F(INFO,"OpenXR weapon wheel: commit weapon=%d current=%d (test).",item,g_player[myconnectindex].ps->curr_weapon);
+            continue;
+        }
         if (!command.compare(0,9,"xr_cheat "))
         {
             // Test hook: a cheat by its number (cheats.h CHEAT_*) through the game's EVENT_ACTIVATECHEAT only, for a

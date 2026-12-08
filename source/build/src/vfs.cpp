@@ -288,7 +288,8 @@ void removesearchpaths_withuser(int32_t usermask)
 // Only used once every exact try failed; directory listings are cached (lower-case name -> name on disk).
 static bool findfrompath_anycase(std::string const &base, char const *rel, std::string &out)
 {
-    static std::unordered_map<std::string, std::unordered_map<std::string, std::string>> listings;
+    // (Never destroyed: a lookup may still run while the program exits.)
+    static auto &listings = *new std::unordered_map<std::string, std::unordered_map<std::string, std::string>>;
     std::string path = base.empty() ? std::string("./") : base;
     if (path.back() != '/')
         path += '/';
