@@ -57,6 +57,12 @@ def main():
     parser.add_argument('--awol', type=Path, default=Path.home() / 'LargeGames/Games/awol',
                         help='the release builder\'s A.W.O.L. install: its weapons are traced from its loadout icons into the '
                         'voxel set (left out, with a note, when the folder is missing)')
+    parser.add_argument('--dt', type=Path, default=Path.home() / 'LargeGames/Games/demon_throne_303/Demon Throne v3.03',
+                        help='the release builder\'s Demon Throne install: its finished weapons (recipes/dt, RELEASE = True) '
+                        'and the gunslinger\'s foot go into the voxel set (left out, with a note, when the folder is missing)')
+    parser.add_argument('--amc', type=Path, default=Path.home() / 'LargeGames/Games/amcsquad_522/AMCSquad-EP5-5.2.2',
+                        help='the release builder\'s AMC Squad install: its finished weapons (recipes/amc, RELEASE = True) and '
+                        'the characters\' hands go into the voxel set (left out, with a note, when the folder is missing)')
     parser.add_argument('--fury', type=Path, default=None, help=argparse.SUPPRESS)   # refused: see below
     parser.add_argument('--voxel-sets', default='base,vacation', help='recipe sets of the voxel set (default: the traced ones; '
                         'aa = the Alien Armageddon drafts, not traced yet)')
@@ -174,6 +180,8 @@ def main():
                                   str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
                                   '--sets', args.voxel_sets + (',aa' if args.aa and 'aa' not in args.voxel_sets else ''),
                                   *(['--awol', str(args.awol)] if args.awol.is_dir() and not args.hand_modelled else []),
+                                  *(['--dt', str(args.dt)] if args.dt.is_dir() and not args.hand_modelled else []),
+                                  *(['--amc', str(args.amc)] if args.amc.is_dir() and not args.hand_modelled else []),
                                   *(['--aa', str(args.aa)] if args.aa else []),
                                   *([] if args.hand_modelled else ['--game-data', str(args.game_data)])], capture_output=True, text=True)
         if run.returncode:
@@ -211,6 +219,9 @@ def main():
                            and 'games/' not in p.as_posix() and 'mods/' not in p.as_posix() or p.name.upper() == 'PALETTE.DAT')]
         if data_files:
             sys.exit('make_release: game data in the release: ' + ', '.join(data_files[:10]))
+        for label, folder in (('Demon Throne', args.dt), ('AMC Squad', args.amc)):
+            if not folder.is_dir():
+                print(f'make_release: NOTE: no {label} install at {folder}: the voxel set has no {label} models', file=sys.stderr)
         if not args.awol.is_dir():
             print(f'make_release: NOTE: no A.W.O.L. install at {args.awol}: the voxel set has no A.W.O.L. weapons', file=sys.stderr)
         print(f'make_release: voxel set: {len(list((voxel / "exports/eduke32").rglob("*.md3")))} models, '

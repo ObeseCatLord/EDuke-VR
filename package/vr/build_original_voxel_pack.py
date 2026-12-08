@@ -64,6 +64,8 @@ def main():
     parser.add_argument('--fury', type=Path, help='an Ion Fury install folder (fury.grp): also build its weapons (recipes/fury) from its pickup sprites')
     parser.add_argument('--dt', type=Path, help='a Demon Throne install folder (or its WGR2 folder): also build its weapons '
                         '(recipes/dt) from its own voxels and pickup sprites, and the gunslinger\'s foot')
+    parser.add_argument('--amc', type=Path, help='an AMC Squad install folder (AMCART.GRP): also build its weapons and '
+                        'characters\' hands (recipes/amc) from its own art')
     parser.add_argument('--sets', default='base,vacation,aa', help='recipe sets to build (default: all)')
     parser.add_argument('--jobs', type=int, default=max(1, min(12, (os.cpu_count() or 4) - 2)))
     parser.add_argument('--update', default='', help='comma-separated recipes (set/name) to rebuild in place')
@@ -101,6 +103,12 @@ def main():
             raise SystemExit(f'build_original_voxel_pack: {args.dt} is not a Demon Throne folder (no WGR2/michaelvoxels)')
         env['EDUKE32_GAME_DT'] = str(dt)
         args.sets += ',dt'
+    if args.amc:
+        amc = args.amc.resolve()
+        if not (amc / 'AMCART.GRP').is_file() and not list(amc.glob('tiles[0-9][0-9][0-9].art')):
+            raise SystemExit(f'build_original_voxel_pack: {args.amc} is not an AMC Squad folder (no AMCART.GRP)')
+        env['EDUKE32_GAME_AMC'] = str(amc)
+        args.sets += ',amc'
     if args.release:          # other games' sets: only the recipes marked finished (RELEASE = True; build_recipes.recipes)
         env['EDUKE32_VOXEL_RELEASE'] = '1'
     if args.fury:

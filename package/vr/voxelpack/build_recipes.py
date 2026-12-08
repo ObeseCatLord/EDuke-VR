@@ -118,6 +118,15 @@ def game_art(name):
                                 (cache / (base.lower() if base.lower().endswith('.art') else 'PALETTE.DAT')).write_bytes(z.read(info))
                             elif info.filename.lower() == 'palette/basepalette_000.raw':   # Ion Fury: 8-bit RGB, no PALETTE.DAT
                                 (cache / 'PALETTE.DAT').write_bytes(z.read(info))
+                elif grp.open('rb').read(12) == b'KenSilverman':      # a Build GRP (AMC Squad's AMCART.GRP / AMCSQUAD.GRP)
+                    import refsheet
+                    idx = refsheet.grp_index(grp)
+                    for entry in idx:
+                        if entry.endswith('.ART') and entry.startswith('TILES') or entry == 'PALETTE.DAT':
+                            (cache / (entry.lower() if entry.endswith('.ART') else 'PALETTE.DAT')).write_bytes(
+                                refsheet.grp_read(grp, entry, idx))
+            if not (cache / 'PALETTE.DAT').is_file() and (root / 'PALETTE.DAT').is_file():
+                (cache / 'PALETTE.DAT').write_bytes((root / 'PALETTE.DAT').read_bytes())
         root = cache
     if not (root / 'PALETTE.DAT').is_file():
         return None, None

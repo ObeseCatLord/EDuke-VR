@@ -218,8 +218,13 @@ def main():
     # Mighty Foot boot (vr_boot) on the held-weapon tile of weapon 0 (KNEE_WEAPON), drawn by the
     # engine during kicks.
     reskin = pack_root / 'exports/eduke32/addons' / addon if addon else None
+    own_boot = pack_root / 'exports/eduke32/games' / game if game else None
     if game:
-        pass
+        # Another game's own foot (recipes/<game>/_boot.py, e.g. Demon Throne's gunslinger: games/dt/vr_boot), drawn
+        # for that game's kicks; a game without one gets no boot (never Duke's).
+        if (own_boot / 'vr_boot.md3').is_file() and (own_boot / 'vr_boot.png').is_file():
+            model(own_boot / 'vr_boot.md3', own_boot / 'vr_boot.png', 30020, f'vr_boot_{game}')
+            notes.append(f'boot ({game}): {own_boot / "vr_boot.md3"}')
     elif reskin and (reskin / 'vr_boot.md3').is_file() and (reskin / 'vr_boot.png').is_file():
         model(reskin / 'vr_boot.md3', reskin / 'vr_boot.png', 30020, f'vr_boot_{addon}')
         notes.append(f'boot ({addon}): {reskin / "vr_boot.md3"}')
