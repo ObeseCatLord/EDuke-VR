@@ -59,7 +59,7 @@ CHARACTERS = {
         shape=dict(palm_w=1.0, finger_w=0.92, thumb_w=0.95, wrist=0.95, forearm=0.90, elbow=0.95, tip=1.6),
         glove_end=None,
         paint=[dict(region='cuff', z=(0.022, 0.050)), dict(region='forearm', z=(0.050, 0.5))],
-        offsets=[((0.022, 0.050), False, 0.003)],
+        offsets=[((0.022, 0.050), False, 0.006)],
         regions=dict(hand=((20, 16, 14), (32, 26, 24), (44, 38, 36), (60, 52, 50), (85, 68, 64)),
                      nail=((12, 10, 8), (24, 20, 16), (40, 32, 28), (60, 48, 44), (93, 80, 72)),
                      cuff=((16, 12, 12), (24, 20, 18), (32, 28, 24), (44, 38, 34), (56, 52, 52)),
@@ -94,14 +94,22 @@ CHARACTERS = {
         regions=dict(hand=((36, 32, 30), (56, 50, 48), (76, 68, 64), (98, 84, 74), (128, 96, 72)),
                      cuff=((44, 36, 32), (64, 52, 48), (80, 66, 58), (96, 80, 70), (121, 101, 89)),
                      forearm=((48, 36, 32), (64, 52, 48), (76, 64, 56), (93, 76, 68), (121, 101, 89)))),
-    # Sang (CHAR 4, default Sang: C_PISTOL_R 8987, C_PUNCH 12237, the Cultist's own tiles) and the Cultist (CHAR 9,
-    # 8987 / 12237, C_ARM_1 15968): bare tan hands and forearms, a lean man's arm (12237: wrist / fist 0.54, the
-    # forearm 0.54 of the fist: slimmer than James's sleeve; A.W.O.L.'s lean bare arm).
+    # Sang (CHAR 4, default Sang: C_PISTOL_R 8987 and C_PUNCH 12237 are the Cultist's bare hand, but every two-handed
+    # and held-gun arm (WEP_SANG.CON: C_ARM_1 16056, C_ARM_2 9003, CHOLDING_R 9430) wears his wide black robe sleeve
+    # with a red patterned trim at its edge over a bare tan hand: the sleeve is modelled, flared from the wrist.
     'amc_sang': dict(
         pchar=None, label='Sang (AMC Squad)', rig='amc/hands/sang',
-        look='bare tan hands and forearms, a lean male arm (the same tiles as the Cultist)',
-        shape=dict(BARE_MAN), glove_end=None,
-        regions=dict(hand=SKIN_TAN, nail=NAIL_TAN, forearm=SKIN_TAN, cuff=SKIN_TAN)),
+        look='bare tan hands, a wide black robe sleeve from the wrist with a raised dark-red trim at its edge',
+        shape=dict(BARE_MAN, wrist=1.05, forearm=1.35, elbow=1.05),
+        glove_end=None,
+        paint=[dict(region='cuff', z=(0.012, 0.042)), dict(region='forearm', z=(0.042, 0.5))],
+        offsets=[((0.012, 0.042), False, 0.007), ((0.042, 0.30), False, 0.004)],
+        regions=dict(hand=((113, 64, 40), (141, 85, 56), (153, 101, 68), (174, 125, 89), (186, 145, 105)),
+                     nail=((153, 101, 68), (174, 125, 89), (186, 145, 105), (198, 161, 121), (210, 176, 138)),
+                     cuff=((60, 16, 8), (88, 28, 14), (116, 40, 20), (140, 56, 30), (160, 74, 44)),
+                     forearm=((10, 4, 4), (18, 10, 6), (26, 18, 12), (36, 24, 16), (48, 34, 26)))),
+    # The Cultist (CHAR 9; C_PISTOL_R 8987, C_PUNCH 12237, C_ARM_1 15968): bare tan hands and forearms, a lean man's
+    # arm (12237: wrist / fist 0.54, the forearm 0.54 of the fist: slimmer than James's sleeve; A.W.O.L.'s lean arm).
     'amc_cultist': dict(
         pchar=None, label='Cultist (AMC Squad)', rig='amc/hands/cultist',
         look='bare tan hands and forearms, a lean male arm',
@@ -183,8 +191,8 @@ CHARACTERS = {
                dict(region='stud', z=(0.145, 0.157), dorsal=True, x=(-0.007, 0.007)),
                dict(region='bracer', z=(0.020, 0.185), dorsal=True)],
         offsets=[((0.020, 0.185), True, 0.005),
-                 ((0.040, 0.052), True, 0.003, (-0.007, 0.007)), ((0.075, 0.087), True, 0.003, (-0.007, 0.007)),
-                 ((0.110, 0.122), True, 0.003, (-0.007, 0.007)), ((0.145, 0.157), True, 0.003, (-0.007, 0.007))],
+                 ((0.040, 0.052), True, 0.005, (-0.007, 0.007)), ((0.075, 0.087), True, 0.005, (-0.007, 0.007)),
+                 ((0.110, 0.122), True, 0.005, (-0.007, 0.007)), ((0.145, 0.157), True, 0.005, (-0.007, 0.007))],
         regions=dict(hand=((2, 2, 2), (10, 6, 6), (22, 20, 20), (40, 38, 38), (64, 58, 58)),
                      cuff=((2, 2, 2), (10, 6, 6), (22, 20, 20), (40, 38, 38), (64, 58, 58)),
                      bracer=((90, 66, 30), (128, 98, 50), (164, 132, 76), (196, 166, 104), (220, 194, 136)),
@@ -289,15 +297,16 @@ CHARACTERS = {
     # at the wrist, a dark-blue patterned sleeve above it; slender.
     'amc_cassandra': dict(
         pchar=None, label='Cassandra (AMC Squad)', rig='amc/hands/cassandra',
-        look='a slender woman: bare brown skin, a raised double gold bangle at the wrist, a dark-blue sleeve',
+        look='a slender woman: bare brown skin, a raised double gold bangle (two rings, a dark groove between) at the wrist, a dark-blue sleeve',
         shape=dict(WOMAN),
         glove_end=None,
-        paint=[dict(region='bangle', z=(0.022, 0.034)), dict(region='bangle', z=(0.038, 0.050)),
+        paint=[dict(region='seam', z=(0.034, 0.038)), dict(region='bangle', z=(0.022, 0.050)),
                dict(region='forearm', z=(0.060, 0.5))],
-        offsets=[((0.022, 0.034), False, 0.004), ((0.038, 0.050), False, 0.004), ((0.060, 0.30), False, 0.002)],
+        offsets=[((0.022, 0.050), False, 0.006), ((0.060, 0.30), False, 0.002)],
         regions=dict(hand=((60, 32, 20), (90, 52, 32), (121, 72, 46), (150, 100, 66), (170, 117, 80)),
                      nail=((121, 72, 46), (150, 100, 66), (170, 120, 86), (186, 140, 104), (200, 160, 124)),
                      cuff=((60, 32, 20), (90, 52, 32), (121, 72, 46), (150, 100, 66), (170, 117, 80)),
                      bangle=((145, 93, 60), (165, 115, 76), (190, 150, 108), (222, 198, 157), (238, 218, 178)),
+                     seam=((70, 44, 26), (92, 60, 36), (112, 76, 46), (130, 90, 56), (148, 104, 66)),
                      forearm=((16, 20, 32), (24, 32, 52), (40, 52, 80), (52, 64, 101), (64, 80, 129)))),
 }
