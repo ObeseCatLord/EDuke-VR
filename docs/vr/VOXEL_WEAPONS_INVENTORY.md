@@ -71,6 +71,13 @@ State of the builds and gates (keep this current):
    HUD bundle's 73/54/24; the daylit lab map shows it brighter, as every model). Hand-modelled after the HUD, so
    spritematch against the lighter pickup scores IoU 0.79 (0.81 before the rework; no Voxel Duke model).
 
+**Model viewer pass (`vr-modelview`, `tools/vr/modelview.py --pack work/release-1.0d/.../voxel-original.zip`, all 22
+base + Life's a Beach weapons, 18.8 s; output `work/mv-1.0d`, frames in `work/mv-1.0d-frames`):** the engine's own
+measurements of the hand it places agree with `holdaxis.py`: every rear-grip gun yaw 0.0, pitch -0.4..+0.5, roll 0.0;
+freezer / Incinerator / ring roll 90 by design; pickup IoU 1.0 for every traced base gun. Fire / reload frames
+(pistol fire_17: the magazine out; shotgun fire_11: the pump back; Poison Shooter fire_06: a pipe kicks back): only
+the moving part moves, the hands stay. Still worth a look: the RPG's tucked index / middle fingers (thumb view).
+
 Sheets (scratch, `work/sheets/`): `1.0/_inhand_base.png`, `1.0/_inhand_vacation.png`, `1.0/_twohand_base.png`,
 `1.0/_sights_shot.png` (regenerated), new `1.0/_wrist_base.png`, `1.0/_wrist_vacation.png` (top / side / behind /
 player per gun), `1.0/_thumbs.png`, `1.0/_thumbs_close.png`, `1.0b/vacation_chaingun.png` (modelsheet: HUD angle vs
@@ -256,7 +263,7 @@ A.W.O.L. stays out until its sights / scope are proven.
 | --- | --- | --- | --- |
 | Duke Nukem 3D (`recipes/base/`) | all 12: pistol, shotgun, chaingun, RPG, pipe bomb, shrinker, expander, devastator, trip bomb, freezer, Incinerator (World Tour), detonator; Mighty Foot | - | always (`make_release.py --voxel-sets base,vacation`, the default) |
 | Life's a Beach (`recipes/vacation/`) | all 10 + sandal foot | - | always (same) |
-| Ion Fury (`recipes/fury/`) | Loverboy | Penetrator, Disperser, Chaingun, Ion Bow, Electrifryer, grenade launcher, Clusterpuck, Bowling Bomb; Shelly's hands | `make_release.py --fury <Ion Fury folder>` (default `~/.local/share/Steam/steamapps/common/Ion Fury`; left out when `fury.grp` is missing). A release build (`--release`) takes only recipes with `RELEASE = True` (`build_recipes.recipes`), so unfinished ones never ship. In game the held models also need the engine's `FURY` early returns removed (`P_XRWeaponFamily` / `P_XRWeaponBaseReady`, `player.cpp`): NOT done (no source edits in this pass) |
+| Ion Fury (`recipes/fury/`) | Loverboy, Penetrator, Disperser, grenade launcher (231), Chaingun, Ion Bow, Electrifryer: Ion Fury's OWN pickup voxels (fury.grp `voxels/*.kvx`, read from the player's install at build time, the user's rule) with moving parts on the HUD tiles (Loverboy cylinder, Penetrator magazine), casing ports (Penetrator, Chaingun), holds yaw 0 / pitch <= 0.3 / thumb wrapped, supports on the fore grips / magazine; the Chaingun has a hand-modelled rear grip (the voxel has none) and no off-hand pose yet | Clusterpuck (222_LAM) and Bowling Bomb (232_BOMB): voxels exist, thrown items, no hold type for them yet; Shelly's hands; in-hand views (the model viewer cannot load Ion Fury yet) | `make_release.py --fury <Ion Fury folder>` (default `~/.local/share/Steam/steamapps/common/Ion Fury`; left out when `fury.grp` is missing). A release build (`--release`) takes only recipes with `RELEASE = True` (`build_recipes.recipes`), so unfinished ones never ship. In game the held models also need the engine's `FURY` early returns removed (`P_XRWeaponFamily` / `P_XRWeaponBaseReady`, `player.cpp`): NOT done (no source edits in this pass) |
 | A.W.O.L. (`recipes/awol/`) | - (sights / scope unproven) | all 7 | `make_release.py --awol <folder>`, but no recipe says `RELEASE = True`, so a release build leaves them all out even when the folder is found |
 | Alien Armageddon (`recipes/aa/`) | - (not to the bar) | all | only with `--aa <folder>` (not passed for 1.0) |
 | Demon Throne, AMC Squad | - | no recipes | - |
