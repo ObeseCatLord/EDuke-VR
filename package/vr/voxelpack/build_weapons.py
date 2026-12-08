@@ -174,6 +174,13 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
         axis_author = np.array([d[0], 0.0, d[1]]) / np.linalg.norm(d)
         if name == 'pipebomb' or name == 'tripbomb' or spec.get('upright'):
             axis_author = np.array([0.0, 0.0, 1.0])
+    if spec.get('palm_offset') and not spec.get('handlebar'):
+        # an archer's hold (a bow): each palm point moved `palm_offset` voxels further out from its grip face (right
+        # palm to the right, left palm to the left), so the riser lies on the thumb side of either fist and the string
+        # passes beside the forearm; the grip centre stays on y = 0
+        out_ = np.sign(palm_r[1] - palm_l[1]) or -1.0
+        palm_r = palm_r + np.array([0.0, out_ * spec['palm_offset'] * s, 0.0])
+        palm_l = palm_l - np.array([0.0, out_ * spec['palm_offset'] * s, 0.0])
     # translation: palm_right x,z onto v6 palm_right x,z; grip centre on y = 0
     if spec.get('palm_grid') is not None:         # worn items: the palm is given (grid coords), e.g. ahead of a gauntlet
         palm_r = to_md3(np.asarray(spec['palm_grid'], float))

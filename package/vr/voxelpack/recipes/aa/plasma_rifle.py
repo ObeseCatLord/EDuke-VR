@@ -7,7 +7,16 @@ grip in the middle and the tall power pack behind it. The body is AA's own picku
 its size (Voxel Duke density); rebuilt by hand with kit primitives: the round barrel and emitter rod, the top
 slabs, vent holes, the lit red bars, the pistol grip (wide enough for a hand), trigger and its opening.
 Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
+
+RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer
+AAVOX = '10423_plasma_rifle'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+
 
 
 def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=None):
@@ -50,7 +59,8 @@ def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=No
     return X, Y, Z
 
 
-def build(m):
+def resampled(m):
+    """The previous model: AA's voxel resampled to Voxel Duke density plus kit primitives (kept for reference)."""
     _aa_scaled(m, '10423_plasma_rifle', 3, 5)
     # barrel: a round pale tube with a darker collar and a bore
     m.box((0, 23), (0, 6), (0, 8), None)
@@ -99,4 +109,18 @@ def build(m):
     m.mark('trigger', x=(50, 50), z=(12, 14))
     m.mark('muzzle', x=(4, 6), z=(1, 7))
     m.mark('support', x=(20, 40), z=(12, 17))
+    m.option(flash_colours=((255, 235, 255), (230, 40, 230)))
+
+
+def build(m):
+    # AA's own pickup voxel at full resolution (142 x 12 x 58), a bullpup: the upper barrel (the muzzle, x 6-9) over a
+    # lower tube, the receiver, the raked ribbed pistol grip x 89-101 with its trigger ahead (the pickup sprite's
+    # front hanging part), the tall butt block behind (a stock, not a grip); the off hand under the fore-end.
+    # HUD (displayplasmagun, PLASMAHUD 10420): 10420 idle, 10421 the lamp lit, 10422 firing (+2 while weaponcount < 5):
+    # no moving part, all at rest. No casing (plasma).
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(89, 101), y=(-3, 3), z=(30, 45)), trigger=dict(x=(85, 87), z=(27, 31)),
+                              support=dict(x=(40, 70), z=(21, 27)), muzzle=dict(x=(6, 9), z=(3, 12))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(10420, 10422)]):
+        raise RuntimeError('plasma_rifle: needs the Alien Armageddon install (AA voxel 10423_plasma_rifle)')
     m.option(flash_colours=((255, 235, 255), (230, 40, 230)))

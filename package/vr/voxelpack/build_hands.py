@@ -132,6 +132,19 @@ CHARS = {
                regions=dict(hand=((4, 4, 4), (12, 12, 20), (24, 24, 24), (36, 32, 32), (48, 44, 48)),
                             cuff=((4, 4, 4), (12, 12, 20), (24, 24, 24), (36, 32, 32), (48, 44, 48)),
                             forearm=((113, 64, 40), (153, 101, 68), (170, 117, 80), (186, 145, 105), (206, 174, 129)))),
+    # Demon Throne's second hero, the knight (character 1; HUD 6746 / 6782 / 6898 / 9141 of the mod's WGR2 art): spiked
+    # dark-steel gauntlets with a knuckle plate and a steel vambrace to mid-forearm, the bare tan forearm above it; an
+    # armoured hand, bulkier than the gunslinger's. Steel ramp sampled from those tiles (constants only); the skin is
+    # the gunslinger's. Built into games/dt/hands/knight (HAND_SUBDIR).
+    'dt_knight': dict(pchar=None, label='Demon Throne knight',
+                      look='dark-steel spiked gauntlets with a knuckle plate, a steel vambrace to mid-forearm, the bare '
+                           'tan forearm above it',
+                      shape=dict(palm_w=1.08, palm_back=1.16, finger_w=1.06, finger_back=1.10, thumb_w=1.06, wrist=1.22,
+                                 forearm=1.16),
+                      regions=dict(hand=((12, 12, 14), (24, 22, 26), (40, 38, 42), (62, 58, 62), (96, 90, 96)),
+                                   cuff=((30, 28, 32), (50, 48, 52), (76, 72, 76), (108, 102, 108), (150, 142, 150)),
+                                   armour=((18, 18, 20), (34, 32, 36), (56, 52, 56), (84, 80, 84), (124, 116, 122)),
+                                   forearm=((113, 64, 40), (153, 101, 68), (170, 117, 80), (186, 145, 105), (206, 174, 129)))),
     # A.W.O.L.'s soldier (HUD 5120 knife hand, 5130, 5160 pistol hands of awol.grp): bare brown hands and forearms; a
     # lean male hand, the forearm narrowing into the wrist without Duke's bulk (5120, side on: wrist 0.71 L of the
     # wrist-knuckle length, the forearm by the wrist 0.47 L). Skin ramp sampled there (constants only).
@@ -174,8 +187,15 @@ CHARS = {
                                 forearm=((6, 6, 6), (8, 8, 8), (11, 11, 12), (15, 14, 17), (26, 24, 33)),
                                 fold=((4, 4, 4), (5, 5, 5), (7, 7, 7), (9, 9, 10), (14, 13, 16)))),
 }
-GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024, dt=0.012, awol=None)   # m past the wrist joint
-GAME_RIGS = dict(shelly='fury', dt='dt', awol='awol')        # characters that are another game's own hands: exports/eduke32/games/<game>/hands
+GLOVE_END = dict(duke=None, bombshell=0.016, wes=0.010, mando=0.000, deanova=0.050, shelly=0.024, dt=0.012, awol=None,
+                 dt_knight=0.112)   # m past the wrist joint
+GAME_RIGS = dict(shelly='fury', dt='dt', awol='awol', dt_knight='dt')   # characters that are another game's own hands: exports/eduke32/games/<game>/hands
+HAND_SUBDIR = dict(dt_knight='knight')      # a game character's own hands: games/<game>/hands/<character> (the game's shared ones stay)
+# The forearm (2 cm past the wrist on) is voxelised in 2x2x2 blocks to save vertices; a character listed here keeps
+# single voxels there and smooths the shell's occupancy along the forearm first (sigma in voxels), so its bare
+# forearm's outline tapers without the 2-voxel terraces and the source rings' bumps (the Demon Throne hero:
+# the user's review of 2026-12-08, "the forearm outline shows slight steps").
+FOREARM_SMOOTH = dict(dt=1.6, dt_knight=1.6)
 
 
 # ------------------------------------------------------------------ source
@@ -302,7 +322,9 @@ def cell_region(src, joints, jw, pts, name):
                 out[i] = 'hand'
             continue
         if z < 0:
-            if name == 'mando' and y > 0.004 and -0.10 < z < -0.07:
+            if name == 'dt_knight' and y > 0.004 and -0.10 < z < -0.07:
+                out[i] = 'cuff' if z < -0.096 else 'armour'        # the knuckle plate, a light front edge
+            elif name == 'mando' and y > 0.004 and -0.10 < z < -0.07:
                 out[i] = 'plate_edge' if z < -0.096 else 'armour'      # knuckle plate, light front edge
             elif name == 'bombshell' and y > 0.004 and abs(x + 0.002) < 0.0035 and -0.085 < z < -0.012:
                 out[i] = 'seam'
@@ -397,6 +419,60 @@ for _f in sorted((HERE / 'recipes').glob('*/_hands.py')):
         if 'gloss' in _c:
             GLOSS[_n] = _c.pop('gloss')
         CHARS[_n] = _c
+# ---- sculpted relief (voxels added proud of the surface, after voxelising: the source shell's sparse rings leave no
+# vertices for a normal offset to move inside a narrow band). Per character, following the HUD art: z = band in the
+# wrist frame (m past the wrist joint; < 0 on the hand), h = height proud of the surface (mm), dorsal = back of the
+# hand only, x = (centre, half width) across the back (m). Shading comes from the shape (lit top edge, shadow below).
+RELIEF = {
+    'shelly': [dict(z=(0.004, 0.024), h=2.5),                                    # the brown wrist strap
+               dict(z=(0.0235, 0.0275), h=1.5),                                  # the sleeve's hem over the glove
+               dict(z=(0.047, 0.053), h=2.0), dict(z=(0.082, 0.088), h=2.0),     # sleeve folds (HUD 6984 / 6941)
+               dict(z=(0.1165, 0.1235), h=2.0), dict(z=(0.1565, 0.1635), h=2.0),
+               dict(z=(-0.07, -0.01), x=(-0.004, 0.0025), dorsal=True, h=1.5),   # glove stitching down the back
+               dict(z=(-0.0742, -0.0698), dorsal=True, h=1.5)],                  # and across the knuckles
+    'bombshell': [dict(z=(0.000, 0.016), h=2.0),                                 # the glove's rolled cuff
+                  dict(z=(-0.085, -0.012), x=(-0.002, 0.0035), dorsal=True, h=1.5)],   # the grey seam on the back
+    'wes': [dict(z=(0.010, 0.040), h=5.0),                                       # the coat's folded cuff
+            dict(z=(0.075, 0.087), h=3.0), dict(z=(0.140, 0.152), h=3.0)],       # its two straps
+    'mando': [dict(z=(0.000, 0.030), h=5.0),                                     # the blue armour cuff
+              dict(z=(-0.10, -0.07), dorsal=True, h=3.0),                        # the knuckle plate
+              dict(z=(0.0415, 0.0485), h=2.0), dict(z=(0.0915, 0.0985), h=2.0), dict(z=(0.1465, 0.1535), h=2.0)],
+    'deanova': [dict(z=(0.068, 0.078), h=5.0), dict(z=(0.081, 0.091), h=5.0),    # the two orange bangles
+                dict(z=(0.045, 0.050), h=1.5)],                                  # the opera glove's top hem
+    'dt': [dict(z=(0.000, 0.012), h=2.0)],                                       # the glove cuff
+    'dt_knight': [dict(z=(0.100, 0.112), h=3.0),                                 # the vambrace's rolled top rim
+                  dict(z=(0.000, 0.010), h=2.0),                                 # the gauntlet's wrist ridge
+                  dict(z=(-0.10, -0.07), dorsal=True, h=3.0)],                   # the knuckle plate
+}
+
+
+def add_relief(name, solid, label, lo, s_u, s_mm, src):
+    from scipy import ndimage
+    specs = RELIEF.get(name, [])
+    if not specs:
+        return solid, label
+    R1, t1 = src['B'][1]
+    G = lo + (np.indices(solid.shape).transpose(1, 2, 3, 0) + 0.5) * s_u
+    lw = (G - t1) @ R1 / U
+    xf, yf, zf = lw[..., 0], lw[..., 1], lw[..., 2]
+    add = np.zeros(solid.shape, bool)
+    cache = {}
+    for sp in specs:
+        h = max(1, int(round(sp['h'] / s_mm)))
+        if h not in cache:
+            cache[h] = ndimage.binary_dilation(solid, iterations=h) & ~solid
+        m = (zf >= sp['z'][0]) & (zf <= sp['z'][1])
+        if sp.get('dorsal'):
+            m &= yf > 0.004
+        if 'x' in sp:
+            m &= np.abs(xf - sp['x'][0]) < sp['x'][1]
+        add |= cache[h] & m
+    if add.any():
+        _, idx = ndimage.distance_transform_edt(~solid, return_indices=True)
+        label = np.where(add, label[tuple(idx)], label)
+        solid = solid | add
+    return solid, label
+
 
 def vertex_normals(P, tris):
     n = np.zeros_like(P)
@@ -548,6 +624,13 @@ def voxel_hand(src, P, tris, name, palette, s_mm):
     inside = _winding_grid(P, tris, lo, s_u / sub, tuple(n * sub))
     n0 = n.copy()
     frac = inside.reshape(n[0], sub, n[1], sub, n[2], sub).mean((1, 3, 5))
+    smooth = FOREARM_SMOOTH.get(name)
+    if smooth:
+        R1_, t1_ = src['B'][1]
+        cz_ = ((lo + (np.indices(tuple(n)).transpose(1, 2, 3, 0) + 0.5) * s_u - t1_) @ R1_)[..., 2] / U
+        fs = ndimage.gaussian_filter(frac, smooth)
+        w = np.clip((cz_ - 0.015) / 0.015, 0, 1)                # blended in from 1.5 to 3 cm past the wrist
+        frac = frac * (1 - w) + fs * w
     solid = frac >= 0.5
     # the forearm (2 cm past the wrist and on) is decided per 2x2x2 block: half the steps, so the vertex
     # budget goes to the fingers; still one grid and one closed shell
@@ -560,7 +643,14 @@ def voxel_hand(src, P, tris, name, palette, s_mm):
     cz = ((lo + (np.indices(tuple(n0)).transpose(1, 2, 3, 0) + 0.5) * s_u - t1) @ R1)[..., 2] / U
     zb = np.pad(cz, pads, mode='edge').reshape(X, 2, Y, 2, Z, 2).min((1, 3, 5))
     far = np.repeat(np.repeat(np.repeat(zb > 0.02, 2, 0), 2, 1), 2, 2)[:n0[0], :n0[1], :n0[2]]
-    solid = np.where(far, up, solid)
+    if not smooth:
+        solid = np.where(far, up, solid)
+    else:                                          # the forearm (along the grid's z, the wrist frame's axis) in runs of
+        k = 4                                      # 4 slices: single voxels across it (no 2-voxel terraces in the
+        pz = (-n0[2]) % k                          # outline), fewer vertices along it
+        fz = np.pad(frac, [(0, 0), (0, 0), (0, pz)], mode='edge')
+        run = np.repeat(fz.reshape(n0[0], n0[1], -1, k).mean(3), k, 2)[:, :, :n0[2]] >= 0.5
+        solid = np.where(far, run, solid)
     cells = np.argwhere(solid)
     centres = lo + (cells + 0.5) * s_u
     segs = bone_segments(src, P)
@@ -574,6 +664,7 @@ def voxel_hand(src, P, tris, name, palette, s_mm):
         solid = lab == 1 + int(np.argmax(sizes))
     from kvx import fill_solid
     solid = fill_solid(solid)
+    solid, label = add_relief(name, solid, label, lo, s_u, s_mm, src)
     cells = np.argwhere(solid)
     centres = lo + (cells + 0.5) * s_u
     # colour: region and light band of the nearest point of the smooth reshaped shell
@@ -763,6 +854,8 @@ def build_char(name, palette, wrist=False):
     out_dir = EXP / 'hands' if name == 'duke' else \
         (EXP / 'games' / GAME_RIGS[name] if '/' in GAME_RIGS[name] else EXP / 'games' / GAME_RIGS[name] / 'hands') \
         if name in GAME_RIGS else EXP / 'characters' / name / 'hands'
+    if name in HAND_SUBDIR:
+        out_dir = out_dir / HAND_SUBDIR[name]
     rel = out_dir.relative_to(ROOT).as_posix()
     rec['hands'] = f'{rel}/vr_hand_{{side}}_shell'
     rec['files'] = {}
@@ -796,7 +889,9 @@ def main():
     data = {n: build_char(n, palette, wrist=args.get('wrist') == '1') for n in names}
     (ROOT / 'metadata' / 'assets').mkdir(parents=True, exist_ok=True)
     for n in [n for n in names if n in GAME_RIGS]:          # another game's own hands: their own record
-        (ROOT / 'metadata' / 'assets' / f'{GAME_RIGS[n].replace("/hands/", "_").replace("/", "_")}_hands.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
+        stem = f'{GAME_RIGS[n]}_{HAND_SUBDIR[n]}_hands' if n in HAND_SUBDIR else \
+            f'{GAME_RIGS[n].replace("/hands/", "_").replace("/", "_")}_hands'
+        (ROOT / 'metadata' / 'assets' / f'{stem}.json').write_text(json.dumps(dict(data.pop(n), rig=n), indent=1))
     if 'duke' in data:
         (ROOT / 'metadata' / 'assets' / 'duke_hands.json').write_text(json.dumps(data['duke'], indent=1))
     if any(n != 'duke' for n in data):

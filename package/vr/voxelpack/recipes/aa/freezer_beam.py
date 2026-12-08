@@ -8,7 +8,16 @@ pickup voxel resampled to 2/3 of its size (Voxel Duke density); rebuilt by hand 
 coolant tube, pipes and gauge balls, the lit emitter rings, the carrying bar with its caps and hoses. AA's
 voxel has no handle at all, so a pistol grip, trigger guard and trigger are added under the tail (the rear
 pods are cut short to make room for the hand). Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
+
+RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer
+AAVOX = '8956_freezer_upgrade'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+
 
 
 def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=None):
@@ -54,7 +63,8 @@ def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=No
 C = 10                                                    # the model's centre line (y)
 
 
-def build(m):
+def resampled(m):
+    """The previous model: AA's voxel resampled to Voxel Duke density plus kit primitives (kept for reference)."""
     _aa_scaled(m, '8956_freezer_upgrade', 2, 3)
     m.material('frz_lit', [86, 89, 92, 95, 65, 68, 71])
     m.material('frz_ice', [64, 66, 68, 70, 73, 76, 79])
@@ -111,4 +121,19 @@ def build(m):
     m.mark('trigger', x=(62, 63), z=(13, 15))
     m.mark('muzzle', x=(0, 4), y=(C - 4, C + 4), z=(6, 15))
     m.mark('support', x=(46, 58), y=(C - 2, C + 2), z=(-2, 3))
+    m.option(flash_colours=((235, 250, 255), (90, 160, 255)))
+
+
+def build(m):
+    # AA's own pickup voxel at full resolution (117 x 32 x 33): the frost emitter with its blue coils, the orange and
+    # yellow hull, the blue gauge, the dark machinery under the rear. It has no pistol grip (the HUD's hand holds the
+    # rear underside), so a raked handle coloured like that dark machinery is added under the rear (queue item 4,
+    # _aavox.handle) for the fist to close on; the off hand under the hull's middle.
+    # HUD (FREEZE_WEAPON upgrade, 10395 idle, 10396 firing): no moving part, both at rest. No casing.
+    def grip(m):
+        return A.handle(m, 84, 26, 15, ((84, 94), (-4, 4), (24, 30)), rake=0.3)
+    if not A.aavox(m, AAVOX, after=grip,
+                   marks=dict(support=dict(x=(40, 62), z=(27, 31)), muzzle=dict(x=(0, 3), z=(8, 22))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(10395, 10396)]):
+        raise RuntimeError('freezer_beam: needs the Alien Armageddon install (AA voxel 8956_freezer_upgrade)')
     m.option(flash_colours=((235, 250, 255), (90, 160, 255)))

@@ -7,6 +7,10 @@ with kit primitives: the round launcher tube and its glowing ribs, the round bar
 blue cells behind the rail windows, sights, the trigger guard and trigger. Nothing from Voxel Duke.
 """
 
+AAVOX = '19899_wescar'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
+
+
 # The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
 # trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
 AUTO_MARKS = dict(grip=dict(x=(67, 75), z=(20, 32)))
@@ -96,3 +100,13 @@ def build(m):
     m.mark('muzzle', x=(0, 3), z=(7, 11))
     m.mark('support', x=(8, 26), z=(13, 20))
     m.option(flash_colours=((255, 240, 200), (255, 150, 40)))
+    m.mark('casing', x=(44, 52), y=(1, 2), z=(4, 9))
+    # HUD (weapons_hud.CON, Wes's SHRINKER_WEAPON slot): 19901 idle, 19902 / 19903 shot (bullet / grenade), 19904
+    # the reload begun / ended (counters 8-11, 36-39), 19905 deeper (12-16, 31-35), 19906 the magazine changed
+    # (17-30). Frames: fire_06 the blue magazine lowered (19905), fire_07 out (19906); the hands never move.
+    from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+    from pathlib import Path as _P
+    _s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+    m.assign('mag', (38, 49), (0, 7), (19, 31))
+    A.animate(m, hud=[(19901, 19906)], frames=[(19905, 19905, 6), (19906, 19906, 7)],
+              poses={6: {'mag': dict(move=(0, 0, 5))}, 7: {'mag': dict(hide=True)}})

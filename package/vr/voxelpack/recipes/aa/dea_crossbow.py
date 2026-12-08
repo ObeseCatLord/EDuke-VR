@@ -10,6 +10,13 @@ drum (the pickup voxel only has a low hump there), the grip, trigger and ring gu
 resampling), the lamp. Nothing from Voxel Duke, no part files.
 """
 
+AAVOX = '22251_deaxbow'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+
+
 # The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
 # trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
 AUTO_MARKS = dict(grip=dict(x=(100, 110), z=(22, 34)))
@@ -47,7 +54,7 @@ def aa_two_thirds(m, name, at):
 CY = -0.5                                             # the model is 24 voxels wide: y -12 .. 11
 
 
-def build(m):
+def by_hand(m):
     m.material('hood', [136, 139, 141, 143, 208, 211, 213])           # dark red shadow -> the body's orange
     aa_two_thirds(m, '22251_deaxbow', (0, -12, 0))
     # sight hood (HUD 22253): a tall wedge, sloped at the front, a dark slot in its rear face
@@ -83,3 +90,21 @@ def build(m):
     m.mark('muzzle', x=(0, 3), y=(-3, 2), z=(8, 15))
     m.mark('support', x=(28, 44), y=(-4, 3), z=(18, 23))
     m.option(flash_colours=((235, 245, 255), (110, 170, 255)))
+
+
+def build(m):
+    # AA's pickup voxel 22251_deaxbow (131 x 36 x 37): the folded bow arms (white / blue) lie along the fore-body
+    # (x 3-34, |y| 9-18), the pistol grip hangs under the rear (x 104-117, z 26-36).
+    # HUD (weapons_hud.CON, Dea, SHOTGUN_WEAPON with gotDB): 22253 idle (arms folded), 22254-22257 the arms swing
+    # out to the sides as it is drawn and fired (counters 2-17), back to 22253. Frames fire_05..08: each arm turns
+    # out about its root (x 34) by 25 / 50 / 75 / 90 degrees; the hands never move. No casing (bolts).
+    turn = lambda d: {'arm_l': dict(rot=('z', -d, (34.0, 13.0, 18.0))), 'arm_r': dict(rot=('z', d, (34.0, -13.0, 18.0)))}
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(104, 117), y=(-4, 4), z=(25, 36)), trigger=dict(x=(100, 103), z=(26, 30)),
+                              support=dict(x=(38, 48), y=(-6, 6), z=(28, 35)), muzzle=dict(x=(0, 2), z=(12, 23))),
+                   grip_axis=(0.25, 1.0),
+                   parts=[('arm_l', (3, 34), (9, 18), (10, 26)), ('arm_r', (3, 34), (-18, -9), (10, 26))],
+                   hud=[(22253, 22257)],
+                   frames=[(22254, 22254, 5), (22255, 22255, 6), (22256, 22256, 7), (22257, 22257, 8)],
+                   poses={5: turn(25), 6: turn(50), 7: turn(75), 8: turn(90)}):
+        by_hand(m)

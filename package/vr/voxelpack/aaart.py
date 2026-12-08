@@ -30,7 +30,10 @@ class Art:
         # PALETTE.DAT holds 6-bit values; Ion Fury's basepalette_000.raw (cached as PALETTE.DAT) is 8-bit already
         self.palette = (raw if raw.max() > 63 else np.clip(raw * 255 // 63, 0, 255)).astype(np.uint8)
         self.index = {}
-        for f in sorted(self.root.glob('tiles[0-9][0-9][0-9].art')):
+        import re
+        # any case: Demon Throne's WGR2 folder mixes tiles000.art with TILES001.ART
+        for f in sorted((p for p in self.root.iterdir() if re.fullmatch(r'tiles\d{3}\.art', p.name, re.I)),
+                        key=lambda p: p.name.lower()):
             d = f.read_bytes()
             base = 8 if d[:8] == b'BUILDART' else 0      # newer ART files carry an 8-byte magic
             ver, _, start, end = struct.unpack_from('<4i', d, base)

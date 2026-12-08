@@ -1,4 +1,6 @@
 """Alien Armageddon Shelly's SMG (an M4-style carbine; HUD 7692-7697, pickup 7709).
+Built from AA's own pickup voxel whole, at full resolution (build(), the user's rule); half_res() is the earlier
+model described below (AA's receiver at half resolution plus kit primitives).
 
 A short black carbine as the HUD frames show it from behind: a slotted muzzle device on a thin barrel, a
 quad-rail handguard with pale vented top and side rails, a laser box on its top rail, a ribbed vertical
@@ -11,10 +13,18 @@ device (round), handguard and rails, laser box, foregrip, magazine, trigger and 
 tube and stock. Nothing from Voxel Duke, no part files.
 """
 
+AAVOX = '7709_M4'   # AA's own pickup voxel, pasted whole at full resolution (recipes/aa/_aavox.py)
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+
+
 CY = -0.5                                             # the gun is 6 voxels wide: y -3 .. 2
 
 
-def build(m):
+def half_res(m):
+    """The earlier model: AA's receiver at half resolution plus kit primitives (kept for reference)."""
     m.material('pale', [7, 10, 14, 17, 20, 23, 26])   # the pale grey of the sight hood, rails and stock
     # receiver: AA's voxel, half resolution
     m.aa('7709_M4', box=[(54, 93), (0, 12), (8, 21)], at=(27, -3, 4), downsample=2)
@@ -92,3 +102,21 @@ def build(m):
     m.mark('trigger', x=(39, 39), z=(10, 11))
     m.mark('muzzle', x=(0, 2), y=(-3, 2), z=(3, 8))
     m.mark('support', x=(19, 23), y=(-2, 1), z=(9, 16))
+
+
+def build(m):
+    # AA's own pickup voxel 7709_M4 whole, at full resolution (134 x 13 x 41): vertical foregrip x 37-46 (the off
+    # hand), curved magazine x 58-68 / z 20-40, raked pistol grip x 79-92, ejection port on the right above the
+    # magazine well.
+    # HUD (weapons_hud.CON draw_shelly_weapons, CHAINGUN_WEAPON): 7692 idle, 7693 shot, 7694-7697 the reload (7697 at
+    # counters 13-28, the magazine changed), 7686 / 7687 and 7698 / 7699 the sight (zoom). Frames: fire_06 the
+    # magazine lowered (7696), fire_07 the magazine out (7697); the hands never move.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(80, 91), y=(-4, 4), z=(21, 37)), trigger=dict(x=(73, 76), z=(19, 24)),
+                              support=dict(x=(38, 46), y=(-4, 4), z=(19, 33)), muzzle=dict(x=(0, 2), z=(6, 12)),
+                              casing=dict(x=(70, 80), y=(-6, -5), z=(8, 12))),
+                   grip_axis=(0.35, 1.0), support_hold=dict(kind='peg'),
+                   parts=[('mag', (57, 69), (-6, 6), (20, 40))],
+                   hud=[(7686, 7687), (7692, 7699)], frames=[(7696, 7696, 6), (7697, 7697, 7)],
+                   poses={6: {'mag': dict(move=(0, 0, 6))}, 7: {'mag': dict(hide=True)}}):
+        half_res(m)

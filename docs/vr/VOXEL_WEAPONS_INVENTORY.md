@@ -36,6 +36,196 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   x 89, is 11 voxels = 3.6 cm ahead of the spur's centre, x 100, i.e. just outside the box's front face at 3.5 cm;
   the cylinder swings out to the left on the reload frame only).
 
+**PART 3 ADDENDUM (after review; `ee071f2`..HEAD):**
+- **Bows now use `m.option(palm_offset=N)`** (build_weapons / build_recipes, shared): each palm point N voxels further
+  out from its own grip face, the LEFT one mirrored (the earlier `palm=` put both palm tags on the right of the riser,
+  so a left-handed hold had the riser outside its fist). versa_bow `palm_offset=7.0`, fist half 40 mm: string clear of
+  the shared hands by 13.8 mm / Wes's by 20.9 mm at rest, Wes's sleeve grazed 2 mm at fire_05, fire_06 / 07 past the
+  shell's end. DT bow `palm_offset=5.5`, half 42 mm: the knight's shell clear at rest (20 mm) and at every draw frame
+  (fire_05..07: 4.2 / 4.2 / 0.2 mm; DT frame indices 5-7, not AA's 4-6). Both hands seen in `preview.hold_sheet`
+  (`work/vx4/hs_versa_bow.png`, `hs_dt_bow.png`): fists closed, the riser in the curled fingers on the thumb side
+  (not centred in the palm: that is the price of clearing the string with yaw / roll 0). `bowshell.py` takes MOVF=<frame
+  index that shows the string drawn> and FRAME=<index>.
+- energy_saber's HUD map skips 10934 (its pickup tile); no HUD tile is claimed twice (AA 396 tiles, DT 140).
+- Without the AA install the seven full-resolution recipes raise RuntimeError, which build_recipes counts as skipped.
+- Holds of carbonite_rifle, annihilator and juicer re-seen with `--no-support`: closed fists on their grips.
+- **Pickup IoU (viewer, `/<pickup tile>`):** plasma 0.99, railgun 0.98, incinerator 0.99, disintegrator 0.93, penetrator
+  0.88, laser minigun 0.86, rolly 0.96, freezer_beam 0.75 (the added handle), chronolator 1.00, goop 1.00, carbonite
+  0.99, eviscerator 1.00, cluster 1.00, thermal 1.00, ice 0.95, circular_saw 0.87, chainsaw 0.80, versa_bow 0.47 and
+  spider_mine 0.44 (AA's own voxels against their sprites), juicer 0.57 and energy_saber 0.32 (their pickups are the
+  can / the hilt alone: deviations by design). DT: cannon 0.91, hammer 0.79, axe 0.78, buzzsaw 0.74, bow 0.73,
+  shadowblade 0.68, greatsword 0.54 (the swords are pitched -50 in the model, the sprites upright; outline glow peeled).
+- Not run: a from-nothing `--dt` pack build (only `--update dt/...` and `build_boot.py game=dt`).
+- Shared files touched this session (the mods branch has its own copies): `build_recipes.py` (AATRACE skip, release
+  gate for aa, palm_offset), `build_weapons.py` (palm_offset), `build_boot.py` (game=), `validate.py` (overlay boot),
+  `build_original_voxel_pack.py` (--dt).
+
+**SESSION OF 2026-12-08, PART 3 (models only, viewer `--hands dt:knight`, no lab): DEMON THRONE KNIGHT DONE.** Commits
+`3e0f8af`..`a3a9d0f` (+ this note). Build: `build_original_voxel_pack.py ... --dt "<install>/Demon Throne v3.03"` (or the
+WGR2 folder; sets EDUKE32_GAME_DT, adds set dt, builds `games/dt/vr_boot` with `build_boot.py game=dt`); `--update
+dt/a,dt/b` works with it (replaces `work/vx4/updt.sh`). New `recipes/dt/` (all `RELEASE = True`, validate ok):
+- **bow** (BOW.KVX): `_gun.rotate_y` stands the diagonal voxel up (-45 degrees; the dotted one-voxel string closed at
+  x 52); archer's hold as versa_bow (`palm=(39.5, -6.5, 49.5)`, fist half 45 mm: the knight's vambrace is thick);
+  string drawn 6 / 12 / 18 voxels on 6763-6765; `bowshell.py`: string clear of the knight's shell by 24.6 mm at rest and
+  8.6 mm at fire_06 / 07 (a sign error had drawn the string forward into the fist: fixed). HUD 6760-6767.
+- **cannon** (CANNON.KVX): a raked iron pistol grip + trigger under the breech (`_aavox.handle`), off hand under the
+  barrel; HUD 6880-6883, 6891-6896 (smoke 6884-6888 / 6897 unmapped).
+- **shadowblade** (pickup NECROSWORD 18; HUD 6737-6743), **hammer** (HAMMERSPRITE 19; 6731-6735), **axe** (AXESPRITE 36;
+  6783-6794), **greatsword** (Armageddon sword, SWORDSPRITE 14; 6751-6759): these DO have pickup sprites (WGR2DEFS.CON),
+  so they are traced (`_gun.pickup`: crop, turn tip-forward, peel the pickup glow: colours living only within 4 px of
+  the edge; `_gun.melee`: hand-set sections, one-handed, pitched -50 point-up as AA's swords; `length_m` is the pitched
+  length, about 0.65 of the weapon's). **morningstar** (slot 5, thrown; no pickup of its own: 9137 is the ammo sheaf)
+  modelled from HUD 9141-9144 with kit primitives.
+- **buzzsaw** (gunslinger's weapon 0 with `gotsaw`; BUZZSAW.KVX, pickup 35): handle under the engine, off hand on the top
+  bar, disc turns on 270-272; HUD 270-275, 277-279.
+- **The gunslinger's kick**: HUD 9422 / 9423 show his foot (blue cloth boot, steel toe cap and instep lames, tan shin
+  strap): `recipes/dt/_boot.py` -> `exports/eduke32/games/dt/vr_boot.{md3,png}` (`build_boot.py game=dt`, record
+  `metadata/assets/dt_boot.json`). **Needs the code agent:** `build_vr_def.py` writes no boot for a game overlay (`if game:
+  pass`), so it must map `games/<game>/vr_boot` on tile 30020 for that overlay before the foot shows.
+- **Not modelled (no held object; the fat sprite / the hands cover them):** slot 0 gauntlet punches (6744-6748, the
+  glowing 6898-6901: the knight's own hands), slot 7 gauntlets (6870-6875, a tiny spell sprite), slot 8 (6782, the hand
+  setting a mine), the knight's shield on the off hand (6736, drawn with weapons 0-3, 5, 6) and his armoured kick
+  (9323 / 9324).
+- Viewer proofs: `work/vx4/dbow.png`, `dcan.png`, `dbz.png`, `dkm_0.png` / `dkm_1.png` (melee), `dboot.png`.
+
+**SESSION OF 2026-12-08, PART 2 (models only, viewer of `../eduke32-vr-mods`, no lab): ALIEN ARMAGEDDON DONE.**
+Commits `f05da69`..`fd38b4b` (+ this note). All 58 AA recipes say `RELEASE = True` and the release filter now reads it
+for set `aa` too (`build_recipes.recipes`: `s in GAMES + ('aa',)`; `EDUKE32_VOXEL_RELEASE=1` lists all 58). The 25 that
+were short:
+- **versa_bow**: an archer's hold. A roll about the bore cannot clear the string (its nocking point is on the bore
+  line behind the grip, the forearm runs along it: tried, roll 45 left the string 19 mm from the forearm's axis), so the
+  riser sits on the thumb side of the fist: `palm=(3, -9, 0)` (palm point 5.5 voxels = 3 cm right of the riser's right
+  face) with `hold=dict(fist=dict(half=0.033))` so the fingers still close round the riser's far face; yaw / pitch /
+  roll 0, thumb 85 mm past centre. `work/vx4/bowshell.py NAME [chars]` (FRAME=n) tests the string against the posed
+  hand shells: rest clear by 11.7 mm (Duke's / shared) and 18.1 mm (Wes); fire_05 grazes Wes's sleeve by 4 mm; fire_06 /
+  07 draw past the shell's end. Same lever for any bow (Demon Throne's).
+- **AA's own voxels at full resolution** (were resampled / 2x2x2 + primitives, kept as `resampled()`): disintegrator,
+  plasma_rifle (bullpup: fist on the front pistol grip with the trigger, the rear block is the butt), penetrator
+  (casing), railgun, incinerator, freezer_beam (+ `_aavox.handle` under the rear: the voxel has no grip),
+  dea_laser_minigun (barrel cage turns 30 / 60 / 90 on 21935-21937), rolly_turret (fist on the rear cone, HUD 7725).
+- **No AA voxel -> the pickup traced with hand-set sections** (new: recipe `AATRACE = <tile>` + `_aavox.trace(m, tile,
+  parts, flip, down)`; build_recipes skips the generic auto trace for it, the record keeps `traces_sprites`):
+  chronolator, goop_gun, carbonite_rifle, eviscerator (loop handle's rear bar), cluster_bomb (round, stood up),
+  thermal_detonator, ice_bomb (one ball as the pickup, its 70-px sprite at 4:1). Checked: no `.def` of the install maps
+  a voxel to 13004 / 19915 / 20717 / 22245 / 22262 / 20960 / 22276 (22262 is a tilefromtexture PNG only).
+- **AA voxel pieces under drawn parts** (`_aavox.paste_scaled(m, kvx, up, down, at, box, orient, flip)`: resampled to
+  the drawn parts' density): energy_saber (hilt 10934_vorpal 3:5 under the drawn blade; pitched -50 as wes_blade;
+  one-handed), mando_wrist (mando_glove's sleeve without its fist 2:3 under the drawn hood), juicer (17660_spray can laid
+  along the bore 3:5 on the drawn frame). These recipes now say `AAVOX` (skip the auto trace).
+- **Revisited, own voxel already full size**: circular_saw (handle added under the engine, disc spins 15 / 30 on
+  8860 / 8861, off hand on the top bar), duke_chainsaw, spider_mine (off hand on the stem: both hands on the rim as
+  the HUD), doll_bomb; **no pickup / no voxel, follow the HUD**: annihilator, dea_claw.
+- **HUD tiles mapped per family** (all at rest unless named): disintegrator 21190-21197, plasma 10420-10422,
+  penetrator 8187-8190 / 19907-19908, railgun 5335-5339, incinerator 7792 / 10399, freezer_beam 10395-10396,
+  rolly 7725 / 7776, chronolator 22246-22247, goop 22278-22283, carbonite 20962-20963, eviscerator 22263-22266,
+  cluster 13006-13007, thermal 20713, ice 19914, saber 10928-10939 / 10940-10945 / 20705-20710, wrist 20647-20650,
+  juicer 17656-17659 / 19675-19676 / 20968-20969 / 22274-22275, saw 8859-8861, chainsaw 7642-7644, spider 10704-10705 /
+  19913 / 20675 / 22139, doll 22005, annihilator 21240-21246, claw 21921-21926. Overlays (flames, scopes, heat,
+  glows) are not mapped.
+- Holds (viewer): yaw 0.0 and roll 0.0 on all but dea_claw (handlebar, roll 90) and mando_wrist (worn); pitch
+  -0.3..+0.4. Proof montages `work/vx4/g6_*.png` (full res), `g8_*.png` (traced), `g9_*.png` (the rest), `bow3.png`.
+- Known compromises: the saber's one model keeps the drawn pale-yellow blade (the HUD's blade is yellow / red / green
+  per character); carbonite_rifle's thumbhole struts run along the forearm; versa_bow's fire_05 grazes Wes's sleeve.
+
+**SESSION OF 2026-12-08 (models only, model viewer of `../eduke32-vr-mods`, no lab; read this first).** Commits
+`ec1f8cf`..HEAD. Tools (scratch, `work/vx4/`): `upd.sh aa/a,aa/b` (rebuild with `--aa` + holds into `work/vx/assets`,
+then `solve_supports.py` for those AA names: the builder solves no AA supports), `mv.sh OUT WEAPONS [viewer args]`
+(the mods worktree's viewer on the dev tree), `vside.py OUT names S` (side / top / front of the built voxel model with
+grid ticks in model coordinates, the marks and the moving parts), `tiles.py OUT 8177-8185,...` (AA tile sheets),
+`hudscan.py` / `hudwin.py` (which HUD tiles a family's `weapons_hud.CON` states draw), `gripchk.py` (voxels inside
+each mark), `mont.py` (montages).
+
+- **Alien Armageddon queue (1)-(4) done for 33 families, flagged `RELEASE = True`** (glock, dea_crossbow, wes_blade,
+  duke_combat_shotgun, double_d, blade_launcher, commgun, bmfg, duke_minigun, shelly_pistol, shelly_heavy_pistol,
+  shelly_spas, shelly_smg, shelly_smg_upgrade, shelly_rpg, wes_revolver, wes_benelli, wes_uzi, wes_scar, wes_rpg,
+  mando_pmp, mando_wstem8, mando_slugthrower, mando_rpg, dea_shotgun, dea_quad_launcher, dea_pistol,
+  duke_heavy_pistol, duke_atomic_double, executioner, smart_launcher, nuke_launcher, alien_blaster). NOTE: the
+  release filter (`build_recipes.recipes`) only reads `RELEASE` for `GAMES` (awol, dt, amc, fury); set `aa` is not
+  gated, so the flag is a record until `aa` joins that check (a one-word shared change, not made: it would drop
+  the unflagged AA families from release builds).
+  - **(1) Grips by hand** (`marks=` in model coordinates; `vside.py` views): every hold yaw 0.0, pitch -0.4..+0.5
+    (incinerator -2.1), roll 0.0, thumb 20-57 mm past the grip's centre (`holdaxis.py`). Glock: fist on the pistol
+    grip, the wire stock moved 20 voxels (6.8 cm) to the right on a bar from the butt (`_aavox.move` / `fill_like`),
+    as HUD 8179 shows it beside the forearm. Combat shotgun: a bullpup, fist on the grip ahead of the drum. Double D:
+    each hand on its own launcher's rear handle (`hold_note`). dea_crossbow on its short pistol grip. wes_blade:
+    pitched 50 degrees point-up (`pitch_deg`) so the handle lies in the fist like a raked grip, off hand on the
+    pommel (`hold_note`). versa_bow now AA's voxel at FULL resolution (`aavox(at=(0, 0, -74))`, was 2x2x2 blocks),
+    fist on the riser, off hand on the string (`hold_note`, validate passes). Revolver on its raked grip (validate's
+    "trigger 0.13 m from the grip" gone). Uzi on the grip the magazine runs through (was the stock). Benelli on the
+    stock's wrist. alien_blaster, nuke_launcher, smart_launcher, executioner on their pistol grips (were loops,
+    plates or the stock). Shelly's RPG: AA's voxel lay on its side and back to front: `orient='xzy', flip=(0, 2)`.
+    Shelly's M4s are now AA's pickup voxels pasted whole at full resolution (were half-resolution receivers plus
+    primitives, kept as `half_res()`): IoU 0.57 -> 0.78 (smg), 0.68 (upgrade).
+  - **(4) Handles**: `_aavox.handle()` adds a raked oval pistol grip coloured like the voxel's own dark parts
+    (`fill_like`: the source box's colours tiled, no speckle) plus a trigger blade: blade_launcher (8.5 cm),
+    commgun (8.6 cm), bmfg (8.9 cm). duke_minigun: the fist on the rear bar of its D handle; double_d and versa_bow
+    on their own rear handles / riser (above). The side view gains the handle (IoU commgun 0.84, bmfg 0.61,
+    blade_launcher 0.40: its pickup sprite is a top view).
+  - **(2) Per-HUD-tile animation** (shared plumbing, see below): glock slide back (8178 / 8183) and magazine out
+    (8180 / 8185); crossbow arms swing out 25-90 degrees (22254-22257); bow string drawn back 8 / 16 / 24 voxels
+    (8933-8936, 19283-19286); combat shotgun drum lowered / out (8914 / 8915); Double D shell pods turn (7782 /
+    7783); saw disc spins and is shot (19921-19926); minigun barrels spin (10368-10373); Shelly pistols' slide and
+    magazine; SPAS and Benelli fore-ends on the pump stroke; M4 / Uzi / SCAR magazines; revolver cylinder turns and
+    swings out; Wes RPG warhead gone while empty (19698-19703); Mando RPG drum; Dea quad tubes tip open (21991 /
+    21992); Dea laser minigun barrels; heavy pistol slide / magazine; atomic double breaks open (18674-18685); shock
+    rifle (executioner) barrels through its 9-tile spin. Frame numbers 5 and up (never the contract's flash 1-2).
+    Families whose HUD shows no moving part say so in the recipe and map every tile to `rest` (mando_pmp / wstem8 /
+    slugthrower, dea_shotgun, dea_pistol, commgun, bmfg (lights only), shelly_rpg, smart_launcher, nuke, wes_blade).
+    Checked with `--frame fire_NN` in the viewer (`work/vx4/f1..f3`, `r8..r10`); the HUD map itself checked by
+    building the pack (`build_vr_pack.py`): `8178 30104 fire_05` etc.
+  - **(3) Casings** (`casing` mark on the ejection side): glock, both Shelly pistols, SPAS, both M4s, combat
+    shotgun, Benelli, Uzi, SCAR, minigun, mando_pmp, slugthrower, dea_shotgun, heavy pistol, penetrator. None on
+    revolvers, energy weapons, launchers, bows.
+  - Proof renders: `work/vx4/r1..r10`, `all1` (every family: pickup, side, thumb), montages `work/vx4/m3..m8.png`
+    (copies `work/sheets/aa/session1208_m*.png`); every animated family at rest and fire_05..09 side by side:
+    `work/vx4/frg1..frg4.png` (`fr1..fr5`, `frgrid.py`). No HUD tile is claimed by two models (AA ranges against
+    every family's reference tiles, DT ranges against each other).
+- **Demon Throne (started; the gunslinger's arsenal done, the knight's not).** Data: `WGR2/` of the install (loose
+  `tiles*.art` in both cases, `michaelvoxels/*.KVX` mapped to pickup tiles by `michaelvoxels.def`), on top of
+  DUKE3D.GRP. Two heroes (`character`: gunslinger 0, knight 1) with separate HUD code (`WGR2HUD.CON` states
+  `dukeweapdisplay` / `barbweapdisplay`) and separate HUD tiles per slot.
+  - **Gunslinger, 10 weapons, `recipes/dt/*.py`, `RELEASE = True`**, each from the game's own pickup voxel
+    (`recipes/dt/_gun.py`: read from `EDUKE32_GAME_DT` = the WGR2 folder, copied once into
+    `~/.cache/eduke32-vr/gamecache/dt/voxels` with a lower-case `.kvx`; never shipped): shotgun (SHOTGUN, HUD
+    5453-5464; pump back on 5460-5463, fire_05..08), sawedoff (SAWED-OFF, 352-368; barrels drop open on 354-367,
+    fire_06; 351 is the muzzle flash weapons 1-3 share, left unmapped), minigun (MACHINEGUN, 2536-2540; barrels spin 15 degrees a tile), launcher (RLAUNCER, 2544-2547),
+    pipebomb (PIPEBOMB, 2573-2575, upright), bfg (BFG, 5376-5387), gauss (GAUSSRIFLE: weapon 7, the pickup
+    FLAMETHROWERSPRITE 29 gives DEVISTATOR_WEAPON; its gun bodies 2510 / 2511, 2676 / 2677), lasergun (LASERGUN:
+    weapon 9, PLASMASPRITE 24 gives FREEZE_WEAPON; 3547-3553), tripmine (TRIPMINE, 2563-2565, upright), pistols (PISTOLS, the pair: a revolver
+    in each hand, `hold_note`; 2680-2686, 5434 / 5435). Casings on the shotgun and minigun. Viewer (`dt:` of the mods
+    worktree, Demon Throne's shared hands): every hold yaw 0.0, pitch 0.0..+0.5, roll 0.0; pickup IoU shotgun 0.99,
+    launcher 0.95, tripmine 0.95, bfg 0.94, lasergun 0.94, pipebomb 0.86, minigun 0.80, sawedoff 0.73, gauss 0.72,
+    pistols 0.47 (a pair seen from the side). Sheets `work/sheets/dt/weapons_inhand.png`, `frames.png`; renders
+    `work/vx4/d1..d4`. Build: `work/vx4/updt.sh a,b` (build_recipes names=dt/..., solve_holds / solve_supports
+    names=dt_...); `build_original_voxel_pack.py` has no `--dt` here (the mods branch's pack tools know the overlay).
+  - **Hands:** the gunslinger's forearm outline smoothed (`build_hands.FOREARM_SMOOTH`: occupancy blurred along the
+    forearm, single voxels across it in runs of 4 slices instead of 2x2x2 blocks; voxel 3.5 mm, was 3.25; proof
+    `work/sheets/hands/dt_forearm_smooth.png`, `dt_forearm_outline.png`). The knight's HUD arms differ (dark-steel
+    spiked gauntlets, a steel vambrace to mid-forearm, tan arm above: HUD 6746 / 6782 / 6898 / 9141), so he has his
+    own hands: `build_hands chars=dt_knight` -> `games/dt/hands/knight` (`HAND_SUBDIR`, record
+    `metadata/assets/dt_knight_hands.json`), knuckle plate, vambrace rim; voxel 4.0 mm (`work/sheets/hands/dt_knight.png`;
+    the viewer's `--hands dt:knight`).
+  - **(Done in part 3 above.)** Was still to do for Demon Throne: the knight's weapons: slot 4 bow (BOW.KVX, pickup 16: a 2-voxel-thick
+    diagonal bow, needs standing up 45 degrees, HUD 6760-6767 with the string drawn), slot 9 hand cannon (CANNON.KVX,
+    pickup 6879, no handle: HUD 6880-6897 carry it on the forearm), and the melee / thrown ones with no voxel and no
+    pickup, to follow their HUD frames (slots 1 6737-6743, 2 6731-6735 / 8919, 3 6783-6788, 5 the morning star
+    9141-9144, 6 6751-6757, 7 6870-6875, 0 the gauntlet punches); the gunslinger's slot 0 kick and the BUZZSAW.KVX
+    pickup (35: which slot draws it was not found). The knight's HUD tiles are not mapped to any model yet.
+
+- **Shared changes this session** (small): `aaart.Art` reads `tiles*.art` of either case; `build_hands.py`
+  (`FOREARM_SMOOTH`, `HAND_SUBDIR`, the `dt_knight` character); `recipes/aa/_aavox.py` (game-specific: `hud` / `frames` / `poses` /
+  `parts`, `after=`, `at=`, `orient=` / `flip=`, `move`, `fill_like`, `handle`, `animate`); `build_recipes.py` copies an
+  AA recipe's option `hud_frames` into its record; `build_vr_def.py`'s AA branch writes those ranges as
+  `tile model fire_NN` lines before the reference tiles (the game keeps the first line per tile). The mods worktree
+  has its own `build_vr_def.py`, so its viewer's `--frame hud:N` does not see AA frames until it merges this.
+- **AA still short:** not flagged: versa_bow (the string runs through the forearm with a straight wrist: a real
+  archer cants the bow; the hold is otherwise right; IoU 0.47), dea_laser_minigun (still AA's voxel at half
+  resolution plus primitives), the 7 sprite-traced families with generic depth (cluster_bomb, ice_bomb,
+  thermal_detonator, chronolator, eviscerator, carbonite_rifle, goop_gun), the energy / melee / thrown families not
+  revisited (annihilator, disintegrator, freezer_beam, incinerator, juicer, plasma_rifle, railgun, circular_saw,
+  duke_chainsaw, energy_saber, dea_claw, mando_wrist, doll_bomb, spider_mine, rolly_turret: holds measured fine,
+  their HUD tiles seen to show lights / glows only, recipes not annotated), the circular saw's spinning blade.
+
 **SESSION OF 2026-12-07 EVENING (models only, model viewer, no lab; read this first).** Commits `18627a3`..HEAD.
 
 - **Alien Armageddon holds re-solved** (`build_recipes.py`: AA families default to `fist={}` unless the recipe names a
@@ -74,6 +264,37 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
   bands; now a five-step ramp sampled from his own HUD hands (DUKE3D.GRP 2563-2565, 2570-2572; constants) and the
   same per-voxel mottle. Shape unchanged (the v7 shell). Proof `work/sheets/hands/duke_painting.png` (before / now /
   his HUD hands). The dev tree's `exports/eduke32/hands` holds the new shells; the release pack needs a rebuild.
+- **Alien Armageddon to the full bar: IN PROGRESS (user's order 2026-12-08: AA's own voxels where AA has them).**
+  Done: 45 families are now built from AA's own pickup voxels (`AAVOX = '<kvx>'` in the recipe; new helper
+  `recipes/aa/_aavox.py`: paste centred, automatic grip from the voxel's side view unless `marks` set it; the recipe's
+  old body is `by_hand()`, used without the AA install); 13 of them were already hand rebuilds that paste AA voxels and
+  now simply skip the sprite trace. Shared change: `build_recipes.model` skips `auto_trace_aa` for a recipe with
+  `AAVOX` when the AA install is there (one condition). Oversize voxels (versa_bow) fall back to 2x2x2 blocks.
+  Families without an AA voxel keep the sprite trace (cluster_bomb, ice_bomb, thermal_detonator, chronolator,
+  eviscerator, carbonite_rifle, goop_gun) or their hand recipe (annihilator, dea_claw, dea_pistol, juicer,
+  energy_saber, mando_wrist). Holds re-solved: all yaw 0.0, pitch -0.4..+0.3 (incinerator -2.1), thumb past centre
+  on all but blade_launcher (-40.6: not round the grip). Scores (viewer, pickup silhouette IoU vs the pickup tile; for
+  an own-voxel model the gap is the game's own voxel vs its sprite, as Ion Fury's chaingun 0.68): 0.38 blade_launcher,
+  0.42 versa_bow, 0.44 spider_mine, 0.54 duke_heavy_pistol, 0.57-0.70 shelly_smg(_upgrade), ice_bomb, bmfg, juicer,
+  wes_blade, double_d, shelly_rpg, glock; 0.70-0.87 most; 0.90-1.00 the rest. Sheets `work/sheets/aa/ownvoxel_a.png`,
+  `ownvoxel_b.png` (pickup | left | right with hands), renders `work/vx3/mv-aa3`.
+  **Still to do for AA (queue, in order):** (1) grips from the voxels' own side views: the automatic choice sits at
+  the rear / stock on glock, commgun, duke_combat_shotgun, double_d, blade_launcher, dea_crossbow (and versa_bow:
+  grip forward of support, wes_blade 0.04 m); the old `AUTO_MARKS` are sprite pixels and do not apply to the voxels:
+  give `marks=` per family after a `gripdbg`-style look at each voxel; (2) per-HUD-tile animation: AA's HUD-tile map
+  comes from `build_aa.hud_tiles`; reloads need the magazine as a moving part per family (`parts=`/`frames=` of
+  `_aavox.aavox`); (3) casing marks; (4) the six families with no real grip (blade_launcher, commgun, bmfg,
+  duke_minigun, double_d, versa_bow): model a handle or choose the HUD's hand position; (5) `RELEASE = True` per family
+  only after (1)-(4). Demon Throne after AA (its HUD tiles: WGR2 ART; the hero's hands are done).
+- **Hands, third pass: sculpted details (`build_hands.RELIEF`, shared tool change).** Voxels added proud of the
+  surface after voxelising (the source shell's sparse rings left no vertices for the old normal offsets to move):
+  Shelly's brown wrist strap (2.5 mm), sleeve hem and four sleeve folds (2 mm), glove stitching down the back and
+  across the knuckles (1.5 mm); Bombshell's rolled glove cuff and back seam; Wes's folded coat cuff (5 mm) and two
+  straps (3 mm); Mando's blue armour cuff (5 mm), knuckle plate (3 mm) and sleeve folds; Dea Nova's two bangles
+  (5 mm) and the opera glove's top hem; the Demon Throne hero's glove cuff. Shaded by their shape (lit top edge,
+  occluded underside). On the forearm / wrist and the back of the hand only, so the grip side is untouched (holds
+  unchanged). Proof: `work/sheets/hands/relief_closeups.png` (side / behind close-ups) and every character sheet
+  re-rendered. Voxel size after the relief: women 2.75-3.0 mm, Wes 3.75, Mando 4.0 (the vertex cap).
 - **Hands, second user pass (2026-12-08): slender women, no speckle.** Shelly, Bombshell and Dea Nova (the women)
   now: wrist 47 mm wide (Dea 49) x 27-28 mm 2.5 cm past the wrist joint, forearm 58 / 65 / 67 mm (Dea 61 / 67 / 69)
   at 10 / 15 / 20 cm, depth 43 / 49 / 51 mm (an oval), palm about 68 mm (was Shelly 55 / 68 / 72 / 70 mm, Duke 76 /

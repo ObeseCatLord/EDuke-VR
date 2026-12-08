@@ -7,6 +7,10 @@ behind: the rear of the block is cut off square and given a black rear handle (a
 pickup voxel has only a tapering tail there), a throttle trigger, the two black caps on the top deck (the big
 filler cap and the smaller one left of it) and a dark back plate with a lit rim.
 """
+
+RELEASE = True      # done (2026-12-08): own voxel at full resolution, rear handle, HUD tiles mapped
+AAVOX = '7641_saw_smart'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+
 import numpy as np
 
 
@@ -52,3 +56,9 @@ def build(m):
     m.mark('muzzle', x=(0, 3))
     m.mark('support', x=(50, 53), z=(0, 2))
     m.option(flash=False)
+    # HUD 7642-7644 (DUKESAWSTART, sawpic cycles while it runs: the chain's teeth move along the bar; drawn the same
+    # in voxels at this size): all at rest; the hands never move. No casing.
+    from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+    from pathlib import Path as _P
+    _s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+    A.animate(m, hud=[(7642, 7644)])

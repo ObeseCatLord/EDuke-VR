@@ -9,8 +9,15 @@ pickup voxel 21945_dea_sg was used as reference only (its fine texture does not 
 Voxel Duke density); nothing from Voxel Duke.
 """
 
+AAVOX = '21945_dea_sg'   # AA's own pickup voxel (recipes/aa/_aavox.py); by_hand() without the AA install
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def by_hand(m):
     m.part('aa_dea_shotgun_body')
     m.part('aa_dea_shotgun_rear')
     # lights on the pods' tops and outer faces: orange left (+y), blue right (-y)
@@ -30,3 +37,17 @@ def build(m):
     m.mark('muzzle', x=(0, 2), y=(-3, 3), z=(4, 8))
     m.mark('support', x=(16, 24), y=(-2, 2), z=(16, 21))
     m.option(flash_colours=((235, 245, 255), (90, 150, 255)))
+
+
+def build(m):
+    # AA's own pickup voxel (123 x 31 x 40): the blue pistol grip behind its curved guard (x 70-80, z 28-38), the
+    # fore-body ahead of it where the off hand cradles it.
+    # HUD (weapons_hud.CON draw_dea_weapons, SHOTGUN_WEAPON): 21946 idle, 21947 / 21948 shot, 21949-21954 the reload
+    # with the gun turned on its side while shells go into its side racks: the gun turns, nothing on it moves, so
+    # every tile is `rest`. Casing from the right of the receiver.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(70, 80), y=(-5, 5), z=(28, 38)), trigger=dict(x=(64, 67), z=(27, 31)),
+                              support=dict(x=(22, 46), y=(-6, 6), z=(24, 29)), muzzle=dict(x=(0, 2), z=(4, 22)),
+                              casing=dict(x=(60, 70), y=(-16, -15), z=(6, 12))),
+                   grip_axis=(0.2, 1.0), support_hold=dict(kind='cradle'), hud=[(21946, 21954)]):
+        by_hand(m)

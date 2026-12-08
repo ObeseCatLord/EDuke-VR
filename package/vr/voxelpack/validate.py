@@ -196,6 +196,10 @@ def main():
     for md3 in sorted(EXP.glob('games/*/*.md3')):
         st = md3.relative_to(EXP).with_suffix('').as_posix()
         g, name = md3.parent.name, md3.stem
+        if name == 'vr_boot':                   # a game overlay's foot (build_boot.py game=<game>): the boot contract
+            out[st] = r = check(st, 'vr_boot', f'{g}_boot')
+            print(st, 'verts', r['verts'], 'ERR' if r['errors'] else 'ok', r['errors'][:2])
+            continue
         rec_path = ROOT / 'metadata/assets' / f'{g}_{name}.json'
         like = 'shotgun'
         recipe = Path(__file__).resolve().parent / 'recipes' / g / f'{name}.py'

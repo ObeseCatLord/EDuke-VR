@@ -1,4 +1,6 @@
 """Alien Armageddon Shelly's upgraded SMG (the twin-barrel carbine; HUD 10359-10364, pickup 8957).
+Built from AA's own pickup voxel whole, at full resolution (build(), the user's rule); half_res() is the earlier
+model described below (AA's receiver at half resolution plus kit primitives).
 
 The SMG's bigger sister: two barrels side by side with their own muzzle devices, a wide quad-rail handguard
 with a pale slotted top rail and a lit blue strip along each side, the laser box on top, a ribbed foregrip,
@@ -10,8 +12,16 @@ recipe: barrels, handguard and rails, laser box, foregrip, magazine, trigger and
 Nothing from Voxel Duke, no part files.
 """
 
+AAVOX = '8957_dualM4'   # AA's own pickup voxel, pasted whole at full resolution (recipes/aa/_aavox.py)
+RELEASE = True      # done (2026-12-08): grip, HUD-tile frames, casing, handle checked in the model viewer (ledger)
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
 
-def build(m):
+
+
+def half_res(m):
+    """The earlier model: AA's receiver at half resolution plus kit primitives (kept for reference)."""
     m.material('pale', [7, 10, 14, 17, 20, 23, 26])   # the pale grey of the sight hood and rails
     m.material('strip', [92, 95, 65, 67, 69, 71, 73]) # the lit blue strips
     # receiver: AA's voxel, half resolution
@@ -94,3 +104,20 @@ def build(m):
     m.mark('trigger', x=(42, 42), z=(10, 11))
     m.mark('muzzle', x=(0, 2), y=(-3, 3), z=(3, 7))
     m.mark('support', x=(21, 25), y=(-2, 2), z=(9, 16))
+
+
+def build(m):
+    # AA's own pickup voxel 8957_dualM4 whole (149 x 17 x 41): the M4 with the blue magazine, foregrip x 40-50, raked
+    # pistol grip x 83-95, the long stock.
+    # HUD (weapons_hud.CON draw_shelly_weapons, CHAINGUN_WEAPON upgraded): 10359 idle, 10360 shot, 10363-10366 the
+    # reload (10366 at counters 13-28), 10361 / 10362 and 10328 / 10329 the sight. Frames: fire_06 the magazine
+    # lowered (10365), fire_07 the magazine out (10366); the hands never move.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(83, 95), y=(-4, 4), z=(21, 37)), trigger=dict(x=(77, 80), z=(19, 24)),
+                              support=dict(x=(41, 49), y=(-4, 4), z=(21, 36)), muzzle=dict(x=(0, 2), z=(6, 12)),
+                              casing=dict(x=(72, 82), y=(-8, -7), z=(8, 13))),
+                   grip_axis=(0.35, 1.0), support_hold=dict(kind='peg'),
+                   parts=[('mag', (57, 71), (-8, 8), (20, 40))],
+                   hud=[(10328, 10329), (10359, 10366)], frames=[(10365, 10365, 6), (10366, 10366, 7)],
+                   poses={6: {'mag': dict(move=(0, 0, 6))}, 7: {'mag': dict(hide=True)}}):
+        half_res(m)

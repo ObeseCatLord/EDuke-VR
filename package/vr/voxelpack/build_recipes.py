@@ -156,7 +156,7 @@ def recipes(sets=SETS):
         for p in sorted((RECIPES / s).glob('*.py')):
             if p.name.startswith('_'):
                 continue
-            if release and s in GAMES and not re.search(r'^RELEASE\s*=\s*True\b', p.read_text(), re.M):
+            if release and s in GAMES + ('aa',) and not re.search(r'^RELEASE\s*=\s*True\b', p.read_text(), re.M):
                 continue
             out.append((s, p.stem))
     return out
@@ -186,7 +186,11 @@ def model(set_, name, pal=None):
     m.tiles = tiles
     if set_ in GAMES:
         m.game_voxels = game_voxels(set_)
-    if not (set_ == 'aa' and auto_trace_aa(m, name, aa_root)):
+    # an AA recipe built from AA's own voxels (`AAVOX`, recipes/aa/_aavox.py) skips the sprite trace when the AA
+    # install is there (the user's rule: AA's own voxels where AA has them, the pickup sprite traced only where not)
+    # (`AATRACE = <tile>`: a recipe that traces AA's pickup sprite itself with hand-set parts, _aavox.trace)
+    own_voxel = set_ == 'aa' and aa_root is not None and (getattr(mod, 'AAVOX', None) or getattr(mod, 'AATRACE', None))
+    if not (set_ == 'aa' and not own_voxel and auto_trace_aa(m, name, aa_root)):
         mod.build(m)
     if 'grip' not in m.marks:
         raise ValueError(f'{set_}/{name}: the recipe sets no grip mark')
@@ -305,7 +309,7 @@ def build(set_, name, pal=None, vox_dir=None):
         if key in marks:
             spec[key] = marks[key]
     spec['support'] = marks.get('support', 'v6')
-    for key in ('handlebar', 'grip_axis', 'upright', 'scale_axis', 'pitch_deg', 'sight_zero_m'):
+    for key in ('handlebar', 'grip_axis', 'upright', 'scale_axis', 'pitch_deg', 'sight_zero_m', 'palm_offset'):
         if key in opt:
             spec[key] = opt[key]
     if opt.get('muzzle') == 'v6':
@@ -349,6 +353,8 @@ def build(set_, name, pal=None, vox_dir=None):
         import build_aa
         rec.update(kind='recipe', motion_frames=sorted(con['con']['motion']), effect_frames=con['con']['flash'],
                    hud_tiles=build_aa.hud_tiles(name, {}))
+        if opt.get('hud_frames'):                   # per-HUD-tile model frames (recipes/aa/_aavox.py) -> the AA HUD-tile map
+            rec['hud_frames'] = opt['hud_frames']
     if 'support' in marks and opt.get('support_hold') is not False:    # the off hand's pose on the support (solve_supports.py)
         rec['support_hold'] = dict(opt.get('support_hold') or {})
     if opt.get('hold_note'):                        # why this weapon is not held by its rearmost grip

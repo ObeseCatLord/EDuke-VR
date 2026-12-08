@@ -330,6 +330,12 @@ def main():
                 continue
             tile = 30100 + index
             model(*chosen, tile, f'vr_aa_{index}')
+            # A recipe's per-HUD-tile frames (record `hud_frames`: (first, last, frame) ranges) first: the game
+            # keeps the first line per HUD tile, so the reference tiles below only add what they do not name.
+            record = pack_root / f'metadata/assets/aa_{fid}.json'
+            if Path(chosen[0]).is_relative_to(pack_root) and record.is_file():   # the pack's own model
+                for first, last, frame in json.loads(record.read_text()).get('hud_frames', []):
+                    hud += [f'{t} {tile} {frame}' for t in range(int(first), int(last) + 1)]
             hud += [f'{t} {tile}' for t in family.get('reference_tiles', [])]
             holds.append((tile, hold))
         (data / 'hud-model-map.txt').write_text('\n'.join(hud) + '\n')

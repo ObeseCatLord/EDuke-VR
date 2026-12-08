@@ -7,7 +7,16 @@ the left shoulder, three orange lamps on each flank, a fore-grip block and a pis
 pickup voxel, which is coarser than Voxel Duke, resampled to 5/4 of its size; rebuilt by hand with kit
 primitives: the round nozzles with bores and rings, the lit fuel cells, the hose, the lamps, the trigger guard
 and trigger. Nothing from Voxel Duke.
+Since 2026-12-08 build() pastes AA's voxel at FULL resolution with hand-set marks; the resampled body above is
+kept as resampled() for reference.
 """
+
+RELEASE = True      # done (2026-12-08): AA's voxel at full resolution, grip, HUD-tile map checked in the model viewer
+AAVOX = '7791_Incinerator'   # built from AA's own voxel (this recipe's build() pastes it): no sprite trace
+from importlib.util import spec_from_file_location as _sffl, module_from_spec as _mfs
+from pathlib import Path as _P
+_s = _sffl('aa_aavox', _P(__file__).with_name('_aavox.py')); A = _mfs(_s); _s.loader.exec_module(A)
+
 
 
 def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=None):
@@ -53,7 +62,8 @@ def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=No
 C = 7.5                                                   # the model's centre line (y)
 
 
-def build(m):
+def resampled(m):
+    """The previous model: AA's voxel resampled to Voxel Duke density plus kit primitives (kept for reference)."""
     _aa_scaled(m, '7791_Incinerator', 5, 4)
     m.material('inc_cell', [208, 212, 216, 218, 220, 222, 223])
     m.material('inc_band', [198, 200, 202, 204, 206, 208, 212])
@@ -93,4 +103,18 @@ def build(m):
     m.mark('trigger', x=(48, 49), z=(19, 21))
     m.mark('muzzle', x=(0, 2), y=(4, 11), z=(6, 13))
     m.mark('support', x=(29, 42), z=(19, 24))
+    m.option(flash_colours=((255, 245, 190), (255, 110, 20)))
+
+
+def build(m):
+    # AA's own pickup voxel at full resolution (58 x 13 x 22, AA's own coarse density): the red flamer with the
+    # yellow tank cells, the ribbed barrel shroud, the small pistol grip x 41-47 under the rear with the trigger ahead,
+    # the bar under the middle for the off hand.
+    # HUD (Shelly 7792, Duke's upgrade 10399: the gun and hand; 7793-7796 the flame overlays are not the gun): no
+    # moving part, all at rest. No casing.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(41, 47), y=(-2, 2), z=(14, 21)), trigger=dict(x=(39, 40), z=(14, 16)),
+                              support=dict(x=(22, 31), z=(14, 17)), muzzle=dict(x=(0, 2), z=(5, 11))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'), hud=[(7792, 7792), (10399, 10399)]):
+        raise RuntimeError('incinerator: needs the Alien Armageddon install (AA voxel 7791_Incinerator)')
     m.option(flash_colours=((255, 245, 190), (255, 110, 20)))
