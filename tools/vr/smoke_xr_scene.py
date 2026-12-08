@@ -255,7 +255,9 @@ def main():
                         raise RuntimeError('no game window for key input')
                     for key in step['keys']:
                         try:
-                            x11.press(window, key, .08, True)
+                            # "hold": seconds each key stays down (default 0.08; a slow lab frame can take
+                            # a quick tap's press and release together, so the game never sees it)
+                            x11.press(window, key, float(step.get('hold', .08)), True)
                         except RuntimeError:
                             # The window went away under the key (e.g. the game quit to relaunch).
                             break

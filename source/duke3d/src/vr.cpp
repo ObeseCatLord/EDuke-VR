@@ -5407,14 +5407,14 @@ bool prepareHandModel(HandModelSample &sample)
     sample.context.cframe=sample.context.nframe=frame;
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
     {
-        static int lastWeapon=-1, lastFrame=-1;
+        static int lastWeapon=-1, lastFrame=-1, lastModel=-1;
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
-        if (weapon!=lastWeapon || frame!=lastFrame)
+        if (weapon!=lastWeapon || frame!=lastFrame || sample.context.modelid!=lastModel)
             LOG_F(INFO,"OpenXR held model: weapon=%d family=%d model=%d frame=%d counter=%d hudframe=%s.",weapon,
                   int(sample.presentation.family),sample.context.modelid,frame,counter,
                   sample.presentation.family==XRWeaponFamily::HudMapped && (unsigned)hudPredictedFrame<hudFrameNames.size()
                       ? hudFrameNames[hudPredictedFrame].c_str() : "-");
-        lastWeapon=weapon; lastFrame=frame;
+        lastWeapon=weapon; lastFrame=frame; lastModel=sample.context.modelid;
     }
     if (!md3_gettagposition(sample.context.modelid,"tag_muzzle",&sample.pivot)
         || (!md3_gettagposition(sample.context.modelid,"tag_grip",&sample.grip)

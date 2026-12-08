@@ -17,7 +17,8 @@ all three published as one GitHub release, tag vX.Y.Z (update.sh/ps1 take the ne
 their platform's archive). Each has voxelbuilder/ (build_voxel_pack.py and what it reads: the
 original sets' skeleton, hand rig and poses, never offered as a model set), licenses/, README.txt
 and VERSION (read by update.sh/ps1). No model set is included: play.sh/play.bat build Voxel Duke
-from the player's own voxel_duke3d.zip.
+from the player's own voxel_duke3d.zip, and play-game.sh/.bat Ion Fury's weapons from the player's own
+fury.grp (build_fury_pack.py); release_gate.py refuses an archive with any Ion Fury data in it.
 
 No game data and no private model sets. The builder's assets come from make_release.py (run here
 unless --release names its output), which copies only the original sets and enforces their release
@@ -94,6 +95,9 @@ Models turns the models off. Optional, for a voxel world and Duke's full voxel b
 Voxel Duke Nukem 3D (voxel_duke3d.zip, https://www.moddb.com/mods/voxel-duke-nukem-3d) next to the play
 script, in data/ or in Downloads. The play script builds a "Voxel Duke" model set from it once (about
 half an hour; needs Python 3 with numpy, scipy and Pillow); choose it in VR Setup > Models.
+Ion Fury (play-game with its install folder): its 3D weapons are built on this computer from your own
+fury.grp the first time you start it (a few minutes; the same Python 3 with numpy, scipy and Pillow as Voxel
+Duke); no Ion Fury art is included in EDuke VR. Without them Ion Fury draws its own 2D weapons.
 Multiplayer: all players need the same version (the server too) and the same game data.
 
 Licenses: EDuke32 and EDuke VR are under the GNU GPL version 2 (licenses/gpl-2.0.txt). The Build
