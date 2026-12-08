@@ -37,189 +37,6 @@
 "console": "vr_laser 0"
 },
 {
-"console": "xr_where"
-},
-{
-"console": "xr_setvar wepslot_3 6"
-},
-{
-"console": "xr_setvar mag_rpg7 1"
-},
-{
-"wait": 1
-},
-{
-"keys": [
-"1"
-]
-},
-{
-"wait": 2
-},
-{
-"keys": [
-"4"
-]
-},
-{
-"wait": 4
-},
-{
-"pose": {
-"right": [
--0.032,
-1.45,
--0.33,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 1.0
-}
-}
-},
-{
-"until": "OpenXR sights to the eye: on",
-"timeout": 15
-},
-{
-"wait": 2
-},
-{
-"capture": "rpg7-irons"
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 0.0
-}
-}
-},
-{
-"wait": 1.5
-},
-{
-"pose": {
-"right": [
-0.03,
-1.45,
--0.33,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 1.0
-}
-}
-},
-{
-"until": "OpenXR sights to the eye: on",
-"timeout": 15
-},
-{
-"wait": 2
-},
-{
-"capture": "rpg7-scope"
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 0.0
-}
-}
-},
-{
-"wait": 1.5
-},
-{
-"pose": {
-"right": [
-0.03,
-1.45,
--0.33,
-0,
-0,
-0
-]
-}
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 1.0
-}
-}
-},
-{
-"wait": 2
-},
-{
-"buttons": {
-"right": {
-"trigger_value": 1.0
-}
-},
-"mark": true
-},
-{
-"wait": 0.3
-},
-{
-"capture": "rpg7-shot"
-},
-{
-"buttons": {
-"right": {
-"trigger_value": 0.0
-}
-}
-},
-{
-"wait": 1.5
-},
-{
-"capture": "rpg7-hit"
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 0.0
-}
-}
-},
-{
-"pose": {
-"right": [
-0.15,
-1.3,
--0.4,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1
-},
-{
 "console": "xr_goto 54300 68650 1047"
 },
 {
@@ -252,6 +69,9 @@
 },
 {
 "wait": 4
+},
+{
+"console": "xr_var sighting cur_w"
 },
 {
 "pose": {
@@ -367,6 +187,9 @@
 "wait": 4
 },
 {
+"console": "xr_var sighting cur_w"
+},
+{
 "pose": {
 "right": [
 -0.032,
@@ -478,6 +301,9 @@
 },
 {
 "wait": 4
+},
+{
+"console": "xr_var sighting cur_w"
 },
 {
 "pose": {
@@ -593,6 +419,9 @@
 "wait": 4
 },
 {
+"console": "xr_var sighting cur_w"
+},
+{
 "pose": {
 "right": [
 -0.032,
@@ -706,6 +535,9 @@
 "wait": 4
 },
 {
+"console": "xr_var sighting cur_w"
+},
+{
 "pose": {
 "right": [
 -0.032,
@@ -794,6 +626,137 @@
 "wait": 1
 },
 {
+"console": "xr_goto 59486 69031 1047"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_setvar wepslot_3 6"
+},
+{
+"console": "xr_setvar mag_rpg7 1"
+},
+{
+"wait": 1
+},
+{
+"keys": [
+"1"
+]
+},
+{
+"wait": 2
+},
+{
+"keys": [
+"4"
+]
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var sighting cur_w"
+},
+{
+"pose": {
+"right": [
+-0.032,
+1.45,
+-0.33,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"until": "OpenXR sights to the eye: on",
+"timeout": 15
+},
+{
+"wait": 2
+},
+{
+"console": "xr_var sighting cur_w"
+},
+{
+"capture": "rpg7-ads"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+},
+"mark": true
+},
+{
+"until": "OpenXR shot flash",
+"timeout": 5
+},
+{
+"capture": "rpg7-flash"
+},
+{
+"wait": 0.3
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 1.2
+},
+{
+"capture": "rpg7-hole"
+},
+{
+"buttons": {
+"left": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 1
+},
+{
+"pose": {
+"right": [
+0.15,
+1.3,
+-0.4,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 1
+},
+{
+"console": "xr_goto 54300 68650 1047"
+},
+{
+"wait": 2
+},
+{
 "console": "xr_setvar wepslot_2 4"
 },
 {
@@ -817,6 +780,9 @@
 },
 {
 "wait": 4
+},
+{
+"console": "xr_var sighting cur_w"
 },
 {
 "console": "vr_ads 1"
@@ -879,7 +845,7 @@
 "pose": {
 "head": [
 -0.0187,
-1.7285000000000001,
+1.7485,
 -0.0677,
 0,
 0,

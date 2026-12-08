@@ -23,6 +23,8 @@ void G_XRClearInput();
 bool G_XRSkipPressed();
 // The local player's held weapon is aimed down its sights (eye on the sight line or the weapon brought to it).
 bool G_XRSightsAimed();
+// The local player shot (a projectile of the held weapon): the held model shows its shot frame.
+void G_XRLocalShot(int projecTile);
 // In VR, the controller button that does game function `gameFunc` ("LEFT GRIP", "A", "WEAPON WHEEL"...)
 // for the game's own button prompts (CON getkeyname / getgamefuncbind); nullptr when not in VR or
 // no button does it.

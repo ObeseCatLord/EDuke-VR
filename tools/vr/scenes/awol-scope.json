@@ -37,10 +37,16 @@
 "console": "vr_laser 0"
 },
 {
-"console": "xr_setvar wepslot_3 6"
+"console": "xr_goto 54300 68650 1047"
 },
 {
-"console": "xr_setvar mag_rpg7 1"
+"wait": 2
+},
+{
+"console": "xr_setvar wepslot_2 4"
+},
+{
+"console": "xr_setvar mag_m4 30"
 },
 {
 "wait": 1
@@ -55,19 +61,19 @@
 },
 {
 "keys": [
-"4"
+"3"
 ]
 },
 {
 "wait": 4
 },
 {
-"console": "xr_var cur_w"
+"console": "xr_var sighting cur_w"
 },
 {
 "pose": {
 "right": [
-0.03,
+0.047,
 1.45,
 -0.33,
 0,
@@ -78,117 +84,6 @@
 },
 {
 "wait": 1
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 1.0
-}
-}
-},
-{
-"wait": 3
-},
-{
-"capture": "rpg7-x3"
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 0.0
-}
-}
-},
-{
-"wait": 1.5
-},
-{
-"pose": {
-"right": [
-0.06,
-1.45,
--0.33,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 1.0
-}
-}
-},
-{
-"wait": 3
-},
-{
-"capture": "rpg7-x6"
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 0.0
-}
-}
-},
-{
-"wait": 1.5
-},
-{
-"pose": {
-"right": [
-0.0,
-1.45,
--0.33,
-0,
-0,
-0
-]
-}
-},
-{
-"wait": 1
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 1.0
-}
-}
-},
-{
-"wait": 3
-},
-{
-"capture": "rpg7-x0"
-},
-{
-"buttons": {
-"left": {
-"trigger_value": 0.0
-}
-}
-},
-{
-"wait": 1.5
-},
-{
-"pose": {
-"right": [
-0.06,
-1.45,
--0.33,
-0,
-0,
-0
-]
-}
 },
 {
 "buttons": {
@@ -205,7 +100,7 @@
 "wait": 2
 },
 {
-"capture": "rpg7-scope"
+"capture": "scope-ads"
 },
 {
 "buttons": {
@@ -216,10 +111,11 @@
 "mark": true
 },
 {
-"wait": 0.4
+"until": "VR hand hitscan",
+"timeout": 15
 },
 {
-"capture": "rpg7-scope-shot"
+"capture": "scope-shot"
 },
 {
 "buttons": {
@@ -229,15 +125,27 @@
 }
 },
 {
-"wait": 0.6
+"wait": 1.2
 },
 {
-"capture": "rpg7-scope-hit"
+"capture": "scope-hole"
 },
 {
-"wait": 1
+"pose": {
+"head": [
+0.4,
+1.5,
+-0.4,
+60,
+0,
+0
+]
+}
 },
 {
-"capture": "rpg7-scope-after"
+"wait": 1.5
+},
+{
+"capture": "scope-outside"
 }
 ]

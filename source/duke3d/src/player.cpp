@@ -603,7 +603,14 @@ static void P_PreFireHitscan(int spriteNum, int playerNum, picnum32_t projecTile
         }
         int deltaZ=0, deltaAngle=0;
         // Aimed down the sights in VR: the shot goes where the sights are (no random spread for the local player).
-        bool const sighted=playerNum==myconnectindex && G_XRSightsAimed();
+#ifdef USE_OPENXR
+        // A shotgun's pellets (more than one hitscan in the same tic) keep their spread around the first one.
+        static int32_t sightTic=-1, sightPellets=0;
+        if (playerNum==myconnectindex) { sightPellets=sightTic==int32_t(totalclock) ? sightPellets+1 : 0; sightTic=int32_t(totalclock); }
+        bool const sighted=playerNum==myconnectindex && sightPellets==0 && G_XRSightsAimed();
+#else
+        bool const sighted=false;
+#endif
         Proj_MaybeAddSpread(doSpread && !sighted && (!accurateAim || aimSprite<0),&deltaZ,&deltaAngle,zRange,angRange);
         hand->ray=P_HandHitscanRay(base,baseAngle,deltaZ,deltaAngle);
         if (hand->ray.x || hand->ray.y) *shootAng=getangle(hand->ray.x,hand->ray.y);
@@ -2026,6 +2033,10 @@ int A_ShootWithZvel(int const spriteNum, picnum32_t const projecTile, int const 
     int    shootAng;
     vec3_t startPos;
 
+#ifdef USE_OPENXR
+    if (playerNum == myconnectindex)
+        G_XRLocalShot(projecTile);
+#endif
     if (pPlayer != NULL)
     {
         startPos = pPlayer->pos;

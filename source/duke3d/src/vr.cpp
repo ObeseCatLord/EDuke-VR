@@ -555,6 +555,15 @@ static bool hudSegmentObserved;
 static std::vector<std::string> hudFrameNames;
 static std::vector<int16_t> hudModelFrame;   // indexed by HUD tile: index into hudFrameNames or -1
 static int hudObservedFrame=-1, hudPredictedFrame=-1;
+// The local player's last shot (any projectile but the foot): a held model whose game draws the shot on its idle
+// HUD tile shows its shot frame from it.
+static struct { double at=-1.; int weapon=-1; uint32_t count=0; } shotFlash;
+static bool shotFlashFresh()
+{
+    auto const p=g_player[myconnectindex].ps;
+    double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+    return p && shotFlash.weapon==p->curr_weapon && shotFlash.at>=0. && now-shotFlash.at<2./30.+.01;
+}
 // The mirror bit (RS_YFLIP) of the segment's first mapped tile: a gun drawn mirrored after it is a second gun
 // (Ion Fury's second Penetrator), which has no model of its own: it stays the game's 2D art. -1: none yet.
 static int hudPrimaryFlip=-1;
@@ -5572,6 +5581,24 @@ bool prepareHandModel(HandModelSample &sample)
         int const mapped=md3_getframeindex(sample.context.modelid,hudFrameNames[hudPredictedFrame].c_str());
         if (mapped>=0) frame=mapped;
     }
+    // A game that draws a shot on its idle HUD tile (A.W.O.L.'s SPAS-12, M4, AK-47, RPG-7): the shot itself shows
+    // the model's first shot frame (its muzzle flash) for two game tics.
+    if (sample.presentation.family==XRWeaponFamily::HudMapped && shotFlashFresh()
+        && ((unsigned)hudPredictedFrame>=hudFrameNames.size() || hudFrameNames[hudPredictedFrame]=="rest"))
+    {
+        int const flash=md3_getframeindex(sample.context.modelid,"fire_01");
+        if (flash>=0)
+        {
+            frame=flash;
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+            {
+                static uint32_t lastShot;
+                if (lastShot!=shotFlash.count) LOG_F(INFO,"OpenXR shot flash: fire_01 on the shot (HUD frame %s).",
+                                                     (unsigned)hudPredictedFrame<hudFrameNames.size() ? hudFrameNames[hudPredictedFrame].c_str() : "-");
+                lastShot=shotFlash.count;
+            }
+        }
+    }
     // Counter-keyed stock sets name the whole native cycle fire_NN and may
     // author only key counters: hold the nearest earlier authored frame.
     if (frame<0 && (sample.presentation.family==XRWeaponFamily::StockHeld
@@ -7009,6 +7036,10 @@ void G_XRBeginScreenPresentation() { beginMenuPresentation(true); }
 
 static SpriteBounds weaponCardBounds;
 static void weaponCardSprite(float x0,float y0,float x1,float y1) { weaponCardBounds.add(x0,y0,x1,y1); }
+// The game drew its own 2D weapon this frame (the weapon segment drew sprites): when it last did.
+static uint32_t weaponSpriteFrame=0;
+static bool lastSpriteArms;
+static bool weaponSpriteSeen;
 
 bool G_XRBeginWeapon()
 {
@@ -7059,6 +7090,8 @@ bool G_XRHideHudWeapon()
 void G_XREndWeapon(bool captured)
 {
     handModelReceipt.weaponSegment=false;
+    if (!weaponCardBounds.empty()) { weaponSpriteSeen=true; weaponSpriteFrame=g_frameCounter; }
+    else weaponSpriteSeen=false;
     polymost_xrSpriteBounds=nullptr;
     if (!hudModelMap.empty() && hudSegmentObserved)
     {
@@ -9280,6 +9313,15 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         auto const cardOption=sdlayer_xr_option("EDUKE32_XR_WEAPON");
         bool const cardHand=!weaponModel && !wheel.open && cardOption && !Bstrcmp(cardOption,"1")
             && !footWeapon(g_player[myconnectindex].ps->curr_weapon) && !nativeWeaponHidden();
+        // Another game's 2D weapon sprites draw the character's own arms (AMC Squad, Demon Throne, A.W.O.L., Ion
+        // Fury): while its weapon has no model and the game draws that sprite, the hand holding it has no VR mesh
+        // (no second pair of arms); with a model, VR hands and the model.
+        bool const spriteArms=!weaponModel && !wheel.open && totalConversion() && weaponSpriteSeen
+            && g_frameCounter-weaponSpriteFrame<=2 && !nativeWeaponHidden();
+        if (spriteArms!=lastSpriteArms && sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+            LOG_F(INFO,"OpenXR 2D weapon arms: %s (weapon %d).",spriteArms ? "the game's sprite, no VR hand mesh on the weapon hand" : "VR hands",
+                  g_player[myconnectindex].ps->curr_weapon);
+        lastSpriteArms=spriteArms;
         // True full body this frame: the IK body draws arms/legs; hands attach as wrist-cut shells.
         fullBodyFrame=good && !fixtureTest && fullBodyAvailable();
         handJoints[0].valid=handJoints[1].valid=false;
@@ -9288,7 +9330,7 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         unsigned detonatorHand=2;
         for (unsigned hand=0;hand<2 && good && !fixtureTest;++hand)
         {
-            if (cardHand && int(hand)==aimHand()) continue;
+            if ((cardHand || spriteArms) && int(hand)==aimHand()) continue;
             bool const holding=weaponModel && int(hand)==aimHand();
             // Two-handed: the off hand is drawn on the weapon's support, not at its controller.
             bool const supporting=weaponModel && twoHand.engaged && aimHand()>=0 && int(hand)==1-aimHand();
@@ -9858,5 +9900,19 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         }
     }
     return good || animated;
+}
+
+void G_XRLocalShot(int projecTile)
+{
+    auto const p=g_player[myconnectindex].ps;
+    if (!p || projecTile==KNEE) return;
+    auto const &casings=gameProfile().casingTiles;   // shell casings are shot from the player too
+    if (std::find(casings.begin(),casings.end(),projecTile)!=casings.end()) return;
+#ifndef EDUKE32_STANDALONE
+    if (projecTile==SHELL || projecTile==SHOTGUNSHELL) return;
+#endif
+    shotFlash.at=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+    shotFlash.weapon=p->curr_weapon;
+    ++shotFlash.count;
 }
 #endif
