@@ -544,8 +544,19 @@ picture's top row, or hand-built aperture / reflex as in `james_m4_masterkey` / 
 (7) RELEASE = True, ledger row, commit; delete the viewer output dir after looking (disk is nearly full).
 Pitfalls met: a trigger / casing mark on transparent pixels or outside the section's half-width fails the build
 (`zero-size array`) or validate (`not a point`); a commit right after a failed python edit carries the file unfinished.
-**Next:** the other characters' default loadouts (the coordinator: most-played characters first), then James's
-alternatives; report per character.
+**Next (coordinator's order, 2026-12-08):** the default loadouts of Zaxtor, Merlijn, Highwire, Sang, Rusty, Geoffrey,
+Mikko, Bombshell, Maarten, Jane, Micky, Snowfall, Rosa, Kagura, Wheaton, Cassandra, Cultist (skip a gun already built),
+then James's alternatives; report per character. Session tools added: `work/t/asc.py TILE [x0 x1]` (the picture as
+letters a-p by brightness, '.' transparent, with an x ruler: pick part boxes from it), `work/t/chk.sh NAME TILE` (side
+check, sight picture to `work/t/sp_NAME.png`, framediff, holdaxis, validate's entry in one go). View every non-rest
+frame once (`work/t/mv.sh OUT amc:NAME/PIC --hands amc:CHAR --frame hud:N --views side`) and the fist once per
+character (`--no-support --views rear,thumb`). Measure the rake with the grip box only (leave the guard junction out).
+Zaxtor (ZAXTOR.CON last branches; WEP_ZAXTOR.CON states): slot 1 5388 displayzaxrifle (2524-2530) **done**; 2 11107
+draw_z_shotgun (11108-11112); 3 5389 drawzsmg + OTHERONE4 (akimbo flame SMGs 5581-5586 / 5625-5626: one model, the
+right-hand tiles mapped, the left flagged); 4 5443 draw_z_rpg (2544 / 2545, orb 12003 / 18143-18144: check for a zoom
+mode before scope tags); 5 5387 DISP_zax_pike (tilenum 2573-2576, thrown); 6 5386 draw_zax_shrinker (2554-2557, glow
+6240); 7 5464 DISP_zaxdevi (2510 / 2511); 8 5450 the shared displaytripbomb (read it before tracing the briefcase);
+9 5385 draw_petrify (2549-2553). Slots 10 / 11 (detonator, expander) have no WEAPON_TILE: outside the loadout.
 
 | AMC item | State |
 | --- | --- |
