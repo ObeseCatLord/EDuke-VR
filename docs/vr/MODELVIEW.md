@@ -25,6 +25,10 @@ python3 tools/vr/modelview.py --pack work/release-1.0c/make_release/eduke32-vr/v
 python3 tools/vr/modelview.py --assets work/vx/assets --pack-dir voxel-original --out work/mv --weapons chaingun --watch
 # A HUD frame (fire_NN, reload_NN, alt_NN, ...: the model's frame names are listed in OUT/<weapon>.txt):
 python3 tools/vr/modelview.py --pack PACK --out work/mv --weapons pistol --frame fire_03 --frame reload_08
+# Other games on EDuke32 (their own data, the pack's game overlay / AA set, their HUD-tile maps):
+python3 tools/vr/modelview.py --assets work/vx/assets --out work/mv --weapons fury:list,awol:list,aa:list   # what each set holds
+python3 tools/vr/modelview.py --assets work/vx/assets --out work/mv --weapons fury:loverboy/210,fury:hud=6006 --frame hud:5960
+python3 tools/vr/modelview.py --assets work/vx/assets --out work/mv --weapons awol:beretta,aa:glock
 # Check against lab captures of the same views (lab shots are named <weapon>-fp/side/top/left/thumb/back.png):
 python3 tools/vr/modelview.py --pack PACK --out work/mv --weapons pistol,vacation:chaingun --no-support \
     --compare base=work/shots/rb --compare vacation=work/shots/rv
@@ -35,6 +39,25 @@ python3 tools/vr/modelview.py --pack PACK --out work/mv --weapons pistol,vacatio
   name with `vacation:`, `dukedc:` or `nwinter:` for an add-on reskin. That set's process loads the
   add-on's GRP, so the pack's add-on overlay applies exactly as in the game. Use `tile=N` for any
   held-model tile. Each game set runs as its own game process, and the sets run in parallel.
+- Other games: prefix `fury:` (Ion Fury), `awol:` (A.W.O.L.) or `aa:` (Alien Armageddon 5.66). The set's
+  process starts that game's own data the way `eduke32-vr-play` does:
+  - Ion Fury: `-j <install> -j package/vr/games/fury -gamegrp fury.grp`, so the pack's `fury` game
+    overlay loads (found by `fury.def`) with its DEF, hand rig and HUD-tile map.
+  - A.W.O.L.: the same with `awol.grp` (overlay found by `data/awol_names.con`).
+  - Alien Armageddon: Duke's GRP plus `-j <install> -j package/vr/aa566 -g AA.grp -x eduke32_vr_aa566.con`,
+    so `vrpack_aa.def`, `hand-rig-aa.txt` and `hud-model-map-aa.txt` load.
+  - Install folders: `--fury-dir` (default the Steam folder), `--awol-dir` (`~/LargeGames/Games/awol`),
+    `--aa-dir` (`~/LargeGames/Games/alien_armageddon_566`). They are read-only in the sandbox.
+- Names in any set:
+  - `NAME`: the model the set's hand rig holds as `hold_NAME`, or as the only `hold_*_NAME`
+    (`fury:loverboy` is `hold_fury_loverboy`).
+  - `hud=N`: the model HUD tile N shows, in the frame the HUD-tile map names for it.
+  - `tile=N`: a held-model tile.
+  - `/N` after any of them: the pickup sprite tile to compare in the `pickup` view (`fury:loverboy/210`).
+  - `SET:list`: write `OUT/<set>-list.txt`, every hold (tile, name, model) and the HUD-tile map
+    (HUD tile, model tile, frame name), without rendering.
+- `--frame hud:N` shows the frame HUD tile N maps to, for the weapons whose model that HUD tile shows
+  (others skip it); the report names it (`frame fire_02 2 from hud:5960`).
 - `--views` lists the views to render. The default is all of them.
   - Lab views: `eye`, `side`, `top`, `left`, `back`, `thumb`. These use the lab's `mkscene2.py` head poses,
     left eye, 63 mm IPD and field of view. The `eye` view is the lab's `fp` view.
@@ -189,12 +212,9 @@ The tool never launches anything on the desktop and never needs the lab lock. Li
 
 - The full IK body (`ikbody` rigs) is not drawn. The voxel-original rig has none; with such a rig the
   game would draw wrist-cut hands and the body's arms.
-- Supported sets: the base game and the official add-ons. Mods are not supported yet:
-
-  - Alien Armageddon's arsenal is in `vrpack_aa.def` and `hand-rig-aa.txt`, which load only when AA runs.
-  - A.W.O.L. loads its pack overlay and HUD-tile map (`hud-model-map`) only with its own game data.
-
-  Both need the wrapper to start those games (the `-j` and `-x` arguments of `eduke32-vr-play`). The
-  engine side would not change: give the held-model tile with `tile=N` and frame names with `--frame`.
+- Game start-up time differs by set: base about 0.6 s, Ion Fury and A.W.O.L. about 2.5-3 s, Alien
+  Armageddon about 9 s (its scripts). Sets run in parallel. Not wired up: Demon Throne and AMC Squad
+  (AMC needs the `eduke32-xr-amc` build).
+- AA's other playable characters (`pchar` 1-7) have their own hands; the viewer shows Duke's (pchar 0).
 - `--watch` starts a new game process for each change (about a second). Models are not reloaded inside
   a running game.

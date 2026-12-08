@@ -52,6 +52,11 @@ WEAPONS = {'pistol': (1, 21, 21), 'shotgun': (2, 30022, 28), 'chaingun': (3, 300
            'tripbomb': (8, 30028, 27), 'freezer': (9, 30029, 24), 'detonator': (10, 30030, -1),
            'expander': (11, 30031, 32), 'flamethrower': (12, 30032, 5134)}
 ADDONS = {'vacation': 'vacation.grp', 'dukedc': 'dukedc.grp', 'nwinter': 'nwinter.grp'}
+# Games on EDuke32, started as eduke32-vr-play starts them (the pack's game overlay / AA set loads with them):
+# install folder option, default folder, main data file.
+GAMES = {'fury': ('--fury-dir', Path.home() / '.local/share/Steam/steamapps/common/Ion Fury', 'fury.grp'),
+         'awol': ('--awol-dir', Path.home() / 'LargeGames/Games/awol', 'awol.grp'),
+         'aa': ('--aa-dir', Path.home() / 'LargeGames/Games/alien_armageddon_566', 'AA.grp')}
 # work/vx2/mkscene2.py, the lab's close looks: [x, y, z, yaw, pitch, roll] (smoke_xr_scene.py quat()).
 GRIP = [0.15, 1.30, -0.40, 0, 0, 0]
 OFFHAND = [-0.45, 0.9, 0.1, 0, 0, 0]
@@ -91,6 +96,8 @@ def parse():
     p.add_argument('--frame', action='append', default=[], help='extra model frame to show (eye + side)')
     p.add_argument('--grp', type=Path, default=Path.home() / '.config/eduke32/DUKE3D.GRP')
     p.add_argument('--binary', type=Path, default=REPO / 'eduke32-xr')
+    for game, (option, folder, _) in GAMES.items():
+        p.add_argument(option, type=Path, default=folder, help=f'{game} install folder')
     p.add_argument('--size', default='1280x800', help='image size (the lab captures are 1280x800)')
     p.add_argument('--shade', type=int, default=0, help='model shade (the game uses the player sector\'s, up to 24)')
     p.add_argument('--trigger', type=float, default=0.0, help='trigger pull 0..1 (index finger curl)')
@@ -107,21 +114,39 @@ def parse():
     return p.parse_args()
 
 
+def frame_label(frame):
+    return frame.replace(':', '')   # hud:5153 -> hud5153 in file names
+
+
 def weapon_list(text):
+    """-> items: set (base, an add-on or a game), label, name, what (the engine's model spec), sprite.
+
+    NAME / ADDON:NAME for the base weapons; for any set also hold:NAME, i.e. a bare name the set's hand rig
+    holds as hold_NAME (e.g. fury:loverboy, aa:glock, awol:beretta), hud=N (the model and frame HUD tile N
+    shows) or tile=N; a /N suffix names the pickup sprite tile to compare (fury:loverboy/210)."""
     out = []
     for item in [w.strip() for w in text.split(',') if w.strip()]:
-        addon, _, name = item.rpartition(':')
-        if addon and addon not in ADDONS:
-            raise SystemExit(f'modelview: unknown add-on {addon!r} (known: {", ".join(ADDONS)})')
-        if name.startswith('tile='):
-            tile = int(name[5:])
-            out.append(dict(set=addon or 'base', label=f'{addon + "-" if addon else ""}tile{tile}', name=name, tile=tile, sprite=-1))
-        elif name in WEAPONS:
-            _, tile, sprite = WEAPONS[name]
-            out.append(dict(set=addon or 'base', label=f'{addon + "-" if addon else ""}{name}', name=name, tile=tile,
-                            sprite=sprite))   # an add-on's GRP carries its own pickup art on the stock tile
+        prefix, _, name = item.rpartition(':')
+        if prefix and prefix not in ADDONS and prefix not in GAMES:
+            raise SystemExit(f'modelview: unknown set {prefix!r} (add-ons: {", ".join(ADDONS)}; games: {", ".join(GAMES)})')
+        name, _, sprite_text = name.partition('/')
+        sprite = int(sprite_text) if sprite_text else -1
+        dash = f'{prefix}-' if prefix else ''
+        if name == 'list':   # only the set's list file (held models by hold name, HUD-tile map)
+            what, label = None, f'{dash}list'
+        elif name.startswith('tile='):
+            what, label = name[5:], f'{dash}tile{name[5:]}'
+        elif name.startswith('hud='):
+            what, label = f'hud:{name[4:]}', f'{dash}hud{name[4:]}'
+        elif name in WEAPONS and prefix not in GAMES:
+            _, tile, stock = WEAPONS[name]
+            what, label = str(tile), f'{dash}{name}'
+            sprite = stock if sprite < 0 else sprite   # an add-on's GRP carries its own pickup art on the stock tile
+        elif name.replace('_', '').isalnum():
+            what, label = f'hold:{name}', f'{dash}{name}'
         else:
-            raise SystemExit(f'modelview: unknown weapon {name!r} (known: {", ".join(WEAPONS)}, tile=N)')
+            raise SystemExit(f'modelview: bad weapon {item!r}')
+        out.append(dict(set=prefix or 'base', label=label, name=name, what=what, sprite=sprite))
     return out
 
 
@@ -182,6 +207,10 @@ def run_once(args, out):
         inner += ['--compare', f'{s}={Path(d).resolve()}']
         inputs.append(Path(d).resolve())
     inner += ['--grp', str(args.grp.resolve()), '--binary', str(args.binary.resolve())]
+    for game, (option, _, _) in GAMES.items():
+        folder = getattr(args, option[2:].replace('-', '_'))
+        inner.append(f'{option}={folder.resolve()}')
+        inputs.append(folder.resolve())
     inner += [flag for flag, on in (('--no-support', args.no_support), ('--offhand', args.offhand),
                                     ('--keep-ppm', args.keep_ppm)) if on]
     start = time.monotonic()
@@ -300,18 +329,18 @@ def write_map(path):
 
 
 def spec_text(args, out_dir, items, width, height):
-    lines = [f'size {width} {height}', f'out {out_dir}', 'map modelview.map', f'shade {args.shade}', 'hand 1',
+    lines = [f'size {width} {height}', f'out {out_dir}', f'list {out_dir}/{items[0]["set"]}-list.txt', 'map modelview.map', f'shade {args.shade}', 'hand 1',
              'eye left', 'ipd 0.063', f'key {KEY[0]} {KEY[1]} {KEY[2]}']
     views = [v.strip() for v in args.views.split(',') if v.strip()]
     shift = [float(v) for v in args.offset.split(',')]
     if len(shift) != 3:
         raise SystemExit('modelview: --offset takes X,Y,Z')
     moved = lambda pose: [pose[0] + shift[0], pose[1] + shift[1], pose[2] + shift[2]] + list(pose[3:])  # noqa: E731
-    for item in items:
-        frames = [('rest', item['label'], views)] + [(f, f'{item["label"]}@{f}', [v for v in ('eye', 'side') if v in views] or ['eye'])
-                                                      for f in args.frame]
+    for item in [i for i in items if i['what']]:
+        frames = [('rest', item['label'], views)] + [(f, f'{item["label"]}@{frame_label(f)}',
+                                                       [v for v in ('eye', 'side') if v in views] or ['eye']) for f in args.frame]
         for frame, label, frame_views in frames:
-            lines += [f'weapon {label} {item["tile"]} {frame}', 'grip ' + ' '.join(map(str, moved(GRIP))),
+            lines += [f'weapon {label} {item["what"]} {frame}', 'grip ' + ' '.join(map(str, moved(GRIP))),
                       f'support {0 if args.no_support else 1}', f'trigger {args.trigger}']
             if args.offhand:
                 lines.append('offhand ' + ' '.join(map(str, moved(OFFHAND))))
@@ -367,13 +396,26 @@ def run_set(args, out, set_name, items, display, width, height, procs):
                                       f'ScreenWidth = {width}\n')
     grp = args.grp
     (work / 'grp' / grp.name).symlink_to(grp)
-    extra = []
-    if set_name != 'base':
+    # The game data, as eduke32-vr-play passes it (package/vr/games/<game> is the game's VR profile).
+    data = ['-j', str(work / 'grp'), '-gamegrp', grp.name]
+    if set_name in ADDONS:
         addon = grp.parent / ADDONS[set_name]
         if not addon.is_file():
             raise SystemExit(f'modelview: {set_name} needs {addon}')
         (work / 'grp' / addon.name).symlink_to(addon)
-        extra = ['-grp', addon.name]
+        data += ['-grp', addon.name]
+    elif set_name == 'aa':
+        folder = getattr(args, 'aa_dir')
+        if not (folder / 'AA.grp').is_file():
+            raise SystemExit(f'modelview: no AA.grp in {folder} (--aa-dir)')
+        data += ['-j', str(folder), '-j', str(REPO / 'package/vr/aa566'), '-g', str(folder / 'AA.grp'), '-x', 'eduke32_vr_aa566.con']
+    elif set_name in GAMES:
+        folder = getattr(args, f'{set_name}_dir')
+        main = GAMES[set_name][2]
+        if not (folder / main).is_file():
+            raise SystemExit(f'modelview: no {main} in {folder} ({GAMES[set_name][0]})')
+        data = ['-j', str(folder)] + (['-j', str(REPO / 'package/vr/games' / set_name)]
+                                      if (REPO / 'package/vr/games' / set_name).is_dir() else []) + ['-gamegrp', main]
     (work / 'spec.txt').write_text(spec_text(args, out, items, width, height))
     env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': os.environ.get('HOME', str(work)), 'DISPLAY': display,
            'SDL_VIDEODRIVER': 'x11', 'SDL_AUDIODRIVER': 'dummy', 'XDG_SESSION_TYPE': 'x11',
@@ -381,7 +423,7 @@ def run_set(args, out, set_name, items, display, width, height, procs):
            'XDG_CACHE_HOME': str(out / '.mv' / 'cache'), 'MESA_SHADER_CACHE_DIR': str(out / '.mv' / 'mesa-cache'),
            **SOFTWARE_GL, 'EDUKE32_TEST_PRIVATE_WINDOW': '1', 'EDUKE32_XR_MODELS': '1'}
     command = [str(args.binary), '-usecwd', '-nosetup', '-noautoload', '-nologo', '-ns', '-nm',
-               '-j', str(out / '.mv' / 'root'), '-j', str(work / 'grp'), '-j', str(work), '-gamegrp', grp.name, *extra,
+               '-j', str(out / '.mv' / 'root'), '-j', str(work), *data,
                '-vrpack', args.pack_name, '-vrmodelview', str(work / 'spec.txt')]
     log = (work / 'game.log').open('w')
     proc = subprocess.Popen(command, cwd=work, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
@@ -595,10 +637,13 @@ def inside(args):
         if 'OpenGL driver: llvmpipe' not in log:   # the game must have rendered in software
             summary['sets'][set_name]['exit'] = summary['sets'][set_name]['exit'] or 4
             summary['sets'][set_name]['error'] = 'the game did not report the llvmpipe software renderer'
-    for item in items:
-        labels = [item['label']] + [f'{item["label"]}@{f}' for f in args.frame]
+    for item in [i for i in items if i['what']]:
+        labels = [item['label']] + [f'{item["label"]}@{frame_label(f)}' for f in args.frame]
         for label in labels:
             report = read_report(out / f'{label}.txt')
+            if 'skipped' in report:   # --frame hud:N of another weapon
+                (out / f'{label}.txt').unlink()
+                continue
             entry = {'report': str(out / f'{label}.txt')}
             pngs = []
             for view, value in report.get('views', {}).items():   # (orbit:... views are named orbit_...)

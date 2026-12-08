@@ -5516,8 +5516,8 @@ struct MvView
 };
 struct MvWeapon
 {
-    std::string label, frame="rest";
-    int tile=-1, sprite=-1;
+    std::string label, frame="rest", what;   // what: a tile number, hold:NAME (the rig's hold_NAME) or hud:N (HUD tile N's model)
+    int sprite=-1;
     bool support=true, offhand=false;
     float trigger=0.f;
     float grip[6]{.15f,1.30f,-.40f,0,0,0};
@@ -5529,7 +5529,7 @@ struct MvSpec
     int width=1280, height=800, shade=0, hand=1, eye=-1;   // eye: -1 left, 1 right, 0 centre
     float ipd=.063f;
     uint8_t key[3]={255,0,255};
-    std::string out=".", map="modelview.map";
+    std::string out=".", map="modelview.map", list;
     std::vector<MvWeapon> weapons;
 };
 
@@ -5559,6 +5559,7 @@ static bool mvReadSpec(char const *path, MvSpec &spec, std::string &error)
         auto six=[&](char const *rest,float *v) { return std::sscanf(rest,"%*s %f %f %f %f %f %f",v,v+1,v+2,v+3,v+4,v+5)==6; };
         if (!Bstrcmp(word,"size")) good=std::sscanf(line,"%*s %d %d",&spec.width,&spec.height)==2 && spec.width>=64 && spec.height>=64;
         else if (!Bstrcmp(word,"out")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.out=name; }
+        else if (!Bstrcmp(word,"list")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.list=name; }
         else if (!Bstrcmp(word,"map")) { good=std::sscanf(line,"%*s %255s",name)==1; spec.map=name; }
         else if (!Bstrcmp(word,"shade")) good=std::sscanf(line,"%*s %d",&spec.shade)==1;
         else if (!Bstrcmp(word,"hand")) good=std::sscanf(line,"%*s %d",&spec.hand)==1 && unsigned(spec.hand)<2;
@@ -5572,9 +5573,9 @@ static bool mvReadSpec(char const *path, MvSpec &spec, std::string &error)
         else if (!Bstrcmp(word,"weapon"))
         {
             MvWeapon weapon;
-            char frame[64]="rest";
-            good=std::sscanf(line,"%*s %255s %d %63s",name,&weapon.tile,frame)>=2;
-            weapon.label=name; weapon.frame=frame;
+            char frame[64]="rest", what[96]="";
+            good=std::sscanf(line,"%*s %255s %95s %63s",name,what,frame)>=2;
+            weapon.label=name; weapon.frame=frame; weapon.what=what;
             spec.weapons.push_back(weapon);
         }
         else if (!w) good=false;
@@ -5730,6 +5731,26 @@ static int mvRun(char const *specPath)
     Camera const body{{0,0,0},0,F16(100),0,0.f};
     if (updatesector(0,0,&sector), sector!=0) { LOG_F(ERROR,"Model view: the board's sector 0 must hold the origin."); return 3; }
     auto const *rig=handRig();
+    bool const hudMap=loadHudModelMap();
+    // A HUD tile's model and the model frame it shows (the game's HUD-frame-driven animation).
+    auto const hudFrame=[&](int hud) -> std::string {
+        if (!hudMap || unsigned(hud)>=MAXTILES || hudModelFrame[hud]<0) return "";
+        return hudFrameNames[hudModelFrame[hud]];
+    };
+    if (!spec.list.empty())
+        if (FILE *list=std::fopen(spec.list.c_str(),"w"))
+        {
+            // What this game set loaded: held models by hold name, and the HUD-tile map.
+            std::fprintf(list,"rig %s\n",rig ? "yes" : "no");
+            if (rig)
+                for (auto const &h:rig->holds)
+                    std::fprintf(list,"hold %d %s model=%d\n",h.first,h.second.c_str(),md_tilehasmodel(h.first,0));
+            if (hudMap)
+                for (int hud=0;hud<MAXTILES;++hud)
+                    if (hudModelMap[hud]>=0)
+                        std::fprintf(list,"hud %d %d %s\n",hud,hudModelMap[hud],hudFrame(hud).empty() ? "-" : hudFrame(hud).c_str());
+            std::fclose(list);
+        }
     double const setup=mvNow();
     LOG_F(INFO,"Model view: setup %.0f ms (startup before it is not counted), %zu weapons.",setup-start,spec.weapons.size());
     int failures=0;
@@ -5741,29 +5762,65 @@ static int mvRun(char const *specPath)
         if (!report) { LOG_F(ERROR,"Model view: cannot write %s.txt",prefix.c_str()); ++failures; continue; }
         auto fail=[&](std::string const &why) { std::fprintf(report,"error %s\n",why.c_str()); std::fclose(report);
                                                  LOG_F(ERROR,"Model view %s: %s",w.label.c_str(),why.c_str()); ++failures; };
-        int const tile=XRTileFromFile(w.tile);
+        int tile=-1;
+        std::string frameName=w.frame;
+        if (!w.what.compare(0,5,"hold:"))
+        {
+            std::string const pose="hold_"+w.what.substr(5);
+            if (rig) for (auto const &h:rig->holds) if (h.second==pose) { tile=h.first; break; }
+            // A game's holds carry its prefix (hold_fury_loverboy): a unique "_NAME" ending also names one.
+            std::string const ending="_"+w.what.substr(5);
+            int matches=0, found=-1;
+            if (tile<0 && rig)
+                for (auto const &h:rig->holds)
+                    if (h.second.size()>ending.size() && !h.second.compare(h.second.size()-ending.size(),ending.size(),ending))
+                    { ++matches; found=h.first; }
+            if (tile<0 && matches==1) tile=found;
+            if (tile<0) { fail("no "+pose+" in this set's hand rig (see the list file)"); continue; }
+        }
+        else if (!w.what.compare(0,4,"hud:"))
+        {
+            int const hud=std::atoi(w.what.c_str()+4);
+            if (!hudMap || unsigned(hud)>=MAXTILES || hudModelMap[hud]<0) { fail("HUD tile "+w.what.substr(4)+" has no model in this set's HUD-tile map"); continue; }
+            tile=hudModelMap[hud];
+            if (frameName=="rest" && !hudFrame(hud).empty()) frameName=hudFrame(hud);
+        }
+        else tile=XRTileFromFile(std::atoi(w.what.c_str()));
+        if (!frameName.compare(0,4,"hud:"))
+        {
+            int const hud=std::atoi(frameName.c_str()+4);
+            if (!hudMap || unsigned(hud)>=MAXTILES || hudModelMap[hud]<0) { fail("HUD tile "+frameName.substr(4)+" is not in this set's HUD-tile map"); continue; }
+            if (hudModelMap[hud]!=tile)   // another weapon's HUD tile: nothing to show for this one (not a failure)
+            {
+                std::fprintf(report,"skipped HUD tile %d shows model tile %d, not %d\n",hud,hudModelMap[hud],tile);
+                std::fclose(report);
+                continue;
+            }
+            frameName=hudFrame(hud).empty() ? "rest" : hudFrame(hud);
+        }
         HandModelSample held;
         held.context.modelid=unsigned(tile)<MAXTILES ? md_tilehasmodel(tile,0) : -1;
-        if (held.context.modelid<0) { fail("tile "+std::to_string(w.tile)+" has no model"); continue; }
+        if (held.context.modelid<0) { fail("tile "+std::to_string(tile)+" has no model"); continue; }
         auto const m=(md3model_t *)models[held.context.modelid];
         if (m->mdnum!=3) { fail("the model is not an MD3"); continue; }
-        std::fprintf(report,"tile %d\nmodel %d\nframes",w.tile,held.context.modelid);
+        std::fprintf(report,"tile %d\nmodel %d\nframes",tile,held.context.modelid);
         for (int i=0;i<m->numframes;++i) std::fprintf(report," %.16s",m->head.frames[i].nam);
         std::fprintf(report,"\n");
-        int frame=md3_getframeindex(held.context.modelid,w.frame.c_str());
-        std::string used=w.frame;
-        if (frame<0 && w.frame=="rest") frame=0;   // the legacy stock idle (prepareHandModel)
+        int frame=md3_getframeindex(held.context.modelid,frameName.c_str());
+        std::string used=frameName;
+        if (frame<0 && frameName=="rest") frame=0;   // the legacy stock idle (prepareHandModel)
         // As prepareHandModel: a counter-keyed set may author only key counters, and the game holds
         // the nearest earlier authored fire_NN.
         int counter=0;
-        if (frame<0 && std::sscanf(w.frame.c_str(),"fire_%d",&counter)==1)
+        if (frame<0 && std::sscanf(frameName.c_str(),"fire_%d",&counter)==1)
             for (int c=counter-1;c>0 && frame<0;--c)
             {
                 char name[16]; Bsnprintf(name,sizeof(name),"fire_%02d",c);
                 if ((frame=md3_getframeindex(held.context.modelid,name))>=0) used=name;
             }
-        if (frame<0) { fail("no frame "+w.frame); continue; }
-        std::fprintf(report,"frame %s %d%s%s\n",used.c_str(),frame,used!=w.frame ? " held for " : "",used!=w.frame ? w.frame.c_str() : "");
+        if (frame<0) { fail("no frame "+frameName); continue; }
+        std::fprintf(report,"frame %s %d%s%s%s%s\n",used.c_str(),frame,used!=frameName ? " held for " : "",used!=frameName ? frameName.c_str() : "",
+                     frameName!=w.frame ? " from " : "",frameName!=w.frame ? w.frame.c_str() : "");
         held.context.skinnum=tile2model[Ptile2tile(tile,0)].skinnum;
         held.context.cframe=held.context.nframe=frame;
         held.context.shade=spec.shade;
