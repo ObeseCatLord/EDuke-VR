@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mighty Foot boot from the Voxel Duke Nukem 3D leg gib voxels/player/1536_BOOT.kvx.
 
-python3 -I scripts/build_boot.py
+python3 -I build_boot.py [addon=vacation]      (an add-on's foot: recipes/<addon>/_boot.py -> exports/eduke32/addons/<addon>/)
 
 v6 vr_boot contract: origin at the ankle joint centre, +X toe, +Y LEFT, +Z up (true-handed, NO Y mirror),
 64 units/m, one surface `vr_boot` (shader vr_boot.png), one frame `rest`, tags tag_ankle (origin) and tag_toe
@@ -22,13 +22,13 @@ SRC = ROOT / 'source/voxels/player/1536_BOOT.kvx'
 V6_SOLE_LEN, V6_ANKLE_FROM_HEEL, V6_ANKLE_ABOVE_SOLE, V6_TOE_ABOVE_SOLE, V6_TOTAL_H = 0.313, 0.088, 0.11, 0.035, 0.344
 
 
-def recipe_boot():
-    """The pack's own boot (recipes/base/_boot.py) as a KVX-like grid in the leg gib's layout: toe toward +y,
-    z down, used when there is no Voxel Duke source (the redistributable pack)."""
+def recipe_boot(set_='base'):
+    """The pack's own boot (recipes/<set>/_boot.py) as a KVX-like grid in the leg gib's layout: toe toward +y,
+    z down, used when there is no Voxel Duke source (the redistributable pack) and for an add-on's foot."""
     import importlib.util
     import kitpalette
     from voxmodel import Model
-    spec = importlib.util.spec_from_file_location('recipe_boot', HERE / 'recipes' / 'base' / '_boot.py')
+    spec = importlib.util.spec_from_file_location('recipe_boot', HERE / 'recipes' / set_ / '_boot.py')
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     m = Model(kitpalette.palette())
@@ -41,7 +41,10 @@ def recipe_boot():
 
 def main():
     about = None
-    if SRC.is_file():
+    addon = dict(a.split('=', 1) for a in sys.argv[1:] if '=' in a).get('addon')    # addon=vacation: that add-on's foot
+    if addon:
+        k, about = recipe_boot(addon)
+    elif SRC.is_file():
         k = read_kvx(SRC)
     else:
         k, about = recipe_boot()
@@ -96,15 +99,16 @@ def main():
     front = band[band[:, 0] > tip - s * 0.5]
     toe = np.array([tip, (front[:, 1].min() + front[:, 1].max()) / 2, zt])
     tags = [dict(tag_ankle=(0.0, 0.0, 0.0), tag_toe=tuple(toe * 64))]
-    out = ROOT / 'exports/eduke32'
+    out = ROOT / 'exports/eduke32' / (f'addons/{addon}' if addon else '')
+    out.mkdir(parents=True, exist_ok=True)
     write_md3(out / 'vr_boot.md3', 'vr_boot', ['rest'], [dict(name='vr_boot', shader='vr_boot.png', tris=tris, st=m['st'],
                                                               pos=[pos], nrm=[m['nrm']])], tags)
     save_png(m['tex'], out / 'vr_boot.png')
-    rec = dict(name='boot', stem='vr_boot', source='recipes/base/_boot.py (original)' if about else 'voxels/player/1536_BOOT.kvx (leg gib; Voxel Duke Nukem 3D by Cheello, PRIVATE)',
+    rec = dict(name='boot', stem='vr_boot', source=f'recipes/{addon or "base"}/_boot.py (original)' if about else 'voxels/player/1536_BOOT.kvx (leg gib; Voxel Duke Nukem 3D by Cheello, PRIVATE)',
                metres_per_voxel=round(float(s), 5), cut_kvx_z=int(cut), bounds_m=[P.min(0).round(4).tolist(), P.max(0).round(4).tolist()],
                tags_m=dict(tag_ankle=[0, 0, 0], tag_toe=toe.round(4).tolist()), verts=len(m['st']), tris=len(tris),
                signed_volume_units3=round(vol, 1), weld=weld_check(pos, tris), atlas=list(m['stats']['atlas']))
-    (ROOT / 'metadata/assets/boot.json').write_text(json.dumps(rec, indent=1))
+    (ROOT / 'metadata/assets' / (f'{addon}_boot.json' if addon else 'boot.json')).write_text(json.dumps(rec, indent=1))
     print(rec)
 
 

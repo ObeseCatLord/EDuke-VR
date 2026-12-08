@@ -44,6 +44,14 @@ family id in `v6-original/metadata/aa_inventory.json`).
    handle of a top-handle weapon), index finger on a modelled trigger; the off hand takes the forward grip
    (`support` mark). `validate.py` fails a model whose grip is forward of its support or whose trigger is out
    of reach. A weapon really held otherwise says why: `m.option(hold_note='...')`.
+   **A closed hand comes first** (the user's review of 2026-12-07): the grip is inside a closed fist and the weapon
+   points forward along the forearm. The hand may run a little into the model if that makes the grip convincing;
+   what must not happen is a hand buried in the body, the gun poking out through the back of the hand, or an open
+   hand with the weapon lying on it. The plain solver stops every finger where it first touches the model, so a
+   palm laid against a fat body or a short stub never closes: such weapons take `hold=dict(fist={...})` (below),
+   and a weapon whose sprite has no handle the hand can close on gets one that does not change the side view (a
+   side handle sticking out across the width, as the Freezethrower's HUD frames show) or, failing that, a short
+   peg under the rear that the fist hides.
 5. **What ships.** No Voxel Duke data, ever. Alien Armageddon models built with pieces of AA's own voxels may
    ship and are listed (`AA-VOXELS.txt`, `docs/vr/PROVENANCE.md`). A pack with sprite-traced models records
    them (`pack.json` `sprite_traced`, `SPRITE-TRACED.txt`); releases ship the traced set by the user's decision
@@ -92,7 +100,34 @@ come from Voxel Duke's model (its width per column), the HUD frames and real pro
 the sprite's pixels; across the width the sprite's own rows are carried round the section with a small shift from
 line to line (Voxel Duke's mottled look), the underside takes the part's darkest tones. `m.stand_up()` stands a
 traced item on end (pipe bomb); `m.option(pitch_deg=...)` levels a sprite drawn tilted (the pistol) so the sights
-are parallel to the bore. Other games: `recipes/<game>/` with `CONTRACT = 'shotgun'` (the stock weapon it is held
+are parallel to the bore.
+
+What the sprite cannot show is added INSIDE its outline, so the side view stays the sprite (the score stays 1.00):
+`m.carve_inside(x, y, z)` cuts chambers, mouths, slots and grooves only where voxels remain on both sides (the
+shrinker's crystal chamber, the devastator's launch mouths); `m.decal('top', ...)` paints the top faces after the
+HUD frames (read-out windows, vents, ports, ribs); new parts go between the side faces (a crystal, crossbars).
+Round sections: the voxels a row leaves uncovered from above take the sprite's rows a little further in, not its
+dark outline rows (a lit crest, as on Voxel Duke's tubes); `under='mirror'` on a part gives an item that is seen
+all round (pipe bomb, pineapple, conch) the same shading below as above instead of a dark underside.
+
+`m.lay_flat()` turns a trace so the sprite faces up (a flat item seen from above: the voodoo ring's pickup).
+A round part with `crest='round'` is lit along its crest only and takes the sprite's middle rows toward its sides
+(the RPG: its sprite's pale highlight band otherwise covers the whole top). `m.decal(..., keep_side=True)` paints a
+top / underside without touching the voxels the side view shows. A part given a `z` range splits a column: the
+Freezethrower's machinery is a narrow strip (`z=(0, 12), half=5`) over the wide hull, so the plan has yellow
+shoulders either side of the bay as Voxel Duke's has.
+
+Sights: `m.iron_sights(front=dict(x=, top=), rear=dict(x=, top=), depth=, channel=, zero_m=)` cuts a front post
+(the top rows narrowed to the centre line), a rear notch between two posts and, with `channel`, a groove along the
+centre line between them, and marks `sight_front` / `sight_rear`. Put `top` on rows the sprite already has: sights
+one row proud of the sprite cost the shotgun its score. `zero_m` pitches the model by atan(sight height / range)
+so the line over the sights meets the shot at that range (`metadata/assets/<name>.json` `sights`: `zero_deg`,
+`dip_deg`; `validate.py` wants them within 0.05 degrees). Lab proof: scene `sights.json` (down the sights, then
+with the aiming laser on), and with `--env EDUKE32_XR_TEST_ADS=1` the log line `OpenXR sights: ... meets the shot
+N m ahead`.
+
+Feet: `build_boot.py` builds `recipes/base/_boot.py` (the Mighty Foot), `build_boot.py addon=vacation` builds
+`recipes/vacation/_boot.py` into the add-on overlay (`addons/vacation/vr_boot.md3`: the sandal foot). Other games: `recipes/<game>/` with `CONTRACT = 'shotgun'` (the stock weapon it is held
 like), `m.option(length_m=..., hud_tiles=[[first, last, 'rest'], ...])`; the pack carries them as a game overlay.
 
 ## The bar
@@ -170,8 +205,34 @@ Marks drive the fit to the hand:
 - `support`: where the off hand holds (a fore-end, a side handle). Default: v6's point.
 - `handlebar=True`: the grip is a horizontal side handle held palm-down; `upright=True`: a thrown / placed
   item held like a can (pipe bomb); `palm=(x, y, z)`: worn items (the hand sits at that point).
-- `hold={...}` tunes the solver (`poses.py`): `wrap_deg`, `wrist_pitch_deg`, `slide_up` (m along the grip),
-  `knuckle_gap`, `roll_deg`, `dorsal=[x, y, z]`.
+- `hold={...}` tunes the solver (`poses.py`): `wrap_deg` (default 0), `wrist_pitch_deg` (default 0), `slide_up` (m along the grip),
+  `knuckle_gap`, `roll_deg`, `dorsal=[x, y, z]`, and two modes:
+  - `fist={}` or `fist=dict(r=0.019, half=0.017, top=None, clear=None)`: the fingers close round a nominal handle
+    (a box on the grip axis through the palm point, `r` half its depth, `half` half its width, in metres) instead
+    of the model's triangles, and the thumb closes over them: a closed fist whatever the handle's shape. `top` /
+    `clear` keep the weapon above / away from the grip as an obstacle. No trigger finger is sought. The thumb
+    closes round the handle's far side (`poses.thumb_wrap`: the web on the back strap, the thumb along the far
+    panel, high, pointing forward; under the bar for a side handle held palm down), against the fingers' wrap;
+    `thumb='over'` keeps the older fold of the thumb over the index finger.
+  - **The forearm runs straight back from the grip, parallel to the bore from above and from the side** (the user's
+    review of 2026-12-07): a wrap turns the whole hand, wrist and forearm included, about the grip axis, which on
+    an upright grip cants the forearm to the left; so the defaults are no wrap and a level wrist (the hand shell's
+    forearm rides the wrist joint, which keeps the palm's orientation: a straight wrist). Check with
+    `python3 -I holdaxis.py`: per hold the forearm's yaw / pitch / roll against the bore (target 0), its offset
+    from the bore line, and how far the thumb tip has closed past the grip's centre plane (> 0 = round the far side).
+  - `worn=dict(segment='middle_proximal', at=0.5)`: nothing is held; the hand is the open relaxed pose and that
+    finger segment sits at the `palm` point (a ring's band). Use with `handlebar=True, dorsal=[0, 0, 1]` for the
+    back of the hand up, which also serves the left hand when the model is symmetric about y = 0.
+
+The off hand has its own pose on the `support` mark (`solve_supports.py`, run by the builder after the holds:
+`support_<weapon>` for both hands): a fist on a side handle (`bar`), under a pump or fore-end (`cradle`) or round an
+upright peg (`peg`), chosen from the model's shape there or named with `m.option(support_hold=dict(kind='bar'))`;
+`support_hold=False` leaves the off hand at its controller. The game shows it while the off hand's grip is held
+near the support (two-handed aiming).
+
+Looking at a hold without the lab: `preview.py holds=NAME` renders the pack's stored pose with the skinned hand
+shell exactly as the engine poses it (checked against lab captures: the weapon hand in the lab is `source=hold`,
+`--env EDUKE32_XR_TEST_HANDS=1` logs it; only the free hand follows the lab's static tracked joints).
 
 ## Part files: MagicaVoxel (`parts/<name>.vox`)
 

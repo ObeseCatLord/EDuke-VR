@@ -15,7 +15,7 @@ def by_hand(m):
 
 def traced(m):
     """Life's a Beach pickup 26 traced (61 x 38): the pineapple, round, stood on end with its leaves up."""
-    if not m.trace(26, [dict(x=(0, 60), section='round', small=1.5)], flip=True):
+    if not m.trace(26, [dict(x=(0, 60), section='round', small=1.5, under='mirror')], flip=True):
         return False
     m.stand_up()
     m.mark('grip', x=(-38, 0), y=(-14, 14), z=(26, 56))

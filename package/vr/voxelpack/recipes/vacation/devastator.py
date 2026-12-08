@@ -22,7 +22,7 @@ def by_hand(m):
 def traced(m):
     """Life's a Beach pickup 29 traced (83 x 43): the Conchanator, a round conch shell with its mouth to the
     front. The sprite shows no handle; a stub is added under it for the trigger hand."""
-    if not m.trace(29, [dict(x=(0, 82), section='round', small=1.5)]):
+    if not m.trace(29, [dict(x=(0, 82), section='round', small=1.5, under='mirror')]):
         return False
     m.material('shell', [8, 10, 12, 14, 16, 18, 21], sprite=True)
     for z in range(38, 52):
@@ -33,7 +33,8 @@ def traced(m):
     m.mark('flash_r', x=(0, 3), y=(-12, -2))
     m.mark('flash_l', x=(0, 3), y=(2, 12))
     m.mark('support', x=(20, 24), z=(37, 43))
-    m.option(length_m=0.70)
+    m.option(support_hold=dict(kind='peg'))      # how the off hand closes on it (solve_supports.py)
+    m.option(length_m=0.34, hold=dict(fist={}))   # a closed fist round the rear grip, the thumb round its far side
     return True
 
 

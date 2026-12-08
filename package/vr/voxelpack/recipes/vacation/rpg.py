@@ -34,6 +34,7 @@ def traced(m):
     m.mark('grip', x=(54, 62), y=(-2, 2), z=(24, 34))
     m.mark('muzzle', x=(0, 2))
     m.mark('support', x=(24, 28), z=(23, 29))
+    m.option(support_hold=dict(kind='peg'))      # how the off hand closes on it (solve_supports.py)
     m.option(length_m=0.56)                # the HUD shows a bundle about as thick as a forearm: 13 cm, not 20
     return True
 

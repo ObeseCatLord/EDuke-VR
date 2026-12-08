@@ -1,0 +1,169 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+-15,
+0
+],
+"left": [
+-0.25,
+1.2,
+-0.3,
+0,
+0,
+0
+],
+"right": [
+0.12,
+1.35,
+-0.42,
+25,
+0,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_weapons"
+},
+{
+"wait": 3
+},
+{
+"console": "xr_select 2"
+},
+{
+"until": "held model: weapon=2",
+"timeout": 20
+},
+{
+"wait": 1
+},
+{
+"console": "xr_select 1"
+},
+{
+"until": "held model: weapon=1",
+"timeout": 25
+},
+{
+"wait": 1.5
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"until": "OpenXR casing: .*tile=253[34]",
+"timeout": 20
+},
+{
+"capture": "casing-pistol"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "casing-pistol-b"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 2"
+},
+{
+"until": "held model: weapon=2",
+"timeout": 25
+},
+{
+"wait": 1.5
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"until": "OpenXR casing: .*tile=2535",
+"timeout": 20
+},
+{
+"capture": "casing-shotgun"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "casing-shotgun-b"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 3"
+},
+{
+"until": "held model: weapon=3",
+"timeout": 25
+},
+{
+"wait": 1.5
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 1.0
+}
+}
+},
+{
+"until": "OpenXR casing: .*tile=253[34]",
+"timeout": 20
+},
+{
+"capture": "casing-chaingun"
+},
+{
+"wait": 0.15
+},
+{
+"capture": "casing-chaingun-b"
+},
+{
+"buttons": {
+"right": {
+"trigger_value": 0.0
+}
+}
+},
+{
+"wait": 2
+}
+]

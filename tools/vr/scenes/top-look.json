@@ -1,0 +1,104 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.65,
+0,
+0,
+-62,
+0
+],
+"left": [
+-0.35,
+1.0,
+-0.1,
+0,
+0,
+0
+],
+"right": [
+0.08,
+1.12,
+-0.38,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_weapons"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 6"
+},
+{
+"until": "held model: weapon=6",
+"timeout": 25
+},
+{
+"wait": 2
+},
+{
+"capture": "top-shrinker"
+},
+{
+"console": "xr_select 11"
+},
+{
+"until": "held model: weapon=11",
+"timeout": 25
+},
+{
+"wait": 2
+},
+{
+"capture": "top-expander"
+},
+{
+"console": "xr_select 7"
+},
+{
+"until": "held model: weapon=7",
+"timeout": 25
+},
+{
+"wait": 2
+},
+{
+"capture": "top-devastator"
+},
+{
+"console": "xr_select 1"
+},
+{
+"until": "held model: weapon=1",
+"timeout": 25
+},
+{
+"wait": 2
+},
+{
+"capture": "top-pistol"
+},
+{
+"console": "xr_select 2"
+},
+{
+"until": "held model: weapon=2",
+"timeout": 25
+},
+{
+"wait": 2
+},
+{
+"capture": "top-shotgun"
+}
+]

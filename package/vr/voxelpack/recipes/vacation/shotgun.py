@@ -27,10 +27,16 @@ def traced(m):
     ], flip=True)
     if not ok:
         return False
+    # the ribbed pump handle at the front (x 0-19 under the barrel's top row): pulled out forward and pushed home
+    # with the HUD's pump frames (2616-2619, the base shotgun's counters), as a water gun's pump works
+    m.assign('pump', (0, 19), (-9, 9), (10, 24))
+    m.animate('pump', {10: dict(move=(-2, 0, 0)), 11: dict(move=(-4, 0, 0)), 12: dict(move=(-4, 0, 0)), 14: dict(move=(-2, 0, 0)), 16: {}})
     m.mark('grip', x=(50, 58), y=(-2, 2), z=(15, 24))
+    m.option(hold=dict(fist={}))           # a closed fist round the grip
     m.mark('trigger', x=(46, 49), z=(14, 16))
     m.mark('muzzle', x=(0, 2), z=(8, 14))
     m.mark('support', x=(4, 18), z=(12, 15))
+    m.option(support_hold=dict(kind='cradle'))      # how the off hand closes on it (solve_supports.py)
     m.option(flash_colours=((235, 245, 255), (120, 170, 235)))
     return True
 

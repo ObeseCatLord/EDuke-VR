@@ -7,6 +7,10 @@ with kit primitives: the round launcher tube and its glowing ribs, the round bar
 blue cells behind the rail windows, sights, the trigger guard and trigger. Nothing from Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(67, 75), z=(20, 32)))
+
 
 def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=None):
     """Paste AA's own voxel `name` resampled to up/down of its size (m.aa only offers whole-number

@@ -93,3 +93,4 @@ project.xcworkspace/
 .DS_Store
 ._*
 /source/voidwrap/sdk/
+/package/vr/__pycache__/

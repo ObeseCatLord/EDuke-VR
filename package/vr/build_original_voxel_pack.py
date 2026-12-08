@@ -33,7 +33,7 @@ SCRIPTS = HERE / 'voxelpack'
 BUILDER_VERSION = 1
 ADDONS = {'vacation': 'VACA1.MAP'}
 # Other games with weapon sets (recipes/<game>/) -> a file only that game's data has.
-GAME_SIGNATURES = {'awol': 'data/awol_names.con'}
+GAME_SIGNATURES = {'awol': 'data/awol_names.con', 'fury': 'fury.def'}
 
 
 def run(script, extra, cwd, env, label):
@@ -59,6 +59,7 @@ def main():
                         'pickup sprites, so the models match the sprites exactly; the built pack then holds sprite-derived '
                         'art of that game data (pack.json "sprite_traced")')
     parser.add_argument('--awol', type=Path, help='an A.W.O.L. install folder: also build its weapons (recipes/awol) from its loadout icons')
+    parser.add_argument('--fury', type=Path, help='an Ion Fury install folder (fury.grp): also build its weapons (recipes/fury) from its pickup sprites')
     parser.add_argument('--sets', default='base,vacation,aa', help='recipe sets to build (default: all)')
     parser.add_argument('--jobs', type=int, default=max(1, min(12, (os.cpu_count() or 4) - 2)))
     parser.add_argument('--update', default='', help='comma-separated recipes (set/name) to rebuild in place')
@@ -86,6 +87,11 @@ def main():
     if args.awol:
         env['EDUKE32_GAME_AWOL'] = str(args.awol.resolve())
         args.sets += ',awol'
+    if args.release:          # other games' sets: only the recipes marked finished (RELEASE = True; build_recipes.recipes)
+        env['EDUKE32_VOXEL_RELEASE'] = '1'
+    if args.fury:
+        env['EDUKE32_GAME_FURY'] = str(args.fury.resolve())
+        args.sets += ',fury'
     aa = None
     if args.aa:
         sys.path.insert(0, str(SCRIPTS))
@@ -105,7 +111,9 @@ def main():
     else:
         out = run('build_recipes.py', [f'sets={sets}'], stage, env, 'modelling the weapons from their recipes')
         run('build_boot.py', [], stage, env, 'modelling the Mighty Foot')
-        run('build_hands.py', ['chars=all'], stage, env, 'voxelising the hands (Duke and the Alien Armageddon characters)')
+        if 'vacation' in sets.split(',') and any((stage / 'exports/eduke32/addons/vacation').glob('*.md3')):
+            run('build_boot.py', ['addon=vacation'], stage, env, "modelling Life's a Beach's sandal foot")
+        run('build_hands.py', ['chars=all'], stage, env, "voxelising the hands (Duke, the Alien Armageddon characters, Ion Fury's Shelly)")
     print(''.join(line + '\n' for line in out.splitlines() if 'skipped' in line), end='')
     if not args.no_holds:
         metas = {p.stem: json.loads(p.read_text()) for p in (stage / 'metadata/assets').glob('*.json')}
@@ -117,6 +125,8 @@ def main():
             run('solve_holds.py', ['names=' + ','.join(base), f'jobs={args.jobs}'], stage, env, f'solving {len(base)} hand poses')
         if aa_names:
             run('solve_holds.py', ['aa=' + ','.join(aa_names), f'jobs={args.jobs}'], stage, env, f'solving {len(aa_names)} Alien Armageddon hand poses')
+        if base:
+            run('solve_supports.py', ['names=' + ','.join(base)], stage, env, 'solving the off hand on the supports')
     if not (stage / 'metadata/hand_poses_flat.json').is_file():      # no holds solved yet: the contract's own
         shutil.copy2(assets / 'v6-original/metadata/hand_poses_flat.json', stage / 'metadata/hand_poses_flat.json')
     addons = {n: sig for n, sig in ADDONS.items() if any((stage / 'exports/eduke32/addons' / n).glob('*.md3'))}

@@ -57,6 +57,10 @@ def main():
     parser.add_argument('--awol', type=Path, default=Path.home() / 'LargeGames/Games/awol',
                         help='the release builder\'s A.W.O.L. install: its weapons are traced from its loadout icons into the '
                         'voxel set (left out, with a note, when the folder is missing)')
+    parser.add_argument('--fury', type=Path, default=None,
+                        help='OPT-IN: an Ion Fury install (fury.grp): its finished weapons (recipes/fury with RELEASE = True) are '
+                        'built from Ion Fury\'s own voxel models into the voxel set. Off by default: shipping models made from '
+                        'the game\'s voxels needs the user\'s explicit decision (as for Alien Armageddon\'s --aa)')
     parser.add_argument('--voxel-sets', default='base,vacation', help='recipe sets of the voxel set (default: the traced ones; '
                         'aa = the Alien Armageddon drafts, not traced yet)')
     parser.add_argument('--hand-modelled', action='store_true', help='build the voxel set without game data: the recipes\' '
@@ -167,6 +171,7 @@ def main():
                                   str(out / 'duke-vr-assets'), '--out', str(game / 'vrpacks'), '--zip', '--release',
                                   '--sets', args.voxel_sets + (',aa' if args.aa and 'aa' not in args.voxel_sets else ''),
                                   *(['--awol', str(args.awol)] if args.awol.is_dir() and not args.hand_modelled else []),
+                                  *(['--fury', str(args.fury)] if args.fury and (args.fury / 'fury.grp').is_file() and not args.hand_modelled else []),
                                   *(['--aa', str(args.aa)] if args.aa else []),
                                   *([] if args.hand_modelled else ['--game-data', str(args.game_data)])], capture_output=True, text=True)
         if run.returncode:

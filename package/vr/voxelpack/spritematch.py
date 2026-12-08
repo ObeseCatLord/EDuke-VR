@@ -31,6 +31,11 @@ PICKUPS = {'pistol': (21, '21_PISTOL'), 'shotgun': (28, '28_SHOTGUN'), 'chaingun
            'pipebomb': (26, '26_PIPE'), 'shrinker': (25, '25_SHRINK'), 'devastator': (29, '29_DEVASTATOR'),
            'tripbomb': (27, '27_TRIPBOMB'), 'freezer': (24, '24_FREEZE'), 'expander': (32, '32_EXPANDER'),
            'flamethrower': (5134, None)}
+# Ion Fury (recipes=fury; its art from EDUKE32_GAME_FURY): pickup tile and the game's own pickup voxel (vd= a folder
+# with the game's voxels/*.kvx, read for the comparison only: never copied into a model)
+PICKUPS_FURY = {'electrifryer': (209, '209_BATON'), 'loverboy': (210, '210_LOVERBOY'), 'ionbow': (220, '220_CROSSBOW'),
+                'chaingun': (221, '221_MINIGUN'), 'clusterpuck': (222, '222_LAM'), 'disperser': (224, '224_SHOTGUN'),
+                'penetrator': (230, '230_SMG'), 'grenadelauncher': (231, '231_GRLAUNCHER'), 'bowlingbomb': (232, '232_BOMB')}
 
 
 def side(grid):
@@ -164,12 +169,18 @@ def main():
     args = dict(a.split('=', 1) for a in sys.argv[2:])
     import spritecolour
     from kvx import read_kvx
-    tiles, pal = spritecolour.tiles_and_palette(args)
     set_ = args.get('recipes', 'base')
-    names = args.get('names', ','.join(PICKUPS)).split(',')
+    table = PICKUPS_FURY if set_ == 'fury' else PICKUPS
+    if set_ == 'fury':
+        import build_recipes
+        ftiles, pal = build_recipes.game_art('fury')
+        tiles = {t: (ftiles[t],) for t, _ in table.values() if ftiles[t] is not None}
+    else:
+        tiles, pal = spritecolour.tiles_and_palette(args)
+    names = args.get('names', ','.join(table)).split(',')
     scores = {}
     for name in names:
-        tile, vdfile = PICKUPS[name]
+        tile, vdfile = table[name]
         if tile not in tiles:
             continue
         sprite = tiles[tile][0].astype(np.int16)
@@ -178,7 +189,12 @@ def main():
             import build_recipes
             m, _ = build_recipes.model(set_, name)
             k, _, _ = m.export()
-            cols.append(('model', side(k['grid']), k['palette']))
+            if m.options.get('sprite_view') == 'top':          # a trace laid flat (Model.lay_flat): the sprite is its top
+                if m.traced and int(m.traced[0]) in tiles:     # ... of the tile it traces (the red ring traces the green one's)
+                    sprite = tiles[int(m.traced[0])][0].astype(np.int16)
+                cols.append(('model', faces(k['grid'])['top'][::-1], k['palette']))
+            else:
+                cols.append(('model', side(k['grid']), k['palette']))
         except (FileNotFoundError, RuntimeError, ValueError) as error:
             print(name, 'no recipe model:', error)
         if args.get('vd') and vdfile and (Path(args['vd']) / f'{vdfile}.kvx').is_file():

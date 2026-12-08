@@ -92,3 +92,6 @@ crosshair 5627 scale 3
 # is armed in the hand instead of thrown at once: hold the trigger, swing, release (Throw_Grenade, stock Steroids;
 # the gadget line above says `throw`).
 melee 0 swing hit 10 cycle 19 throwkey NightVision
+
+# Picture-in-picture scope: the RPG-7's PGO-7 optic magnifies 2.7 times (models with tag_scope / tag_scope_eye).
+scope 2.7

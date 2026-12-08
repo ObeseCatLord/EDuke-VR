@@ -31,6 +31,10 @@ def blender(md3, out, frame, views=None, tiles=None):
         cmd.append('views=' + ';'.join(f'{n}:{",".join(str(c) for c in v)}' for n, v in views))
     if tiles:
         cmd.append(f'tiles={tiles}')
+    # Never let a sheet render touch the real GPU: Blender runs in a bwrap with a bare /dev (no /dev/nvidia*,
+    # no /dev/dri), so it can only use Mesa's software rasteriser.
+    cmd = ['bwrap', '--ro-bind', '/', '/', '--bind', str(Path(out).resolve().parent), str(Path(out).resolve().parent),
+           '--bind', '/tmp', '/tmp', '--dev', '/dev', '--proc', '/proc', '--die-with-parent'] + cmd
     run = subprocess.run(cmd, env=ENV, capture_output=True, text=True, timeout=600)
     if not Path(out).is_file():
         raise SystemExit('modelsheet: Blender did not render:\n' + run.stdout[-1500:] + run.stderr[-1500:])

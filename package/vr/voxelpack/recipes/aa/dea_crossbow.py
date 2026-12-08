@@ -9,6 +9,10 @@ fine as Voxel Duke's long guns). Drawn with kit primitives in this recipe: the s
 drum (the pickup voxel only has a low hump there), the grip, trigger and ring guard (lost in the
 resampling), the lamp. Nothing from Voxel Duke, no part files.
 """
+
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(100, 110), z=(22, 34)))
 from pathlib import Path
 import numpy as np
 

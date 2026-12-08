@@ -20,15 +20,15 @@ def by_hand(m):
             {'o': ['gunmetal', 2], '.': ['white', 4], 'x': ['black', 2]})
     m.paint((-8, 8), (-8, 8), (0, 0), 'gunmetal', shade=3)                 # seam
     m.mark('grip', x=(-8, 8), y=(-8, 8), z=(-4, 14))
-    m.option(upright=True, scale_axis=2, muzzle='v6')
+    m.option(upright=True, scale_axis=2, muzzle='v6', hold=dict(fist=dict(r=0.04, half=0.04)))   # a fist round the 8-9 cm can, the thumb round its far side
 
 def traced(m):
     """Pickup 26 traced (86 x 38): a round pipe (each column a circle), then stood on end, as it is held."""
-    if not m.trace(26, [dict(x=(0, 85), section='round')]):
+    if not m.trace(26, [dict(x=(0, 85), section='round', under='mirror')]):
         return False
     m.stand_up()
     m.mark('grip', x=(-38, 0), y=(-14, 14), z=(30, 66))
-    m.option(upright=True, scale_axis=2, muzzle='v6')
+    m.option(upright=True, scale_axis=2, muzzle='v6', hold=dict(fist=dict(r=0.04, half=0.04)))   # a fist round the 8-9 cm can, the thumb round its far side
     return True
 
 

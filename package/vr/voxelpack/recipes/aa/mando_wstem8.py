@@ -7,6 +7,10 @@ handle. All original parts (parts/aa_wstem8_*.vox, drawn by parts/src/aa_wstem8.
 mando_secondgun (a 12-voxel slab) was used as reference only; nothing from Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(72, 80), z=(9, 18)), grip_axis=(0.6, 1.0))
+
 VENT = ['ooooo',
         'okoko',
         'okoko',

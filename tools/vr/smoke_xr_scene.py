@@ -11,6 +11,9 @@ step list against the Monado remote (a Valve Index pair), capturing both eyes wh
    {"capture": "name"}, {"stats": "label"},
    {"swing": {"hand": "right", "from": [x, y, z, yaw, pitch, roll], "to": [...], "time": 0.2, "speed": 6}}]
 
+"until" looks at what the game logged after the step began, or after the last console / keys step or a step
+with "mark": true; "from_start": true looks at the whole log.
+
 With --server PORT the level runs on a dedicated co-op server (same binary, flat) that the VR game
 joins; {"server": "net_givekeys"} types a server console command and "until" with
 "log": "server" waits on the server's log. --bots N adds N flat players (no input) who join after
@@ -246,6 +249,10 @@ def main():
                         time.sleep(float(sw.get('hold', .6)))
                     hand.linear_velocity.x = hand.linear_velocity.y = hand.linear_velocity.z = 0.0
                     remote.send()
+                if step.get('mark'):
+                    # {"buttons": ..., "mark": true}: a following 'until' also sees what this step logged at once
+                    # (a weapon switch can log its line before the next step starts).
+                    console_mark = len(text())
                 if 'buttons' in step:
                     for side, fields in step['buttons'].items():
                         hand = getattr(packet, side)

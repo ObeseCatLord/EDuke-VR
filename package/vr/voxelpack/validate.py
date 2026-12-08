@@ -26,7 +26,7 @@ EXP = ROOT / 'exports/eduke32'
 # outward as stored: positive signed volume in file coordinates. (Measuring those two mirrored let an
 # inside-out third-person Duke pass: other players and corpses showed their backs through their fronts.)
 
-def check(stem, v6_stem=None):
+def check(stem, v6_stem=None, meta_name=None):
     """v6_stem: the v6 file whose contract the model follows when it is not its namesake (an add-on reskin
     follows the base weapon's)."""
     m = read(EXP / f'{stem}.md3')
@@ -40,16 +40,22 @@ def check(stem, v6_stem=None):
     # the contract's frames, in order; a model with moving parts may author more counters between them
     if [f for f in fn if f in vfn] != vfn:
         E.append(f'frames differ: {fn} vs {vfn}')
-    meta = ROOT / 'metadata/assets' / (stem.replace('addons/', '').replace('/vr_', '_').replace('aa/', 'aa_').replace('vr_', '') + '.json')
+    meta = ROOT / 'metadata/assets' / ((meta_name or stem.replace('addons/', '').replace('/vr_', '_').replace('aa/', 'aa_').replace('vr_', '')) + '.json')
     if meta.is_file():
         sights = json.loads(meta.read_text()).get('sights') or {}
         res['sights'] = sights
-        if sights.get('off_bore_deg', 0) > 0.3:
+        if sights.get('zero_m'):          # a converging zero: the line dips by atan(sight height / zero range)
+            if abs(sights.get('dip_deg', 0) - sights['zero_deg']) > 0.05:
+                E.append(f"sight line dips {sights.get('dip_deg')} degrees, not the {sights['zero_deg']} of its {sights['zero_m']} m zero")
+        elif sights.get('off_bore_deg', 0) > 0.3:
             E.append(f"sight line {sights['off_bore_deg']} degrees off the bore")
         # Holds: the trigger hand takes the rearmost real grip, the off hand the forward one; the trigger is
         # within reach of the grip. A recipe that really is held otherwise says why (option hold_note=...).
         rec = json.loads(meta.read_text())
         tg = rec.get('tags_m') or {}
+        for tname, tpos in tg.items():       # a mark whose box holds no voxel gives a tag at nowhere
+            if not np.all(np.isfinite(np.array(tpos, float))):
+                E.append(f'{tname} is not a point (its mark holds no voxels)')
         if rec.get('recipe') and 'tag_palm_right' in tg and 'tag_support' in tg and not rec.get('hold_note'):
             palm, sup = np.array(tg['tag_palm_right']), np.array(tg['tag_support'])
             if palm[0] > sup[0] + 0.01:
@@ -59,7 +65,9 @@ def check(stem, v6_stem=None):
                 E.append(f'trigger {np.linalg.norm(np.array(trig) * [1, -1, 1] - palm):.2f} m from the grip')
     tn = list(m['tags'][0].keys())
     vtn = list(v['tags'][0].keys())
-    if [t for t in tn if not t.startswith('tag_sight_')] != vtn:      # the contract's tags, then the sight tags
+    import build_weapons
+    own = tuple(f'tag_{n}' for n in build_weapons.POINT_MARKS)
+    if [t for t in tn if not t.startswith('tag_sight_') and t not in own] != vtn:   # the contract's tags, then sights and point marks
         E.append(f'tags differ: {tn} vs {vtn}')
     res.update(frames=len(fn), tags=tn, surfaces=m['num_surfaces'], v6_surfaces=v['num_surfaces'])
     if stem not in ('vr_duke', 'vr_duke_body') and m['num_surfaces'] != 1:
@@ -182,6 +190,27 @@ def main():
         print(st, 'frames', r['frames'], 'verts', r['verts'], 'tris', r['tris'], 'ratio', r['size_ratio_vs_v6'],
               'ERR' if r['errors'] else 'ok', r['errors'][:2])
     print('aa models', sum(1 for k in out if k.startswith('aa/')), 'errors', sum(1 for k in out if k.startswith('aa/') and out[k]['errors']))
+    # other games' weapons (recipes/<game>/, exports/eduke32/games/<game>/<name>.md3): the contract of the stock
+    # weapon they are held like (the recipe's CONTRACT) and their own solved hold (hold_<game>_<name>)
+    poses = json.loads((ROOT / 'metadata/hand_poses_flat.json').read_text())['poses']
+    for md3 in sorted(EXP.glob('games/*/*.md3')):
+        st = md3.relative_to(EXP).with_suffix('').as_posix()
+        g, name = md3.parent.name, md3.stem
+        rec_path = ROOT / 'metadata/assets' / f'{g}_{name}.json'
+        like = 'shotgun'
+        recipe = Path(__file__).resolve().parent / 'recipes' / g / f'{name}.py'
+        if recipe.is_file():
+            import re
+            hit = re.search(r"^CONTRACT\s*=\s*'([a-z_]+)'", recipe.read_text(), re.M)
+            like = hit.group(1) if hit else like
+        out[st] = r = check(st, f'vr_{like}', f'{g}_{name}')
+        pose = f'hold_{g}_{name}'
+        if any(not str(poses[sd].get(pose, {}).get('frame', '')).startswith('weapon:') for sd in ('left', 'right')):
+            r['errors'].append(f'no solved hold {pose}')
+        if not rec_path.is_file():
+            r['errors'].append('no record')
+        print(st, 'frames', r['frames'], 'verts', r['verts'], 'tris', r['tris'], 'ratio', r['size_ratio_vs_v6'],
+              'ERR' if r['errors'] else 'ok', r['errors'][:2])
     # skinned hand shells (build_hands.py): the generic hands and every character's
     shells = sorted((EXP / 'hands').glob('vr_hand_*_shell*.md3')) + sorted((EXP / 'characters').glob('*/hands/vr_hand_*_shell.md3'))
     for md3 in shells:

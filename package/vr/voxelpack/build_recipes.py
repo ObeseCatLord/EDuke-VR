@@ -116,6 +116,8 @@ def game_art(name):
                             base = Path(info.filename).name
                             if base.lower().endswith('.art') and base.lower().startswith('tiles') or base.upper() == 'PALETTE.DAT':
                                 (cache / (base.lower() if base.lower().endswith('.art') else 'PALETTE.DAT')).write_bytes(z.read(info))
+                            elif info.filename.lower() == 'palette/basepalette_000.raw':   # Ion Fury: 8-bit RGB, no PALETTE.DAT
+                                (cache / 'PALETTE.DAT').write_bytes(z.read(info))
         root = cache
     if not (root / 'PALETTE.DAT').is_file():
         return None, None
@@ -123,12 +125,40 @@ def game_art(name):
     return _Tiles(art), art.palette
 
 
+def game_voxels(name):
+    """(folder, game) with another game's own KVX voxels (fury.grp's voxels/*.kvx), extracted once into the game
+    cache outside the pack, or None."""
+    src = os.environ.get(f'EDUKE32_GAME_{name.upper()}')
+    if not src:
+        return None
+    import zipfile
+    cache = Path(os.environ.get('EDUKE32_GAME_CACHE', Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache')) / 'eduke32-vr/gamecache')) / name / 'voxels'
+    if not any(cache.glob('*.kvx')):
+        cache.mkdir(parents=True, exist_ok=True)
+        for grp in sorted(Path(src).glob('*.grp')) + sorted(Path(src).glob('*.GRP')):
+            if zipfile.is_zipfile(grp):
+                with zipfile.ZipFile(grp) as z:
+                    for info in z.infolist():
+                        if info.filename.lower().startswith('voxels/') and info.filename.lower().endswith('.kvx'):
+                            (cache / Path(info.filename).name).write_bytes(z.read(info))
+    return (cache, name) if any(cache.glob('*.kvx')) else None
+
+
 def recipes(sets=SETS):
+    """(set, name) of every recipe of the sets. A release build (EDUKE32_VOXEL_RELEASE=1, set by
+    build_original_voxel_pack.py --release) takes only the finished models of the other games' sets: a recipe in
+    recipes/<game>/ ships when it says `RELEASE = True` (spritematch, validate and the offline hold checks passed;
+    see docs/vr/VOXEL_WEAPONS_INVENTORY.md, "Done per game")."""
+    import re
+    release = os.environ.get('EDUKE32_VOXEL_RELEASE') == '1'
     out = []
     for s in sets:
         for p in sorted((RECIPES / s).glob('*.py')):
-            if not p.name.startswith('_'):
-                out.append((s, p.stem))
+            if p.name.startswith('_'):
+                continue
+            if release and s in GAMES and not re.search(r'^RELEASE\s*=\s*True\b', p.read_text(), re.M):
+                continue
+            out.append((s, p.stem))
     return out
 
 
@@ -154,6 +184,8 @@ def model(set_, name, pal=None):
         pal = game_pal                                # the game's own palette, so traced sprite colours are exact
     m = Model(pal if pal is not None else palette(), None if ORIGINAL else VOX, aa_root)
     m.tiles = tiles
+    if set_ in GAMES:
+        m.game_voxels = game_voxels(set_)
     if not (set_ == 'aa' and auto_trace_aa(m, name, aa_root)):
         mod.build(m)
     if 'grip' not in m.marks:
@@ -225,6 +257,20 @@ def auto_trace_aa(m, name, aa_root):
         m.mark('grip', x=(int(W * 0.72), W - 1), z=(int(H * 0.3), H - 1))
     m.mark('muzzle', x=(0, 2))
     m.option(grip_axis=(0.2, 1.0), hold_note='traced with a generic depth and an automatic grip: to be set by hand')
+    # the recipe's AUTO_MARKS overrides the automatic marks, in the traced sprite's pixels (after the turn above):
+    # {'grip': dict(x=, z=), 'support': dict(x=, z=) or None (no support), 'trigger': dict(x=, z=)}; the automatic
+    # grip is the rearmost hanging run, which on a stocked gun is the butt (the user's rule wants the pistol grip)
+    over = getattr(load('aa', name), 'AUTO_MARKS', None) if (RECIPES / 'aa' / f'{name}.py').is_file() else None
+    for key, box in (over or {}).items():
+        if key == 'grip_axis':
+            continue
+        if box is None:
+            m.marks.pop(key, None)
+        else:
+            m.mark(key, **box)
+    if over and 'grip' in over:
+        m.option(hold_note='traced with a generic depth; grip set by hand on the sprite (AUTO_MARKS)',
+                 **({'grip_axis': tuple(over['grip_axis'])} if 'grip_axis' in over else {}))
     return True
 
 
@@ -235,7 +281,9 @@ def contract(set_, name):
         con = build_aa.contract(name)
         flashes = {'flash': next(iter(con['flash'].values()))} if con['flash'] else {}
         return dict(v6_path=con['path'], flashes=flashes, collapsed=con['collapsed'],
-                    motion={f: (A, t) for f, (A, t, err) in con['motion'].items()}, con=con)
+                    # the contract's whole-weapon motion (recoil, a blade's swing), but never its reload frames: a
+                    # reload must not move the weapon out of the tracked hand, only its magazine / shells
+                    motion={f: (A, t) for f, (A, t, err) in con['motion'].items() if not f.startswith('reload')}, con=con)
     if set_ in GAMES:                               # another game's weapon: the stock weapon it is held like
         like = getattr(load(set_, name), 'CONTRACT', 'shotgun')
         return dict(v6_path=BW.V6 / 'exports/eduke32' / f'vr_{like}.md3', flashes=dict(FLASH.get(like, {})),
@@ -257,7 +305,7 @@ def build(set_, name, pal=None, vox_dir=None):
         if key in marks:
             spec[key] = marks[key]
     spec['support'] = marks.get('support', 'v6')
-    for key in ('handlebar', 'grip_axis', 'upright', 'scale_axis', 'pitch_deg'):
+    for key in ('handlebar', 'grip_axis', 'upright', 'scale_axis', 'pitch_deg', 'sight_zero_m'):
         if key in opt:
             spec[key] = opt[key]
     if opt.get('muzzle') == 'v6':
@@ -278,21 +326,31 @@ def build(set_, name, pal=None, vox_dir=None):
     source = dict(recipe=f'recipes/{set_}/{name}.py', modelled='by hand for EDuke32 VR (original parts + recipe)',
                   uses_voxel_duke=any(r['kind'] == 'voxel_duke' for r in m.record),
                   uses_aa_voxels=any(r['kind'] == 'aa_voxel' for r in m.record),
+                  uses_game_voxels=sorted({r['file'] for r in m.record if r['kind'] == 'game_voxel'}),
                   traces_sprites=sorted(m.traced))
     rec = BW.build(name if set_ in ('base', 'aa') else f'{set_}_{name}', spec=spec, k=k, flashes=flashes,
                    collapsed=con['collapsed'], flash_colours=opt.get('flash_colours'), extra=extra, source=source,
                    v6_path=con['v6_path'], stem=stem, sub=sub, meta_name=meta_name, body_motion=con['motion'],
                    scale_m=opt.get('length_m'),
-                   sights={n[6:]: marks[n] for n in marks if n.startswith('sight_')} or None)
+                   sights={n[6:]: marks[n] for n in marks if n.startswith('sight_')} or None,
+                   points={n: marks[n] for n in marks if n in BW.POINT_MARKS} or None)
     rec.update(set=set_, weapon=name, recipe=f'recipes/{set_}/{name}.py', about=(mod.__doc__ or '').strip(),
                parts=m.record, materials={n: m.ramps[n] for n in m.names}, marks=marks,
                voxels=int(k['solid'].sum()), grid=list(k['size']), solve_hold=True,
                hold=dict(rec.get('hold') or {}, name={'base': name, 'aa': name}.get(set_, f'{set_}_{name}'),
                          **opt.get('hold', {})))
     if set_ == 'aa':
+        # Alien Armageddon holds are closed fists on the grip (the user's rule: a straight wrist, the thumb round
+        # the grip opposite the fingers), as every base / Life's a Beach / Ion Fury gun; a recipe's own hold mode
+        # (worn, handlebar, palm) is kept
+        h = rec['hold']
+        if not any(k in h for k in ('fist', 'worn')) and not opt.get('handlebar') and opt.get('palm') is None:
+            h['fist'] = {}
         import build_aa
         rec.update(kind='recipe', motion_frames=sorted(con['con']['motion']), effect_frames=con['con']['flash'],
                    hud_tiles=build_aa.hud_tiles(name, {}))
+    if 'support' in marks and opt.get('support_hold') is not False:    # the off hand's pose on the support (solve_supports.py)
+        rec['support_hold'] = dict(opt.get('support_hold') or {})
     if opt.get('hold_note'):                        # why this weapon is not held by its rearmost grip
         rec['hold_note'] = opt['hold_note']
     if set_ in GAMES:                               # which of the game's HUD tiles show this weapon (-> model frame)

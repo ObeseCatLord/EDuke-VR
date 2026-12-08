@@ -8,6 +8,10 @@ the muzzle brake, the scope (bell, tube, rings, turrets, lit eyepiece), the ribb
 trigger guard and trigger. Nothing from Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(108, 117), z=(30, 44)), support=dict(x=(55, 75), z=(27, 33)))
+
 
 def _aa_scaled(m, name, up, down, at=(0, 0, 0), box=None, occ_frac=0.45, note=None):
     """Paste AA's own voxel `name` resampled to up/down of its size (m.aa only offers whole-number

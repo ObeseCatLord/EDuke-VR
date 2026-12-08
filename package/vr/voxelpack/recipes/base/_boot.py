@@ -15,6 +15,8 @@ def build(m):
     m.box((0, 26), (-7, 7), (0, 0), None)                                  # the heel stands proud of the instep
     m.box((27, 40), (-6, 6), (-4, -3), 'rubber')
     m.paint((0, 40), (-7, 7), (-2, -2), 'gunmetal', shade=3)               # welt
+    for x in list(range(2, 25, 3)) + list(range(29, 40, 3)):               # tread: lugs across the sole and the heel block
+        m.paint((x, x), (-6, 6), (-3, 0), 'black', shade=0, only='rubber')
     # upper: toe cap, vamp rising to the ankle, heel counter
     m.ellipsoid((8, 0, -6), (8, 6.4, 4.6), 'leather')
     for x in range(8, 30):

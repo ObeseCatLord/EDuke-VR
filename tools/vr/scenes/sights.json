@@ -1,0 +1,399 @@
+[
+{
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"left": [
+-0.3,
+1.1,
+-0.2,
+0,
+0,
+0
+],
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"wait": 3
+},
+{
+"console": "xr_weapons"
+},
+{
+"console": "xr_items"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_select 2"
+},
+{
+"until": "held model: weapon=2",
+"timeout": 20
+},
+{
+"wait": 1
+},
+{
+"console": "vr_laser 0"
+},
+{
+"console": "xr_select 1"
+},
+{
+"until": "held model: weapon=1",
+"timeout": 20
+},
+{
+"wait": 1.5
+},
+{
+"pose": {
+"right": [
+-0.013,
+1.4676,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-sight-above2"
+},
+{
+"pose": {
+"right": [
+-0.013,
+1.4776,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-sight-above1"
+},
+{
+"pose": {
+"right": [
+-0.013,
+1.4836,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-sight-above04"
+},
+{
+"pose": {
+"right": [
+-0.013,
+1.4876,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-sight-on"
+},
+{
+"pose": {
+"right": [
+-0.013,
+1.4936,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-sight-below06"
+},
+{
+"pose": {
+"right": [
+-0.051,
+1.4876,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-sight-on-otherside"
+},
+{
+"console": "vr_laser 1"
+},
+{
+"pose": {
+"right": [
+-0.013,
+1.4836,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-laser-above04"
+},
+{
+"pose": {
+"right": [
+-0.013,
+1.4876,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "pistol-laser-on"
+},
+{
+"pose": {
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"console": "vr_laser 0"
+},
+{
+"console": "xr_select 2"
+},
+{
+"until": "held model: weapon=2",
+"timeout": 20
+},
+{
+"wait": 1.5
+},
+{
+"pose": {
+"right": [
+-0.008,
+1.4048,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-sight-above2"
+},
+{
+"pose": {
+"right": [
+-0.008,
+1.4148,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-sight-above1"
+},
+{
+"pose": {
+"right": [
+-0.008,
+1.4208,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-sight-above04"
+},
+{
+"pose": {
+"right": [
+-0.008,
+1.4248,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-sight-on"
+},
+{
+"pose": {
+"right": [
+-0.008,
+1.4308,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-sight-below06"
+},
+{
+"pose": {
+"right": [
+-0.056,
+1.4248,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-sight-on-otherside"
+},
+{
+"console": "vr_laser 1"
+},
+{
+"pose": {
+"right": [
+-0.008,
+1.4208,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-laser-above04"
+},
+{
+"pose": {
+"right": [
+-0.008,
+1.4248,
+-0.45,
+0,
+0,
+0
+]
+}
+},
+{
+"wait": 2.6
+},
+{
+"capture": "shotgun-laser-on"
+},
+{
+"pose": {
+"right": [
+0.15,
+1.35,
+-0.38,
+0,
+8,
+0
+]
+}
+},
+{
+"console": "vr_laser 0"
+}
+]

@@ -83,6 +83,10 @@ bool G_XRCanRestartForModelSet();         // a different set is chosen and the l
 bool G_XRRequestModelSetRestart();        // asks the launcher to relaunch with it (then quit the game)
 void G_XRRegisterCvars();
 void G_XRWorldModelToggle(int spriteNum, int picnum);
+// A fresh shell casing of the local player is drawn from the held model's ejection port (tag_casing).
+void G_XRShellSprite(int spriteNum, tspritetype *t);
+// Picture-in-picture scope: draws the view through the held weapon's scope (tag_scope) into its lens tile.
+void G_XRScopeView(int smoothRatio);
 void G_XRDrawWheelPanels(); // 2D wheel icons on a panel at the ring (gadgets; weapons without 3D models)
 fix16_t G_XRMovementAngle(fix16_t nativeAngle);
 bool G_XRCrosshairPosition(vec2_t &position);

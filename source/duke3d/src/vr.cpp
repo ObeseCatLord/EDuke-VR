@@ -316,6 +316,7 @@ struct VRGameProfile
     std::vector<Melee> melee;   // select: inven_icon set before the press   // var >= 0: the carried amount is that gamevar; action: always there, presses `function`
     enum { BindRightGrip, BindLeftTrigger, BindRightStickClick, BindLeftGrip, BindRightPrimary, BindRightSecondary,
            BindLeftPrimary, BindLeftSecondary, BindRightStickUp, BindCount };
+    float scopeMagnification=2.7f;                   // scope MAGNIFICATION: picture-in-picture scopes of this game
     int adsFunction=-1;                              // ads GAMEFUNC [VAR]: the game's aim-down-sights function
     char adsState[32]={};                            // ... and the gamevar that says the mode is on (a game whose function toggles)
     int binds[BindCount]={-1,-1,-1,-1,-1,-1,-1,-1,-1};   // bind CONTROL GAMEFUNC: -1 keeps the control's default function
@@ -716,6 +717,14 @@ static VRGameProfile const &gameProfile()
             if (char const *state=next()) Bstrncpyz(profile.adsState,state,sizeof(profile.adsState));
             if (profile.adsFunction<0) LOG_F(WARNING,"vrgame.txt: ads ignored (unknown game function).");
         }
+        else if (!Bstrcasecmp(word,"scope"))
+        {
+            // scope MAGNIFICATION: how much the scopes of this game's weapons magnify (models with tag_scope).
+            char const *value=next();
+            float const m=value ? float(std::atof(value)) : 0.f;
+            if (m>=1.f && m<=24.f) profile.scopeMagnification=m;
+            else LOG_F(WARNING,"vrgame.txt: scope ignored (magnification 1-24).");
+        }
         else if (!Bstrcasecmp(word,"bind"))
         {
             static char const *const controls[VRGameProfile::BindCount]={
@@ -811,6 +820,7 @@ static bool loadHudModelMap()
 // hands, body, third-person players, 3D weapon wheel) and falls back to native 2D art, like
 // RazeXR; vr_laser draws an aiming beam from the muzzle to the aim point.
 constexpr int32_t VRLaserTile=XRTile(30060);
+constexpr int32_t VRScopeTile=XRTile(30069);   // picture-in-picture scope: the lens picture (made at run time)
 constexpr int32_t VRMoneyTile=XRTile(30068);   // tipping: wad of bills cut from the GRP's MONEY art
 } // namespace
 
@@ -4636,6 +4646,67 @@ static void updateAutoAds(Camera const &body, WorldModelSample const *held)
     float best=1e9f, behind=0.f;
     bool known=false;
     vec3f_t rear, front;
+    if (held && sdlayer_getenv_cached("EDUKE32_XR_TEST_ADS")
+        && md3_gettagposition(held->context.modelid,"tag_sight_rear",&rear)
+        && md3_gettagposition(held->context.modelid,"tag_sight_front",&front))
+    {
+        // Test reports, for any game: where the line over a model's sights meets its shot (the shot leaves the
+        // muzzle, the model's pivot, along the model's x axis), and how the drawn model's sight line and bore lie
+        // against the direction the game really shoots in (Build world axes, z down, metric).
+        static int zeroReported=-1;
+        static uint32_t lastAngle=0;
+        if (zeroReported!=held->context.modelid)
+        {
+            zeroReported=held->context.modelid;
+            float const run=front.x-rear.x, slope=run>1e-3f ? (front.z-rear.z)/run : 0.f;
+            float const height=(rear.z+(held->pivot.x-rear.x)*slope-held->pivot.z)/64.f;
+            LOG_F(INFO,"OpenXR sights: model=%d sight radius %.3f m, line %.4f m above the bore at the muzzle, dips %.4f degrees, meets the shot %.1f m ahead.",
+                  zeroReported,run/64.f,height,-std::atan(slope)*180.f/Pi,slope<-1e-6f ? height/-slope : 0.f);
+        }
+        if (g_frameCounter-lastAngle>=40 && G_VRShotValid(myconnectindex))
+        {
+            lastAngle=g_frameCounter;
+            auto const metric=[&](float const local[3]) {
+                XrVector3f v{0.f,0.f,0.f};
+                for (unsigned k=0;k<3;++k) { v.x+=held->basis[k].x*local[k]; v.y+=held->basis[k].y*local[k]; v.z+=held->basis[k].z*local[k]/16.f; }
+                float const n=std::sqrt(dot(v,v));
+                return n>0.f ? XrVector3f{v.x/n,v.y/n,v.z/n} : v;
+            };
+            float const sightLocal[3]={front.x-rear.x,front.y-rear.y,front.z-rear.z}, boreLocal[3]={1.f,0.f,0.f};
+            XrVector3f const sight=metric(sightLocal), bore=metric(boreLocal);
+            auto const input=G_VRGetShotInput(myconnectindex);
+            XrVector3f shot={float(input.direction[0]),float(input.direction[1]),float(input.direction[2])};
+            float const n=std::sqrt(dot(shot,shot));
+            if (n>0.f)
+            {
+                shot={shot.x/n,shot.y/n,shot.z/n};
+                auto const angle=[&](XrVector3f const &v) { return std::acos(std::max(-1.f,std::min(1.f,dot(v,shot))))*180.f/Pi; };
+                auto const pitch=[&](XrVector3f const &v) { return std::atan2(-v.z,std::sqrt(v.x*v.x+v.y*v.y))*180.f/Pi; };
+                LOG_F(INFO,"OpenXR sights: model=%d drawn sight line %.3f degrees from the shot direction (pitch %.3f against the shot's %.3f), bore %.3f degrees from it.",
+                      held->context.modelid,angle(sight),pitch(sight),pitch(shot),angle(bore));
+                if (rawInput.headValid && validPose(rawInput.headPose))
+                {
+                    // The left eye (the lab's captures) against the sight line: metres along it behind the rear sight, beside it and above it.
+                    TrackingToBuild const build(body);
+                    float const unit=std::sqrt(held->basis[0].x*held->basis[0].x+held->basis[0].y*held->basis[0].y+held->basis[0].z*held->basis[0].z/256.f)*64.f;
+                    float const local[3]={rear.x-held->pivot.x,rear.y-held->pivot.y,rear.z-held->pivot.z};
+                    XrVector3f r={float(held->root.x-body.pos.x),float(held->root.y-body.pos.y),float(held->root.z-body.pos.z)};
+                    for (unsigned k=0;k<3;++k) { r.x+=held->basis[k].x*local[k]; r.y+=held->basis[k].y*local[k]; r.z+=held->basis[k].z*local[k]; }
+                    auto const &head=rawInput.headPose;
+                    XrVector3f const right=rotate(head.orientation,{1,0,0});
+                    auto const d=build.offset({head.position.x-right.x*.032f-origin.x,head.position.y-right.y*.032f-origin.y,head.position.z-right.z*.032f-origin.z});
+                    if (unit>0.f)
+                    {
+                        XrVector3f const rel={(d.x-r.x)/unit,(d.y-r.y)/unit,(d.z-r.z)/(16.f*unit)};
+                        float const along=dot(rel,sight);
+                        XrVector3f const off={rel.x-sight.x*along,rel.y-sight.y*along,rel.z-sight.z*along};
+                        LOG_F(INFO,"OpenXR sights: left eye %.3f m behind the rear sight, %.4f m above the sight line, %.4f m beside it.",
+                              -along,-off.z,std::sqrt(off.x*off.x+off.y*off.y));
+                    }
+                }
+            }
+        }
+    }
     if (vr_ads && gameProfile().adsFunction>=0 && held && rawInput.headValid && validPose(rawInput.headPose)
         && md3_gettagposition(held->context.modelid,"tag_sight_rear",&rear)
         && md3_gettagposition(held->context.modelid,"tag_sight_front",&front))
@@ -4687,6 +4758,215 @@ static void updateAutoAds(Camera const &body, WorldModelSample const *held)
               autoAdsActive ? "on" : "off",best,behind);
 }
 
+// Shell casings leave the held model's ejection port (the model's tag_casing, a `casing` mark of its recipe).
+// Presentation only: the game spawns and moves SHELL / SHOTGUNSHELL at the body exactly as before (the same on
+// every peer); the local player's own fresh casings are drawn from the port, their flight turned to the
+// weapon's heading, and they ease back to the simulated height before they reach the floor.
+struct CasingPort { bool valid=false; float at[3]{}; float forward[2]{}, out[2]{}, facing[2]{}; };
+static CasingPort casingPort;
+static void updateCasingPort(WorldModelSample const *held)
+{
+    casingPort.valid=false;
+    vec3f_t tag;
+    if (!held || !md3_gettagposition(held->context.modelid,"tag_casing",&tag)) return;
+    float const local[3]={tag.x-held->pivot.x,tag.y-held->pivot.y,tag.z-held->pivot.z};
+    float at[3]={float(held->root.x),float(held->root.y),float(held->root.z)};
+    for (unsigned k=0;k<3;++k) { at[0]+=held->basis[k].x*local[k]; at[1]+=held->basis[k].y*local[k]; at[2]+=held->basis[k].z*local[k]; }
+    float const fx=held->basis[0].x, fy=held->basis[0].y, length=std::sqrt(fx*fx+fy*fy);
+    if (!(length>1e-4f)) return;
+    float const a=fix16_to_float(g_player[myconnectindex].ps->q16ang)*Pi/1024.f, pc=std::cos(a), ps=std::sin(a);
+    // Out of the port: the model's side axis, towards the side of the weapon the port is on.
+    float ox=held->basis[1].x, oy=held->basis[1].y;
+    float const olength=std::sqrt(ox*ox+oy*oy), side=local[1]<0.f ? -1.f : 1.f;
+    if (olength>1e-4f) { ox*=side/olength; oy*=side/olength; } else { ox=-fy/length; oy=fx/length; }
+    casingPort.forward[0]=fx/length; casingPort.forward[1]=fy/length;
+    casingPort.out[0]=ox; casingPort.out[1]=oy;
+    casingPort.facing[0]=pc; casingPort.facing[1]=ps;
+    for (unsigned k=0;k<3;++k) casingPort.at[k]=at[k];
+    casingPort.valid=true;
+    static int reported=-1;
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD") && reported!=held->context.modelid)
+    {
+        reported=held->context.modelid;
+        LOG_F(INFO,"OpenXR casing port: model=%d at %.0f,%.0f,%.0f.",reported,at[0],at[1],at[2]);
+    }
+}
+struct CasingTrack { int sprite=-1; int32_t born=0; int lastXvel=0; float from[3]{}; CasingPort port; };
+static std::vector<CasingTrack> casingTracks;
+}
+
+void G_XRShellSprite(int spriteNum, tspritetype *t)
+{
+    if (!casingPort.valid && casingTracks.empty()) return;
+    auto const p=g_player[myconnectindex].ps;
+    if ((unsigned)spriteNum>=MAXSPRITES || !t || !p || screenpeek!=myconnectindex) return;
+    auto const &s=sprite[spriteNum];
+    int32_t const now=(int32_t)totalclock;
+    CasingTrack *track=nullptr;
+    for (size_t k=0;k<casingTracks.size();)
+    {
+        auto &c=casingTracks[k];
+        // A track ends with its sprite, after four seconds, or when its slot holds a newer casing.
+        bool const gone=now-c.born>480 || now<c.born || (c.sprite==spriteNum && s.xvel>c.lastXvel);
+        if (gone) { c=casingTracks.back(); casingTracks.pop_back(); continue; }
+        if (c.sprite==spriteNum) track=&c;
+        ++k;
+    }
+    if (!track)
+    {
+        // Fresh from the local player: the first tics of its flight (it leaves at 20 or 30, 32 faster from a
+        // chaingun, slowing by one a tic, and has hardly begun to fall).
+        int const v=s.xvel;
+        bool const fresh=s.zvel<180 && ((v>=17 && v<=20) || (v>=27 && v<=30) || (v>=49 && v<=52) || (v>=59 && v<=62));
+        if (!casingPort.valid || s.owner!=p->i || !fresh || casingTracks.size()>=64) return;
+        casingTracks.push_back({});
+        track=&casingTracks.back();
+        track->sprite=spriteNum; track->born=now; track->lastXvel=v;
+        track->from[0]=float(t->x); track->from[1]=float(t->y); track->from[2]=float(t->z);
+        track->port=casingPort;
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+            LOG_F(INFO,"OpenXR casing: sprite=%d tile=%d from the port %.0f,%.0f,%.0f (game spawn %d,%d,%d).",spriteNum,int(s.picnum),
+                  track->port.at[0],track->port.at[1],track->port.at[2],int(t->x),int(t->y),int(t->z));
+    }
+    track->lastXvel=s.xvel;
+    float const dx=float(t->x)-track->from[0], dy=float(t->y)-track->from[1];
+    float const age=float(now-track->born)/4.f;                       // game tics
+    float const keep=std::max(0.f,std::min(1.f,1.f-(age-6.f)/14.f));   // the height offset eases out over tics 6-20
+    // The game throws it sideways from the body: along the weapon it keeps that travel, across it flies out of the port.
+    auto const &port=track->port;
+    float const along=dx*port.facing[0]+dy*port.facing[1], across=std::fabs(-dx*port.facing[1]+dy*port.facing[0]);
+    t->x=int32_t(std::lround(port.at[0]+port.forward[0]*along+port.out[0]*across));
+    t->y=int32_t(std::lround(port.at[1]+port.forward[1]*along+port.out[1]*across));
+    t->z+=int32_t(std::lround((port.at[2]-track->from[2])*keep));
+}
+
+namespace
+{
+// Picture-in-picture scopes. A model with a scope carries two tags: tag_scope (the objective lens: where the
+// view is taken from) and tag_scope_eye (the eyepiece: where the picture is shown). While an eye is behind the
+// eyepiece the world is drawn from the objective, magnified, into a small lens tile (the software renderer, as
+// for a camera monitor), with a reticle whose centre is where the shot goes at 50 m; the tile is shown as a disc
+// on the eyepiece. The view is that of the previous frame's weapon pose.
+constexpr int ScopeTileSize=64;            // pixels across the lens picture
+constexpr float ScopeLensMetres=.042f;     // a 64 pixel tile at the smallest sprite scale
+constexpr float ScopeZeroMetres=50.f;
+struct ScopeView { bool active=false; vec3_t camera{}; fix16_t angle=0, horizon=0; int16_t sector=-1; int32_t range=65536; uint32_t frame=0; };
+static ScopeView scopeView;
+static void updateScope(Camera const &body, WorldModelSample const *held, std::vector<tspritetype> &sprites)
+{
+    bool const was=scopeView.active;
+    scopeView.active=false;
+    vec3f_t lens, eyepiece;
+    auto const p=g_player[myconnectindex].ps;
+    if (!held || !rawInput.headValid || !validPose(rawInput.headPose) || !G_XRModelsEnabled()
+        || !md3_gettagposition(held->context.modelid,"tag_scope",&lens)
+        || !md3_gettagposition(held->context.modelid,"tag_scope_eye",&eyepiece)) return;
+    float const unit=std::sqrt(held->basis[0].x*held->basis[0].x+held->basis[0].y*held->basis[0].y
+                               +held->basis[0].z*held->basis[0].z/256.f)*64.f;   // Build units per metre
+    if (!(unit>0.f)) return;
+    auto const world=[&](vec3f_t const &tag, float out[3]) {
+        float const local[3]={tag.x-held->pivot.x,tag.y-held->pivot.y,tag.z-held->pivot.z};
+        out[0]=float(held->root.x); out[1]=float(held->root.y); out[2]=float(held->root.z);
+        for (unsigned k=0;k<3;++k) { out[0]+=held->basis[k].x*local[k]; out[1]+=held->basis[k].y*local[k]; out[2]+=held->basis[k].z*local[k]; }
+    };
+    float at[3], from[3];
+    world(eyepiece,at); world(lens,from);
+    // Metric vectors (z up): the scope's axis, and the eyepiece to the head.
+    XrVector3f axis={(from[0]-at[0])/unit,(from[1]-at[1])/unit,-(from[2]-at[2])/(16.f*unit)};
+    float const length=std::sqrt(dot(axis,axis));
+    if (!(length>.005f)) return;
+    axis={axis.x/length,axis.y/length,axis.z/length};
+    TrackingToBuild const build(body);
+    auto const &head=rawInput.headPose;
+    auto const d=build.offset({head.position.x-origin.x,head.position.y-origin.y,head.position.z-origin.z});
+    XrVector3f const rel={(float(body.pos.x)+d.x-at[0])/unit,(float(body.pos.y)+d.y-at[1])/unit,-(float(body.pos.z)+d.z-at[2])/(16.f*unit)};
+    float const behind=-dot(rel,axis);
+    XrVector3f const off={rel.x+axis.x*behind,rel.y+axis.y*behind,rel.z+axis.z*behind};
+    float const aside=std::sqrt(dot(off,off));
+    // Either eye can be at the lens: the head's centre within a cone behind the eyepiece.
+    if (!(behind>.01f && behind<.6f && aside<.06f+behind*.3f)) return;
+    // The view: from the objective towards the point the bore meets at the zero range.
+    float const ahead=ScopeZeroMetres*64.f;
+    float const to[3]={float(held->root.x)+held->basis[0].x*ahead-from[0],float(held->root.y)+held->basis[0].y*ahead-from[1],
+                       float(held->root.z)+held->basis[0].z*ahead-from[2]};
+    float const flat=std::sqrt(to[0]*to[0]+to[1]*to[1]);
+    if (!(flat>1.f)) return;
+    scopeView.camera={int32_t(std::lround(from[0])),int32_t(std::lround(from[1])),int32_t(std::lround(from[2]))};
+    int16_t sect=held->sector>=0 ? held->sector : body.sector;
+    updatesectorz(scopeView.camera.x,scopeView.camera.y,scopeView.camera.z,&sect);
+    if (sect<0) { scopeView.camera=body.pos; sect=body.sector; }   // the objective is inside a wall: look from the eye
+    if (sect<0) return;
+    scopeView.sector=sect;
+    float angle=std::atan2(to[1],to[0])*1024.f/Pi;
+    if (angle<0.f) angle+=2048.f;
+    scopeView.angle=fix16_from_float(angle) & 0x7FFFFFF;
+    // A square software view: 160 horizon units per unit of slope.
+    scopeView.horizon=fix16_from_float(std::max(-200.f,std::min(400.f,100.f+160.f*(-to[2]/16.f)/flat)));
+    // The lens as seen from 12 cm shows 1/magnification of the angle it covers.
+    scopeView.range=std::max(512,int32_t(65536.f*(ScopeLensMetres*.5f/.12f)/gameProfile().scopeMagnification));
+    scopeView.frame=g_frameCounter;
+    scopeView.active=true;
+    if (waloff[VRScopeTile] && sprites.size()<MAXSPRITESONSCREEN-1 && sprites.size()<membership.size() && (unsigned)p->i<MAXSPRITES)
+    {
+        tspritetype lensSprite{};
+        lensSprite.x=int32_t(std::lround(at[0])); lensSprite.y=int32_t(std::lround(at[1])); lensSprite.z=int32_t(std::lround(at[2]));
+        lensSprite.cstat=128;                    // a disc facing the eye, centred on the eyepiece
+        lensSprite.picnum=VRScopeTile;
+        lensSprite.xrepeat=lensSprite.yrepeat=1; // 64 pixels = 4.2 cm
+        lensSprite.sectnum=held->sector>=0 ? held->sector : body.sector;
+        lensSprite.statnum=TSPR_TEMP;
+        lensSprite.owner=p->i;
+        lensSprite.clipdist=1;
+        membership[sprites.size()]=0xff;
+        sprites.push_back(lensSprite);
+    }
+    if (was!=scopeView.active && sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+        LOG_F(INFO,"OpenXR scope: on (eye %.3f m behind the eyepiece, %.3f m off its axis; view from %d,%d,%d ang %.1f horizon %.1f range %d).",
+              behind,aside,scopeView.camera.x,scopeView.camera.y,scopeView.camera.z,fix16_to_float(scopeView.angle),
+              fix16_to_float(scopeView.horizon),scopeView.range);
+}
+}
+
+void G_XRScopeView(int smoothRatio)
+{
+    if (!scopeView.active || g_frameCounter-scopeView.frame>2 || !(g_player[myconnectindex].ps->gm & MODE_GAME)) return;
+    static bool made;
+    if (!made)
+    {
+        made=true;
+        if (tileCreate(VRScopeTile,ScopeTileSize,ScopeTileSize)) picanm[VRScopeTile].xofs=picanm[VRScopeTile].yofs=0;
+    }
+    auto const pixels=(uint8_t *)waloff[VRScopeTile];
+    if (!pixels || tilesiz[VRScopeTile].x!=ScopeTileSize) return;
+    G_RenderViewToTile(VRScopeTile,scopeView.camera,scopeView.angle,scopeView.horizon,scopeView.sector,scopeView.range,smoothRatio);
+    // The lens: a disc with a dark rim; the reticle is a fine cross open at the centre, with three range
+    // marks below it (tiles are stored in columns).
+    int const n=ScopeTileSize;
+    float const c=(n-1)*.5f;
+    uint8_t const ink=uint8_t(paletteGetClosestColorUpToIndex(0,0,0,254));
+    for (int x=0;x<n;++x)
+        for (int y=0;y<n;++y)
+        {
+            float const r=std::sqrt((x-c)*(x-c)+(y-c)*(y-c));
+            auto &pixel=pixels[x*n+y];
+            if (r>c+.3f) pixel=255;
+            else if (r>c-2.f) pixel=ink;
+            else if (pixel==255) pixel=ink;      // nothing drawn there (outside the map)
+        }
+    int const m=n/2;                              // the aim point lies between pixels m-1 and m
+    for (int k=4;k<m-3;++k)
+    {
+        pixels[(m-1-k)*n+m]=pixels[(m+k)*n+m]=ink;                 // left and right arms
+        if (k<m-3) pixels[m*n+(m+k)]=ink;                          // the lower post
+    }
+    for (int k=4;k<10;++k) pixels[m*n+(m-1-k)]=ink;                // a short upper mark
+    for (int mark=1;mark<=3;++mark)
+        for (int k=-2;k<=2;++k) pixels[(m+k)*n+(m+mark*6)]=ink;    // range marks on the lower post
+    tileInvalidate(VRScopeTile,-1,255);
+}
+
+namespace
+{
 static HandFrame heldModelFrame(WorldModelSample const &model)
 {
     HandFrame frame;
@@ -6306,6 +6586,15 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
         }
         if (frame<0) frame=std::max(0,md3_getframeindex(sample.context.modelid,"rest"));
     }
+    // The devastator fires its pods in turn on the same counters: the second pod's cycle is the model's alt_NN
+    // frames (the nearest earlier authored one), when it has them.
+    if (counter>0 && g_player[myconnectindex].ps->curr_weapon==DEVISTATOR_WEAPON && g_player[myconnectindex].ps->hbomb_hold_delay)
+        for (int c=counter;c>0;--c)
+        {
+            Bsnprintf(name,sizeof(name),"alt_%02d",c);
+            int const alt=md3_getframeindex(sample.context.modelid,name);
+            if (alt>=0) { frame=alt; break; }
+        }
     if (frame<0 && counter==0 && sample.presentation.family==XRWeaponFamily::StockPistol) frame=0; // Legacy stock idle only.
     if (frame<0) { heldReject("prepareHandModel#5"); return false; } // Positive counters never silently substitute rest.
     sample.context.cframe=sample.context.nframe=frame;
@@ -9744,9 +10033,11 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         if (good && !fixtureTest)
         {
             updateAutoAds(body,weaponModel ? &handModel : nullptr);
+            updateCasingPort(weaponModel ? &handModel : nullptr);
+            updateScope(body,weaponModel ? &handModel : nullptr,pristine);
             publishBodyPose(body,runtime,weaponModel ? &handModel : nullptr,weaponModel ? weaponModelTile(handModel.presentation.family) : -1);
         }
-        else autoAdsActive=false;
+        else { autoAdsActive=false; casingPort.valid=false; scopeView.active=false; }
         for (auto &sample:remoteSamples)
             if (modelCount<MaxWorldModels-1) models[modelCount++]=&sample;
         int const gripState=((gripMask&1) ? grips[0].state+1 : 0)+4*((gripMask&2) ? grips[1].state+1 : 0);

@@ -204,7 +204,7 @@ def reach_thumb(ang, root, tris, palm, axis, obstacles):
     ch = ['thumb_metacarpal', 'thumb_proximal', 'thumb_distal']
     samples = {j: H.seg_samples(j) * slim for j in ch}
     best = None
-    for cost, a in cands[:2500]:
+    for cost, a in cands[:700]:          # cost-sorted: the best fits come first (was 2500, minutes per hold when none is hit-free)
         if cost > 0.035:
             break
         W = H.fk(a, root)
@@ -215,6 +215,59 @@ def reach_thumb(ang, root, tris, palm, axis, obstacles):
         if hits == 0:
             break
     if best is None or best[0] > 4:
+        return None
+    return best[2], round(best[1], 4), best[0]
+
+
+def thumb_wrap(ang, root, gc, a, R, fist, obstacles):
+    """Fist mode: the thumb closes round the nominal handle on the side opposite the palm, as on a real pistol
+    grip (the web of the hand on the back strap, the thumb along the far panel, high, pointing forward and
+    pressing toward the palm), instead of folding over the index finger. For a side handle held palm down the
+    same rule puts the thumb under the bar, against the fingers' wrap. Returns (angles, cost, contacts) or None.
+    gc: the handle's centre line point at the palm; a: the grip axis (toward the index finger); R: the hand's
+    placement frame (R[:, 1] dorsal, -R[:, 2] the fingers' direction)."""
+    dors, fwd = R[:, 1], -R[:, 2]
+    far = gc - dors * fist['half']                        # a point on the far face
+    pts = []
+    for u in np.linspace(0.008, 0.040, 6):                # up the grip from the palm point toward the index
+        for v in np.linspace(-0.3, 0.7, 5):               # back strap .. front of the far face
+            pts.append(far + a * u + fwd * v * fist['r'] - dors * 0.003)
+    pts = np.array(pts)
+    inward = dors
+    L = H.seg_length('thumb_distal')
+    half = H.HEIGHT['thumb'] * H.K * 0.92 / 2
+    cands = []
+    for tw in range(-60, 61, 20):
+        for mf in range(-40, 71, 10):
+            for mab in range(-70, 51, 10):
+                for pf in range(-10, 71, 16):
+                    for df in range(0, 81, 20):
+                        a_ = dict(ang)
+                        a_['thumb_metacarpal'] = (float(mf), float(mab), float(tw))
+                        a_['thumb_proximal'] = (float(pf), 0.0)
+                        a_['thumb_distal'] = (float(df), 0.0)
+                        M = H.fk(a_, root)['thumb_distal']
+                        P = M[:3, 3] + M[:3, :3] @ np.array([0, -half, -0.6 * L])
+                        d = float(np.min(np.linalg.norm(pts - P, axis=1)))
+                        volar, tip = -M[:3, 1], -M[:3, 2]
+                        cost = d + 0.008 * (1 - float(volar @ inward)) + 0.006 * (1 - float(tip @ fwd))
+                        cands.append((cost, a_))
+    cands.sort(key=lambda c: c[0])
+    ch = ['thumb_metacarpal', 'thumb_proximal', 'thumb_distal']
+    slim = np.array([0.8, 0.8, 1.0])
+    samples = {j: H.seg_samples(j) * slim for j in ch}
+    best = None
+    for cost, a_ in cands[:700]:
+        if cost > 0.04:
+            break
+        W = H.fk(a_, root)
+        obs = list(obstacles) + [H.Obstacle(H.palm_proxy_tris(W), margin=0.001)]
+        hits = sum(int(o.hits(samples[j] @ W[j][:3, :3].T + W[j][:3, 3]).sum()) for j in ch for o in obs)
+        if best is None or (hits, cost) < best[:2]:
+            best = (hits, cost, a_)
+        if hits == 0:
+            break
+    if best is None or best[0] > 6:
         return None
     return best[2], round(best[1], 4), best[0]
 
@@ -231,6 +284,7 @@ def weapon_tris(md3_path):
 def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     """Right hand on a true-handed weapon whose RIGHT grip panel (author -Y) carries `palm`."""
     a = np.asarray(axis, float); a = a / np.linalg.norm(a)
+    full_tris = tris
     yH = np.array(hold_cfg.get('dorsal', [0, -1.0, 0]), float)
     yH = yH - np.dot(yH, a) * a; yH /= np.linalg.norm(yH)
     xH = -a
@@ -239,11 +293,27 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     tilt = hold_cfg.get('roll_deg', 0.0)
     if tilt:
         R = R @ H.rot('z', tilt)
+    back = hold_cfg.get('wrist_back_deg')
+    if back:             # turn the hand about its back-of-hand axis so that the forearm runs more toward the rear
+        Ra, Rb = R @ H.rot('y', back), R @ H.rot('y', -back)
+        R = Ra if Ra[0, 2] < Rb[0, 2] else Rb
+    worn = hold_cfg.get('worn')
+    if worn:
+        # A worn item (a ring): the hand is open and relaxed, and the middle of the named finger segment sits
+        # at the palm point (the middle of the band). Nothing is gripped, so nothing is closed.
+        ang = dict(free_poses()['relaxed'])
+        for k_, v_ in (worn.get('angles') or {}).items():
+            ang[k_] = tuple(v_)
+        seg = worn.get('segment', 'middle_proximal')
+        M = H.fk(ang, H.T(R, palm))[seg]
+        mid = M[:3, 3] + M[:3, :3] @ np.array([0.0, 0.0, -H.seg_length(seg) * worn.get('at', 0.5)])
+        return ang, H.T(R, palm + (palm - mid)), dict(worn=seg, thumb_cost_m=0.0, thumb_contacts=0)
     # Level the wrist: with the knuckle line along a raked grip the whole hand tilts down toward the
     # muzzle. Turn the hand within the grip panel (about its dorsal axis) until the wrist runs back
-    # at `wrist_pitch_deg` (default 5 deg down), as in a natural high grip.
-    if abs(a[2]) > 0.5 and hold_cfg.get('wrist_pitch_deg', -5.0) is not None:
-        target = math.radians(hold_cfg.get('wrist_pitch_deg', -5.0))
+    # at `wrist_pitch_deg` (default 0: the forearm in line with the bore seen from the side, the user's review of
+    # 2026-12-07; it was 5 deg down).
+    if abs(a[2]) > 0.5 and hold_cfg.get('wrist_pitch_deg', 0.0) is not None:
+        target = math.radians(hold_cfg.get('wrist_pitch_deg', 0.0))
         best_t = min(range(-45, 46), key=lambda t: abs(math.asin(float(np.clip((R @ H.rot('y', t))[2, 2], -1, 1))) - target))
         R = R @ H.rot('y', best_t)
     # forward distance from the palm tag to the grip front, measured in a band around the palm
@@ -255,16 +325,45 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     band = (along > -0.03) & (along < 0.02) & (side < 0.004) & (side > -0.08)
     fwd = -R[:, 2]
     front = float((rel[band] @ fwd).max()) if band.any() else 0.02
+    # hold={'fist': {...}}: a short or stubby handle under / behind a body. The fingers close round a nominal
+    # handle (a box on the grip axis: `r` half its depth, `half` half its width) instead of the model's own
+    # triangles, so the handle ends up inside a closed fist whatever its exact shape (the fingers may run a
+    # little into the model round it: a convincing closed grip matters more than no contact at all). With `top`
+    # (metres along the grip from the palm point) and / or `clear` (metres from the grip line) the weapon beyond
+    # those still stops the fingers. No trigger finger is sought: the index closes with the others.
+    fist = hold_cfg.get('fist')
+    if fist is not None and fist is not False:
+        fist = dict(dict(r=0.019, half=0.017, top=None, clear=None), **(fist if isinstance(fist, dict) else {}))
+        trigger = None
+        front = fist['r']
+        gc = palm - R[:, 1] * fist['half']                                     # the nominal handle's centre line
+        cen = tris.mean(1) - gc
+        al = cen @ a
+        radial = np.linalg.norm(cen - np.outer(al, a), axis=1)
+        far = np.zeros(len(tris), bool)
+        if fist['top'] is not None:
+            far |= al > fist['top']
+        if fist['clear'] is not None:
+            far |= radial > fist['clear']
+        handle = H.box_tris(gc - a * 0.02, (0.14, 2 * fist['half'], 2 * fist['r']), R)
+        tris = np.concatenate([tris[far], handle])
+        rel = np.einsum('kb,tbc->tkc', bw, handle).reshape(-1, 3) - palm
+        band = np.ones(len(rel), bool)
     kn = -H.BIND['middle_proximal'][2, 3]          # knuckle distance ahead of the palm joint
     d_pj = front + hold_cfg.get('knuckle_gap', 0.006) - kn
     d_pj = float(np.clip(d_pj, -0.03, 0.025))
     up = hold_cfg.get('slide_up', 0.0)
-    pj = palm + R[:, 1] * (H.PALM_HALF_T + 0.0015) + fwd * d_pj + a * up
+    # `palm_sink` (m): the palm presses that far into the grip's side panel (the fingers still close round the
+    # handle), which brings the forearm nearer the bore line seen from above (the user's review of 2026-12-07:
+    # "in line with the forearm"). Default 15 mm for fist holds (pistol: the forearm axis 2.8 cm right of the bore
+    # instead of 4.3); slight clipping of the palm into the grip is accepted for the tighter-looking grip.
+    sink = hold_cfg.get('palm_sink', 0.015 if (fist is not None and fist is not False) else 0.0)
+    pj = palm + R[:, 1] * (H.PALM_HALF_T + 0.0015 - sink) + fwd * d_pj + a * up
     obs = [H.Obstacle(tris, margin=0.0015)]
     # Wrap: the back strap sits in the palm, so the palm turns round the grip's back-right corner and
     # faces forward-left; this is what lets the thumb reach the far side. Rotate the placement about
     # the grip centreline, then settle the palm against the grip along its back-of-hand axis.
-    wrap = hold_cfg.get('wrap_deg', 35.0 if abs(a[2]) > 0.5 else 0.0)
+    wrap = hold_cfg.get('wrap_deg', 0.0)
     if wrap:
         centre = palm - R[:, 1] * float(np.clip(-(rel[band] @ R[:, 1]).min() if band.any() else 0.018, 0.01, 0.03))
         c_, s_ = math.cos(math.radians(-wrap)), math.sin(math.radians(-wrap))
@@ -297,7 +396,7 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
         for slide in (0.0, 0.008, -0.008, 0.016, -0.016, 0.024, -0.024):
             r_ = H.T(R, pj + a * slide)
             base = H.close_hand({}, r_, obs, fingers=('middle', 'ring', 'little'), thumb=False)
-            got, cost, hits = reach_trigger(base, r_, tris, trigger)
+            got, cost, hits = reach_trigger(base, r_, full_tris, trigger)
             if got is not None and (best is None or (hits, abs(slide), cost) < best[:3]):
                 best = (hits, abs(slide), cost, got, r_, slide)
             if best is not None and best[0] == 0:
@@ -316,7 +415,20 @@ def _solve_hold_once(tris, palm, axis, hold_cfg, trigger=None):
     # thumb: rest the pad on the off side of the frame/grip, high and toward the front, facing the
     # weapon and pointing forward; fall back to wrapping when that region is missing.
     fobs = finger_obstacles(ang, root, ('index', 'middle', 'ring', 'little'))
-    got = reach_thumb(ang, root, tris, palm, a, obs + [fobs])
+    if fist is not None and fist is not False:
+        # the thumb closes round the handle's far side (thumb_wrap); `thumb='over'` keeps the older fold of
+        # the thumb over the curled index and middle fingers
+        got = None
+        if hold_cfg.get('thumb', 'wrap') == 'wrap':
+            near = np.linalg.norm(tris.mean(1) - root[:3, 3], axis=1) < 0.16     # only what the thumb can reach
+            got = thumb_wrap(ang, root, gc, a, R, fist, [H.Obstacle(tris[near], margin=0.0015), fobs])
+        if got is not None:
+            ang, tc, th = got
+            return ang, root, dict(front=front, palm_joint_forward=d_pj, fist=True, thumb='wrap', thumb_cost_m=tc, thumb_contacts=th, **info)
+        ang = thumb_over(ang, root, ('index', 'middle') if trigger is None else ('middle', 'ring'))
+        return ang, root, dict(front=front, palm_joint_forward=d_pj, fist=True, thumb='over', thumb_cost_m=0.0, thumb_contacts=0, **info)
+    near = np.linalg.norm(tris.mean(1) - root[:3, 3], axis=1) < 0.16     # only what the thumb can reach
+    got = reach_thumb(ang, root, tris, palm, a, [H.Obstacle(tris[near], margin=0.0015), fobs])
     if got is not None:
         ang, info['thumb_cost_m'], info['thumb_contacts'] = got
     else:
@@ -354,7 +466,13 @@ def solve_hold(tris, palm, axis, hold_cfg, trigger=None):
     the thumb, else the best by (trigger seated, thumb seated, contacts). A short grip can leave fingers
     with nothing to wrap (they would stick out straight): then the best wrap is also tried slid along
     the grip (at most three more solves), and any finger still left over is tucked into a curl."""
-    wraps = [hold_cfg['wrap_deg']] if 'wrap_deg' in hold_cfg else [35.0, 20.0, 0.0]
+    if hold_cfg.get('worn'):
+        ang, root, info = _solve_hold_once(tris, palm, axis, hold_cfg, None)
+        return dict(ang), root, info
+    # No wrap by default (the user's review of 2026-12-07): a wrap turns the whole hand, wrist and forearm
+    # included, about the grip axis, and on an upright grip that cants the forearm 20-35 degrees to the left of
+    # the bore. The forearm must run straight back from the grip, parallel to the bore, as with a real pistol.
+    wraps = [hold_cfg['wrap_deg']] if 'wrap_deg' in hold_cfg else [0.0]
     base_up = hold_cfg.get('slide_up', 0.0)
 
     def attempt(wrap, up):

@@ -27,6 +27,8 @@ def traced(m):
     """Pickup 5134 traced (71 x 35; World Tour's Incinerator: the Freezethrower's hull in red, a gauge on top).
     Voxel Duke has no model of it: widths as for the freezer."""
     ok = m.trace(5134, [
+        dict(x=(16, 26), z=(0, 11), section='round', half=3.5),             # the gauge on its stalk: round, in the middle
+        dict(x=(30, 49), z=(0, 21), section='box', half=5, chamfer=1),      # the machinery: a narrow strip, the hull's red shoulders either side
         dict(x=(0, 3), section='round', half=3),
         dict(x=(4, 16), section='round', half=7.5, small=2.5),
         dict(x=(17, 24), section='box', half=10, chamfer=4, small=2.5),
@@ -36,11 +38,18 @@ def traced(m):
     ])
     if not ok:
         return False
+    # Held like the Freezethrower it is built on: a fist on each side handle (they stick out inside the outline).
     m.material('handle', [1, 2, 3, 4, 6, 8, 11], sprite=True)
-    m.cyl('y', (33, 22), 2.0, (12, 17), 'handle')
-    m.mark('grip', x=(63, 69), y=(-3, 3), z=(22, 30))
+    m.cyl('y', (33, 22), 2.0, (12, 22), 'handle')                          # left (off hand)
+    m.cyl('y', (33, 22), 2.6, (22, 23), 'handle')
+    m.cyl('y', (57, 22), 2.0, (-20, -7), 'handle')                         # right rear (trigger hand)
+    m.cyl('y', (57, 22), 2.6, (-21, -20), 'handle')
+    m.mark('grip', x=(55, 59), y=(-19, -11), z=(20, 24))
     m.mark('muzzle', x=(0, 2))
-    m.mark('support', x=(31, 35), y=(13, 17), z=(20, 24))
+    m.mark('support', x=(31, 35), y=(14, 21), z=(20, 24))
+    m.option(support_hold=dict(kind='bar'))      # how the off hand closes on it (solve_supports.py)
+    m.option(handlebar=True, hold=dict(fist=dict(r=0.021, half=0.021, top=0.05, clear=0.05), wrap_deg=0),
+             hold_note='held by its two side handles like the Freezethrower: the trigger hand on the right rear handle')
     return True
 
 

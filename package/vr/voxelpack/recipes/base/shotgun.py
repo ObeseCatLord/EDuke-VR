@@ -71,6 +71,7 @@ def by_hand(m):
     m.mark('support', x=(24, 38), y=(-3, 3), z=(9, 14))
     m.mark('sight_rear', x=(66, 68), z=(-1, -1))
     m.mark('sight_front', x=(3, 4), z=(0, 0))
+    m.mark('casing', x=(55, 62), y=(-3, -3), z=(3, 6))             # the ejection port (right side of the receiver)
 
 def traced(m):
     """Pickup 28 traced (88 x 25; the sprite shows the right side, muzzle to the right: flipped). Voxel Duke's
@@ -87,11 +88,17 @@ def traced(m):
     m.animate('all', {4: dict(rot=('y', 7, (80, 0, 16))), 5: dict(rot=('y', 9, (80, 0, 16))),
                       6: dict(rot=('y', 5, (80, 0, 16))), 7: dict(rot=('y', 2, (80, 0, 16))), 8: {}})
     m.mark('grip', x=(76, 86), y=(-2, 2), z=(13, 23))
+    m.option(hold=dict(fist={}))           # a closed fist round the pistol grip
     m.mark('trigger', x=(70, 72), z=(11, 13))
     m.mark('muzzle', x=(0, 2), z=(0, 4))
     m.mark('support', x=(28, 37), z=(10, 20))
-    m.mark('sight_front', x=(0, 1), z=(0, 0))
-    m.mark('sight_rear', x=(60, 68), z=(0, 0))
+    m.option(support_hold=dict(kind='cradle'))      # how the off hand closes on it (solve_supports.py)
+    # Real sights, cut out of the sprite's own top row so the outline stays the sprite's: the bead at the muzzle
+    # (the top row narrowed to its centre line), a notch in the receiver's top, and the rib between them grooved
+    # along its centre so the bead shows through the notch. Zeroed at 15 m.
+    m.iron_sights(front=dict(x=(0, 1), top=0), rear=dict(x=(64, 67), top=0), depth=1, channel=True, zero_m=15)
+    m.mark('casing', x=(54, 60), y=(-3, -2), z=(3, 6))             # the ejection port: right side of the receiver
+    m.option(grip_axis=(0.35, 1.0))        # the grip box is square: without this the solver tips the gun up out of the hand
     return True
 
 

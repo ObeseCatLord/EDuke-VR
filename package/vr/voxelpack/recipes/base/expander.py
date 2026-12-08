@@ -13,7 +13,8 @@ def build(m):
     spec = importlib.util.spec_from_file_location('recipe_base_shrinker_body', Path(__file__).with_name('shrinker.py'))
     shrinker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(shrinker)
-    if shrinker.traced(m, tile=32, z0=20):               # pickup 32 (99 x 50): the dish stands 20 rows above the body
+    if shrinker.traced(m, tile=32, z0=20, crystal=(130, 134, 138, 141, 200, 208, 216), lamp='red', pulse=range(1, 6), dish_y=8):
+        m.box((40, 42), (7, 9), (18, 21), 'steel')           # the dish's stalk, on the left rail (HUD 2554)               # pickup 32 (99 x 50): the dish stands 20 rows above the body
         m.anim['all'] = {}
         m.animate('all', {3: dict(move=(2, 0, 0)), 4: dict(move=(1, 0, 0)), 5: {}})
         m.option(flash_colours=((255, 230, 180), (240, 90, 40)))

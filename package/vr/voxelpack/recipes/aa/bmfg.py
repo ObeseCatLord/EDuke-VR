@@ -9,6 +9,10 @@ there; the upright bar and the trigger are added so it can be held). All origina
 drawn by parts/src/bmfg.py); nothing pasted from AA's voxel or Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(110, 118), z=(28, 44)))
+
 
 def build(m):
     m.part('bmfg_front')

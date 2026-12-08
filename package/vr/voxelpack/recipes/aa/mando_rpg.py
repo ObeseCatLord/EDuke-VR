@@ -7,6 +7,10 @@ the tan raked pistol grip and skeleton stock. All original parts (parts/mando_rp
 parts/src/mando_rpg.py); nothing pasted from AA's voxel or Voxel Duke.
 """
 
+# The automatic trace (build_recipes.auto_trace_aa) took the shoulder stock / a magazine for the grip: the
+# trigger hand's grip (and the off hand's support) set by hand, in the traced sprite's pixels
+AUTO_MARKS = dict(grip=dict(x=(74, 84), z=(30, 46)), support=dict(x=(10, 18), z=(26, 44)))
+
 
 def build(m):
     m.part('mando_rpg_drum')
