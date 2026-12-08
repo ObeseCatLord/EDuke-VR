@@ -585,9 +585,12 @@ static void P_PreFireHitscan(int spriteNum, int playerNum, picnum32_t projecTile
         // accurate free-aim probe below means suppress spread, not replace aim.
         auto const sample=G_VRGetShotInput(playerNum);
         vec3_t base={sample.direction[0],sample.direction[1],sample.direction[2]};
+        // A revolver fan's volley (vr_fanning 1): from the gun's muzzle to the target the game's script aimed at.
+        bool const volley=G_VRFanVolleyAim(playerNum,*srcVect,base);
+        if (volley) { aimSprite=-1; doSpread=0; }
         if (aimSprite>=0)
             base={sintable[(*shootAng+512)&2047],sintable[*shootAng&2047],*zvel*4};
-        else if (base.x || base.y) *shootAng=getangle(base.x,base.y);
+        if (aimSprite<0 && (base.x || base.y)) *shootAng=getangle(base.x,base.y);
         int const baseAngle=*shootAng;
         hand->ray=P_HandHitscanRay(base,baseAngle,0,0);
         if (accurateAim && !pPlayer->auto_aim)

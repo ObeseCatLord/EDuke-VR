@@ -13,6 +13,9 @@ struct ShotState
     // (G_VRMeleePressInput): a client that stalls or stops sending it early still gets its hit frame.
     VRMeleeInput swing; int swingTics=0; int swingSequence=-1;
     bool offShot=false;   // inside an akimbo shot that leaves from the off hand (G_VRAkimboScope)
+    // Revolver fanning: the last valid sample's fan block and aim, kept across a slow client's placeholder samples
+    // (a client sends an empty one when its own is stale): the fan is a held state, not a shot.
+    VRFanInput fan; int16_t fanDirection[3] {}; uint32_t fanAt=0;
 };
 ShotState shots[MAXPLAYERS];
 // The sample a shot of this player uses: the off hand's pose replaces the weapon hand's during an off-hand akimbo shot.
@@ -40,7 +43,7 @@ bool G_VRValidateShot(VRShotInput const &input)
         for (int i=0;i<3;++i) if (input.offset[i] || input.direction[i] || input.head[i]) return false;
         // Without a hand pose only the Swing-mode flag itself may be sent.
         return input.use==0 && !(input.melee.flags & ~VRMeleeMode) && input.melee.actor==-1 && input.melee.input==255 && !input.melee.latch
-            && !input.akimbo.rules && !input.akimbo.flags;
+            && !input.akimbo.rules && !input.akimbo.flags && !input.fan.flags;
     }
     auto const unit=[](int16_t const *v) {
         int64_t length=0;
@@ -63,6 +66,8 @@ bool G_VRValidateShot(VRShotInput const &input)
         if ((mx*mx+my*my)*256+mz*mz > int64_t(MaxReach)*MaxReach*256 || !unit(m.to)) return false;
         if ((m.flags & VRMeleeSwing) && !unit(m.from)) return false;
     }
+    auto const &f=input.fan;
+    if ((f.flags & ~VRFanBuiltin) || (f.flags ? (f.var<0 || f.var>=g_gameVarCount) : (f.var!=-1 || f.lock))) return false;
     auto const &a=input.akimbo;
     if ((a.rules & ~VRAkimboRules) || (a.flags & ~VRAkimboFlags)) return false;
     if ((a.rules & VRAkimboVar) ? (a.var<0 || a.var>=MAXGAMEVARS) : (a.var!=-1 || a.value)) return false;
@@ -96,6 +101,8 @@ template <typename Visit> void visitAkimbo(VRAkimboInput &a, Visit &&visit)
     for (auto &v:a.offset) visit.s16(v);
     for (auto &v:a.direction) visit.s16(v);
 }
+// Fan block after the akimbo block: flags, var, lock.
+template <typename Visit> void visitFan(VRFanInput &f, Visit &&visit) { visit.u8(f.flags); visit.s16(f.var); visit.s16(f.lock); }
 struct ShotWriter
 {
     uint8_t *at;
@@ -112,7 +119,7 @@ struct ShotReader
 
 bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input)
 {
-    if (size!=VRShotWireSize || bytes[0]!=4) return false;
+    if (size!=VRShotWireSize || bytes[0]!=5) return false;
     VRShotInput decoded; decoded.flags=bytes[1];
     for (int i=0;i<9;++i)
     {
@@ -123,13 +130,14 @@ bool G_VRDecodeShot(uint8_t const *bytes, size_t size, VRShotInput &input)
     decoded.use=uint16_t(bytes[20])|(uint16_t(bytes[21])<<8);
     visitMelee(decoded.melee,ShotReader{bytes+22});
     visitAkimbo(decoded.akimbo,ShotReader{bytes+22+29});
+    visitFan(decoded.fan,ShotReader{bytes+22+29+18});
     if (!G_VRValidateShot(decoded)) return false;
     input=decoded; return true;
 }
 
 void G_VREncodeShot(VRShotInput const &input, uint8_t *bytes)
 {
-    bytes[0]=4; bytes[1]=input.flags;
+    bytes[0]=5; bytes[1]=input.flags;
     bytes[20]=uint8_t(input.use); bytes[21]=uint8_t(input.use>>8);
     for (int i=0;i<9;++i)
     {
@@ -140,6 +148,8 @@ void G_VREncodeShot(VRShotInput const &input, uint8_t *bytes)
     visitMelee(melee,ShotWriter{bytes+22});
     auto akimbo=input.akimbo;
     visitAkimbo(akimbo,ShotWriter{bytes+22+29});
+    auto fan=input.fan;
+    visitFan(fan,ShotWriter{bytes+22+29+18});
 }
 
 void G_VRSetShotInput(int player, VRShotInput const &input)
@@ -149,6 +159,11 @@ void G_VRSetShotInput(int player, VRShotInput const &input)
     if (!(state.input.flags & VRShotEnabled) || !(input.flags & VRShotValid)
         || uint32_t(uint32_t(totalclock)-state.at)>ReleaseGapAge) state.blocked=true;
     state.input=input; state.at=uint32_t(totalclock);
+    if (input.flags & VRShotValid)
+    {
+        state.fan=input.fan; state.fanAt=state.at;
+        for (int i=0;i<3;++i) state.fanDirection[i]=input.direction[i];
+    }
 }
 int G_VRUseAngle(int player, int fallback)
 {
@@ -287,6 +302,7 @@ bool G_VRQuickKickBlocked(int player)
 {
     return G_VRShotEnabled(player) && (!G_VRShotCanFire(player));
 }
+namespace { VRFanInput const *fanBlock(int player); }
 void G_VRFilterShotInput(int player, input_t &input)
 {
     if (!G_VRShotEnabled(player)) return;
@@ -297,6 +313,13 @@ void G_VRFilterShotInput(int player, input_t &input)
         // Fire reaches the game's script as the click; a trigger still held when the UI closes
         // stays blocked until released.
         state.blocked=held;
+        return;
+    }
+    // Revolver fanning: alt fire held to keep the game's fan up only raises it and locks (each volley shot is still
+    // gated on a fresh sample when the game fires it): a stale sample in between must not drop the fan.
+    if (fanBlock(player) && !(input.bits & (BIT(SK_FIRE)|BIT(SK_QUICK_KICK))))
+    {
+        state.blocked=false;
         return;
     }
     if (!G_VRShotReady(player)) state.blocked=true;
@@ -758,9 +781,30 @@ struct MeleePress { int lastSequence=-1; bool active=false; uint8_t function=255
 MeleePress meleePresses[MAXPLAYERS];
 }
 
+// EDUKE32_XR_TEST_FANVIEW=1: the player's view angle and horizon, weapon frame and Ion Fury's fanning state every game
+// tic while the fan is up, locked or firing (evidence that the view never turns).
+static void fanViewLog(int player)
+{
+    static int altVar=-2, pressVar=-2, targets=-2;
+    if (altVar==-2) { altVar=hash_find(&h_gamevars,"weapon1_alt"); pressVar=hash_find(&h_gamevars,"press_alt"); targets=hash_find(&h_arrays,"num_targets"); }
+    auto const p=g_player[player].ps;
+    if (altVar<0 || (unsigned)p->i>=MAXSPRITES) return;
+    int const alt=Gv_GetVar(altVar,p->i,player), press=pressVar>=0 ? Gv_GetVar(pressVar,p->i,player) : 0;
+    if (!alt && !press && !p->kickback_pic) return;
+    char locks[64]="";
+    if (targets>=0)
+        for (int i=1;i<7 && i<int(aGameArrays[targets].size);++i)
+            Bsnprintf(locks+strlen(locks),sizeof(locks)-strlen(locks),"%s%d",i>1 ? "," : "",int(Gv_GetArrayValue(targets,i)));
+    auto const &st=shots[player];
+    LOG_F(INFO,"VR fan view: player=%d clock=%d ang=%.3f horiz=%.3f spriteang=%d frame=%d weapon1_alt=%d press_alt=%d locks=%s sample=%d,%d,%d age=%u.",
+          player,int(totalclock),fix16_to_float(p->q16ang),fix16_to_float(p->q16horiz),int(sprite[p->i].ang),p->kickback_pic,alt,press,locks,
+          int(st.input.flags),int(st.input.fan.flags),int(st.input.fan.var),uint32_t(uint32_t(totalclock)-st.at));
+}
+
 void G_VRMeleePressInput(int player, input_t &input)
 {
     if ((unsigned)player>=MAXPLAYERS || !g_player[player].ps) return;
+    if (std::getenv("EDUKE32_XR_TEST_FANVIEW")) fanViewLog(player);
     auto &press=meleePresses[player];
     auto const p=g_player[player].ps;
     auto &state=shots[player];
@@ -817,4 +861,199 @@ void G_VRMeleePressInput(int player, input_t &input)
         case gamefunc_Alt_Fire: input.extbits|=BIT(EK_ALT_FIRE); break;
         default: break;
     }
+}
+
+// ---- Revolver fanning with the game's own fan (docs/vr/FANNING.md) ----
+namespace
+{
+struct FanAim { bool pending=false; int ang=0, horiz=100; bool angSet=false, horizSet=false; int32_t at=0; };   // at: lockclock (game time)
+FanAim fanAims[MAXPLAYERS];
+// The fan block of a fresh, valid sample of a player holding the fanned weapon.
+VRFanInput const *fanBlock(int player)
+{
+    // A state, not a shot: the last valid sample's, kept over a slow client's update gaps and placeholder samples.
+    if ((unsigned)player>=MAXPLAYERS || !g_player[player].ps) return nullptr;
+    auto const &state=shots[player];
+    if (!(state.input.flags & VRShotEnabled) || uint32_t(uint32_t(totalclock)-state.fanAt)>ReleaseGapAge) return nullptr;
+    auto const &f=state.fan;
+    return (f.flags & VRFanBuiltin) && (unsigned)f.var<(unsigned)g_gameVarCount ? &f : nullptr;
+}
+int fanState(int player, VRFanInput const &f)
+{
+    auto const p=g_player[player].ps;
+    return (unsigned)p->i<MAXSPRITES ? Gv_GetVar(f.var,p->i,player) : 0;
+}
+bool fanTest() { return std::getenv("EDUKE32_XR_TEST_FANVIEW")!=nullptr; }
+// Hand direction (physical axes, unit*32767) as a Build hitscan vector: 16384 horizontally, Z in Z units.
+bool fanVector(int16_t const d[3], vec3_t &out)
+{
+    double const x=d[0], y=d[1], z=d[2], h=std::hypot(x,y);
+    if (h<327.) return false;   // straight up or down: keep the game's
+    out={int32_t(std::lround(x/h*16384.)),int32_t(std::lround(y/h*16384.)),int32_t(std::lround(std::max(-8.,std::min(8.,z/h))*16384.*16.))};
+    return true;
+}
+}
+
+bool G_VRFanEyeHitscan(int spriteNum, int playerNum, vec3_t &origin, int32_t &sector, vec3_t &vector)
+{
+    auto const f=fanBlock(playerNum);
+    if (!f) return false;
+    auto const p=g_player[playerNum].ps;
+    if (p->i!=spriteNum || origin.x!=p->pos.x || origin.y!=p->pos.y || origin.z!=p->pos.z || fanState(playerNum,*f)<=f->lock) return false;
+    vec3_t ray;
+    if (!fanVector(shots[playerNum].fanDirection,ray)) return false;
+    vec3_t hand=origin; int16_t sect=int16_t(sector); bool clamped=false;
+    if (G_VRResolveShot(playerNum,hand,sect,clamped) && (unsigned)sect<(unsigned)numsectors) { origin=hand; sector=sect; }
+    vector=ray;
+    return true;
+}
+
+void G_VRFanAfterInput(int playerNum)
+{
+    auto const f=fanBlock(playerNum);
+    if (!f || !fanState(playerNum,*f)) return;
+    auto const p=g_player[playerNum].ps;
+    auto const &d=shots[playerNum].fanDirection;
+    if ((unsigned)p->i<MAXSPRITES && (d[0] || d[1])) sprite[p->i].ang=getangle(d[0],d[1]);
+}
+
+bool G_VRFanScriptView(int playerNum, int label, int32_t value)
+{
+    bool const q16=label==PLAYER_Q16ANG || label==PLAYER_Q16HORIZ;
+    bool const ang=label==PLAYER_ANG || label==PLAYER_Q16ANG, horiz=label==PLAYER_HORIZ || label==PLAYER_Q16HORIZ;
+    if (!ang && !horiz) return false;
+    auto const f=fanBlock(playerNum);
+    if (!f) return false;
+    auto const p=g_player[playerNum].ps;
+    int const state=fanState(playerNum,*f);
+    if (!state && !p->kickback_pic) return false;
+    int const v=q16 ? fix16_to_int(value) : value;
+    auto &aim=fanAims[playerNum];
+    // The volley turns the view onto each locked target at frame 0, then starts the shot: keep that aim for the shot.
+    if (state<0 && !p->kickback_pic)
+    {
+        if (!aim.pending || int32_t(lockclock)-aim.at>TICSPERFRAME) aim.angSet=aim.horizSet=false;
+        aim.pending=true; aim.at=int32_t(lockclock);
+        if (ang) { aim.ang=v&2047; aim.angSet=true; } else { aim.horiz=v; aim.horizSet=true; }
+    }
+    if (fanTest())
+        LOG_F(INFO,"VR fan view write dropped: player=%d %s=%d state=%d frame=%d.",playerNum,ang ? "ang" : "horiz",v,state,p->kickback_pic);
+    return true;
+}
+
+bool G_VRFanVolleyAim(int playerNum, vec3_t const &origin, vec3_t &direction)
+{
+    auto const f=fanBlock(playerNum);
+    if (!f) return false;
+    auto &aim=fanAims[playerNum];
+    if (!aim.pending || !aim.angSet || int32_t(lockclock)-aim.at>4*TICSPERFRAME || fanState(playerNum,*f)>0) return false;
+    auto const p=g_player[playerNum].ps;
+    if ((unsigned)p->cursectnum>=(unsigned)numsectors) return false;
+    // Where the script aimed the view: from the eye along its angle and horizon, to what that ray meets.
+    vec3_t const eye=p->pos;
+    int const horiz=aim.horizSet ? aim.horiz : fix16_to_int(p->q16horiz);
+    int32_t const xv=sintable[(aim.ang+512)&2047], yv=sintable[aim.ang&2047], zv=(100-horiz)*2048;
+    hitdata_t hit;
+    hitscan(&eye,p->cursectnum,xv,yv,zv,&hit,CLIPMASK1);
+    vec3_t point;
+    if (hit.sect>=0 && (hit.sprite>=0 || hit.wall>=0 || hit.sect>=0)) point=hit.xyz;
+    else point={eye.x+xv,eye.y+yv,eye.z+zv/16};
+    if (hit.sprite>=0)
+    {
+        // A sprite: its middle, not the edge the eye ray grazed.
+        auto const &s=sprite[hit.sprite];
+        point={s.x,s.y,hit.z};
+    }
+    double const dx=point.x-origin.x, dy=point.y-origin.y, dz=(point.z-origin.z)/16.;
+    double const l=std::sqrt(dx*dx+dy*dy+dz*dz);
+    if (l<1.) return false;
+    direction={int32_t(std::lround(dx/l*32767.)),int32_t(std::lround(dy/l*32767.)),int32_t(std::lround(dz/l*32767.))};
+    if (fanTest())
+        LOG_F(INFO,"VR fan volley shot: player=%d ang=%d horiz=%d target=%d health=%d at=%d,%d,%d from=%d,%d,%d.",playerNum,aim.ang,horiz,int(hit.sprite),
+              hit.sprite>=0 ? int(sprite[hit.sprite].extra) : 0,point.x,point.y,point.z,origin.x,origin.y,origin.z);
+    return true;
+}
+
+// ---- Co-op: Ion Fury's revolver fan lives in global gamevars (one player's state, clobbered by every other player's
+// code: 5889-5898 of player.con zero it for anyone not holding the revolver). With more than one player, each player's
+// code runs with that player's own copy of them (the live globals belong to `owner`; switching saves and loads). ----
+namespace
+{
+char const *const fanPlayerVarNames[]={"press_alt","weapon1_alt","weapon1_alt_time","weapon1_alt_skill","w1alt","face_target","w1_sparkle"};
+char const *const fanPlayerArrayNames[]={"num_targets"};
+struct PlayerVars
+{
+    bool ready=false; int owner=-1;
+    std::vector<int> vars, arrays;
+    std::vector<intptr_t> values[MAXPLAYERS];
+    std::vector<uint8_t> arrayBytes[MAXPLAYERS];
+    bool seeded[MAXPLAYERS]{};
+} playerVars;
+void playerVarsSetup()
+{
+    auto &pv=playerVars;
+    pv.ready=true;
+    if (!FURY) return;
+    for (auto name:fanPlayerVarNames)
+    {
+        int const id=hash_find(&h_gamevars,name);
+        if (id>=0 && !(aGameVars[id].flags & (GAMEVAR_PERPLAYER|GAMEVAR_PERACTOR|GAMEVAR_SYSTEM|GAMEVAR_READONLY|GAMEVAR_SPECIAL|GAMEVAR_PTR_MASK))) pv.vars.push_back(id);
+    }
+    for (auto name:fanPlayerArrayNames)
+    {
+        int const id=hash_find(&h_arrays,name);
+        if (id>=0 && aGameArrays[id].size>0 && aGameArrays[id].size<=64 && !(aGameArrays[id].flags & GAMEARRAY_TYPE_MASK)
+            && !(aGameArrays[id].flags & GAMEARRAY_STRIDE2))
+            pv.arrays.push_back(id);
+    }
+}
+void playerVarsSave(int player)
+{
+    auto &v=playerVars.values[player];
+    auto &b=playerVars.arrayBytes[player];
+    v.clear(); b.clear();
+    for (int id:playerVars.vars) v.push_back(aGameVars[id].global);
+    for (int id:playerVars.arrays)
+    {
+        auto const *at=(uint8_t const *)aGameArrays[id].pValues;
+        b.insert(b.end(),at,at+aGameArrays[id].size*sizeof(intptr_t));
+    }
+    playerVars.seeded[player]=true;
+}
+void playerVarsLoad(int player)
+{
+    auto const &v=playerVars.values[player];
+    auto const &b=playerVars.arrayBytes[player];
+    size_t k=0, o=0;
+    for (int id:playerVars.vars) aGameVars[id].global=v[k++];
+    for (int id:playerVars.arrays)
+    {
+        size_t const n=aGameArrays[id].size*sizeof(intptr_t);
+        memcpy(aGameArrays[id].pValues,b.data()+o,n); o+=n;
+    }
+}
+}
+
+void G_VRPlayerVarsEnter(int playerNum)
+{
+    if ((unsigned)playerNum>=MAXPLAYERS) return;
+    if (!playerVars.ready) playerVarsSetup();
+    auto &pv=playerVars;
+    if (pv.vars.empty() && pv.arrays.empty()) return;
+    if (numplayers<2 && !g_netServer && !g_netClient) { pv.owner=-1; return; }
+    if (pv.owner==playerNum) return;
+    if ((unsigned)pv.owner<MAXPLAYERS) playerVarsSave(pv.owner);
+    // A player seen for the first time starts from the game's reset values: the fan down, nothing locked.
+    if (!pv.seeded[playerNum])
+    {
+        auto &v=pv.values[playerNum];
+        auto &b=pv.arrayBytes[playerNum];
+        v.clear(); b.clear();
+        for (int id:pv.vars) v.push_back(aGameVars[id].defaultValue);
+        for (int id:pv.arrays)   // Ion Fury's empty lock list is -1 in every slot
+            for (int i=0;i<int(aGameArrays[id].size);++i) { intptr_t const none=-1; auto const *at=(uint8_t const *)&none; b.insert(b.end(),at,at+sizeof(none)); }
+        pv.seeded[playerNum]=true;
+    }
+    playerVarsLoad(playerNum);
+    pv.owner=playerNum;
 }

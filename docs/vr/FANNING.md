@@ -1,12 +1,22 @@
 # Revolver fanning (Ion Fury's Loverboy)
 
-VR Setup > **Revolver fanning: On** (`vr_fanning 1`, the default) or **Off** (`vr_fanning 0`: the revolver's buttons
-only). While the Loverboy is in the weapon hand, bring the off hand above the revolver's hammer and sweep it **down**
-across it: each sweep fires the revolver once, through the game's own Fire, at the game's own rate. The trigger and the
-alt-fire button keep working as before in both settings.
+VR Setup > **Revolver fanning** (`vr_fanning`):
 
-Code: `source/duke3d/src/vr.cpp` (`updateFanning`, `fanRegion`, the `fan` profile line), `vrshoot.cpp`
-(`G_VRMeleePressInput`: the game-side press), `package/vr/games/fury/vrgame.txt` (`fan 1 input Fire speed 0.7`).
+- **Game's fan** (`1`, the default): Ion Fury's own fan, by hand. With the Loverboy in the weapon hand, rest the off hand
+  just above the revolver's hammer: the game raises its fanning hand and, while you point the **gun** at enemies, locks
+  them (its own lock-on: two shots each, up to three enemies). Sweep the off hand **down** across the hammer: the game
+  fires its volley, each shot from the gun's muzzle into its locked enemy. The view is never turned.
+- **One shot per sweep** (`2`): each downward sweep across the hammer fires the revolver once (its own tapped Fire, at
+  its own rate). The first version of this feature; kept as an option.
+- **Off** (`0`): the buttons only.
+
+The trigger fires as always, and the alt-fire button still works as in the flat game in every mode.
+
+Code: `source/duke3d/src/vr.cpp` (`updateFanning`, `fanRegion`, `fanMode`, the `fan` profile line, the fan block of the
+shot sample), `vrshoot.cpp` (game side: `G_VRFanEyeHitscan`, `G_VRFanAfterInput`, `G_VRFanScriptView`,
+`G_VRFanVolleyAim`, `G_VRPlayerVarsEnter`, the one-shot press in `G_VRMeleePressInput`), hooks in `gameexec.cpp`
+(CON `hitscan`, `setplayer` / `setp`, `A_Execute`), `game.cpp` (per-player loop), `player.cpp` (`P_PreFireHitscan`);
+profile `package/vr/games/fury/vrgame.txt`.
 
 ## What Ion Fury has built in
 
@@ -19,45 +29,64 @@ Read from Ion Fury's own scripts (`fury.grp` → `scripts/`; extracted to `work/
 | Alt fire: the fan | `player.con` 5626-5760, 5815-5900; `EVENT_ALTFIRE` 7205-7210 | Holding alt fire (`EVENT_ALTFIRE` sets `press_alt 3` every held tic) raises the fanning hand: `weapon1_alt` climbs 4 per tic to 15 (only with the revolver at frame 0 and raised). While it is up (>= 13) every enemy the player's **view ray** crosses within 16384 units (`W1ALT_DIST`) is locked, two cylinder slots per enemy, up to six slots (`num_targets[1..6]`, sound `S_LOVEALT_LOCK`; the hitscan is in the APLAYER actor's `do_hitscan`, `player.con` 1855-1935). On **release** with locks, `weapon1_alt = -N` and the script fans the cylinder by itself: each time the frame is 0 it turns the player's angle and horizon onto the next locked enemy (`q16ang`, `q16horiz`) and starts a shot (`kickback_pic 1`, cycle 4 tics), N shots. Release with nothing locked fires nothing (`weapon1_alt` 11, the hand comes down 3 per tic). On harder skills (2+) the lock window closes after `LOVERBOY_ALT_TIME` (20) tics without a lock. |
 | HUD | `weapons.con` 9635-9790 (`draw_pistol`) | The revolver `T_LOVERBOY_IDLE` 6912 (+0..5 recoil frames, 6917-6929 reload), muzzle flash `T_LOVERBOY_MUZZLE` 6070 at frames 4-7, and while `weapon1_alt != 0` the fanning hand `T_FANNING_HAND` 5938, moved in from the left by `weapon1_alt` and down with each shot's frame (the slap). |
 
-### Why a sweep is a Fire press and not the alt-fire volley
-
-Ion Fury's fan is a hold-lock-release volley, not one hammer slap per shot: a release fires nothing unless enemies were
-locked by the view ray, and its shots turn the player's view onto each target (in VR the script's angle change turns the
-body: the world would swing). One shot per sweep, aimed where the gun points, is the revolver's own tapped Fire: so each
-sweep presses Fire once in the game, and the game's own cycle (8 tics; 6 if its fanning hand happens to be up) is the rate
-limit. The lock-on volley stays on its button (alt fire: VR Setup's left trigger or right stick click, `vr_lefttrigger`).
-
 ## The motion
 
 Per display frame (`updateFanning`), in the gun's frame: metres from the weapon hand's grip along its aim pose
 (x right, y up, z back):
 
 - **The hammer box** (below) grown by 3 cm all round for the off hand's palm edge.
-- **Armed from above**: the off hand's grip point is above the box (up to 30 cm above it, within 6 cm of it sideways and
-  fore/aft). It must have been there within the last 0.8 s.
+- **Above the hammer**: the off hand's grip point up to 30 cm above the box, within 6 cm of it sideways and fore/aft.
 - **The sweep**: the off hand's movement since the last frame (a segment: one slow frame can span a whole sweep) passes
-  through the box, downward, at **0.7 m/s or more** relative to the gun hand (profile `speed`). The speed is the faster of
-  the frame-to-frame move (when at least half of it is downward) and the runtime's off-hand velocity minus the gun hand's
-  over the last 120 ms (when at least half of it is downward). So walking or swinging both hands together never fans.
-- **One press per sweep**: a fan disarms; the next needs the hand above the hammer again. Passing below the box without
-  a fan (too slow) also disarms. A sweep up, sideways, a hand resting on the gun or a slow lowering never fans. 80 ms
-  minimum between fans (jitter).
-- **Not** while the off hand grips (two-handed aim, the grip button held), a wheel is open, the off hand holds an akimbo
-  gun, a menu or the game's cursor is up, or the player is dead.
-- **Haptics** on contact: off hand 0.8 for 50 ms (the palm on the hammer), weapon hand 0.5 for 40 ms.
+  down through the box at **0.7 m/s or more** relative to the gun hand (profile `speed`): the faster of the
+  frame-to-frame move and the runtime's off-hand velocity minus the gun hand's over the last 120 ms, each only when at
+  least half of it is downward. It must start from above the hammer (within the last 0.8 s). A sweep up, sideways, a
+  hand resting on the gun or a slow lowering is never a sweep.
+- Not while the off hand grips (two-handed aim, its grip button), a wheel is open, the off hand holds an akimbo gun, a
+  menu or the game's cursor is up, or the player is dead.
 
-### The press (synced, game-side)
+### Game's fan (`vr_fanning 1`)
 
-The sweep is not a button the client holds. It travels in the VR shot sample's melee block as `VRMeleeFan` with a new
-sequence number and the function (Fire), latched 0.5 s and at least 14 game tics, in Swing and in Button melee mode
-alike. The game itself (`G_VRMeleePressInput`, before it reads the tic's buttons; on the server in co-op) makes **one**
-press per new sequence, **when the weapon is ready**: frame 0 and raised. If the last shot's cycle is still running it
-waits up to 10 tics (`VRFanWaitTics`) without pressing, then presses until the frame moves (at least one tic, at most
-six). A sweep that comes while the revolver reloads (longer than 10 tics) is dropped (`VR fan press: dropped` in the
-test log). So sweeping faster than the revolver cycles fires at the game's own rate, a packet stall can neither lose a
-sweep nor stretch it into a held Fire (a held Fire is Ion Fury's slow 20-tic cycle), and a co-op server fires exactly
-one shot per sweep. The shot is the revolver's normal shot from the weapon hand. `VRMeleeFan` never sets `VRMeleeSwing`,
-so the melee aim and damage scaling never touch the revolver's hitscan.
+| Off hand | The game | Haptics |
+|---|---|---|
+| rests above the hammer for 0.12 s | alt fire held: the fanning hand comes up (4 tics), then locks what the gun points at | off hand 0.15 / 20 ms (the fan is up) |
+| stays (anywhere near) | alt fire held (latched) | |
+| sweeps down across the hammer | alt fire let go: the volley at the locks (nothing locked: nothing, as in the game) | locks: off hand 0.8 / 50 ms and weapon hand 0.5 / 40 ms; nothing locked: off hand 0.25 / 30 ms |
+| moves away without a sweep | nothing locked: let go after 0.3 s (the hand comes down, nothing fires); locks: stays held until a sweep or a weapon change (letting go would fire; a weapon change drops the locks) | |
+
+After a sweep, alt fire stays released for at least 3 game tics and the next fan needs the hand above the hammer again.
+In co-op the client cannot see its locks (the server runs the player's script and sends no gamevars), so there it never
+lets go on its own and the sweep's haptic is always the strong one.
+
+What VR changes in the game (decided by the game from the synced sample, so the server does it in co-op):
+
+- **Locks follow the gun.** While the fan state (`weapon1_alt`) is above `lock` (12), every hitscan the player's own
+  script makes from its eye (Ion Fury's `do_hitscan`, which picks `player_target` and the locks) starts at the gun's
+  muzzle and goes along the gun's aim (`G_VRFanEyeHitscan`); and while the fan is up the player sprite faces where the
+  gun points (`G_VRFanAfterInput`), because each enemy only accepts a lock inside +-34 degrees of the player sprite's
+  angle (`enemy_checkw1alt`, `W1ALT_ANG` 192).
+- **The view is never turned.** While the fan is up or the revolver cycles, the script's writes to the player's angle
+  and horizon (`setp[].q16ang`, `q16horiz`, `ang`, `horiz`) are dropped (`G_VRFanScriptView`). That covers the volley's
+  turn onto each target (player.con 5815-5880) and the recoil kick (`fuckup_aim`, weapons.con 6601-6615).
+- **Each volley shot goes to its target.** The volley's turn (written at weapon frame 0, just before the script starts the
+  shot) is kept instead: the shot leaves the gun's muzzle for the point the turned view would have aimed at (a hitscan
+  from the eye along the script's angle and horizon; a sprite there: its centre), without spread or autoaim
+  (`G_VRFanVolleyAim` in `P_PreFireHitscan`).
+- **Co-op.** Ion Fury keeps the fan in global gamevars (one player's state: `player.con` 5889-5898 even zero it for anyone
+  not holding the Loverboy), so with more than one player each player's script, and each actor's (its nearest player's),
+  runs with that player's own copy of `press_alt`, `weapon1_alt`, `weapon1_alt_time`, `weapon1_alt_skill`, `w1alt`,
+  `face_target`, `w1_sparkle` and `num_targets[]` (`G_VRPlayerVarsEnter`, a name table for Ion Fury compiled into
+  client and server; the local player's copy is live between tics for the HUD). This fixes the fan for flat co-op
+  players too. An enemy's lock test uses its nearest player (Ion Fury's own rule): a team mate closer to the enemy
+  than you hides it from your locks.
+- The fan is a held state, not a shot: a client that sends a stale-hand placeholder sample keeps its last valid fan block
+  and aim on the server (2 s), and holding alt fire for the fan is not blocked by the stale-sample trigger gate (each
+  volley shot is still gated on a fresh sample when it fires).
+
+### One shot per sweep (`vr_fanning 2`)
+
+Each sweep sends a new sequence in the melee block (`VRMeleeFan`, input Fire); the game (`G_VRMeleePressInput`) presses
+Fire once when the revolver is ready (frame 0 and raised), waiting up to 10 tics for the last shot's cycle, then until the
+frame moves. Rate: the revolver's tapped cycle (8 tics). Haptics: off hand 0.8 / 50 ms, weapon hand 0.5 / 40 ms.
 
 ## The hammer region (for the modeller)
 
@@ -79,39 +108,63 @@ model of the pack), in this order:
 
 ## Profile
 
-`fan SLOT [input FUNC] [speed M] [when|not|above|below VAR V]...` in a game's `vrgame.txt`: weapon slot SLOT is fanned;
-FUNC is pressed (default Fire; Fire, Alt_Fire, Quick_Kick and Open are pressed by the game itself, others by the client
-for 0.1 s); M the downward speed in m/s (default 0.7). Ion Fury: `fan 1 input Fire speed 0.7`.
+`fan SLOT [hold FUNC state VAR lock N targets ARRAY] [input FUNC] [speed M] [when|not|above|below VAR V]...` in a game's
+`vrgame.txt`: weapon slot SLOT is fanned. `hold`/`state`/`lock`/`targets` name the game's own fan (vr_fanning 1): the
+function held while the off hand is above the hammer, the fan's state gamevar and its value above which targets lock,
+and its lock list (-1 = empty). `input` is what a sweep presses in `vr_fanning 2` (default Fire). M is the downward
+speed in m/s (default 0.7). Ion Fury:
+
+    fan 1 hold Alt_Fire state weapon1_alt lock 12 targets num_targets input Fire speed 0.7
 
 ## Multiplayer
 
-Ion Fury co-op works: the server makes the press from the synced sample (tested below). The new flag bit is a protocol
-change: **NETVERSION 20** (vr-akimbo was 19); the sample size is unchanged (wire v4). Server and clients must be the same
-build.
+Ion Fury co-op works (tested below): the server decides the locks and the volley from the synced sample and runs each
+player's fan with that player's own copy of the fan globals. Protocol: **NETVERSION 21** (vr-akimbo was 19; 20 was this
+branch's first, unreleased version): the shot sample gained a 5-byte fan block (wire v5, 74 bytes) and the melee block's
+`VRMeleeFan` bit. Server and clients must be the same build.
 
 ## Tests
 
-`EDUKE32_XR_TEST_FAN=1` (`VR fan weapon/hand/no fan/sweep` lines), `EDUKE32_XR_TEST_SHOTS=1` (`VR fan press` from the game,
-and `VR weapon fire: player weapon frame ammo` for every shot the game fires). Scenes `tools/vr/scenes/fury-fan.json`
-(single player) and `mp-fury-fan.json` (dedicated server + bot), run with `work/akimbo-lab.sh` (software XR lab, Voxel
-Duke pack, Ion Fury install via `--game`). The weapon hand is posed level and straight ahead (yaw, pitch, roll 0) so
-the gun's frame is the room's; the off hand starts 25 cm above the fallback hammer and sweeps to 8 cm below the grip in
-1 s while the runtime reports 1.6 m/s down (the lab's frames are 0.4 s apart: the slow pose and the reported velocity
-stand in for a quick real sweep).
+Hooks: `EDUKE32_XR_TEST_FAN=1` (client: `VR fan weapon/hand/hold/sweep` lines), `EDUKE32_XR_TEST_FANVIEW=1` (game: `VR fan
+view` every game tic while the fan is up or the revolver cycles: view angle, horizon, sprite angle, weapon frame,
+`weapon1_alt`, `press_alt`, the locks; `VR fan view write dropped`, `VR fan lock ray`, `VR fan volley shot` with the target
+and its health), `EDUKE32_XR_TEST_SHOTS=1` (`VR weapon fire` per shot the game fires, `VR fan press`). Test hooks added:
+server `net_god [0|1]`, `net_spawn ... [freeze|live] [side]`; scene step `face_player` takes `turn`.
 
-Results 2026-12-07 (llvmpipe lab, loaded host):
+Scenes `tools/vr/scenes/fury-fan.json` (single player) and `mp-fury-fan.json` (dedicated `eduke32-net` server + 1 bot,
+`net_god 1`, the VR player turned away from the bot so the cultists' nearest player is the VR player), both with
+`--pack voxel --cvar r_precache=0` and `r_voxels 0` (the voxel world makes lab frames slower than the 0.25 s a shot sample
+is fresh for). Two live cultists (`A_CULTIST_STAYPUT` 12097) 1800 units ahead, 250-300 units to either side. Logs and
+captures: `work/fan/evidence2/` (not in git).
 
-- `fury-fan.json` (single player): 4 sweeps -> 4 `VR fan press` -> 4 shots (`VR weapon fire: player=0 weapon=1`, ammo
-  90 -> 87); the first press waited 2 tics for the weapon to be ready. Negatives, no shot: a slow sweep (0.33 m/s), a fast
-  sweep **up** through the hammer, a fast sideways sweep across it at hammer height, the hand resting on/at the hammer
-  for 4 s, and a sweep with `vr_fanning 0`. The trigger still fires (ammo 86). After `vr_fanning 1` a sweep fires again
-  (85). Captures: `work/fan/evidence/` (not in git).
-- `mp-fury-fan.json` (co-op: dedicated `eduke32-net` server + 1 bot, `--cvar r_precache=0`, the VR player moved 900
-  units in front of the bot): server log, 4 sweeps -> 4 `VR fan press: player=1` -> 4 `VR weapon fire: player=1
-  weapon=1` (ammo 90 -> 87), one shot each; the slow and the upward sweep pressed nothing; the trigger shot (ammo 86) on
-  the server too. Lab notes: without `r_precache=0` the client waits out the server's two-minute game-state timeout
-  (the same with the vr-akimbo build: not this change), and at the co-op start spot the server refused every shot
-  (`VR shot origin: nothing clear near the gun`: the gun was inside a wall), hence the move.
+Single player (2026-12-07):
 
-Not tested: a real headset (the feel of the 0.7 m/s threshold, the box placement on a real controller, the haptics),
-a held Loverboy model (no pack has one yet: only the fallback box ran), left-handed aiming, Windows and ARM builds.
+- Fan up: `VR fan hold: up` after the dwell; `weapon1_alt` 4, 8, 12, 15.
+- Gun turned to the left cultist: locked (`locks=7722,7722`), then to the right one: both (`7722,7722,7634,7634`). The view
+  angle in those lines is the gun's yaw (this port's player angle follows the weapon hand), the dropped writes are the
+  script's own (`ang=1067` etc.).
+- Sweep: `lets go (held 19 tics, locks=4)`; the volley: 4 shots (`VR weapon fire` ammo 90 -> 87), each 3 hitscans
+  (`VR fan volley shot`): target A health 53 -> 4 -> dead, target B 53 -> dead, the 4th shot at an empty spot (B already
+  down). Throughout the volley the logged view angle stays 1101 and horizon 91 while the script's turns (`ang=1154`,
+  `ang=1055`, `horiz=102`) are dropped. Captures: fan up, locked (the game's lock markers over both), volley, after (both
+  down).
+- Negatives: the fan raised with nothing in front of the gun and the hand moved away: `down (hand away, nothing locked)`,
+  no shot; an empty sweep (`locks=0, empty`, light haptic): no shot. The trigger still fires (ammo 86).
+
+Co-op (dedicated server + bot):
+
+- Run 1 (`mp1-*`): the server locked the cultist the gun pointed at (`VR fan lock ray ... hit sprite=10839`,
+  `locks=10839,10839`) and on the sweep fired the volley from the gun at it (`VR fan volley shot: player=1 ... target=10839
+  health=53`, then 32), the script's turns dropped (`write dropped: player=1 ang=1154 state=-2`). The second cultist was
+  not under the gun's path in that run (the start angle differs per run), so only one target was locked.
+- Run 2 (`mp2-*`, the gun scanned across both): one lock, which the game itself dropped again before the sweep (Ion Fury
+  unlocks an enemy that leaves the +-34 degree cone around where the player faces, here where the gun points); the empty
+  release fired nothing; the trigger shot fired on the server.
+- Getting there: without `r_voxels 0` the client's samples were stale (placeholders) whenever they were sent, so the server
+  saw no hand aim (fixed for the fan by keeping the last valid fan block and not blocking the held alt fire on a stale
+  sample); with the bot nearer to the cultists than the VR player, the cultists checked the bot (Ion Fury's nearest-player
+  rule); live cultists without `net_god` hurt the player, whose pain code turns the view for a tic (not dropped: it is not
+  the fan).
+
+Not tested: two locks in co-op in one run, a real headset (the dwell, the thresholds, the haptics), the Loverboy model's
+`tag_hammer` in a fan run (see the hammer section), left-handed aiming, Windows and ARM builds.

@@ -31,9 +31,11 @@ melee 0 swing trigger Alt_Fire hit 10 cycle 17
 # rule is always sent with the Penetrator out and the server, which has them, fires its second SMG from the left hand.
 akimbo 3 script sync above other_smg_toggle 0
 
-# Revolver fanning (VR Setup > Revolver fanning, vr_fanning 1, docs/vr/FANNING.md). The Loverboy (slot 1) is fanned by the
-# off hand: bring it above the hammer and sweep it down across it; each sweep is one press of Fire made by the game when
-# the revolver is ready (its own tap cycle: WEAPON1_TOTALTIME 8 tics, 6 while its fanning hand is up; scripts/weapons.con
-# 6670-6760). Ion Fury's own fan (alt fire: hold to raise the fanning hand and lock up to three targets with the view,
-# release to fan two shots into each; player.con 5626-5900, EVENT_WORLD 1880-1940) stays on its button.
-fan 1 input Fire speed 0.7
+# Revolver fanning (VR Setup > Revolver fanning, vr_fanning, docs/vr/FANNING.md), the Loverboy (slot 1).
+# vr_fanning 1 (default), the game's own fan: alt fire held (EVENT_ALTFIRE sets press_alt 3 every held tic) raises the
+# fanning hand (weapon1_alt 0 -> 15, 4 a tic) and, from 13, locks enemies (num_targets[1..6], two slots each; player.con
+# 1855-1935, enemies.con 875-915); letting go fires the volley (weapon1_alt -N, player.con 5626-5760, 5815-5900). In VR:
+# the off hand resting above the hammer holds alt fire, the sweep down across the hammer lets go; locks follow the gun,
+# the volley leaves the gun for each locked target and the script never turns the view.
+# vr_fanning 2: each sweep presses Fire once (the revolver's tapped cycle, 8 tics; weapons.con 6670-6760).
+fan 1 hold Alt_Fire state weapon1_alt lock 12 targets num_targets input Fire speed 0.7

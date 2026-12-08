@@ -47,6 +47,19 @@ struct VRAkimboInput
 constexpr uint8_t VRAkimboBurst=1, VRAkimboScript=2, VRAkimboVar=8, VRAkimboRules=VRAkimboBurst|VRAkimboScript|VRAkimboVar;
 // Flags: the off hand's pose is valid; the off hand is the physical left one (else right: left-handed aiming).
 constexpr uint8_t VRAkimboOffValid=1, VRAkimboOffLeft=2, VRAkimboFlags=3;
+// Revolver fanning with the game's own fan (vr_fanning 1, docs/vr/FANNING.md): the client holds the game's alt fire while
+// the off hand is above the hammer and lets go on the sweep; the game raises its fanning hand, locks targets and fires its
+// volley. VR changes three things, decided by the game (the server in co-op) from this block: while gamevar `var` is above
+// `lock` the player's own eye hitscans (the lock test) and the player sprite's angle (the enemies' lock cone) follow the
+// gun; while `var` is not 0 or the weapon cycles, the script never turns the player's view (angle and horizon writes are
+// dropped); and a volley shot (`var` below 0) leaves the gun's muzzle for the point the script aimed the view at.
+struct VRFanInput
+{
+    uint8_t flags=0;      // VRFanBuiltin
+    int16_t var=-1;       // the game's fan state gamevar (Ion Fury: weapon1_alt)
+    int16_t lock=0;       // its value above which targets lock
+};
+constexpr uint8_t VRFanBuiltin=1;
 struct VRShotInput
 {
     int16_t offset[3] {}, direction[3] {};
@@ -55,6 +68,7 @@ struct VRShotInput
     uint8_t flags=0;
     VRMeleeInput melee;
     VRAkimboInput akimbo;
+    VRFanInput fan;
 };
 constexpr uint8_t VRShotEnabled=1, VRShotValid=2;
 // Immersive pipebombs ride spare flag bits of the same 20-byte sample:
@@ -62,7 +76,7 @@ constexpr uint8_t VRShotEnabled=1, VRShotValid=2;
 // throwing mode, bit 7 off-hand detonate request.
 constexpr uint8_t VRShotThrowShift=2, VRShotThrowMask=0x3c, VRShotPhysical=0x40, VRShotDetonate=0x80;
 constexpr float VRShotThrowStep=.75f; // metres/second per speed unit
-constexpr size_t VRShotWireSize=22+29+18;   // wire version 4: base, melee, akimbo
+constexpr size_t VRShotWireSize=22+29+18+5;   // wire version 5: base, melee, akimbo, fan
 constexpr uint8_t VRShotFeatureRPG=1, VRShotFeatureHitscan=2, VRShotFeatureFreezeShrink=4;
 constexpr uint8_t VRShotFeatureHandBomb=8, VRShotFeatureTripmine=16;
 constexpr uint8_t VRShotFeatureMelee=32;
@@ -107,6 +121,19 @@ void G_VRSetShotInput(int player, VRShotInput const &input);
 VRShotInput G_VRGetShotInput(int player);
 // The sample as received / sent (both hands), for the network and presentation.
 VRShotInput G_VRGetShotSample(int player);
+// ---- Revolver fanning with the game's own fan (VRFanInput) ----
+// A CON hitscan from the player's own eye while the lock window is open: from the gun's muzzle along its aim instead.
+bool G_VRFanEyeHitscan(int spriteNum, int playerNum, vec3_t &origin, int32_t &sector, vec3_t &vector);   // true: redirected
+// After the player's input was processed: while the fan is up its sprite faces where the gun points (the lock cone).
+void G_VRFanAfterInput(int playerNum);
+// A script's write to the player's view angle or horizon (PLAYER_ANG/HORIZ/Q16ANG/Q16HORIZ): true = dropped (the view
+// never turns while fanning); a volley's aim is kept for its shot.
+bool G_VRFanScriptView(int playerNum, int label, int32_t value);
+// A hitscan shot of a volley: the direction (as VRShotInput::direction, physical axes) from the gun's muzzle to the
+// point the script aimed the view at. False: not in a volley.
+bool G_VRFanVolleyAim(int playerNum, vec3_t const &origin, vec3_t &direction);
+// Co-op: Ion Fury keeps its revolver fan in global gamevars; every player's code runs with that player's own copy.
+void G_VRPlayerVarsEnter(int playerNum);
 // ---- Akimbo ----
 // Set by P_FireWeapon around its native A_Shoot calls (burst index 0..n-1); -1 (the default) is a script's shot.
 extern int g_vrNativeBurst;

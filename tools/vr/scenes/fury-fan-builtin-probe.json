@@ -1,0 +1,75 @@
+[
+ {
+"pose": {
+"head": [
+0,
+1.6,
+0,
+0,
+0,
+0
+],
+"right": [
+0.2,
+1.2,
+-0.4,
+0,
+0,
+0
+],
+"left": [
+-0.3,
+1.2,
+-0.3,
+0,
+0,
+0
+]
+}
+},
+ {
+"console": "god"
+},
+ {
+"console": "xr_weapons"
+},
+ {
+"wait": 2
+},
+ {
+"console": "xr_select 1"
+},
+ {
+"wait": 4
+},
+ {
+"console": "xr_spawn 12097 1800 -250"
+},
+ {
+"console": "xr_spawn 12097 2000 250"
+},
+ {
+"wait": 3
+},
+ {
+"capture": "probe-enemies"
+},
+ {
+"console": "xr_press Alt_Fire 2.5"
+},
+ {
+"wait": 1.5
+},
+ {
+"capture": "probe-fanup"
+},
+ {
+"wait": 3
+},
+ {
+"capture": "probe-after"
+},
+ {
+"wait": 3
+}
+]

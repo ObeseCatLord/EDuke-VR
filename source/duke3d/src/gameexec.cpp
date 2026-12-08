@@ -2667,7 +2667,12 @@ GAMEEXEC_STATIC void VM_Execute(int vm_execution_depth /*= false*/)
                     VM_ABORT_IF(((unsigned)playerNum >= MAXPLAYERS) | ((unsigned)lParm2 > (unsigned)playerLabel.maxParm2),
                               "%s[%d] invalid for player %d", playerLabel.name, lParm2, playerNum);
 
-                    VM_SetPlayer(playerNum, tw, lParm2, Gv_GetVar(*insptr++));
+                    {
+                        int32_t const newValue = Gv_GetVar(*insptr++);
+                        // VR revolver fanning: the script never turns a fanning player's view.
+                        if (!G_VRFanScriptView(playerNum, tw, newValue))
+                            VM_SetPlayer(playerNum, tw, lParm2, newValue);
+                    }
                     dispatch();
                 }
 
@@ -2690,9 +2695,13 @@ GAMEEXEC_STATIC void VM_Execute(int vm_execution_depth /*= false*/)
                 {
                     int const playerNum = (*insptr++ != g_thisActorVarID) ? Gv_GetVar(insptr[-1]) : vm.playerNum;
                     VM_ABORT_IF((unsigned)playerNum >= MAXPLAYERS, "invalid player %d", playerNum);
-                    auto const &playerLabel = PlayerLabels[*insptr++];
+                    int const labelNum = *insptr++;
+                    auto const &playerLabel = PlayerLabels[labelNum];
+                    int32_t const newValue = Gv_GetVar(*insptr++);
 
-                    VM_SetStruct(playerLabel.flags, (intptr_t *)((char *)&g_player[playerNum].ps[0] + playerLabel.offset), Gv_GetVar(*insptr++));
+                    // VR revolver fanning: the script never turns a fanning player's view.
+                    if (!G_VRFanScriptView(playerNum, playerLabel.lId, newValue))
+                        VM_SetStruct(playerLabel.flags, (intptr_t *)((char *)&g_player[playerNum].ps[0] + playerLabel.offset), newValue);
                     dispatch();
                 }
 
@@ -5145,7 +5154,20 @@ breakfor:
                     int const clipType     = Gv_GetVar(*insptr++);
 
                     hitdata_t hit;
+                    // VR revolver fanning: while the lock window is open the player's eye hitscans follow the gun.
+                    bool const vrFan = G_VRFanEyeHitscan(vm.spriteNum, vm.playerNum, v.origin, v.sectnum, v.vect);
                     hitscan(&v.origin, v.sectnum, v.vect.x, v.vect.y, v.vect.z, &hit, clipType);
+                    if (vrFan && std::getenv("EDUKE32_XR_TEST_FANVIEW"))
+                    {
+                        static int32_t lastLog;
+                        if (int32_t(totalclock) - lastLog >= 30 || hit.sprite >= 0)
+                        {
+                            lastLog = int32_t(totalclock);
+                            LOG_F(INFO, "VR fan lock ray: player=%d from=%d,%d,%d ray=%d,%d,%d clip=%d hit sprite=%d picnum=%d wall=%d.", vm.playerNum,
+                                  v.origin.x, v.origin.y, v.origin.z, v.vect.x, v.vect.y, v.vect.z, clipType, hit.sprite,
+                                  hit.sprite >= 0 ? int(sprite[hit.sprite].picnum) : -1, hit.wall);
+                        }
+                    }
 
                     Gv_SetVar(sectReturn, hit.sect);
                     Gv_SetVar(wallReturn, hit.wall);
@@ -7220,6 +7242,7 @@ void VM_UpdateAnim(int const spriteNum, int32_t * const pData)
 // NORECURSE
 void A_Execute(int const spriteNum, int const playerNum, int const playerDist)
 {
+    G_VRPlayerVarsEnter(playerNum);   // co-op: the player's own copy of Ion Fury's fan globals
     // for some reason this is faster than using the C++ syntax; e.g vm = vmstate_t{ ... }
     vmstate_t const tempvm
     = { spriteNum, playerNum, playerDist, 0, &sprite[spriteNum], &actor[spriteNum].t_data[0], g_player[playerNum].ps, &actor[spriteNum] };

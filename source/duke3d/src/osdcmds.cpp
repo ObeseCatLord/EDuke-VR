@@ -1286,6 +1286,14 @@ static int osdcmd_net_state(osdcmdptr_t parm)
     return OSDCMD_OK;
 }
 
+// Test hook (server): god mode for everyone (ud.god), so a scene with live enemies keeps its players alive.
+static int osdcmd_net_god(osdcmdptr_t parm)
+{
+    ud.god = !(parm && parm->numparms > 0 && !Batoi(parm->parms[0]));
+    LOG_F(INFO, "net_god: %d.", ud.god);
+    return OSDCMD_OK;
+}
+
 static int osdcmd_net_givekeys(osdcmdptr_t parm)
 {
     if (parm && parm->numparms != 0)
@@ -1446,6 +1454,13 @@ static int osdcmd_net_spawn(osdcmdptr_t parm)
     auto &spr = sprite[spawned];
     spr.x = p->pos.x + mulscale14(sintable[(ang + 512) & 2047], distance);
     spr.y = p->pos.y + mulscale14(sintable[ang & 2047], distance);
+    // A 5th argument: a sideways offset (Build units, + = to the player's right).
+    if (parm->numparms > 4)
+    {
+        int const side = clamp(Batoi(parm->parms[4]), -8192, 8192);
+        spr.x += mulscale14(sintable[(ang + 1024) & 2047], side);
+        spr.y += mulscale14(sintable[(ang + 512) & 2047], side);
+    }
     spr.ang = (ang + 1024) & 2047;
     if (!spr.xrepeat || !spr.yrepeat) spr.xrepeat = spr.yrepeat = 40;
     changespritesect(spawned, p->cursectnum);
@@ -2047,12 +2062,13 @@ int32_t registerosdcommands(void)
     OSD_RegisterFunction("net_endlevel","net_endlevel [episode]: (test) ends the level here as the exit button does (or the episode, as its boss does)", osdcmd_net_endlevel);
     OSD_RegisterFunction("net_testpackets","net_testpackets: (test hook, EDUKE32_TEST_BAD_PACKETS) a client sends a chat line and malformed packets", osdcmd_net_testpackets);
     OSD_RegisterFunction("net_countdown","net_countdown <player>: (server, test) starts the 8 s level-end countdown on that player, as an end sector does", osdcmd_net_countdown);
-    OSD_RegisterFunction("net_spawn","net_spawn <player> <tile> [distance] [freeze]: (test) an actor in front of that player (freeze: inert)", osdcmd_net_spawn);
+    OSD_RegisterFunction("net_spawn","net_spawn <player> <tile> [distance] [freeze|live] [side]: (test) an actor in front of that player (freeze: inert; side: Build units to the right)", osdcmd_net_spawn);
     OSD_RegisterFunction("net_spriteinfo","net_spriteinfo <sprite|last>: (test) a sprite (last: the last net_spawn)'s picnum, status list and health", osdcmd_net_spriteinfo);
     OSD_RegisterFunction("net_kill","net_kill <player>: (server) kills that player, as from damage", osdcmd_net_kill);
     OSD_RegisterFunction("net_shrink","net_shrink <player>: (server, test) hits that player with a shrinker shot", osdcmd_net_shrink);
     OSD_RegisterFunction("test_use","test_use: (test hook) presses Use for a moment", osdcmd_test_use);
     OSD_RegisterFunction("net_state","net_state FILE: (test hook) writes players, sectors, switch walls and lasting sprites to FILE", osdcmd_net_state);
+    OSD_RegisterFunction("net_god","net_god [0|1]: (server, test hook) god mode for every player",osdcmd_net_god);
     OSD_RegisterFunction("net_givekeys","net_givekeys: (server) gives every connected player all three keycards", osdcmd_net_givekeys);
     OSD_RegisterFunction("net_setvar","net_setvar NAME VALUE [PLAYER]: (server, test hook) sets a CON gamevar for the connected players", osdcmd_net_setvar);
     OSD_RegisterFunction("net_giveall","net_giveall: (server) gives every connected player all weapons, ammo and items", osdcmd_net_giveall);
