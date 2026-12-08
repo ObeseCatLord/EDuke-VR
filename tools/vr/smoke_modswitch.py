@@ -56,9 +56,12 @@ def build_tree(args, root):
     (data / 'vrpacks').mkdir()
     if args.pack_dir:
         (data / 'vrpacks' / args.pack_dir.name).symlink_to(args.pack_dir.resolve())
-    if args.grp:
+    if args.grp and args.grp_at == 'data':
         (data / 'grp').mkdir()
         (data / 'grp/DUKE3D.GRP').symlink_to(args.grp.resolve())
+    elif args.grp:
+        # Where EDuke32 finds a GRP by itself (the start folder): play.sh then names no game.
+        (root / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
     mpb.write(root / 'play.sh', mpb.SH_PLAY, True)
     mpb.write(root / 'play-game.sh', mpb.SH_GAME, True)
     if args.fury_stub:
@@ -95,12 +98,16 @@ def main():
     parser.add_argument('--binary-amc', type=Path)
     parser.add_argument('--games', required=True, type=Path, help="the player's play folder (its game folders are linked)")
     parser.add_argument('--grp', type=Path, help='DUKE3D.GRP for data/grp/ (play.sh plays it)')
+    parser.add_argument('--grp-at', choices=('data', 'root'), default='data', help='data: data/grp/ (play.sh names it); root: '
+                        'the play folder itself, found by EDuke32 (play.sh names no game, as a release without data/grp)')
     parser.add_argument('--pack-dir', type=Path, help='a model set folder linked into data/vrpacks/ and chosen')
     parser.add_argument('--skip', action='append', default=[], help='game folder names not linked')
     parser.add_argument('--loose-map', type=Path, help='a .map put loose in the play folder')
     parser.add_argument('--fury-stub', action='store_true')
     parser.add_argument('--start-game', help='start with play-game.sh FOLDER (a game folder name in --games) instead of play.sh; '
                         'the Mods menu is then opened directly (console xr_menu 706) and the new game is waited for at its menu')
+    parser.add_argument('--modstart', action='store_true', help='the launchers\' way in: eduke32-vr -modlist (its output kept), '
+                        'then play.sh vr -modstart N for --target (no menu steps)')
     parser.add_argument('--main-menu-entry', type=int, help='with --start-game: open the Mods menu with the laser from the game\'s '
                         'own main menu (its entry number) instead of the console')
     parser.add_argument('--flick', action='store_true', help='in the list, flick the right stick down and up (pages of 6)')
@@ -128,7 +135,7 @@ def main():
         for grp in args.duke_data.iterdir():
             if grp.suffix.lower() == '.grp':
                 (user / grp.name).symlink_to(grp.resolve())
-    if args.autostart:
+    if args.autostart and not args.modstart:
         game_id, folder = args.autostart.split('=', 1)
         (root / 'data/modswitch.cfg').write_text(f'last {game_id}|{os.path.realpath(root / folder)}|\nautostart 1\n')
     capture, console = lab / 'capture-request', lab / 'console-request'
@@ -142,7 +149,17 @@ def main():
     text = lambda: log_path.read_text(errors='replace')
     import subprocess
     level = [] if args.level == 'title' else ['-v' + args.level.split(',')[0], '-l' + args.level.split(',')[1], '-s1']
-    if args.start_game:
+    if args.modstart:
+        listing = subprocess.run([str(root / 'linux/eduke32-vr'), '-usecwd', '-modlist'], cwd=root, env=env, capture_output=True,
+                                 text=True, timeout=120)
+        result['modlist'] = listing.stdout
+        result['modlist_stderr_lines'] = len(listing.stderr.splitlines())
+        number = next((m[0] for m in re.findall(r'^ ?(\d+)\) (.*)$', listing.stdout, re.M) if re.search(args.target, m[1])), None)
+        result['modstart'] = number
+        args.autostart = args.autostart or 'modstart'
+    if args.modstart and result.get('modstart'):
+        launch = ['bash', str(root / 'play.sh'), 'vr', '-usecwd', '-nologo', '-noautoload', '-modstart', result['modstart']]
+    elif args.start_game:
         # The game's own folder (one level down for AMC Squad and Demon Throne: where its GRP is).
         start = root / args.start_game
         for inner in [start, *sorted(start.iterdir())]:
@@ -242,7 +259,8 @@ def main():
     try:
         if args.autostart:
             # The first process only hands over: the game named in modswitch.cfg starts in its place.
-            note('handed over to the last game', wait(lambda: 'Mods: starting the last game played' in text(), 120))
+            if not args.modstart:
+                note('handed over to the last game', wait(lambda: 'Mods: starting the last game played' in text(), 120))
             note('the last game started', wait(lambda: 'Mods: started by the Mods menu as' in text(), 120))
             start = text().rfind('Mods: started by the Mods menu as')
             result['started_line'] = text()[start:].splitlines()[0]

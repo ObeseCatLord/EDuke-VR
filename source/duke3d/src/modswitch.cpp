@@ -774,7 +774,9 @@ void scanFolder(std::string const &dir, int depth, int maxDepth)
     std::string const c = canon(dir);
     if (!isDir(c) || visited.count(c) || under(c, S.dataDir)) return;
     visited.insert(c);
-    if (matchRows(c)) return;
+    // A game in a folder is that game (its subfolders are its data), except the top folder: games around a GRP
+    // put beside play.sh are still searched.
+    if (matchRows(c) && depth > 0) return;
     if (depth > 0 && genericFolder(c))
     {
         int const g = genericRow();
@@ -1123,14 +1125,16 @@ void doScan()
     // Alphabetical (Duke 3D and its add-ons sort together), the same name told apart by where it is.
     std::stable_sort(S.entries.begin(), S.entries.end(), [](Entry const &a, Entry const &b) { return lower(a.name) < lower(b.name); });
     // Same names: say where each is.
-    for (auto &e : S.entries)
     {
-        int same = 0;
-        for (auto const &x : S.entries) same += x.name == e.name;
-        if (same <= 1) continue;
-        std::string where = baseName(e.file.empty() ? e.dir : dirName(e.file));
-        if (e.id == "duke3d" && !findCI(e.dir, "EPISODE5BOSS.CON").empty()) where = "World Tour";
-        e.name += " (" + where + ")";
+        std::map<std::string, int> counts;
+        for (auto const &e : S.entries) ++counts[e.name];
+        for (auto &e : S.entries)
+        {
+            if (counts[e.name] <= 1) continue;
+            std::string where = baseName(e.file.empty() ? e.dir : dirName(e.file));
+            if (e.id == "duke3d" && !findCI(e.dir, "EPISODE5BOSS.CON").empty()) where = "World Tour";
+            e.name += " (" + where + ")";
+        }
     }
     findRunning();
     for (size_t i = 0; i < S.entries.size(); ++i)
@@ -1246,6 +1250,47 @@ Strings artNames(Source const &s)
     return names;
 }
 
+// Part of a file stored plainly (a folder's file, a GRP entry, a stored zip entry). False: not possible that way.
+bool readPart(Source const &s, std::string const &name, size_t at, size_t len, std::vector<uint8_t> &out)
+{
+    std::string path = s.path;
+    size_t base = 0, size = 0;
+    if (s.kind == Source::Folder)
+    {
+        path = findCI(s.path, name);
+        struct stat st;
+        if (path.empty() || !statPath(path, st)) return false;
+        size = size_t(st.st_size);
+    }
+    else
+    {
+        Source::Item const *found = nullptr;
+        for (auto const &item : s.items) if (iequals(item.name, name)) { found = &item; break; }
+        if (!found || (s.kind == Source::Zip && found->method != 0)) return false;
+        base = found->offset;
+        size = found->size;
+        if (s.kind == Source::Zip)
+        {
+            FILE *f = std::fopen(s.path.c_str(), "rb");
+            uint8_t local[30];
+            if (!f) return false;
+            std::fseek(f, long(found->offset), SEEK_SET);
+            bool const ok = std::fread(local, 1, 30, f) == 30;
+            std::fclose(f);
+            if (!ok) return false;
+            base = found->offset + 30 + uint32_t(local[26] | local[27] << 8) + uint32_t(local[28] | local[29] << 8);
+        }
+    }
+    if (at + len > size) return false;
+    FILE *f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    out.resize(len);
+    std::fseek(f, long(base + at), SEEK_SET);
+    bool const ok = std::fread(out.data(), 1, len, f) == len;
+    std::fclose(f);
+    return ok;
+}
+
 struct Rgb { int w = 0, h = 0; std::vector<uint8_t> px; };   // 3 bytes a pixel, row-major
 
 bool tileFrom(std::vector<Source> const &sources, int tile, Rgb &out)
@@ -1265,29 +1310,41 @@ bool tileFrom(std::vector<Source> const &sources, int tile, Rgb &out)
     for (auto const &s : sources)
         for (auto const &name : artNames(s))
         {
-            // Header only where possible: a GRP or folder file is read whole (ART files are a few MB).
-            if (!readFrom(s, name, buf) || buf.size() < 16) continue;
-            size_t base = 0;
-            if (buf.size() >= 8 && !std::memcmp(buf.data(), "BUILDART", 8)) base = 8;
-            auto const i32 = [&](size_t at) { return int32_t(buf[at] | buf[at + 1] << 8 | buf[at + 2] << 16 | uint32_t(buf[at + 3]) << 24); };
-            if (buf.size() < base + 16 || i32(base) != 1) continue;
-            int32_t const first = i32(base + 8), last = i32(base + 12);
+            // Only the parts needed (the header, the size table, the tile) where the file is stored plainly; a
+            // compressed zip entry is unpacked whole (Ion Fury's one ART file, once per picture).
+            std::vector<uint8_t> whole;
+            bool wholeTried = false;
+            auto const get = [&](size_t at, size_t len, std::vector<uint8_t> &out) {
+                if (readPart(s, name, at, len, out)) return true;
+                if (!wholeTried) { wholeTried = true; readFrom(s, name, whole); }
+                if (whole.size() < at + len) return false;
+                out.assign(whole.begin() + long(at), whole.begin() + long(at + len));
+                return true;
+            };
+            std::vector<uint8_t> head;
+            if (!get(0, 24, head)) continue;
+            size_t const base = !std::memcmp(head.data(), "BUILDART", 8) ? 8 : 0;
+            auto const i32 = [&](std::vector<uint8_t> const &b, size_t at) { return int32_t(b[at] | b[at + 1] << 8 | b[at + 2] << 16 | uint32_t(b[at + 3]) << 24); };
+            if (i32(head, base) != 1) continue;
+            int32_t const first = i32(head, base + 8), last = i32(head, base + 12);
             if (tile < first || tile > last || last < first || last - first > 100000) continue;
             int32_t const count = last - first + 1;
             size_t const sizes = base + 16, table = sizes + size_t(count) * 8;
-            if (buf.size() < table) continue;
-            auto const i16 = [&](size_t at) { return int(int16_t(buf[at] | buf[at + 1] << 8)); };
+            std::vector<uint8_t> dims;
+            if (!get(sizes, size_t(count) * 4, dims)) continue;
+            auto const i16 = [&](size_t at) { return int(int16_t(dims[at] | dims[at + 1] << 8)); };
             size_t offset = table;
             for (int32_t t = 0; t < tile - first; ++t)
-                offset += size_t(std::max(0, i16(sizes + size_t(t) * 2))) * size_t(std::max(0, i16(sizes + size_t(count) * 2 + size_t(t) * 2)));
-            int const w = i16(sizes + size_t(tile - first) * 2), h = i16(sizes + size_t(count) * 2 + size_t(tile - first) * 2);
-            if (w <= 0 || h <= 0 || offset + size_t(w) * size_t(h) > buf.size()) continue;
+                offset += size_t(std::max(0, i16(size_t(t) * 2))) * size_t(std::max(0, i16(size_t(count) * 2 + size_t(t) * 2)));
+            int const w = i16(size_t(tile - first) * 2), h = i16(size_t(count) * 2 + size_t(tile - first) * 2);
+            std::vector<uint8_t> px;
+            if (w <= 0 || h <= 0 || !get(offset, size_t(w) * size_t(h), px)) continue;
             out.w = w; out.h = h;
             out.px.resize(size_t(w) * size_t(h) * 3);
             for (int x = 0; x < w; ++x)
                 for (int y = 0; y < h; ++y)
                 {
-                    uint8_t const c = buf[offset + size_t(x) * size_t(h) + size_t(y)];
+                    uint8_t const c = px[size_t(x) * size_t(h) + size_t(y)];
                     uint8_t *d = &out.px[(size_t(y) * size_t(w) + size_t(x)) * 3];
                     if (c == 255) d[0] = d[1] = d[2] = 0;
                     else { d[0] = pal[c * 3]; d[1] = pal[c * 3 + 1]; d[2] = pal[c * 3 + 2]; }
