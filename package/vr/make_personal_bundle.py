@@ -257,7 +257,7 @@ for name in fury.grp WGR2.grp AMCSQUAD.GRP awol.grp AA.grp; do
     [[ -n $found ]] && break
 done
 # --dry-run: say what would start, start nothing (no model build either).
-dry() { [[ -n $dry_run ]] || return 1; echo "play-game: would start $1 from $dir in $mode mode: $bin/$exe ${*:2}"; exit 0; }
+dry() { [[ -n $dry_run ]] || return 0; echo "play-game: would start $1 from $dir in $mode mode: $bin/$exe ${*:2}"; exit 0; }
 case "$(basename "${found:-none}" | tr '[:upper:]' '[:lower:]')" in
     fury.grp) game=(-j "$dir" -j "$data/games/fury"); dry "Ion Fury" "${game[@]}" -gamegrp fury.grp; fury_build "$dir" ;;   # its weapon models, built from fury.grp
     wgr2.grp) game=(-j "$dir" -j "$dir/WGR2" -j "$data/games/demonthrone"); game_models=1 ;;   # its scripts include from WGR2/; the set's overlay has its hands
@@ -546,7 +546,8 @@ if not defined GRP if defined DUKEGRP set GRP=-j "!DUKEGRP:~0,-1!" -gamegrp DUKE
 set "PICKED="
 if defined LISTONLY goto pick
 if "!G!"=="" goto pick
-echo !G!| findstr /r "^[0-9][0-9]*$" >nul && goto pick
+rem A number picks from the list (GAMEn is set only for the numbers listed).
+if defined GAME!G! goto pick
 goto folder
 :pick
 if !N!==0 (echo play-game: no games found in !HERE! ^(put your game folders next to play-game.bat^) & exit /b 2)
