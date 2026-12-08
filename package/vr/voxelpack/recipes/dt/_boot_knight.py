@@ -15,7 +15,7 @@ import math
 import numpy as np
 
 STEM = 'vr_boot_knight'
-VOXEL = 0.005
+VOXEL = 0.006
 SOLE = -0.11
 HEEL, TOE, TOP = -0.088, 0.228, 0.234
 BOUNDS = ((HEEL - 0.03, -0.11, SOLE - 0.01), (TOE + 0.03, 0.11, TOP + 0.01))

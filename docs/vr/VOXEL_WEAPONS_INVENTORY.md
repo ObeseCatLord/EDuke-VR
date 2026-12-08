@@ -13,7 +13,8 @@ stock weapon Voxel Duke already covers; stays as it is), **n/a**.
 
 **Demon Throne worn gear (2026-12-09, code agent on `vr-mod-support`, models + engine):** the knight's **shield**
 (`recipes/dt/_shield.py`) and his **armoured kick boot** (`recipes/dt/_boot_knight.py`), built by the new
-`package/vr/voxelpack/build_gear.py game=dt item=shield|boot_knight` (gear modelled in metres, voxelised at 5 mm, smooth
+`package/vr/voxelpack/build_gear.py game=dt item=shield|boot_knight` (gear modelled in metres, voxelised at 5 mm (the
+shield) / 6 mm (the boot), smooth
 form shading without mottle: brightness from the voxel shape's normal and ambient occlusion, colours interpolated along
 each part's ramp; the ramps are the game art's own percentile colours mapped to kit palette indices, as
 `spritecolour.py` does) into `exports/eduke32/games/dt/vr_shield.{md3,png}` / `vr_boot_knight.{md3,png}`, records
@@ -28,7 +29,8 @@ tiles with rig lines `shieldmodel TILE` / `charboot CHARACTER TILE` (last in the
   nose, teeth). Frame: the off hand's grip in the rig's hand axes (the face out of the back of the hand).
 - Knight's boot (HUD 9323 / 9324): dark cloth wrap with raised diagonal bands, a spiked steel ankle cuff, three
   instep lames, a pointed toe cap with a rivet and a side spike, a greave down the shin with two spikes; plate edges
-  in the art's pale blue. vr_boot contract (ankle origin, tag_toe).
+  in the art's pale blue. vr_boot contract (ankle origin, tag_toe). validate.py: `games/dt/vr_boot_knight` ok (9458
+  vertices), `games/dt/vr_shield` ok (13146).
 - Viewer: `tools/vr/modelview.py ... --weapons dt:gear=shield,dt:gear=shieldguard,dt:gear=boot,dt:gear=boot1 --hands
   dt:knight` (the shield on the left fist as held and raised across the face; the boots ankle-up).
 

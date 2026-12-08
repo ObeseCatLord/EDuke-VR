@@ -318,6 +318,7 @@ struct VRGameProfile
         std::vector<Melee::Cond> conds;
         std::vector<int> hideTiles, sounds;
         int actor=-1;
+        int stateVar=-1;   // state VAR: the game's shield gamevar; a block sound counts only while it is above 0
     } shield;
     std::vector<int> kickTiles;        // kicktiles TILES: the game's own 2D kick art, dropped while the 3D boot is drawn
     struct Akimbo
@@ -700,6 +701,7 @@ static VRGameProfile const &gameProfile()
                 else if (!Bstrcasecmp(option,"hide")) good=profileList(next(),shield.hideTiles) && good;
                 else if (!Bstrcasecmp(option,"sounds")) good=profileList(next(),shield.sounds,1<<16) && good;
                 else if (!Bstrcasecmp(option,"actor")) { shield.actor=profileValue(next()); good=good && (unsigned)shield.actor<MAXTILES; }
+                else if (!Bstrcasecmp(option,"state")) { char const *var=next(); shield.stateVar=var ? hash_find(&h_gamevars,var) : -1; good=good && shield.stateVar>=0; }
                 else if (!Bstrcasecmp(option,"when") || !Bstrcasecmp(option,"not") || !Bstrcasecmp(option,"above") || !Bstrcasecmp(option,"below"))
                 {
                     char const *var=next();
@@ -1718,6 +1720,9 @@ static void shieldSoundHook(int sound, int spriteNum)
     auto const &sh=gameProfile().shield;
     if (!sh.present || std::find(sh.sounds.begin(),sh.sounds.end(),sound)==sh.sounds.end()) return;
     if (xrShield.shownFrame==~0u || g_frameCounter-xrShield.shownFrame>4 || !shieldHolds()) return;
+    // Other actors' shields play the same sounds: only while the player's own shield is up.
+    auto const p=g_player[myconnectindex].ps;
+    if (sh.stateVar>=0 && Gv_GetVar(sh.stateVar,p->i,myconnectindex)<=0) return;
     xrShield.hapticPending=true; xrShield.hapticSound=sound; ++xrShield.blocks;
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
         LOG_F(INFO,"VR shield block: sound=%d guard=%d blocks=%d.",sound,int(xrShield.guard),xrShield.blocks);
@@ -3487,7 +3492,16 @@ static void publishInput()
     {
         // Immersive melee: swings press the game's input, the trigger stops attacking with a swung weapon.
         uint64_t strip=0;
-        uint64_t const press=updateMelee(down,cursorOn,strip);
+        uint64_t press=updateMelee(down,cursorOn,strip);
+        // A swing that starts this frame with the shield up lets the shield go in the same input (the game drops its
+        // shield to attack anyway, and Demon Throne throws the hammer when its Fire comes with alt fire held).
+        if (xrShield.guard && (xrMelee.swinging || meleeLatched(xrMelee,meleeNow())) && gameProfile().shield.block>=0)
+        {
+            press&=~(uint64_t(1)<<gameProfile().shield.block);
+            strip|=uint64_t(1)<<gameProfile().shield.block;
+            xrShield.guard=false;
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE")) LOG_F(INFO,"VR shield guard: down (the weapon hand attacks).");
+        }
         buttons=(buttons&~strip)|press|updateFanning(cursorOn);
         if (testPressFunction>=0 && meleeNow()<testPressUntil) buttons|=uint64_t(1)<<testPressFunction;
     }
@@ -4990,6 +5004,7 @@ static struct HandJointCache
 } handJoints[2];
 static bool fullBodyFrame;   // the IK body draws the arms this frame (wrist-cut hand shells)
 static uint8_t handFistMode[2];   // this frame: 1 the bare-hand weapon (a fist, points with the grip alone), 2 holds the shield
+static uint32_t fistHandFrame=~0u;   // the last frame the bare-hand weapon's VR hand was drawn as the weapon
 // The playable character: the rig's charvar (Alien Armageddon pchar, 0 Duke; AMC Squad CHAR; Demon Throne
 // character). Without the gamevar: 0 (Duke).
 static int playerCharacter()
@@ -8346,7 +8361,7 @@ static bool replacedHudTile(int32_t tile)
     auto const recent=[](uint32_t frame) { return frame!=~0u && g_frameCounter-frame<=2; };
     if (recent(shieldDrawnFrame) && listed(profile.shield.hideTiles)) return true;
     if (recent(bootDrawnFrame) && listed(profile.kickTiles)) return true;
-    return fistMode() && listed(xrMelee.geometry.entry->hideTiles);
+    return fistMode() && recent(fistHandFrame) && !characterHandsMissing() && listed(xrMelee.geometry.entry->hideTiles);
 }
 static bool profileHidesHudTiles()
 {
@@ -11644,7 +11659,9 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         if (shieldShown) shieldDrawnFrame=g_frameCounter;
         handFistMode[0]=handFistMode[1]=0;
         if (shieldShown) handFistMode[shieldHand()&1]=2;
-        if (fistMode() && !wheel.open && aimHand()>=0) handFistMode[aimHand()]=1;
+        if (fistMode() && !wheel.open && aimHand()>=0 && !G_VRCursorActive() && !(g_player[myconnectindex].ps->gm & MODE_MENU))
+            handFistMode[aimHand()]=1;
+        fistHandFrame=handFistMode[0]==1 || handFistMode[1]==1 ? g_frameCounter : fistHandFrame;
         // Test hook: sight pictures without the hand that holds the weapon (only while it is aimed down the sights).
         bool const holdingTestHidden=sdlayer_getenv_cached("EDUKE32_XR_TEST_HIDE_HELD_HAND") && G_XRSightsAimed();
         for (unsigned hand=0;hand<2 && good && !fixtureTest;++hand)

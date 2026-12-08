@@ -130,7 +130,7 @@ else computed from the same formula with the game's timing (`front` 0.60 m: no h
 | A.W.O.L. | knife | 10 / 19 (`hit 10 cycle 19`: FireDelay 8/10/11 by its random variant, loop 19 -> 5) | 0.33 | 23.0 | 4.86 | 2.19 | 0.38 |
 | Alien Armageddon | fists | 7 / 14 (WEAPON0 FireDelay 7, TotalTime 14) | 0.13 | 27.2 | 5.12 | 2.31 | 0.28 |
 | Alien Armageddon | vorpal blade / sword / claws | 9 / 16 (`hit 9 cycle 16`: first saberpos window 8-11) | 0.27 | 24.4 | 4.95 | 2.23 | 0.32 |
-| Demon Throne | knight fists | 7 / 14 (WEAPON0; PUNCHPROJ at frame 6) | 0.13 | 27.2 | 5.12 | 2.31 | 0.28 |
+| Demon Throne | knight fists (the bare hand, `length 0.12`) | 7 / 14 (WEAPON0; PUNCHPROJ at frame 6) | 0.13 | 27.2 | 3.04 (lab) | 1.37 | 0.28 |
 | Demon Throne | necrosword | 8 / 16 (`hit 8 cycle 16`: SWORDPROJ frames 5-8 of 16; the engine's WEAPON1 4 / 30 is the gunslinger's) | 0.20 | 25.8 | 5.04 | 2.27 | 0.32 |
 | Demon Throne | hammer | 12 / 24 (`hit 12 cycle 24`: KNEE frames 6-11, quake at 12) | 0.47 | 20.2 | 4.68 | 2.11 | 0.48 |
 | Demon Throne | axe | 13 / 22 (`hit 13 cycle 22`: SWORDPROJ frames 8-13) | 0.53 | 18.8 | 4.59 | 2.07 | 0.44 |

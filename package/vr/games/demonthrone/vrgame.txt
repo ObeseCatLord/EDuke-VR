@@ -83,7 +83,7 @@ kicktiles 9323,9324,9422,9423
 # (games/dt/vr_shield) is worn on the off hand with those weapons; raised in front of the face or chest with its face to
 # the front it holds alt fire, lowered it lets go (Swing mode; Button mode: alt fire as bound). The blocking actor is
 # turned to where the shield faces; a blocked hit pulses the shield hand.
-shield block Alt_Fire hand off weapons 0,1,2,3,5,6 when character 1 hide 6736 actor BARB_BLOCKER sounds BLOCK1,BLOCK2,BLOCK3,BLOCK4,HITSHIELD
+shield block Alt_Fire hand off weapons 0,1,2,3,5,6 when character 1 hide 6736 actor BARB_BLOCKER state barbshield sounds BLOCK1,BLOCK2,BLOCK3,BLOCK4,HITSHIELD
 
 # Akimbo (VR Setup > Akimbo guns: Both hands, docs/vr/AKIMBO.md): the gunslinger's dual revolvers (slot 11, key 7). Fire
 # fires the right revolver as the engine's shot (WEAPON11_SHOOTS REVOLVERBULLET, FireDelay 4) and then the left one as the
