@@ -1,0 +1,63 @@
+# EDuke VR game table: every game and mod the in-game Mods menu and the launchers' picker know how to start.
+# The release ships it as data/games.txt; the engine reads it (source/duke3d/src/modswitch.cpp), and the launcher
+# scripts should read the same lines so the menu and the picker never disagree.
+#
+# One game per line, ten fields separated by "|", none empty ("-" = nothing):
+#   id|detect|engine|flags|pack|prepare|preview|name|by|args
+#
+# id       short name (also the profile folder name in data/games/ where there is one)
+# detect   files (relative to the game's folder, any case) that mark a folder as this game: alternatives separated by
+#          ",", files that must all be there joined with "+". "*" is the generic rule (any other folder or loose file
+#          with Duke 3D content: maps, CON, DEF, ART, GRP or a zip/pk3 holding them).
+# engine   main = eduke32-vr (eduke32-vr.exe), amc = eduke32-vr-amc (AMC Squad's own engine build)
+# flags    comma list: cd = run from the game's folder (it keeps saves/progress there); single = each GRP listed once,
+#          however it is reached (Duke Nukem 3D itself); duke = a Duke 3D game (Duke's VR profile and model sets); atomic = {dukegrp} prefers a Duke 3D GRP
+#          that is not World Tour's (one in a folder without World Tour's EPISODE5BOSS.CON)
+# pack     VR model set: keep = the player's chosen Duke set (no -vrpack); none = -vrpack none (the game's own 2D
+#          weapons); built:NAME = -vrpack NAME when the prepare step left vrpacks/NAME.zip, else none
+# prepare  a "prepare|NAME|..." line below run before the game starts (Ion Fury's weapon models), or "-"
+# preview  where the Mods menu takes the picture from, the game's own data at run time (nothing is shipped):
+#          file:PATH (an image in the game's folder), tile:N (an ART tile in the game's GRP or loose TILES*.ART,
+#          then Duke's), several separated by ",", tried in order
+# name, by what the menu shows (keep names short: the list is narrow; by: makers, "-" if unknown)
+# args     the game's command line after the executable. Quoted tokens keep spaces. Placeholders:
+#          {data}      this folder (the release's data/)       {release} the folder above it (play.sh's)
+#          {dir}       the game's folder                       {file}    the matched file (generic loose files)
+#          {pack}      the -vrpack argument from "pack"        {python}  python3 (Windows: py -3 or python)
+#          {dukegrp}   Duke 3D's GRP: -gamegrp DUKE3D.GRP when it is in {dir}, else -j DIR -gamegrp DUKE3D.GRP
+#                      for data/grp/, else a link to the Duke GRP found by the scan in data/local/grp/ (only the
+#                      GRP is exposed, not loose files beside it)
+#          {linkgrp}   this game's own GRP through the data/local/grp/ link (Duke 3D itself: World Tour's loose
+#                      GAME.CON and maps beside its GRP stay out)
+#          {localdata} -j {data}/local/duke3d -mh vr-local.def when data/local/duke3d/vr-local.def exists
+#          {hitfeedback} -j {data}/mods/hitfeedback -mx hitfeedback.con when it exists and EDUKE32_VR_HITFEEDBACK
+#                      is not 0 (the generic rule leaves it out for content with its own CON)
+#          {content}   generic rule: -j {dir} for a folder (plus -g for each GRP/zip/pk3 in it, -x its one CON unless it
+#                      is a stock name such as USER.CON, -mh its one DEF), -g {file} for a loose zip/pk3/grp, -map for a
+#                      loose .map. On Linux the folder is played through data/local/content/NAME-HASH, links to its files
+#                      under their own, capital and small-letter names (DOS-era add-ons name files in any case).
+#
+# Lines starting with "#" and empty lines are ignored. Order matters: the scan tries rows top to bottom and a folder
+# matching a row is not searched further down; Duke's add-ons share a folder with DUKE3D.GRP, so they all match.
+#
+duke3d|DUKE3D.GRP|main|duke,single|keep|-|tile:2493|Duke Nukem 3D|3D Realms|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup {linkgrp}
+worldtour|DUKE3D.GRP+EPISODE5BOSS.CON|main|duke|keep|-|tile:2493|Duke 3D: World Tour|Gearbox Software, Nerve Software|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" -j "{dir}/maps" -gamegrp DUKE3D.GRP
+dukedc|DUKEDC.GRP|main|duke|keep|-|tile:2493|Duke It Out in D.C.|Sunstorm Interactive|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp dukedc.grp
+vacation|VACATION.GRP|main|duke|keep|-|tile:3281|Duke Caribbean|Sunstorm Interactive|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp vacation.grp
+nwinter|NWINTER.GRP|main|duke|keep|-|tile:2493|Nuclear Winter|Simply Silly Software|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup -j "{dir}" {dukegrp} -grp nwinter.grp -x NWINTER.CON
+aa|AA.grp|main|duke|keep|-|file:wallpapers/menu.jpg,tile:2493|Alien Armageddon|-|-j "{data}" {localdata} {pack} -nosetup -j "{dir}" -j "{data}/games/aa" -g "{dir}/AA.grp" -x eduke32_vr_aa566.con {dukegrp}
+demonthrone|WGR2.grp|main|-|keep|-|tile:2492|Demon Throne|William Gee, Dan Gaskill|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/WGR2" -j "{data}/games/demonthrone" -gamegrp WGR2.grp
+amc|AMCSQUAD.GRP|amc|cd|keep|-|tile:2493|The AMC Squad|James Stanfield and the AMC team|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/amc" -mx amc_vr_fixes.con -gamegrp AMCSQUAD.GRP
+awol|awol.grp|main|-|keep|-|tile:2493|A.W.O.L.|-|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/awol" -gamegrp awol.grp
+fury|fury.grp|main|-|built:voxel-fury|fury|tile:5463|Ion Fury|Voidpoint, 3D Realms|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/fury" -gamegrp fury.grp
+serioustc|DATA/SS3DCONS/SS3DVARS.CON|main|atomic|none|-|tile:2456|Serious Sam TC|Bruno Lombard|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/DATA" -j "{data}/games/serioustc" -h ss3ddefs.def {dukegrp}
+generic|*|main|duke|keep|-|file:preview.png,file:preview.jpg,file:screenshot.png,file:screenshot.jpg,tile:2493|-|-|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup {dukegrp} {content}
+#
+# prepare|NAME|requires|command|notice|env|failure notes
+#   requires  a file that must exist for the step to run (else the env note says why it did not)
+#   command   run with the game's placeholders; exit 0 = done
+#   notice    shown while it runs
+#   env       set to the failure note for the game (it says why there are no models); "-" for none
+#   notes     CODE=text;... for exit codes, *=text for any other failure, skip=text when "requires" is missing,
+#             off=VAR: the step is skipped when VAR is 0
+prepare|fury|{release}/voxelbuilder/package/vr/build_fury_pack.py|{python} "{release}/voxelbuilder/package/vr/build_fury_pack.py" "{dir}" --out "{data}/vrpacks" --assets "{release}/voxelbuilder/duke-vr-assets" --if-needed|Building Ion Fury's VR weapon models from your fury.grp (once, a few minutes); the game starts after.|EDUKE32_VR_FURY_MODELS|3=fury.grp was not found;4=Python modules for the model build are missing (numpy, scipy, Pillow);*=the model build failed;skip=this EDuke VR has no model builder;off=EDUKE32_VR_FURY_BUILD

@@ -12,6 +12,7 @@
 #include "anim.h"
 #include "savegame.h"
 #include "mdsprite.h"
+#include "modswitch.h"
 #include "colmatch.h"
 #include "../../vr/eduke_xr.h"
 #include "../../vr/steamvr_keyboard.h"
@@ -1177,16 +1178,25 @@ bool G_XRChooseModelSet(int index)
     return pendingModelSet>=0;
 }
 
+// The launcher restarts the game with the new set (EDUKE32_XR_RESTART_REQUEST); without one (started by the Mods
+// menu, or directly) the game restarts itself with -vrpack (modswitch.cpp).
+static char const *modelSetRestartRequest()
+{
+    char const *request=std::getenv("EDUKE32_XR_RESTART_REQUEST");
+    return request && *request ? request : nullptr;
+}
+
 bool G_XRCanRestartForModelSet()
 {
-    char const *request=sdlayer_getenv_cached("EDUKE32_XR_RESTART_REQUEST");
-    return pendingModelSet>=0 && request && *request;
+    return pendingModelSet>=0 && (modelSetRestartRequest() || G_ModSwitchCanRestartSelf());
 }
 
 bool G_XRRequestModelSetRestart()
 {
     if (!G_XRCanRestartForModelSet()) return false;
-    FILE *out=std::fopen(sdlayer_getenv_cached("EDUKE32_XR_RESTART_REQUEST"),"w");
+    if (!modelSetRestartRequest())
+        return G_ModSwitchRestartSelfWithPack(modelSets()[pendingModelSet].name.c_str());
+    FILE *out=std::fopen(modelSetRestartRequest(),"w");
     if (!out) return false;
     std::fprintf(out,"%s\n",modelSets()[pendingModelSet].name.c_str());
     std::fclose(out);
@@ -3628,7 +3638,9 @@ static void publishInput()
     menu.b_advance=(down[0]|down[1])&(menuPointing ? ButtonPrimary : (ButtonSelect|ButtonPrimary));
     menu.b_return=(down[0]|down[1])&ButtonSecondary;
     menu.b_escape=(down[0]|down[1])&ButtonMenu;
-    auto const nav=std::hypot(move.x,move.y) > .6f ? move : turn;
+    // The right stick also moves through menus, except in a long list it pages (the Mods menu: G_XRMenuPageFlick).
+    bool const stickPages=(g_player[myconnectindex].ps->gm & MODE_MENU) && g_currentMenu==MENU_MODS;
+    auto const nav=std::hypot(move.x,move.y) > .6f || stickPages ? move : turn;
     if (std::max(std::fabs(nav.x),std::fabs(nav.y)) > .6f)
         menu.dir=std::fabs(nav.y) >= std::fabs(nav.x) ? (nav.y > 0 ? dir_Up : dir_Down) : (nav.x > 0 ? dir_Right : dir_Left);
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_BINDS"))
@@ -12411,4 +12423,18 @@ void G_XRLocalShot(int projecTile)
 
 #ifdef USE_OPENXR
 float G_XRFatWidth() { return float(vr_fatwidth)/100.f; }
+#endif
+
+#ifdef USE_OPENXR
+// Long menu lists (the Mods menu): a flick of the right stick up or down pages the list (-1 up, 1 down), once per
+// flick, re-armed near the centre (the left stick and the laser move the selection).
+int G_XRMenuPageFlick()
+{
+    static bool armed=true;
+    auto const &h=rawInput.hands[1];
+    float const y=h.stickActive ? h.stick.y : 0.f, x=h.stickActive ? h.stick.x : 0.f;
+    if (armed && std::fabs(y)>.7f && std::fabs(x)<.6f) { armed=false; return y>0.f ? -1 : 1; }
+    if (std::fabs(y)<.3f) armed=true;
+    return 0;
+}
 #endif

@@ -90,6 +90,7 @@ int G_XRChosenModelSet();
 bool G_XRChooseModelSet(int index);       // records the choice; true if a restart is needed to load it
 bool G_XRCanRestartForModelSet();         // a different set is chosen and the launcher can relaunch
 bool G_XRRequestModelSetRestart();        // asks the launcher to relaunch with it (then quit the game)
+int G_XRMenuPageFlick();                  // right stick flick in a long menu list: -1 page up, 1 page down, 0
 void G_XRRegisterCvars();
 void G_XRWorldModelToggle(int spriteNum, int picnum);
 // A fresh shell casing of the local player is drawn from the held model's ejection port (tag_casing).
