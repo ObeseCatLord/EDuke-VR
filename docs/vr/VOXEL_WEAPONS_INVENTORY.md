@@ -427,7 +427,12 @@ Own section of the A.W.O.L. / AMC modeller so merges with `voxel-original` stay 
 hands"): after `OFFSETS` it reads `recipes/<game>/_hands.py` `CHARACTERS = {name: CHARS entry + glove_end, offsets,
 gloss, rig}` into `CHARS` / `GLOVE_END` / `OFFSETS` / `GLOSS` / `GAME_RIGS`; a rig value with a `/`
 (`amc/hands/james`) is the folder under `exports/eduke32/games` as it is (else `games/<rig>/hands` as before), and
-its record is `metadata/assets/<rig with / -> _>_hands.json`. Nothing else in the shared tools changed.
+its record is `metadata/assets/<rig with / -> _>_hands.json`. **Two, `build_hands.py` again** (commit "AMC Squad: every
+character's own hands"), data-driven and backward compatible (James rebuilt byte-identical): a CHARS entry may carry
+`paint` (a list of dict(region, z=(m, m) along the arm in the wrist frame, dorsal, x=(m, m), fingers); the first rule
+that matches a voxel names its region, before the built-in rules) and `bare_from` ('middle' as before, or 'knuckle':
+the `skin` ramp on whole fingers and the thumb), and an `OFFSETS` item may have a 4th member, an x range (m), for a
+small raised plate or stud. No `name ==` branches added. Nothing else in the shared tools changed.
 
 **Tag contract with the engine side (`vr-mod-support`, A.W.O.L. sights / ADS / PiP; the names of `dbed73e`):**
 
@@ -457,9 +462,9 @@ picture from the voxels, `work/t/framediff.py` = what moves per MD3 frame):**
 | Beretta | notch 1 vox in a 5-wide blade, post 1 vox (15.3 cm, 1.7 cm, 15 m) | slide (shot, recoil, empty lock, racking), magazine (drop, gone, in) | 0.0 / -0.3 / 0.0, 1.00; 41.8 mm | True |
 | MP5 | hooded post + drum aperture 1x2 (37.1 cm, 4.7 cm, 25 m) | flash on the shot tiles, cocking handle back / slapped, magazine | 0.0 / -0.3 / 0.0, 0.99; 43.1 mm | True |
 | SPAS-12 | post + ghost ring 1x2 on the receiver's rear between the folded stock's arms (65.2 cm, 3.6 cm, 25 m) | pump half / full back | 0.0 / -0.3 / 0.0, 0.999; 39.4 mm | True |
-| M4 | A2: post between ears + aperture 1x2, carry-handle groove (40.4 cm, 5.6 cm, 50 m) | magazine, charging handle | 0.0 / -0.3 / 0.0, 0.998; 43.6 mm | True |
-| AK-47 | post between ears + U-notch in a 5-wide leaf (31.2 cm, 5.2 cm, 50 m) | bolt handle (right side, recoil and racking), magazine rocked out / in | 0.0 / -0.3 / 0.0, 0.998; 43.3 mm | True |
-| RPG-7 | post between the frame's ears + loop aperture 1x2 (26.5 cm, 4.8 cm, 100 m) | rocket gone after the shot, pushed in on the reload | 0.0 / -0.3 / 0.0, 0.995; 45.2 mm (forward trigger grip: exception) | True |
+| M4 | A2: post between ears + aperture 1x2, carry-handle groove (40.4 cm, 5.6 cm, 50 m) | magazine, charging handle | 0.0 / **18.0** / 0.0 (wrist pitch, see below), 0.998; 29.6 mm | True |
+| AK-47 | post between ears + U-notch in a 5-wide leaf (31.2 cm, 5.2 cm, 50 m) | bolt handle (right side, recoil and racking), magazine rocked out / in | 0.0 / **12.1** / 0.0 (wrist pitch), 0.998; 32.3 mm | True |
+| RPG-7 | post between the frame's ears + loop aperture 1x2 (26.5 cm, 4.8 cm, 100 m) | rocket gone after the shot, pushed in on the reload | 0.0 / **4.9** / 0.0 (wrist pitch), 0.995; 45.2 mm (forward trigger grip: exception) | True |
 | knife | - | none (fixed blade) | 0.0 / 0.0 / 0.0 (blade up out of the fist: exception), 0.998; 36.1 mm | True |
 
 Every recipe is `RELEASE = True` on the offline bar (viewer numbers above, `validate.py` ok, every `zero_deg` -
@@ -467,11 +472,18 @@ Every recipe is `RELEASE = True` on the offline bar (viewer numbers above, `vali
 line and nothing stands on the line, `framediff.py`: only the named part moves, the knife nothing). Rule 1 from the voxels (`work/t/sidecheck.py`: the outermost
 left-side voxel of every (x, z) against the icon pixel): 0 missing, 0 extra, 0 colour differences on all seven (the
 viewer's 0.99-0.998 IoU is its render, not the shape). Not proven in game yet (coordinator's final run).
-Short / known: **stocks over the straight forearm**: with the wrist straight (bore parallel to the forearm, the
-user's rule) the AK-47's and M4's stocks, whose undersides drop below the grip's top, overlap the top of the forearm
-by about 1-3 cm from the wrist back (`work/mv/stk/f.png`, side and front views); a real shooter's wrist bends down
-from the grip. A decision for the user: keep the straight wrist (overlap) or allow a wrist pitch on stocked guns;
-the same holds for every stocked AMC gun. The RPG-7's heat shield sits on the forearm likewise. **SPAS-12 pump:** the
+**Wrist pitch on stocked long guns (coordinator's decision 2026-12-08, done):** yaw and roll stay 0, the trigger
+hand's wrist pitches as on a real pistol grip so the forearm runs down-back under the stock: the recipe passes
+`grip_axis` = the grip's rake measured on the icon (`work/t/rake.py`, the grip's mid line: AK-47 12 deg, M4 27 deg,
+RPG-7 5 deg) and `hold=dict(fist={}, wrist_pitch_deg=WRIST_PITCH)` (negative = forearm down at the elbow; the
+viewer / holdaxis then read pitch > 0). AK-47 -12 -> pitch 12.1, the stock cleared (`work/mv/ak1/awol-ak47-side.png`);
+M4 asks -18 -> 18.0: the hold solver turns the hand within the grip by at most 45 deg (`poses.py`) and a hand square to
+the 27-deg grip already rises 27 deg, so 18 down is the most it reaches; the stock is cleared (`work/mv/m4p`); RPG-7
+-5 -> 4.9, the forearm runs under the heat shield clear of it (`work/mv/rpgp2`). Thumbs still closed round the grip
+(holdaxis thumb 32.3 / 29.6 / 45.2 mm past the centre). Re-checked after the change: side check 0 / 0 / 0 on all three,
+sight pictures unchanged (the RPG-7's 3 voxels "on the line" at x 186-188, the tube's rear end far behind the rear
+sight, were there at 29cafe0 too), validate ok. **The non-zero viewer pitch on these three is intended, not a
+regression.** The same rule applies to every stocked AMC gun. **SPAS-12 pump:** the
 off hand's support is on the pump, which runs 6.5 cm back on the pump tiles: the closed hand stays put (hands never
 move), so the pump slides through it;
 the muzzle flash cannot be keyed by HUD tile on the SPAS-12, M4, AK-47 and RPG-7 (shot drawn on the idle tile); the
@@ -514,7 +526,9 @@ switch tiles with suits: read the CHAR file's branches).
 | `amc/_gun.py` | done: trace from the loadout picture, HUD-tile map, picture colours restored on cut sights (`side_colours`) |
 | James's Glock 18 (`james_glock`, picture 5210, HUD 5120-5124) | done, RELEASE: viewer yaw 0.0 / pitch 0.2 / roll 0.0, pickup IoU 1.0; side check 0 / 0 / 0; sights notch + post cut from the flat slide top, zero 15 m (`zero_deg` 0.0959 / `dip_deg` 0.0971); slide on 5121 (flash) / 5122 / 5123; the magazine cannot move (one tilted tile for the whole reload); short: the upgraded Glock (same slot after JAMES_UPGRADE 8; pictures 5251-5253, HUD 5165-5166 / 5183-5185) is not modelled, its tiles are unmapped (the game draws them) |
 | James's hands (`amc_james` -> `games/amc/hands/james`) | done: black fingerless leather gloves (smooth, no gloss streaks), pale bare fingers, raised wrist strap, charcoal sleeve flush with the glove (palm 0.95, wrist 0.97, forearm 0.90 of Duke's: 5186 side on, wrist 0.93 of the fist's thickness); ramps from 5186 / 8988; viewer `work/mv/amc4/f.png` beside 5186. **For the engine side:** once a pack carries James's hands, what does James show when he holds a gun that has no model yet (all but the Glock)? If that is a gun-less pair of VR hands, gate it (e.g. only map characters whose loadout is modelled) |
-| the other ~369 guns, the other 16 characters' hands | todo (see the report) |
+| every other character's hands (`recipes/amc/_hands.py`, `games/amc/hands/<name>`) | done, all 19 folders the engine names (james zaxtor merlijn highwire sang rusty geoffrey mikko cultist bombshell maarten jane micky snowfall micky_nosuit rosa kagura wheaton cassandra), each from its default look (CHAR_APP 0) and its own C_PUNCH / C_PISTOL_R / C_ARM_1 tiles (listed per entry); ramps from `work/t/samp.py` (positions along the arm), proportions from `work/t/prof2.py` against James's 5186; women (P_GENDER FEMALE: Bombshell, Jane, Rosa, Kagura, Cassandra) on Shelly's slender base. Sculpted: Zaxtor's strap and lengthened claws, Merlijn's flared gauntlet cuff and plate edge (bronze finger plates), Highwire's wrapped cuff, Rusty's cuff and two straps, Geoffrey's knuckle pad and flared cuff, Mikko's device box and bracer, Bombshell's wrap, Maarten's gold vambrace with four pearl studs, Jane's cuff ring and rivet, Micky's cuff, Snowfall's cuff, Wheaton's stud and armour bracer, Cassandra's double bangle. Viewer `work/mv/h1_<name>` .. `h4_` (Glock held), sheets `work/t/amchs/cmp*.png` beside the tiles. All under 16384 verts (voxel 2.75-3.5 mm), one closed shell each. Short: Sang's default tiles are the Cultist's own (8987 / 12237), so their hands are the same; Snowfall's C_PISTOL_R 8996 is a blue suit unlike his white C_PUNCH / C_ARM_1 (the white look is modelled); light materials are tuned a step darker than the tiles' ramps because the lit tops take the lightest step; the palette has no saturated gold, so Maarten's vambrace reads pale gold; scales (Zaxtor), hex weave (Mikko), ribs (Snowfall), mail (Maarten) and the bracer's black panel lines are left smooth (speckle rule). Alternate looks (CHAR_APP flags, default from episode 3 on) not modelled. |
+| AMC weapons | AMC ships no weapon voxels (its 209 KVX are props / items; only `WEAPONS/TRIPM.KVX`, tile 2566), so every gun is traced from its pickup picture. Next: weapons character by character, most-used loadouts first. Scope tag: A.W.O.L.'s contract names `tag_scope` (objective lens) / `tag_scope_eye` (eyepiece) as `dbed73e`'s `updateScope` reads them; the AMC scoped rifles will use those names unless the engine side answers otherwise here |
+| the other ~369 guns | todo |
 
 ## Done per game (what the 1.0 release may ship; keep this current)
 
