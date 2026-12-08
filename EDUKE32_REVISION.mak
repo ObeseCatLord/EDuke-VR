@@ -1,2 +1,2 @@
-VC_REV := 10669
-VC_HASH := ec5824db8
+VC_REV := 10673
+VC_HASH := 0baaeaab4
