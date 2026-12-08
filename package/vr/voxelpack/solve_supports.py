@@ -108,9 +108,9 @@ def main():
     flat_path = ROOT / 'metadata' / 'hand_poses_flat.json'
     stats_path = ROOT / 'metadata' / 'support_stats.json'
     results = [job(n) for n in names]
-    import fcntl
+    from portlock import exclusive   # fcntl is not on Windows
     with open(ROOT / 'metadata' / '.holds.lock', 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        exclusive(lock)
         flat = json.loads(flat_path.read_text())
         stats = json.loads(stats_path.read_text()) if stats_path.exists() else {}
         for name, rec in results:
