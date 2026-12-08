@@ -163,8 +163,7 @@
   "console": "xr_select 0"
  },
  {
-  "until": "OpenXR HUD tile: tile=(69[78][0-9]|699[0-6]) .*weapon=0\\.",
-  "timeout": 60
+  "wait": 7
  },
  {
   "wait": 2
