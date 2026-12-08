@@ -31,6 +31,27 @@ def by_hand(m):
     m.option(length_m=0.36)
 
 
+def _stock_aside(m):
+    # AA's voxel has the wire stock on the bore line, where the forearm runs: as HUD 8179 / 8180 show it (the open
+    # frame low on the right of the forearm), it is set out 20 voxels (6.8 cm) to the right on a bar from the butt
+    A.move(m, (59, 106), (-4, 4), (0, 38), (0, -20, 0))
+    A.move(m, (95, 106), (-4, 4), (39, 59), (0, -20, 0))       # the butt pad's lower half
+    A.fill_like(m, (57, 60), (-20, -4), (35, 37), src=((62, 65), (-24, -16), (29, 31)))
+
+
 def build(m):
-    if not A.aavox(m, AAVOX, length_m=0.36):
+    # AA's pickup voxel 8176_glock (106 x 9 x 60): slide x 3-53 / z 0-9, raked grip x 37-57 / z 11-40, the long
+    # magazine below it (z 41-59), wire stock x 59-105.
+    # HUD (weapons_hud.CON draw_glock18 / draw_dual_glock): 8177 idle, 8178 shot, 8179 reload (gun tilted),
+    # 8180 reload held (counters 15-24: the magazine is out); Shelly's 8182-8185 the same. Frames: fire_05 slide
+    # back (8178 / 8183), fire_06 magazine out (8180 / 8185); the hands never move.
+    if not A.aavox(m, AAVOX, length_m=0.36, after=_stock_aside,
+                   marks=dict(grip=dict(x=(40, 56), y=(-4, 4), z=(13, 38)), support=None,
+                              trigger=dict(x=(27, 31), z=(13, 18)), muzzle=dict(x=(0, 2), z=(1, 8)),
+                              casing=dict(x=(24, 31), y=(-4, -3), z=(1, 5))),
+                   grip_axis=(0.22, 1.0),
+                   parts=[('slide', (3, 53), (-4, 4), (0, 9)), ('mag', (34, 58), (-4, 4), (41, 59))],
+                   hud=[(8177, 8180), (8182, 8185)],
+                   frames=[(8178, 8178, 5), (8183, 8183, 5), (8180, 8180, 6), (8185, 8185, 6)],
+                   poses={5: {'slide': dict(move=(4, 0, 0))}, 6: {'mag': dict(hide=True)}}):
         by_hand(m)

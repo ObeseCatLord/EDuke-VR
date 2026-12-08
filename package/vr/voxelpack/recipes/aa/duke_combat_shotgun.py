@@ -39,5 +39,19 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel (150 x 23 x 47), a bullpup: the raked pistol grip x 80-93 / z 26-46 behind the trigger
+    # guard (x 63-80), the drum magazine behind the grip (x 107-131, z 24-41), the barrel shroud forward of it where
+    # the off hand cradles it (HUD 8910: the left hand under the fore-end).
+    # HUD (weapons_hud.CON EVENT_DRAWWEAPON, Duke's SHOTGUN_WEAPON upgrade): 8910 idle, 8912 shot, 8913 / 8914 / 8915
+    # the reload tilt (counters 8-10 and 25-27 / 11-15 and 20-24 / 16-19), 8916-8919 the zoom; 8920-8929 their
+    # lit overlays. Frames: fire_05 the drum lowered out (8914), fire_06 the drum gone (8915); the hands never move.
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(81, 93), y=(-4, 4), z=(27, 44)), trigger=dict(x=(72, 76), z=(21, 26)),
+                              support=dict(x=(30, 50), y=(-5, 5), z=(14, 20)), muzzle=dict(x=(0, 2), z=(5, 17)),
+                              casing=dict(x=(100, 107), y=(-11, -9), z=(10, 16))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'),
+                   parts=[('drum', (106, 132), (-11, 11), (25, 46))],
+                   hud=[(8910, 8929)],
+                   frames=[(8914, 8914, 5), (8915, 8915, 6), (8924, 8924, 5), (8925, 8925, 6)],
+                   poses={5: {'drum': dict(move=(0, 0, 8))}, 6: {'drum': dict(hide=True)}}):
         by_hand(m)

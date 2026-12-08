@@ -5,7 +5,15 @@ calls `aavox(m, ...)`; without the install the recipe's hand-modelled `by_hand(m
 
 The KVX files follow the kit's convention (x from the muzzle, y to the left, z down). Marks are in the pasted voxel's
 own coordinates (y centred on 0). The grip is found as the sprite trace finds it (the rearmost part hanging below the
-body) unless `marks` sets it; `marks` = {'grip': dict(x=, z=[, y=]), 'support': ... or None, 'trigger': ..., ...}."""
+body) unless `marks` sets it; `marks` = {'grip': dict(x=, z=[, y=]), 'support': ... or None, 'trigger': ..., ...}
+(a hand-set grip skips the automatic support: give `support` too, or None).
+
+Per-HUD-tile animation (as Ion Fury's, recipes/fury/_gun.py): `hud` = [(first, last), ...] every HUD tile of the
+family (all shown as `rest`), `frames` = [(first, last, N), ...] the tiles that show a moving part away from rest
+(model frame fire_NN; later lines win), `poses` = {N: {part: key}} (Model.animate keys), `parts` = [(group, x, y,
+z)] boxes of the pasted voxels that move. N is never a contract flash / motion frame (1-3): use 5 and up. Recorded
+as the option `hud_frames` (non-overlapping (first, last, frame) ranges); build_recipes copies it into the AA
+record and build_vr_def.py writes them into the AA HUD-tile map (`tile model fire_NN`)."""
 import numpy as np
 
 _ORG = np.array([96, 80, 96])
@@ -17,17 +25,116 @@ def _side(m):
     return idx
 
 
+_ARRS = ('occ', 'mat', 'fix', 'rgb', 'glowm', 'grp')
+
+
+def _box_idx(m, x, y, z):
+    g = m._grid(x, y, z) + _ORG
+    ok = ((g >= 0) & (g < np.array(m.occ.shape))).all(1)
+    g = g[ok]
+    return g[m.occ[tuple(g.T)]]
+
+
+def move(m, x, y, z, d, copy=False):
+    """Move (or copy) the voxels of a box of the model by d = (dx, dy, dz) voxels: a stock set out beside the
+    forearm, a part lowered. Every per-voxel array moves with them."""
+    src = _box_idx(m, x, y, z)
+    if not len(src):
+        return 0
+    vals = {a: getattr(m, a)[tuple(src.T)].copy() for a in _ARRS}
+    if not copy:
+        m.occ[tuple(src.T)] = False
+        m.glowm[tuple(src.T)] = False
+    dst = src + np.asarray(d, int)
+    for a in _ARRS:
+        getattr(m, a)[tuple(dst.T)] = vals[a]
+    return len(src)
+
+
+def fill_like(m, x, y, z, src, shape=None):
+    """New voxels in a box (or where shape(x, y, z) is true for the box's model coordinates) coloured like the
+    pasted voxel: the colours of the `src` box (x, y, z ranges of existing voxels) tiled over the new box, so a
+    handle or bar added to an AA voxel carries the voxel's own texture (baked colours, no speckle of its own)."""
+    sx, sy, sz = (np.arange(a, b + 1) for a, b in src)
+    cols = {}
+    for i in sx:
+        for j in sy:
+            for k in sz:
+                q = (i + _ORG[0], j + _ORG[1], k + _ORG[2])
+                if m.occ[q]:
+                    cols.setdefault((i - sx[0], k - sz[0]), []).append(q)
+    if not cols:
+        raise ValueError('fill_like: no voxels in the source box')
+    g = m._grid(x, y, z)
+    keys = sorted(cols)
+    n = 0
+    for p in g:
+        if shape is not None and not shape(*p):
+            continue
+        key = ((p[0] - x[0]) % len(sx), (p[2] - z[0]) % len(sz))
+        if key not in cols:
+            key = min(keys, key=lambda c: abs(c[0] - key[0]) + abs(c[1] - key[1]))
+        q = cols[key][0]
+        t = tuple(p + _ORG)
+        for a in _ARRS:
+            getattr(m, a)[t] = getattr(m, a)[q]
+        m.grp[t] = m._cur
+        m.glowm[t] = False
+        n += 1
+    m._log('aa_fill', box=[list(x), list(y), list(z)], src=[list(v) for v in src], voxels=n)
+    return n
+
+
+def handle(m, x, z, length, src, rake=0.3, hx=3.5, hy=3.0, y=0.0, trigger=True):
+    """A pistol grip added under a body that has none (queue item 4: the fist needs a handle to close on): an oval
+    section hx x hy voxels (half-depths along x and y) whose front-top is at (x, y, z), running `length` voxels down
+    and `rake` voxels back per voxel of drop, coloured like the voxel's own `src` box (fill_like); a short trigger
+    blade ahead of its top. Returns the grip and trigger marks."""
+    zs = (int(z), int(z + length))
+    cx = lambda zz: x + hx + (zz - z) * rake
+    n = fill_like(m, (int(x - 1), int(x + 2 * hx + rake * length + 2)), (int(y - hy - 1), int(y + hy + 1)), zs, src,
+                  shape=lambda a, b, c: ((a - cx(c)) / hx) ** 2 + ((b - y) / hy) ** 2 <= 1.0)
+    marks = dict(grip=dict(x=(int(x), int(round(cx(z + length) + hx))), y=(int(y - hy), int(y + hy)), z=zs))
+    if trigger:
+        fill_like(m, (int(x - 3), int(x - 2)), (int(round(y)), int(round(y))), (int(z), int(z + 3)), src)
+        marks['trigger'] = dict(x=(int(x - 3), int(x - 2)), z=(int(z), int(z + 3)))
+    return marks
+
+
+def hud_ranges(lines):
+    """(first, last, frame) lines, later lines winning, as non-overlapping ranges in tile order."""
+    tile = {}
+    for a, b, f in lines:
+        for t in range(a, b + 1):
+            tile[t] = f
+    out = []
+    for t in sorted(tile):
+        if out and out[-1][1] == t - 1 and out[-1][2] == tile[t]:
+            out[-1][1] = t
+        else:
+            out.append([t, t, tile[t]])
+    return out
+
+
+def animate(m, hud=(), frames=(), poses=None):
+    """The HUD-tile frames of a family (see the module docstring); usable by recipes that do not paste via aavox."""
+    for part in sorted({g for pose in (poses or {}).values() for g in pose}):
+        m.animate(part, {n: dict(pose.get(part, {})) for n, pose in poses.items()})
+    if hud or frames:
+        m.option(hud_frames=hud_ranges([(a, b, 'rest') for a, b in hud] + [(a, b, 'fire_%02d' % n) for a, b, n in frames]))
+
+
 def aavox(m, kvx, length_m=None, crop=None, downsample=None, marks=None, grip_axis=(0.2, 1.0), hold=None,
-          hud=None, frames=(), parts=(), note=None):
+          hud=(), frames=(), poses=None, parts=(), note=None, support_hold=None, after=None, at=(0, 0, 0)):
     if getattr(m, 'aa_root', None) is None:
         return False
     try:
-        m.aa(kvx, box=crop, downsample=downsample)
+        m.aa(kvx, box=crop, downsample=downsample, at=at)
     except ValueError:                           # bigger than the working volume (a bow, a launcher): 2x2x2 blocks
         m.record.pop() if m.record and m.record[-1].get('kind') == 'aa_voxel' else None
         downsample = 2
         m.occ[:] = False
-        m.aa(kvx, box=crop, downsample=downsample)
+        m.aa(kvx, box=crop, downsample=downsample, at=at)
     # centre across the width: shift so the occupied y range is symmetric about 0
     idx = _side(m)
     y0, y1 = idx[:, 1].min(), idx[:, 1].max()
@@ -35,11 +142,16 @@ def aavox(m, kvx, length_m=None, crop=None, downsample=None, marks=None, grip_ax
         m.occ[:] = False
         m.record.pop()                         # the first paste is replaced by the centred one
         # re-paste centred (Model has no shift; paste again at an offset)
-        m.aa(kvx, box=crop, downsample=downsample, at=(0, -int((y0 + y1) // 2), 0))
+        m.aa(kvx, box=crop, downsample=downsample, at=(at[0], at[1] - int((y0 + y1) // 2), at[2]))
         idx = _side(m)
     x0, z0 = idx[:, 0].min(), idx[:, 2].min()
     X, Z = idx[:, 0].max() - x0 + 1, idx[:, 2].max() - z0 + 1
     marks = dict(marks or {})
+    if after:                                    # recipe edits on the pasted voxel (a handle, a cut) before marks / parts
+        marks.update(after(m) or {})             # (marks it returns, e.g. handle()'s grip / trigger, are added)
+        idx = _side(m)
+        x0, z0 = idx[:, 0].min(), idx[:, 2].min()
+        X, Z = idx[:, 0].max() - x0 + 1, idx[:, 2].max() - z0 + 1
     for group, x, y, z in parts:
         m.assign(group, x, y, z)
     if 'grip' not in marks:
@@ -74,7 +186,8 @@ def aavox(m, kvx, length_m=None, crop=None, downsample=None, marks=None, grip_ax
         opt['hold'] = hold
     if note:
         opt['hold_note'] = note
+    if support_hold is not None:
+        opt['support_hold'] = support_hold
     m.option(**opt)
-    for part in sorted({g for pose in dict(frames).values() for g in pose}) if frames else []:
-        m.animate(part, {n: dict(pose.get(part, {})) for n, pose in dict(frames).items()})
+    animate(m, hud, frames, poses)
     return True

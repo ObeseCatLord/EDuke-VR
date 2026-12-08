@@ -92,5 +92,18 @@ def by_hand(m):
 
 
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's pickup voxel 22251_deaxbow (131 x 36 x 37): the folded bow arms (white / blue) lie along the fore-body
+    # (x 3-34, |y| 9-18), the pistol grip hangs under the rear (x 104-117, z 26-36).
+    # HUD (weapons_hud.CON, Dea, SHOTGUN_WEAPON with gotDB): 22253 idle (arms folded), 22254-22257 the arms swing
+    # out to the sides as it is drawn and fired (counters 2-17), back to 22253. Frames fire_05..08: each arm turns
+    # out about its root (x 34) by 25 / 50 / 75 / 90 degrees; the hands never move. No casing (bolts).
+    turn = lambda d: {'arm_l': dict(rot=('z', -d, (34.0, 13.0, 18.0))), 'arm_r': dict(rot=('z', d, (34.0, -13.0, 18.0)))}
+    if not A.aavox(m, AAVOX,
+                   marks=dict(grip=dict(x=(104, 117), y=(-4, 4), z=(25, 36)), trigger=dict(x=(100, 103), z=(26, 30)),
+                              support=dict(x=(38, 48), y=(-6, 6), z=(28, 35)), muzzle=dict(x=(0, 2), z=(12, 23))),
+                   grip_axis=(0.25, 1.0),
+                   parts=[('arm_l', (3, 34), (9, 18), (10, 26)), ('arm_r', (3, 34), (-18, -9), (10, 26))],
+                   hud=[(22253, 22257)],
+                   frames=[(22254, 22254, 5), (22255, 22255, 6), (22256, 22256, 7), (22257, 22257, 8)],
+                   poses={5: turn(25), 6: turn(50), 7: turn(75), 8: turn(90)}):
         by_hand(m)

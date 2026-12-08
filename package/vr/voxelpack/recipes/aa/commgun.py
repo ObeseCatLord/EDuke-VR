@@ -31,6 +31,19 @@ def by_hand(m):
     m.option(flash_colours=((235, 255, 215), (110, 235, 60)))
 
 
+def _handle(m):
+    # no handle in AA's voxel (HUD 17495-17498 show no hands): a raked pistol grip under the rear of the body
+    # (top at x 74 / z 43, 20 voxels = 8.6 cm), coloured like the body's dark lower module
+    return A.handle(m, 74, 43, 20, src=((40, 60), (-4, 4), (44, 50)), rake=0.3, hx=4.0, hy=3.5)
+
+
 def build(m):
-    if not A.aavox(m, AAVOX):
+    # AA's own pickup voxel (98 x 46 x 51): the bulky alien body, the lens at the front, a lower module under the
+    # fore-body (x 32-68, z 41-50) where the off hand cradles it; a pistol grip is added under the rear (_handle).
+    # HUD (weapons_hud.CON displaycommgun): 17495 idle, 17496-17498 the green charge glowing up and down: a light,
+    # nothing moves, so every tile is `rest`. No casing (energy).
+    if not A.aavox(m, AAVOX, after=_handle,
+                   marks=dict(support=dict(x=(36, 56), y=(-8, 8), z=(44, 50)), muzzle=dict(x=(0, 2), z=(15, 35))),
+                   grip_axis=(0.3, 1.0), support_hold=dict(kind='cradle'),
+                   hud=[(17495, 17498)]):
         by_hand(m)
