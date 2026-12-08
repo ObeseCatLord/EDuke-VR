@@ -18,12 +18,13 @@
 
 namespace
 {
-constexpr int FatVersion=2;
+constexpr int FatVersion=5;
 constexpr float ModelUnits=64.f;   // model units per metre
 
 struct Image
 {
     int w=0, h=0;
+    bool turned=false;             // stood on end (a melee weapon): turned to lie along the bore
     std::vector<int16_t> index;    // palette index, -1 transparent (row-major, y down)
     int at(int x,int y) const { return x<0 || y<0 || x>=w || y>=h ? -1 : index[y*w+x]; }
 };
@@ -52,6 +53,15 @@ static bool readTile(int tile, Image &img)
     Image crop; crop.w=x1-x0+1; crop.h=y1-y0+1; crop.index.resize(crop.w*crop.h);
     for (int y=0;y<crop.h;++y) for (int x=0;x<crop.w;++x) crop.index[y*crop.w+x]=img.index[(y+y0)*img.w+x+x0];
     img=std::move(crop);
+    // A picture standing on end (a sword, a staff): its long axis is the bore, so it is turned to lie along it
+    // (its top towards the muzzle's side).
+    if (img.h>img.w*6/5)
+    {
+        Image turned; turned.w=img.h; turned.h=img.w; turned.index.resize(turned.w*turned.h);
+        for (int y=0;y<img.h;++y) for (int x=0;x<img.w;++x) turned.index[x*turned.w+(img.h-1-y)]=img.index[y*img.w+x];
+        img=std::move(turned);
+        img.turned=true;
+    }
     return true;
 }
 
@@ -192,6 +202,7 @@ int G_XRFatModel(int tile, float const palm[3], XRFatInfo *info)
     mix(FatVersion); mix(img.w); mix(img.h);
     for (int c:img.index) { mix(uint64_t(c+1)); if (c>=0) mix(curpalette[c].r|curpalette[c].g<<8|curpalette[c].b<<16); }
     for (int k=0;k<3;++k) mix(uint64_t(int64_t(std::lround(palm[k]*1000.f))));
+    mix(uint64_t(std::lround(G_XRFatWidth()*100.f)));
     auto &built=builtModels[key];
     if (built.tried) { if (info) *info=XRFatInfo{}; return built.modelid; }
     built.tried=true;
@@ -203,9 +214,12 @@ int G_XRFatModel(int tile, float const palm[3], XRFatInfo *info)
     // The muzzle's end is the slimmer one (a barrel against a stock or a grip): the opaque rows per column over the
     // outer tenth of each end; when they are alike, the end that reaches lower holds the grip.
     auto thickness=[&](int xa,int xb) { int n=0; for (int x=xa;x<xb;++x) for (int y=0;y<h;++y) n+=img.at(x,y)>=0; return float(n)/float(std::max(1,xb-xa)); };
-    int const tenth=std::max(1,w/10);
+    // (A melee weapon: its head is the heavier third.)
+    int const tenth=img.turned ? third : std::max(1,w/10);
     float const leftEnd=thickness(0,tenth), rightEnd=thickness(w-tenth,w);
-    bool const muzzleRight=leftEnd>rightEnd*1.25f ? true : rightEnd>leftEnd*1.25f ? false : lowest(0,third)>lowest(w-third,w);
+    bool muzzleRight=leftEnd>rightEnd*1.25f ? true : rightEnd>leftEnd*1.25f ? false : lowest(0,third)>lowest(w-third,w);
+    // A melee weapon stood on end (sword, axe, hammer): held by its slim end, the head forward.
+    if (img.turned && (leftEnd>rightEnd*1.25f || rightEnd>leftEnd*1.25f)) muzzleRight=!muzzleRight;
     auto modelX=[&](int x) { return muzzleRight ? float(x) : float(w-1-x); };   // sprite columns along the bore, muzzle +X
 
     // Distance (in pixels) of each opaque pixel to the outline, for the rounded depth.
@@ -225,7 +239,8 @@ int G_XRFatModel(int tile, float const palm[3], XRFatInfo *info)
     float const aspect=float(w)/float(h);
     float const length=std::max(.18f,std::min(1.f,.25f+(aspect-1.5f)*.15f));
     float const s=length/float(w);                         // metres per pixel
-    float const half=std::max(.008f,std::min(.035f,.12f*float(h)*s));   // half thickness in the middle
+    // Half thickness in the middle, times the player's width setting (vr_fatwidth, VR Setup "Solid pickup width").
+    float const half=std::max(.004f,std::min(.035f,.12f*float(h)*s)*std::max(.25f,std::min(3.f,G_XRFatWidth())));
     auto halfDepth=[&](int x,int y) {
         int const d=dist[y*w+x];
         static float const ramp[5]={0.f,.55f,.78f,.92f,1.f};
@@ -233,6 +248,9 @@ int G_XRFatModel(int tile, float const palm[3], XRFatInfo *info)
     };
     // The grip: the rear 55 % of the picture, its lower 45 %: the centroid of those pixels.
     float gx=0.f, gy=0.f; int count=0;
+    if (img.turned)   // a handle: the rear quarter's middle
+        for (int y=0;y<h;++y) for (int x=0;x<w;++x) if (img.at(x,y)>=0 && modelX(x)>=.06f*w && modelX(x)<.25f*w) { gx+=modelX(x); gy+=float(y); ++count; }
+    if (!count)
     for (int y=int(h*.55f);y<h;++y)
         for (int x=0;x<w;++x)
             if (img.at(x,y)>=0 && modelX(x)<.55f*w) { gx+=modelX(x); gy+=float(y); ++count; }

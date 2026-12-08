@@ -105,6 +105,78 @@
 "capture": "james-slot3"
 },
 {
+"console": "xr_select 4"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var CHAR cur_weap"
+},
+{
+"capture": "james-slot4"
+},
+{
+"console": "xr_select 5"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var CHAR cur_weap"
+},
+{
+"capture": "james-slot5"
+},
+{
+"console": "xr_select 6"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var CHAR cur_weap"
+},
+{
+"capture": "james-slot6"
+},
+{
+"console": "xr_select 7"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var CHAR cur_weap"
+},
+{
+"capture": "james-slot7"
+},
+{
+"console": "xr_select 8"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var CHAR cur_weap"
+},
+{
+"capture": "james-slot8"
+},
+{
+"console": "xr_select 9"
+},
+{
+"wait": 4
+},
+{
+"console": "xr_var CHAR cur_weap"
+},
+{
+"capture": "james-slot9"
+},
+{
 "buttons": {
 "right": {
 "trigger_value": 1.0
@@ -116,7 +188,7 @@
 "wait": 0.25
 },
 {
-"capture": "james-slot3-shot"
+"capture": "james-slot9-shot"
 },
 {
 "buttons": {

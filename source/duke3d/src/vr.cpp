@@ -39,7 +39,7 @@
 #endif
 
 // VR settings (cvars; vr.h).
-int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0, vr_fatsprites=1;
+int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0, vr_fatsprites=1, vr_fatwidth=100;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
 
 // Engine-private depth-clear latch for Polymost room passes.
@@ -668,6 +668,7 @@ void G_XRRegisterCvars()
         { "vr_monke", "VR monke movement: move by pushing off floors, walls and ceilings with your hands and fling yourself (the stick moves at 20%); in multiplayer only where the server allows it (mp_monke)", (void *)&vr_monke, CVAR_BOOL, 0, 1 },
         { "vr_steamvr_keyboard", "VR with SteamVR: SteamVR's keyboard opens by itself for text fields (names, server, chat, console)", (void *)&vr_steamvr_keyboard, CVAR_BOOL, 0, 1 },
         { "vr_wristmap", "VR minimap on the left forearm (a quick tap of the gadget wheel button toggles it)", (void *)&vr_wristmap, CVAR_BOOL, 0, 1 },
+        { "vr_fatwidth", "VR solid pickups: thickness in percent of the picture's own proportion (25-300)", (void *)&vr_fatwidth, CVAR_INT, 25, 300 },
         { "vr_fatsprites", "VR weapons without a model: 1 = held as a solid object made from the weapon's pickup picture, 0 = the game's 2D weapon sprite", (void *)&vr_fatsprites, CVAR_BOOL, 0, 1 },
         { "vr_ads", "VR aim down sights: 1 = automatic (a game with an aim-down-sights mode enters it when an eye comes to the weapon's sights), 0 = only with its button", (void *)&vr_ads, CVAR_BOOL, 0, 1 },
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
@@ -3596,12 +3597,19 @@ static int32_t fatModelTile()
     auto const p=g_player[myconnectindex].ps;
     if (!vr_fatsprites || !p || footWeapon(p->curr_weapon) || (unsigned)p->curr_weapon>=MAX_WEAPONS || !(p->gotweapon & (1<<p->curr_weapon)))
         return -1;
-    // A weapon with its own model shows it once its HUD tiles are seen (a switch takes a frame or two): no solid pickup.
+    // A weapon with its own model shows it once its HUD tiles are seen (a switch takes a few frames, and the old gun
+    // may still be lowered): a solid pickup only after 0.6 s in hand without any.
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
-    if (mappedSeenWeapon==p->curr_weapon && now-mappedSeenAt<.6) return -1;
+    static int heldWeapon=-1; static double heldSince=0.;
+    if (heldWeapon!=p->curr_weapon) { heldWeapon=p->curr_weapon; heldSince=now; }
+    // (A weapon whose own model was seen since it came to hand keeps it, or its 2D sprite on unmapped tiles.)
+    // (Mapped tiles in the first half second can be the old gun going down: the weapon number changes first.)
+    if (now-heldSince<.6 || (mappedSeenWeapon==p->curr_weapon && mappedSeenAt>=heldSince+.5)) return -1;
     int const pickup=currentPickupTile();
     auto const rig=handRig();
-    if (pickup<0 || !rig) return -1;
+    if (pickup<=0 || !rig) return -1;
+    static int32_t builtWidth=vr_fatwidth;
+    if (builtWidth!=vr_fatwidth) { builtWidth=vr_fatwidth; for (auto &t:fatPickup) t=-1; }   // rebuilt at the new width
     for (int i=0;i<FatTileCount;++i)
         if (fatPickup[i]==pickup) return fatModel[i]>=0 ? XRTile(FatTileFirst+i) : -1;
     auto const pose=fatHoldPose(*rig,1);
@@ -10130,4 +10138,8 @@ void G_XRLocalShot(int projecTile)
     shotFlash.weapon=p->curr_weapon;
     ++shotFlash.count;
 }
+#endif
+
+#ifdef USE_OPENXR
+float G_XRFatWidth() { return float(vr_fatwidth)/100.f; }
 #endif
