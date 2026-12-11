@@ -8,8 +8,6 @@
 Duke Nukem 3D, along with Ion Fury and other TCs in VR, built on [EDuke32](https://www.eduke32.com/). This port focuses on multiplayer
 and mod compatibility.
 
-**Version 1.0: stable and tested, with a complete set of 3D models included **
-
 You need your own copy of Duke Nukem 3D (for example the 20th Anniversary World Tour on Steam). No
 game data is included.
 
@@ -17,18 +15,10 @@ game data is included.
 
 ## Features
 
-- Hold and aim weapons with your hands, aim with both hands, throw pipebombs and kick with the
-  mighty foot.
+- Hold and aim weapons with your hands, swing to use melee weapons, throw pipebombs immersively
 - A complete set of 3D voxel weapons and hands included ("Voxel (original)", made for this port):
   Duke Nukem 3D, its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad (James and Zaxtor).
   Weapons animate with the game, have real iron sights and eject their shell casings.
-- Any weapon still without a model is held as a solid object made from its pickup picture ("fat
-  sprites"), so every gun is something you hold, never a flat card.
-- Ion Fury's weapon models are built on your computer from your own copy of Ion Fury the first time
-  you start it (none of its art is in the download).
-- Swing melee (kick, knife, swords and hammers by swinging your hand), throw grenades and knives by
-  hand, akimbo guns with one gun in each hand, Ion Fury's revolver fanning by sweeping your off hand
-  over the hammer, and automatic aim-down-sights when you raise a gun to your eye.
 - Co-op and DukeMatch with voice chat. VR and desktop players can play together.
 - Weapon and gadget wheels, and a wrist HUD.
 - Optional: Duke's full 3D body, hands and weapons made from Voxel Duke (see below).
