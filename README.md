@@ -16,7 +16,7 @@ game data is included.
 ## Features
 
 - Hold and aim weapons with your hands, swing to use melee weapons, throw pipebombs immersively
-- A complete set of 3D voxel weapons and hands included ("Voxel (original)", made for this port):
+- A complete set of 3D voxel weapons and hands downloaded automatically ("Voxel (original)", made for this port):
   Duke Nukem 3D, its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad (James and Zaxtor).
   Weapons animate with the game, have real iron sights and eject their shell casings.
 - Co-op and DukeMatch with voice chat. VR and desktop players can play together.
@@ -34,6 +34,13 @@ game data is included.
 3. Start your VR runtime and run `play.bat vr` on Windows or `./play.sh vr` on Linux. Use
    `desktop` instead of `vr` to play without a headset.
 
+The first launch downloads **EDuke-VR-voxels.zip** from the same release. The installer checks
+SHA-256 hashes locally and reuses matching files across engine updates, including v1.0.0 installs.
+Linux needs curl, unzip and sha256sum. Windows uses PowerShell. For offline setup, place the matching
+ZIP beside the play script. To preinstall or repair, run `./install-voxels.sh` or right-click
+`install-voxels.ps1` and choose **Run with PowerShell**. If the download fails you can still play
+with existing models or sprites.
+
 To join a server, choose **Join Server** in the main menu, where you can also set your name (it
 remembers the last server, so rejoining is one click), or run `join.bat HOST` or `./join.sh HOST`. To update, run `./update.sh`, or on
 Windows right-click `update.ps1` > **Run with PowerShell**. Your settings, saves and model sets are
@@ -41,14 +48,14 @@ kept.
 
 ## Full body with Voxel Duke (optional)
 
-The included voxel set has weapons, hands and the mighty foot but no Duke body (other players and
+The default voxel set has weapons, hands and the mighty foot but no Duke body (other players and
 mirrors show Duke's sprites). For a full 3D Duke body, Duke's body, hands and weapons can be made on
 your computer from
 [Voxel Duke Nukem 3D](https://www.moddb.com/mods/voxel-duke-nukem-3d/addons/voxel-duke-3d), which is
 not included. Download `voxel_duke3d.zip` and put it next to `play.sh`/`play.bat` (or leave it in
 Downloads). The next time you start the game it builds them once, which takes about half an hour,
 and the game world becomes voxels too. It needs [Python 3](https://www.python.org/downloads/) with
-numpy, scipy and Pillow (`pip install numpy scipy pillow`). Without it you play with the included
+numpy, scipy and Pillow (`pip install numpy scipy pillow`). Without it you play with the default
 voxel set. Either set can be picked in **Options > VR Setup > Models**.
 
 ## Other EDuke32 games

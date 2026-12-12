@@ -55,6 +55,9 @@ SH_COMMON = r'''#!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 data="$here/data"
+if [[ -f $here/install-voxels.sh ]]; then
+    bash "$here/install-voxels.sh" || echo 'EDuke VR: voxel install failed. Keeping existing models. Retry with ./install-voxels.sh.' >&2
+fi
 # @JOIN_DEFAULT@
 exe=eduke32-vr   # play-game.sh may switch to eduke32-vr-amc; an exported "exe" must not leak in
 # x86_64 PCs use linux/, 64-bit ARM (Steam Frame, other arm64 Linux) linux-arm64/.
@@ -282,6 +285,9 @@ SH_UPDATE = r'''#!/usr/bin/env bash
 set -euo pipefail
 here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 repo=@REPO@
+ensure_voxels() {
+    if [[ -f $here/install-voxels.sh ]]; then bash "$here/install-voxels.sh"; fi
+}
 current=$(cat "$here/VERSION" 2>/dev/null || echo none)
 case $(uname -m) in
     aarch64|arm64) suffix=-linux-arm64 file=-linux-arm64.tar.gz dir=linux-arm64 ;;
@@ -310,7 +316,7 @@ else
         esac
     done < <(grep -oE '"(tag_name|prerelease|browser_download_url)": *("[^"]*"|true|false)' <<<"$api")
     [[ -n $url ]] || { echo "update: no ${suffix#-} release found on github.com/$repo" >&2; exit 1; }
-    if [[ $tag == "$current" && ${1:-} != --force ]]; then echo "EDuke VR is up to date ($tag)."; exit 0; fi
+    if [[ $tag == "$current" && ${1:-} != --force ]]; then ensure_voxels; echo "EDuke VR is up to date ($tag)."; exit 0; fi
     echo "Updating EDuke VR $current -> $tag"
     archive="$tmp/release.tar.gz"
     curl -fL --progress-bar -o "$archive" "$url"
@@ -329,6 +335,7 @@ while IFS= read -r -d '' f; do
         || { rm -f "$here/$f.update-new"; echo "update: could not replace $f" >&2; exit 1; }
 done < <(cd "$new" && find . \( -type f -o -type l \) -print0)
 rm -f "$here/install.sh" "$here/install.ps1"   # older versions had an installer; the game is portable
+ensure_voxels
 cp -a "$new/VERSION" "$here/VERSION"
 echo "EDuke VR is now $(cat "$here/VERSION" 2>/dev/null || echo updated)."
 exit 0
@@ -344,6 +351,10 @@ rem EDuke32 VR personal bundle. VR needs an OpenXR runtime (SteamVR, Oculus, WMR
 set "HERE=%~dp0"
 set "DATA=%~dp0data"
 set "EXE=%~dp0windows\eduke32-vr.exe"
+if exist "%~dp0install-voxels.ps1" (
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0install-voxels.ps1"
+    if errorlevel 1 echo EDuke VR: voxel install failed. Keeping existing models. Retry with install-voxels.ps1.
+)
 rem @JOIN_DEFAULT@
 rem One request file per game started (two games on one PC must not share it).
 set "EDUKE32_XR_RESTART_REQUEST=%TEMP%\eduke32-vr-restart-%RANDOM%%RANDOM%.txt"
@@ -618,6 +629,10 @@ $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repo = '@REPO@'
+function Install-Voxels {
+    $helper = Join-Path $here 'install-voxels.ps1'
+    if (Test-Path -LiteralPath $helper) { & $helper }
+}
 $current = if (Test-Path "$here\VERSION") { (Get-Content "$here\VERSION" -Raw).Trim() } else { 'none' }
 $tmp = Join-Path $env:TEMP ('eduke-vr-update-' + [guid]::NewGuid())
 New-Item -ItemType Directory $tmp | Out-Null
@@ -635,7 +650,7 @@ try {
             if ($a) { $asset = $a; $tag = $r.tag_name -replace '-windows$', ''; break }
         }
         if (-not $asset) { throw 'No Windows release found.' }
-        if ($tag -eq $current -and -not $Force) { Write-Host "EDuke VR is up to date ($current)."; return }
+        if ($tag -eq $current -and -not $Force) { Install-Voxels; Write-Host "EDuke VR is up to date ($current)."; return }
         Write-Host "Updating EDuke VR $current -> $tag"
         $Archive = Join-Path $tmp 'release.zip'
         Invoke-WebRequest -UseBasicParsing -Headers @{ 'User-Agent' = 'EDuke-VR-updater' } $asset.browser_download_url -OutFile $Archive
@@ -648,6 +663,7 @@ try {
     if ($LASTEXITCODE -ge 8) { throw "Copying the update failed (robocopy exit $LASTEXITCODE). Close EDuke VR and run the update again." }
     # Older versions had an installer; the game is portable.
     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $here 'install.ps1'), (Join-Path $here 'install.sh')
+    Install-Voxels
     Copy-Item -Force (Join-Path $new.DirectoryName 'VERSION') (Join-Path $here 'VERSION')
     Write-Host ('EDuke VR is now ' + (Get-Content "$here\VERSION" -Raw).Trim() + '.')
 } finally {

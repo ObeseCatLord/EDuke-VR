@@ -13,13 +13,9 @@ OUT receives
   EDuke-VR-<version>-linux-arm64.tar.gz    (with --linux-arm64-dir) EDuke-VR/ with linux-arm64/ (the
                                            64-bit ARM build: Steam Frame, other arm64 Linux) and
                                            the .sh scripts
-all three published as one GitHub release, tag vX.Y.Z (update.sh/ps1 take the newest release carrying
-their platform's archive). Each has voxelbuilder/ (build_voxel_pack.py and what it reads: the
-original sets' skeleton, hand rig and poses, never offered as a model set), licenses/, README.txt
-and VERSION (read by update.sh/ps1). No model set is included: play.sh/play.bat build Voxel Duke
-from the player's own voxel_duke3d.zip, and play-game.sh/.bat Ion Fury's weapons from the player's own
-fury.grp (build_fury_pack.py); release_gate.py refuses an archive with any Ion Fury data in it.
-
+  EDuke-VR-voxels.zip                     shared model set, parts and builder assets
+Platform launchers and updaters install the shared asset only when file hashes differ.
+The player builds optional Voxel Duke and Ion Fury models locally.
 No game data and no private model sets. The builder's assets come from make_release.py (run here
 unless --release names its output), which copies only the original sets and enforces their release
 excludes. The money wad (cut from the player's GRP) is not included. The archives have the
@@ -34,6 +30,8 @@ windows/eduke32-vr-amc.exe (in --windows-dir, from build_windows.sh) and linux-a
 (in --linux-arm64-dir, from build_linux_arm64.sh), and play-game.sh/.bat pick it for AMCSQUAD.GRP.
 """
 import argparse
+import hashlib
+import zipfile
 import json
 import shutil
 import subprocess
@@ -89,8 +87,10 @@ Update:  {update}
          does not carry stay: your game data, other model sets, settings and saved games.
 
 In VR: Options > VR Setup (model set, snap turn, hand used for weapons, voice chat...).
-Version 1.0 is stable and tested, with a complete set of 3D models included and optional Voxel Duke support.
-Hands and 3D weapons come with the game: the "Voxel (original)" model set (data/vrpacks), the default, for
+The first launch fetches EDuke-VR-voxels.zip automatically. Updates reuse matching files.
+To install offline, put the matching ZIP beside the play script. Run install-voxels.sh (Linux,
+needs curl, sha256sum and unzip) or install-voxels.ps1 (Windows) to retry or repair.
+Hands and 3D weapons use the "Voxel (original)" model set (data/vrpacks), the default, for
 Duke Nukem 3D and its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad (James and Zaxtor). A weapon
 it has no model for is held as a solid object made from its pickup picture (VR Setup > Weapons without a
 model: Solid pickup, or 2D sprite), and "2D sprites (no models)" in VR Setup > Models turns the models off.
@@ -162,7 +162,30 @@ def licenses(dest, table, items, version):
     (dest / 'THIRD-PARTY.txt').write_text(THIRD_PARTY.format(version=version, items=items))
 
 
-def tree(root, version, platform, binary, windir, release, arm64dir=None, amc_binary=None):
+def shared_voxels(out, release):
+    """Keep builder code in platform updates. Only model data changes invalidate the cache."""
+    game = release / 'eduke32-vr'
+    roots = [(release / 'duke-vr-assets' / name, 'voxelbuilder/duke-vr-assets/' + name)
+             for name in BUILDER_ASSETS]
+    parts = game / 'package/vr/voxelpack/parts'
+    files = [(path, prefix + '/' + path.relative_to(root).as_posix())
+             for root, prefix in roots for path in sorted(root.rglob('*')) if path.is_file()]
+    files.extend((path, 'voxelbuilder/package/vr/voxelpack/parts/' + path.name)
+                 for path in sorted(parts.iterdir()) if path.suffix in ('.vox', '.txt'))
+    files.append((game / 'vrpacks/voxel-original.zip', 'data/vrpacks/voxel-original.zip'))
+    target = out / 'EDuke-VR-voxels.zip'
+    manifest = []
+    with zipfile.ZipFile(target, 'w') as archive:
+        for path, name in files:
+            data = path.read_bytes()
+            manifest.append(f'{hashlib.sha256(data).hexdigest()}  {name}\n')
+            # Fixed timestamps and order make repeated packaging reproducible.
+            method = zipfile.ZIP_STORED if name.endswith('.zip') else zipfile.ZIP_DEFLATED
+            archive.writestr(zipfile.ZipInfo(name), data, compress_type=method)
+    return ''.join(manifest), hashlib.sha256(target.read_bytes()).hexdigest()
+
+
+def tree(root, version, platform, binary, windir, release, voxels, arm64dir=None, amc_binary=None):
     """One platform's EDuke-VR/ folder."""
     out = root / 'EDuke-VR'
     data = out / 'data'
@@ -170,15 +193,23 @@ def tree(root, version, platform, binary, windir, release, arm64dir=None, amc_bi
     (builder / 'package/vr').mkdir(parents=True)
     for name in BUILDER_SCRIPTS:
         shutil.copy2(release / 'eduke32-vr/package/vr' / name, builder / 'package/vr' / name)
-    shutil.copytree(release / 'eduke32-vr/package/vr/voxelpack', builder / 'package/vr/voxelpack')
-    for name in BUILDER_ASSETS:
-        shutil.copytree(release / 'duke-vr-assets' / name, builder / 'duke-vr-assets' / name)
+    def skip_assets(folder, entries):
+        patterns = ['__pycache__', '*.pyc']
+        if Path(folder).name == 'parts':
+            patterns.extend(['*.vox', '*.txt'])
+        return shutil.ignore_patterns(*patterns)(folder, entries)
+
+    shutil.copytree(release / 'eduke32-vr/package/vr/voxelpack', builder / 'package/vr/voxelpack',
+                    ignore=skip_assets)
+    manifest, digest = voxels
+    mpb.write(out / 'voxels.sha256', manifest)
+    windows = platform == 'windows'
+    helper = 'install-voxels.ps1' if windows else 'install-voxels.sh'
+    script = (HERE / helper).read_text().replace('@TAG@', version).replace('@SHA256@', digest)
+    mpb.write(out / helper, script, executable=not windows, crlf=windows)
     mpb.copy_mods(data / 'mods')
     mpb.copy_games(data / 'games')
-    # The port's own voxel model set, ready to use (the default set).
-    if (release / 'eduke32-vr/vrpacks/voxel-original.zip').is_file():
-        (data / 'vrpacks').mkdir(parents=True, exist_ok=True)
-        shutil.copy2(release / 'eduke32-vr/vrpacks/voxel-original.zip', data / 'vrpacks/voxel-original.zip')
+    (data / 'vrpacks').mkdir(parents=True, exist_ok=True)
     (data / 'grp').mkdir(parents=True)
     (data / 'grp/PUT DUKE3D.GRP HERE.txt').write_text('Optional: put your DUKE3D.GRP here (else an installed copy is found).\n')
     mpb.write(out / 'VERSION', version + '\n')
@@ -233,14 +264,15 @@ def main():
             release = scratch / 'release'
             subprocess.run([sys.executable, str(HERE / 'make_release.py'), str(release), '--no-source',
                             '--binary', str(args.linux_binary)], check=True, stdout=subprocess.DEVNULL)
+        voxels = shared_voxels(out, release)
         name = f'EDuke-VR-{args.version}'
         amc = mpb.amc_binary_or_none(args.linux_amc_binary)
-        lin = tree(scratch / 'linux', args.version, 'linux', args.linux_binary, None, release, amc_binary=amc)
+        lin = tree(scratch / 'linux', args.version, 'linux', args.linux_binary, None, release, voxels, amc_binary=amc)
         subprocess.run(['tar', '-czf', str(out / f'{name}-linux-x86_64.tar.gz'), '-C', str(lin.parent), lin.name], check=True)
         if args.linux_arm64_dir:
-            arm = tree(scratch / 'arm64', args.version, 'linux-arm64', None, None, release, args.linux_arm64_dir)
+            arm = tree(scratch / 'arm64', args.version, 'linux-arm64', None, None, release, voxels, args.linux_arm64_dir)
             subprocess.run(['tar', '-czf', str(out / f'{name}-linux-arm64.tar.gz'), '-C', str(arm.parent), arm.name], check=True)
-        win = tree(scratch / 'windows', args.version, 'windows', None, args.windows_dir, release)
+        win = tree(scratch / 'windows', args.version, 'windows', None, args.windows_dir, release, voxels)
         subprocess.run(['zip', '-qr', str(out / f'{name}-windows-x64.zip'), win.name], cwd=win.parent, check=True)
     archives = sorted(str(p) for p in out.iterdir())
     # Gate: Ion Fury's weapon models are built on the player's machine from their fury.grp, never shipped. Nothing

@@ -53,6 +53,11 @@ def run_builder(assets, data, packdir, aa, flags, addon='', game=''):
     return result.stdout, result.stderr
 
 
+def put(archive, name, payload, method=zipfile.ZIP_DEFLATED):
+    # Do not invalidate voxel downloads when an export only changed mtimes.
+    archive.writestr(zipfile.ZipInfo(name), payload, compress_type=method)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     if len(args) != 3:
@@ -147,17 +152,17 @@ def main():
         with zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as archive:
             for path in sorted(pack.rglob('*')):
                 if path.is_file():
-                    archive.write(path, path.relative_to(pack).as_posix())
+                    put(archive, path.relative_to(pack).as_posix(), path.read_bytes())
             for rel, source in sorted(files.items()):
-                archive.write(source, rel)
+                put(archive, rel, Path(source).read_bytes())
             for addon, (own, links) in sorted(overlays.items()):
                 inner = stage / f'{addon}.zip'
                 with zipfile.ZipFile(inner, 'w', zipfile.ZIP_DEFLATED) as overlay:
-                    for rel, text in own.items():
-                        overlay.writestr(rel, text)
+                    for rel, text in sorted(own.items()):
+                        put(overlay, rel, text)
                     for rel, source in sorted(links.items()):
-                        overlay.write(source, rel)
-                archive.write(inner, f'vrpack/addons/{addon}.zip', zipfile.ZIP_STORED)
+                        put(overlay, rel, Path(source).read_bytes())
+                put(archive, f'vrpack/addons/{addon}.zip', inner.read_bytes(), zipfile.ZIP_STORED)
         tmp.replace(target)
     else:
         for rel, source in files.items():
