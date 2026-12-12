@@ -228,11 +228,12 @@ done
 # --dry-run: say what would start, start nothing (no model build either).
 dry() { [[ -n $dry_run ]] || return 0; echo "play-game: would start $1 from $dir in $mode mode: $bin/$exe ${*:2}"; exit 0; }
 # Serious Sam TC: loose scripts and art in its folder and DATA/, on Duke's DUKE3D.GRP (in that folder, else the bundled
-# or installed one); its own 2D weapons (it has no 3D weapon models), no model set.
+# or installed one). Use the active model set’s SeriousTC overlay.
 if [[ -z $found && -f $dir/DATA/SS3DCONS/SS3DVARS.CON ]]; then
     tcgrp=$(find "$dir" -maxdepth 1 -iname duke3d.grp -print -quit)
     if [[ -n $tcgrp ]]; then tcgrp=(-gamegrp "$(basename "$tcgrp")"); else tcgrp=("${grp[@]}"); fi
     dry "Serious Sam TC" -j "$dir" -j "$dir/DATA" -j "$data/games/serioustc" -h ss3ddefs.def "${tcgrp[@]}"
+    game_models=1
     other_game=1
     run "$mode" -j "$dir" -j "$dir/DATA" -j "$data/games/serioustc" -h ss3ddefs.def "${tcgrp[@]}" "$@"; exit
 fi
@@ -579,8 +580,9 @@ if exist "!G!\AMCSQUAD.GRP" (
     if not defined DRY cd /d "!G!"
 )
 rem Serious Sam TC: loose scripts and art in its folder and DATA\, on Duke's DUKE3D.GRP (in that folder, else the bundled
-rem or installed one); its own 2D weapons (no 3D weapon models), no model set.
+rem or installed one). Use the active model set’s SeriousTC overlay.
 if not defined XARGS if exist "!G!\DATA\SS3DCONS\SS3DVARS.CON" (
+    set "GAMEMODELS=1"
     set XARGS=-j "!G!" -j "!G!\DATA" -j "!DATA!\games\serioustc" -h ss3ddefs.def !GRP!
     if exist "!G!\DUKE3D.GRP" set XARGS=-j "!G!" -j "!G!\DATA" -j "!DATA!\games\serioustc" -h ss3ddefs.def -gamegrp DUKE3D.GRP
 )

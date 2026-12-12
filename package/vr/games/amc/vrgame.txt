@@ -16,10 +16,9 @@
 # 6 and 11 as in Duke), 7 special 2, 8 trap/tripbomb, 9 special 3. Slot N is key N+1 (Weapon_1..10).
 # Slot 10 (remote detonator, set by script in INPUT/ALT_FIRE.CON:556) has no key and is not listed.
 
-# Slot 0: the same for everybody. The temp weapon's icon is in WEAPON_TILE[0] (set per pickup) and cannot
-# be named here, so the wheel shows the key number. noammo: its rounds live in AMC's ammo pools
+# Slot 0 uses the current temporary pickup. Empty states have no model mapping. Its rounds live in AMC ammo pools
 # (ammo_getdefs/ammo_remaining, DISPLAY/WEAPONBAR.CON:54-61), not always in ammo_amount[0].
-weapon 0 none noammo
+weapon 0 array:WEAPON_TILE[0] noammo
 
 # James (CHAR 0): stock icons
 weapon 1 array:WEAPON_TILE fallback 5210 when CHAR 0

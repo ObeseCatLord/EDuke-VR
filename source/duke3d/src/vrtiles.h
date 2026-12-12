@@ -28,6 +28,7 @@ constexpr int32_t XRTileFromFile(int32_t tile)
     return tile >= XRTileLogicalFirst && tile <= XRTileLogicalLast ? tile + XR_TILE_OFFSET : tile;
 }
 #ifdef AMC_BUILD
-static_assert(XRTileFirst == ENGINE_RESERVED_TILE_FIRST, "build.h ENGINE_RESERVED_TILE_FIRST must match the VR tile block");
+static_assert(ENGINE_RESERVED_TILE_FIRST == 50100 && ENGINE_RESERVED_TILE_FIRST + 300 == XRTileFirst, "AMC extended VR tile bank");
 #endif
-constexpr bool XRIsReservedTile(int32_t tile) { return tile >= XRTileFirst && tile <= XRTileLast; }
+constexpr int32_t XRReservedFirst = XR_TILE_OFFSET ? 50100 : XRTileFirst;
+constexpr bool XRIsReservedTile(int32_t tile) { return tile >= XRReservedFirst && tile <= XRTileLast; }

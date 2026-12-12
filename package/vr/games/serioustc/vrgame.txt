@@ -5,8 +5,8 @@
 #
 # The TC runs on Duke's DUKE3D.GRP with its own scripts and art; the engine knows it by DATA/SS3DCONS/SS3DVARS.CON
 # (g_dukeConversion): no Duke model set loads, its custom projectiles leave the hand, this profile drives the wheels.
-# It has NO 3D weapon or hand models (its DEF's 106 `model` blocks are all level props): every weapon is the TC's own
-# 2D HUD art (Sam's gloved hands included), drawn on a card in the hand (docs/vr/AKIMBO.md "Sprites").
+# With the optional local voxel overlay, held models follow the TC HUD frames. Without it the original
+# sprites, including the gloved hands, are drawn on cards.
 #
 # Weapon slots (WEAPHUD.con EVENT_DISPLAYWEAPON 1804-2030, WEAPDISPL.CON 2400-2684). Several Serious Sam weapons share
 # a Duke slot; the slot's key toggles between them (weaponNswitchstate, WEAPHUD.con 478, 621, 740, 1489; the variant is
@@ -28,6 +28,8 @@
 # 1024, y 379-650 of 650, at the screen's right edge), so the card is cropped to the opaque pixels and that is what sits
 # over the hand (else the whole screen-wide rectangle is centred on the hand and the gun hangs 30-45 cm to its right).
 weaponcard opaque
+melee 0 kick
+kicktiles 7416-7428
 
 weapon 0 none noammo                                                      # Serious sneaker kick (no icon: the wheel shows key 1)
 weapon 1 6663 key 2 is DBPISTOLSSELECTED 0                                # Schofield .45

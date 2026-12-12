@@ -17,7 +17,7 @@ game data is included.
 
 - Hold and aim weapons with your hands, swing to use melee weapons, throw pipebombs immersively
 - A complete set of 3D voxel weapons and hands downloaded automatically ("Voxel (original)", made for this port):
-  Duke Nukem 3D, its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad (James and Zaxtor).
+  Duke Nukem 3D, its expansions, Alien Armageddon, Demon Throne, A.W.O.L., AMC Squad and Serious Sam TC.
   Weapons animate with the game, have real iron sights and eject their shell casings.
 - Co-op and DukeMatch with voice chat. VR and desktop players can play together.
 - Weapon and gadget wheels, and a wrist HUD.
@@ -93,9 +93,9 @@ In VR its right stick click reloads, the left trigger aims down sights and the r
 
 Serious Sam: The Build Engine Encounter (Bruno Lombard's total conversion, its `SERIOUSTC` folder with your Duke 3D
 Atomic `DUKE3D.GRP` copied into it, as its setup says) also runs this way. EDuke VR ships none of its files.
-In VR its weapons are its own 2D art held in your hand (it has no 3D weapon models), the two Schofields are one per
+The default voxel pack includes the TC weapons and hands. The two Schofields are one per
 hand, left X/Y open/close NETRICSA (laser up/down steps through it, trigger chooses) and the right stick click is the
-TC's own sniper zoom / flashlight key (its zoom only hides the rifle in VR).
+TC’s sniper zoom / flashlight key.
 
 Use `desktop` instead of `vr` to play on a normal screen.
 

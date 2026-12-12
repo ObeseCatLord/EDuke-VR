@@ -938,6 +938,9 @@ static bool hudSegmentObserved;
 // game's scripts keep. -1 = the counter-keyed frames.
 static std::vector<std::string> hudFrameNames;
 static std::vector<int16_t> hudModelFrame;   // indexed by HUD tile: index into hudFrameNames or -1
+// Some AMC loadouts share a draw state but have different models and poses.
+static std::vector<int32_t> pickupModelMap;
+static constexpr int PickupCounterFrame=-2;
 static int hudObservedFrame=-1, hudPredictedFrame=-1;
 // The local player's last shot (any projectile but the foot): a held model whose game draws the shot on its idle
 // HUD tile shows its shot frame from it.
@@ -971,6 +974,15 @@ static bool loadHudModelMap()
                 while (std::fgets(line,sizeof(line),file))
                 {
                     int hud, model; char frame[32]="";
+                    if (std::sscanf(line,"pickup %d %d",&hud,&model)==2)
+                    {
+                        model=XRTileFromFile(model);
+                        if (unsigned(hud)>=MAXTILES || unsigned(model)>=MAXTILES) continue;
+                        if (pickupModelMap.empty())
+                            pickupModelMap.assign(MAXTILES,-1);
+                        pickupModelMap[hud]=model;
+                        continue;
+                    }
                     if (std::sscanf(line,"%d %d %31s",&hud,&model,frame)<2) continue;
                     model=XRTileFromFile(model);
                     if ((unsigned)hud>=MAXTILES || (unsigned)model>=MAXTILES || hudModelMap[hud]>=0) continue;
@@ -1006,9 +1018,9 @@ bool G_XRModelsEnabled()
 void G_XRCheckReservedTiles(char const *stage, bool beforeVRPack)
 {
     int conflicts=0;
-    for (int tile=XRTileFirst;tile<=XRTileLast;++tile)
+    for (int tile=XRReservedFirst;tile<=XRTileLast;++tile)
     {
-        if ((unsigned)tile>=MAXTILES) { LOG_F(ERROR,"VR tile %d (logical %d) is outside MAXTILES (%d).",tile,tile-int(XR_TILE_OFFSET),int(MAXTILES)); ++conflicts; continue; }
+        if ((unsigned)tile>=MAXTILES) { LOG_F(ERROR,"VR tile %d (logical %d) is outside MAXTILES (%d).",tile,tile<XRTileFirst ? tile : tile-int(XR_TILE_OFFSET),int(MAXTILES)); ++conflicts; continue; }
         char const *what=nullptr;
         if (tilesiz[tile].x|tilesiz[tile].y) what="art";
         else if (waloff[tile]) what="loaded art";
@@ -1020,10 +1032,10 @@ void G_XRCheckReservedTiles(char const *stage, bool beforeVRPack)
         ++conflicts;
         if (conflicts<=32)
             LOG_F(ERROR,"VR reserved tile %d (logical %d) already has %s (%s): VR models and art on it will clash with the game's.",
-                  tile,tile-int(XR_TILE_OFFSET),what,stage);
+                  tile,tile<XRTileFirst ? tile : tile-int(XR_TILE_OFFSET),what,stage);
     }
     if (conflicts>32) LOG_F(ERROR,"VR reserved tiles: %d conflicts in total (%s).",conflicts,stage);
-    else if (!conflicts) LOG_F(INFO,"VR reserved tiles %d..%d are free (%s).",int(XRTileFirst),int(XRTileLast),stage);
+    else if (!conflicts) LOG_F(INFO,"VR reserved tiles %d..%d are free (%s).",int(XRReservedFirst),int(XRTileLast),stage);
 }
 #endif
 
@@ -5117,6 +5129,9 @@ static HandRig const *handRig()
     std::fclose(file);
     // A rig is usable with finger segments or with skinned shells alone (a set that ships only shells).
     usable=!rig.segments[0].empty() || !rig.segments[1].empty() || rig.shellTile[0]>=0 || rig.shellTile[1]>=0;
+    // Standalone AMC overlays can provide only per-character shells.
+    for (auto const &pair:rig.charShellTile)
+        if (pair[0]>=0 && pair[1]>=0) usable=true;
     LOG_F(INFO,"OpenXR hand rig: %zu+%zu segments, %zu+%zu poses, %zu holds, shells %zu+%zu vertices, IK body %zu bones %zu vertices.",
           rig.segments[0].size(),rig.segments[1].size(),rig.poses[0].size(),rig.poses[1].size(),rig.holds.size(),
           rig.shell[0].size(),rig.shell[1].size(),rig.ik.bones.size(),rig.ik.vertices.size());
@@ -5669,6 +5684,12 @@ static void updateScope(Camera const &body, WorldModelSample const *held, std::v
     if (!held || !rawInput.headValid || !validPose(rawInput.headPose) || !G_XRModelsEnabled()
         || !md3_gettagposition(held->context.modelid,"tag_scope",&lens)
         || !md3_gettagposition(held->context.modelid,"tag_scope_eye",&eyepiece)) return;
+    // AMC holozoom_altfire toggles bit 16384. The physical reflex
+    // window stays transparent until the player requests magnification.
+    vec3f_t reflex;
+    if (md3_gettagposition(held->context.modelid,"tag_reflex",&reflex)
+        && (!p || (unsigned)p->i>=MAXSPRITES || !(Gv_GetVarByLabel("gun_firemode",0,p->i,myconnectindex)&16384)))
+        return;
     float const unit=std::sqrt(held->basis[0].x*held->basis[0].x+held->basis[0].y*held->basis[0].y
                                +held->basis[0].z*held->basis[0].z/256.f)*64.f;   // Build units per metre
     if (!(unit>0.f)) return;
@@ -7486,6 +7507,15 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
     {
         int const mapped=md3_getframeindex(sample.context.modelid,hudFrameNames[hudPredictedFrame].c_str());
         if (mapped>=0) frame=mapped;
+    }
+    // Temporary AMC pickups share a HUD state. Animate from the game counter
+    // when no named HUD pose was observed, including swings without shots.
+    if (sample.presentation.family==XRWeaponFamily::HudMapped && hudPredictedFrame==PickupCounterFrame)
+    {
+        int const step=counter>0 && counter<=3 ? counter : shotFlashFresh() ? 1 : 0;
+        static char const *const frames[]={"rest","fire_01","fire_02","fire_03"};
+        frame=md3_getframeindex(sample.context.modelid,frames[step]);
+        if (frame<0) frame=md3_getframeindex(sample.context.modelid,"rest");
     }
     // A solid pickup has no moving parts: at rest, its flash on the shot.
     if (sample.presentation.family==XRWeaponFamily::HudMapped && isFatTile(hudMappedModelTile()))
@@ -9305,6 +9335,18 @@ void G_XREndWeapon(bool captured)
         // (Other games only: Alien Armageddon's map names reference tiles, not every animation tile.)
         static double unmappedSince=-1.;
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+        // Resolve the loadout once per complete HUD segment. Preserve the
+        // script's pose when two variants draw the same weapon tile. A
+        // pickup-only variant follows the game counter and shot events.
+        if (!pickupModelMap.empty() && weapon>=0 && weapon!=HANDREMOTE_WEAPON)
+        {
+            int const pickup=currentPickupTile();
+            if (unsigned(pickup)<pickupModelMap.size() && pickupModelMap[pickup]>=0)
+            {
+                if (hudObservedModel<0) hudObservedFrame=PickupCounterFrame;
+                hudObservedModel=pickupModelMap[pickup];
+            }
+        }
         if (hudObservedModel>=0) unmappedSince=-1.;
         else if (unmappedSince<0.) unmappedSince=now;
         bool const stale=otherGame() && unmappedSince>=0. && now-unmappedSince>.5;

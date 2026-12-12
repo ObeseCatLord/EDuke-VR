@@ -91,7 +91,7 @@ The first launch fetches EDuke-VR-voxels.zip automatically. Updates reuse matchi
 To install offline, put the matching ZIP beside the play script. Run install-voxels.sh (Linux,
 needs curl, sha256sum and unzip) or install-voxels.ps1 (Windows) to retry or repair.
 Hands and 3D weapons use the "Voxel (original)" model set (data/vrpacks), the default, for
-Duke Nukem 3D and its expansions, Alien Armageddon, Demon Throne, A.W.O.L. and AMC Squad (James and Zaxtor). A weapon
+Duke Nukem 3D and its expansions, Alien Armageddon, Demon Throne, A.W.O.L., AMC Squad and Serious Sam TC. A weapon
 it has no model for is held as a solid object made from its pickup picture (VR Setup > Weapons without a
 model: Solid pickup, or 2D sprite), and "2D sprites (no models)" in VR Setup > Models turns the models off.
 Melee by swinging, hand throws, akimbo guns, Ion Fury's revolver fanning and automatic aim-down-sights each
