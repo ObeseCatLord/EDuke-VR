@@ -1003,11 +1003,47 @@ static void VM_AddWeapon(DukePlayer_t * const pPlayer, int const weaponNum, int 
     }
     else if (pPlayer->ammo_amount[weaponNum] >= pPlayer->max_ammo_amount[weaponNum])
     {
+        // SeriousTC has already granted a variant before ADDWEAPON. Full
+        // ammo in the other variant must not abort the pickup or team sharing.
+        if (g_dukeConversion == DUKECONVERSION_SERIOUSTC && vm.pSprite)
+            switch (vm.pSprite->picnum)
+            {
+                case 6650: case 6668: case 6684: case 6700: case 6716: case 6764: case 12598:
+                    return;
+            }
         vm.flags |= VM_RETURN;
         return;
     }
 
     P_AddWeaponAmmoCommon(pPlayer, weaponNum, nAmount);
+}
+
+// SeriousTC uses one engine slot for multiple items. Share the pickup's
+// ownership and NETRICSA entry without changing the recipient's selection.
+static void G_ShareSeriousPickup(int tile, int taker, int recipient)
+{
+    struct Item { int tile; char const *owned; char const *entry; };
+    static Item const items[] = {
+        {6650, "GOTDBPISTOLS", nullptr}, {6668, "GOTNORMALSHOTGUN", "NETTIEWEAPON2_A"},
+        {6684, "GOTDBSHOTGUN", "NETTIEWEAPON2_B"}, {6700, "GOTTOMMYGUN", "NETTIEWEAPON3_A"},
+        {6716, "GOTMINIGUN", "NETTIEWEAPON3_B"}, {6732, "GOTSSRPG", "NETTIEWEAPON4"},
+        {6780, "GOTSERIOUSBOMB", "NETTIEWEAPON5"}, {6748, "GOTLASERGUN", "NETTIEWEAPON6_A"},
+        {7651, "GOTRAPTORGUN", "NETTIEWEAPON6_B"}, {7672, "GOTFLAMEGUN", "NETTIEWEAPON7"},
+        {9747, "GOTNHARRE", "NETTIEWEAPON8"}, {6764, "GOTSBCCANNON", "NETTIEWEAPON9"},
+        {12598, "GOTPLASMAGUN", "NETTIEWEAPON0"}
+    };
+    for (auto const &item : items)
+        if (tile == item.tile)
+        {
+            for (auto label : {item.owned, item.entry})
+            {
+                if (!label) continue;
+                int const id = hash_find(&h_gamevars, label);
+                if (id >= 0 && aGameVars[id].flags == GAMEVAR_PERPLAYER && Gv_GetVar(id, -1, taker))
+                    Gv_SetVar(id, 1, -1, recipient);
+            }
+            break;
+        }
 }
 
 // Co-op shared weapons (mp_shareweapons, decided by the server): a weapon a player picks up from the
@@ -1037,6 +1073,8 @@ void G_ShareWeaponPickup(int takerNum, int spriteNum, int weaponNum, int amount)
         if (!(ps->gotweapon & (1 << weaponNum)))
             P_AddWeapon(ps, weaponNum, 0);   // (no switch: they're busy with their own weapon)
         P_AddAmmo(ps, weaponNum, amount);
+        if (g_dukeConversion == DUKECONVERSION_SERIOUSTC)
+            G_ShareSeriousPickup(sprite[spriteNum].picnum, takerNum, playerNum);
         if (stays)
             g_weaponTakenBy[spriteNum] |= bit;
         if (std::getenv("EDUKE32_TEST_PICKUP"))
@@ -4989,6 +5027,10 @@ breakfor:
 
                     G_SetScreenTextEmpty(v.spacing, v.tilenum, v.nFlags);
 
+#ifdef USE_OPENXR
+                    if (FURY && g_currentEvent==EVENT_DISPLAYREST && G_XRQueueScriptQuote(v.nQuote,v.shade,v.pal,v.alpha))
+                        dispatch();
+#endif
                     G_ScreenText(v.tilenum, v.v.x, v.v.y, v.v.z, v.blockangle, v.charangle, apStrings[v.nQuote], v.shade, v.pal,
                                  2 | (v.orientation & (ROTATESPRITE_MAX - 1)), v.alpha, v.spacing.x, v.spacing.y, v.between.x, v.between.y, v.nFlags,
                                  v.bound[0].x, v.bound[0].y, v.bound[1].x, v.bound[1].y);

@@ -22,7 +22,7 @@ weapon 6 SWORDSPRITE noammo when character 1
 weapon 7 GAUNTSPRITE when character 1
 weapon 8 TRIPBOMBSPRITE when character 1
 weapon 9 CANNONSPRITE when character 1
-gadget 0 FIRSTAID MedKit 100
+gadget 9 FIRSTAID MedKit 100
 # Demon Throne's abilities on stock keys (WGR2GAME.CON): Jetpack toggles the superjump (charge in the
 # jetpack amount), Holo_Duke teleports (holoduke amount); both are gadget slices while charged.
 gadget 4 JETPACK Jetpack 1600

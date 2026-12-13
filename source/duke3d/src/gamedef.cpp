@@ -2890,6 +2890,25 @@ DO_DEFSTATE:
                 }
             }
 
+            // SeriousTC mixes per-player ownership with global selection flags.
+            // Set the scope before the compiler chooses its gamevar opcodes, including
+            // for games that will join a server later from the menu.
+            if (g_dukeConversion == DUKECONVERSION_SERIOUSTC && !varFlags)
+            {
+                static char const *const personal[] = {
+                    "DBPISTOLSSELECTED", "DBSHOTGUNSELECTED", "MINIGUNSELECTED", "RPGSELECTED",
+                    "SERIOUSBOMBSELECTED", "LASERGUNSELECTED", "FLAMEGUNSELECTED", "SBCCANNONSELECTED",
+                    "NHARRESELECTED", "ZOOMLEVEL", "ZOOMLEVEL2", "USESCOPERUNSPEED",
+                    "FLASHLIGHTENERGY", "FLASHLIGHTRELOAD", "FLASHLIGHTONPAL21", "flashlighton",
+                    "expositionflashvar", "muzzleflashvar"
+                };
+                for (auto name : personal)
+                    if (!Bstrcmp(LAST_LABEL, name))
+                    {
+                        varFlags = GAMEVAR_PERPLAYER;
+                        break;
+                    }
+            }
             Gv_NewVar(LAST_LABEL, defaultValue, varFlags);
             continue;
         }

@@ -204,3 +204,10 @@ Synthesize senior review into docs/vr/PLAN.md with dispositions and test gates; 
   priority Monado runtime passes final PvP roles, reconnect/inventory, world
   reticle occlusion and exact animated-mask single-pass pixel/depth regressions.
   No new driver faults observed; previous fault cause remains unresolved.
+
+## 2026-12-12 — v1.0.2
+
+* Reviewed the shared VR HUD, inventory and input paths across Duke, Ion Fury, the expansions and total conversions. Software XR checks covered pause layout, wheels, medkit dispatch, fanning, wrist map and model selection.
+* SeriousTC now distinguishes scripting state owned by each player from shared world state. Added co-op regression scenes for a VR client and desktop peer. The first test caught variant sharing failing on a full ammo slot. Repeated with real scripted pickups, NETRICSA discovery checks, a boss reference, level change and respawn.
+* Checked the nine main map loads with server commands and two public-network client connections to an ARM64 dedicated server. The campaign still needs end-to-end human playtesting. No physical headset validation in this pass.
+* Built the platform bundles separately from the unchanged shared voxel asset. Development and testing assisted by Codex.

@@ -10,8 +10,11 @@ weapon 5 I_BOWLINGBOMB_PICKUP    # Bowling bombs
 weapon 6 I_GRENADELAUNCHER       # Disperser grenades
 weapon 7 I_PLASMACROSSBOW        # Ion Bow
 weapon 8 P_PUCK_PLACED           # Clusterpuck
+# Quick Kick selects the baton in Fury. Keep the trigger on alternate fire.
+bind left_trigger Alt_Fire
+bind right_stickclick Alt_Fire
 # Medkits: firstaid_amount, used with the MedKit key (Ion Fury carries up to MEDKIT_MAXAMOUNT).
-gadget 0 I_MEDKIT MedKit MEDKIT_MAXAMOUNT
+gadget 9 I_MEDKIT MedKit MEDKIT_MAXAMOUNT
 
 # Immersive melee (VR Setup > Melee: Swing, docs/vr/MELEE.md). The Electrifryer is swung: each swing presses
 # Fire once (scripts/weapons.con 6301-6330: every new press after a release chains the next strike, up to

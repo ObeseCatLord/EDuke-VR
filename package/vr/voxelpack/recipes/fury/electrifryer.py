@@ -29,3 +29,21 @@ def build(m):
     G.poses(m, {1: spin(45), 2: spin(90), 3: spin(135), 4: spin(180), 6: spin(270),
                 8: spin(90), 10: spin(68), 14: spin(47), 17: spin(35), 19: spin(22), 22: spin(-26), 24: spin(-10)})
     m.option(flash=False)
+
+    # Three alternating arcs outside the shaft. Frame zero hides each effect.
+    # Keys 25..27 leave the shaft in its tracked rest orientation.
+    m.animate('shaft', {25: {}})
+    from numpy import array
+    colours = m.palette[:255].astype(float)
+    m.material('spark', [int(((colours - array(rgb))**2).sum(axis=1).argmin())
+                         for rgb in ((60, 110, 255), (90, 205, 255), (238, 255, 255))])
+    m.glow_material('spark')
+    for phase in range(3):
+        group = f'arc{phase}'
+        with m.group(group):
+            for side in (-1, 1):
+                points = [(2 + i * 5, side * (7 + (i * 7 + phase * 3) % 5),
+                           28 + (i * 5 + phase * 2 + side) % 9 - 4) for i in range(15)]
+                for i, (a, b) in enumerate(zip(points, points[1:])):
+                    m.line(a, b, .84, 'spark', shade=1 + (i % 3 != 0))
+        m.animate(group, {0: dict(hide=True), 25 + phase: {}, 26 + phase: dict(hide=True)})

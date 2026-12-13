@@ -106,6 +106,8 @@ Ion Fury (play-game with its install folder): its 3D weapons are built on this c
 fury.grp the first time you start it (a few minutes; the same Python 3 with numpy, scipy and Pillow as Voxel
 Duke); no Ion Fury art is included in EDuke VR. Without them Ion Fury draws its own 2D weapons.
 Multiplayer: all players need the same version (the server too) and the same game data.
+SeriousTC co-op requires the same TC and Atomic DUKE3D.GRP on every machine. Start the server at E1L4.
+Join with play-game.sh or play-game.bat followed by "SERIOUSTC_FOLDER" vr -connect HOST:PORT.
 
 Licenses: EDuke32 and EDuke VR are under the GNU GPL version 2 (licenses/gpl-2.0.txt). The Build
 engine source is under Ken Silverman's BUILD license (licenses/buildlic.txt: non-commercial use).

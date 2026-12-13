@@ -172,6 +172,15 @@ static void Menu_DrawCursorCommon(int32_t x, int32_t y, int32_t z, picnum32_t pi
 #ifdef AMC_BUILD
     z /= 3 ; // downscale cursor icon
 #endif
+#ifdef USE_OPENXR
+    // Some scripted selectors (A.W.O.L. uses a -124 tile offset) move from
+    // the margin onto the selected label. Keep the icon on its assigned side.
+    if (g_currentMenu==MENU_MAIN_INGAME && sdlayer_xr_worldActive() && (unsigned)picnum<MAXTILES)
+    {
+        int const offset=picanm[picnum].xofs*z;
+        if (klabs(offset)>(64<<16)) x+=offset;
+    }
+#endif
     rotatesprite_(x, y, z, 0, picnum, Menu_CursorShade(), 0, 2|8, 0, 0, 0, ydim_upper, xdim-1, ydim_lower);
 }
 static void Menu_DrawCursorLeft(int32_t x, int32_t y, int32_t z)
@@ -1700,10 +1709,16 @@ static MenuOption_t MEO_VR_FOVEATIONLEVEL = MAKE_MENUOPTION( &MF_Bluefont, &MEOS
 static MenuEntry_t ME_VR_FOVEATIONLEVEL = MAKE_MENUENTRY( "Foveation strength", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_FOVEATIONLEVEL, Option );
 static MenuOption_t MEO_VR_LASER = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_laser );
 static MenuEntry_t ME_VR_LASER = MAKE_MENUENTRY( "Laser pointer", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_LASER, Option );
-static char const *MEOSN_VR_LEFTTRIGGER[] = { "Mighty foot", "Alt fire", };
+static char const *MEOSN_VR_LEFTTRIGGER[] = { "Game default", "Alt fire", "Quick kick", };
 static MenuOptionSet_t MEOS_VR_LEFTTRIGGER = MAKE_MENUOPTIONSET( MEOSN_VR_LEFTTRIGGER, NULL, 0x2 );
 static MenuOption_t MEO_VR_LEFTTRIGGER = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_LEFTTRIGGER, &vr_lefttrigger );
 static MenuEntry_t ME_VR_LEFTTRIGGER = MAKE_MENUENTRY( "Left trigger", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_LEFTTRIGGER, Option );
+static MenuOption_t MEO_VR_STICKCLICK = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_LEFTTRIGGER, &vr_stickclick );
+static MenuEntry_t ME_VR_STICKCLICK = MAKE_MENUENTRY( "Right stick click", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_STICKCLICK, Option );
+static char const *MEOSN_VR_STICKDOWN[] = { "Game default", "Alt fire", "Quick kick", "Off", };
+static MenuOptionSet_t MEOS_VR_STICKDOWN = MAKE_MENUOPTIONSET( MEOSN_VR_STICKDOWN, NULL, 0x2 );
+static MenuOption_t MEO_VR_STICKDOWN = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_STICKDOWN, &vr_stickdown );
+static MenuEntry_t ME_VR_STICKDOWN = MAKE_MENUENTRY( "Right stick down", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_STICKDOWN, Option );
 static MenuOption_t MEO_VR_MENUPOINTER = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_menupointer );
 static MenuEntry_t ME_VR_MENUPOINTER = MAKE_MENUENTRY( "Menu laser pointer", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_MENUPOINTER, Option );
 static MenuOption_t MEO_VR_USEDOT = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_usedot );
@@ -1732,6 +1747,8 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_FOVEATIONLEVEL,
     &ME_VR_LASER,
     &ME_VR_LEFTTRIGGER,
+    &ME_VR_STICKCLICK,
+    &ME_VR_STICKDOWN,
     &ME_VR_MENUPOINTER,
     &ME_VR_USEDOT,
     &ME_VR_NAMETAGS,
@@ -3809,6 +3826,23 @@ static void Menu_PreDraw(MenuID_t cm, MenuEntry_t* entry, const vec2_t origin)
         break;
 #endif
     case MENU_MAIN_INGAME:
+#ifdef USE_OPENXR
+        if (sdlayer_xr_worldActive())
+        {
+            // Keep the native title and expansion badge clear of the first row.
+            if (!(G_GetLogoFlags() & LOGO_NOGAMETITLE))
+            {
+                int const zoom=std::min(49152,(28<<16)/std::max<int>(1,tilesiz[INGAMEDUKETHREEDEE].y));
+                rotatesprite_fs(origin.x+(MENU_MARGIN_CENTER<<16),origin.y+(18<<16),zoom,0,INGAMEDUKETHREEDEE,0,0,10);
+#ifndef AMC_BUILD
+                if (PLUTOPAK)
+                    rotatesprite_fs(origin.x+(MENU_MARGIN_CENTER<<16)+100*zoom,origin.y+(20<<16),zoom,0,
+                                    PLUTOPAKSPRITE+2,(sintable[(timer120()<<4)&2047]>>11),0,2+8);
+#endif
+            }
+            break;
+        }
+#endif
         l += 4;
         fallthrough__;
     case MENU_MAIN:
@@ -6939,6 +6973,28 @@ static int32_t M_RunMenu_Menu(Menu_t *cm, MenuMenu_t *menu, MenuEntry_t *current
 {
     int32_t totalHeight = 0;
 
+#ifdef USE_OPENXR
+    // The desktop layout can reserve most of the screen for a logo. Give the
+    // pause list its own bounds, shared by drawing, focus and pointer hit tests.
+    auto *const desktopFormat=menu->format;
+    MenuMenuFormat_t pauseFormat=*desktopFormat;
+    bool const fitPause=menu==&M_MAIN_INGAME && sdlayer_xr_worldActive();
+    int rows=0, pauseHeight=0;
+    if (fitPause)
+    {
+        for (int i=0;i<menu->numEntries;++i)
+        {
+            auto const entry=menu->entrylist[i];
+            if (!entry || (entry->flags & MEF_Hidden)) continue;
+            ++rows;
+            pauseHeight+=entry->getHeight();
+        }
+        pauseFormat.pos.y=std::max(8<<16,std::min(std::max(76<<16,pauseFormat.pos.y),(188<<16)-pauseHeight-std::max(0,rows-1)*(2<<16)));
+        pauseFormat.bottomcutoff=-(192<<16);
+        menu->format=&pauseFormat;
+        menu->scrollPos=0;
+    }
+#endif
     // RIP MenuGroup_t b. 2014-03-?? d. 2014-11-29
     {
         int32_t e;
@@ -6974,6 +7030,13 @@ static int32_t M_RunMenu_Menu(Menu_t *cm, MenuMenu_t *menu, MenuEntry_t *current
 #endif
         }
 
+#ifdef USE_OPENXR
+        if (fitPause)
+        {
+            calculatedentryspacing=(y_lower-y_upper-pauseHeight)/std::max(1,rows-1);
+            if (!calculatedentryspacing) calculatedentryspacing=-1;
+        }
+#endif
         // totalHeight calculating pass
         for (e = 0; e < menu->numEntries; ++e)
         {
@@ -7608,6 +7671,19 @@ static int32_t M_RunMenu_Menu(Menu_t *cm, MenuMenu_t *menu, MenuEntry_t *current
             Menu_RunScrollbar(cm, menu->format, y_upper + totalHeight, &menu->scrollPos, 320<<16, origin);
     }
 
+#ifdef USE_OPENXR
+    if (fitPause)
+    {
+        if (actually_draw && sdlayer_getenv_cached("EDUKE32_XR_TEST_PANEL"))
+        {
+            static bool logged;
+            if (!logged) LOG_F(INFO,"VR pause: rows=%d top=%d end=%d limit=%d scroll=%d.",rows,pauseFormat.pos.y>>16,
+                               (pauseFormat.pos.y+totalHeight)>>16,klabs(pauseFormat.bottomcutoff)>>16,menu->scrollPos);
+            logged=true;
+        }
+        menu->format=desktopFormat;
+    }
+#endif
     return totalHeight;
 }
 
@@ -9458,7 +9534,16 @@ void M_DisplayMenus(void)
         else if (g_currentMenu == MENU_NEWGAMECUSTOML3)
             ud.returnvar[3] = M_NEWGAMECUSTOMSUB.currentEntry;
     }
+#ifdef USE_OPENXR
+    // Fury draws its animated title over the finished list in DISPLAYMENUREST.
+    auto const savedOffset=rotatesprite_y_offset;
+    if (FURY && g_currentMenu==MENU_MAIN_INGAME && sdlayer_xr_worldActive())
+        rotatesprite_y_offset-=50<<16;
+#endif
     VM_OnEventWithReturn(EVENT_DISPLAYMENUREST, g_player[screenpeek].ps->i, screenpeek, g_currentMenu);
+#ifdef USE_OPENXR
+    rotatesprite_y_offset=savedOffset;
+#endif
 
 #if !defined EDUKE32_TOUCH_DEVICES
     if (tilesiz[CROSSHAIR].x > 0 && mousestatus)

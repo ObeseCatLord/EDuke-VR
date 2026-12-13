@@ -162,7 +162,7 @@ class Runtime
     bool        menuOverlayTargetBound() const;
     // Clears a crop (u0,v0,u1,v1; v up) of the bound UI segment: content already shown elsewhere
     // (on a wrist) that must not also reach the head panel.
-    bool        clearMenuOverlayRect(float const *uvRect);
+    bool        clearMenuOverlayRect(float const *uvRect, float const *rgba=nullptr);
     // Composite one sequential native segment, mirror it, then clear/reuse the
     // same capture. The original presentation owner and acquired frame remain.
     // Optional two column-major native clip matrices place a world-space segment
@@ -211,8 +211,8 @@ class Runtime
     uint64_t    generation() const;
     bool        sessionRunning() const;
 
-  private:
     XrPosef anchoredScreen(XrPosef const &head);
+  private:
     bool drawMenuPointer(XrPosef const &pose, float halfWidth, float halfHeight, std::string &error);
     bool drawHandDot(std::string &error);
     bool drawMenuCapture(XrPosef const &pose, float halfWidth, float halfHeight, std::string &error, float const *worldClipMatrices = nullptr,

@@ -120,6 +120,14 @@ def main():
     if args.game:
         grps = [n for n in ('fury.grp', 'WGR2.grp', 'AMCSQUAD.GRP', 'awol.grp') if (args.game / n).exists()]
         tc = ['-j', str(args.game.resolve())] + (['-gamegrp', grps[0]] if grps else [])
+        if (args.game / 'DATA/SS3DCONS/SS3DVARS.CON').is_file():
+            tc += ['-j', str(args.game.resolve() / 'DATA'), '-h', 'ss3ddefs.def']
+            if args.grp:
+                # Keep loose files from the base install out of the TC search path.
+                base = lab / 'tc-base'
+                base.mkdir()
+                (base / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
+                tc += ['-j', str(base), '-gamegrp', 'DUKE3D.GRP']
     # Model sets put where the launcher's own builds go (e.g. a prebuilt voxel-fury.zip).
     for source in args.vrpack:
         (lab / 'data/eduke32-vr/vrpacks').mkdir(parents=True, exist_ok=True)
@@ -128,6 +136,8 @@ def main():
         # Dedicated co-op server, flat, in its own directory; the VR game joins it.
         host = lab / 'server'; host.mkdir()
         (host / 'eduke32.cfg').write_text(CONFIG)
+        if args.game and (args.game / 'DATA/SS3DCONS/SS3DVARS.CON').is_file():
+            (host / 'settings.cfg').write_text('mus_enabled 0\nsnd_enabled 0\n')
         if not args.game:
             (host / 'DUKE3D.GRP').symlink_to(args.grp.resolve())
         if args.map and (lab / args.map).is_file():
@@ -352,7 +362,13 @@ def main():
                 if 'bot' in step:
                     # {"bot": N, "console": "xr_goto x y ang"}: a console command in bot N's game.
                     request = lab / f'bot{step["bot"]}' / 'console-request'
+                    bot_log = request.parent / 'game.log'
+                    bot_mark = len(bot_log.read_text(errors='replace'))
                     request.write_text(step['bot_console'] + '\n'); wait(lambda: not request.exists(), 30)
+                    if 'bot_until' in step:
+                        ok = wait(lambda: re.search(step['bot_until'], bot_log.read_text(errors='replace')[bot_mark:]) is not None,
+                                  step.get('timeout', 20))
+                        result.setdefault('until', []).append({'bot: ' + step['bot_until']: ok})
                 if 'server' in step:
                     server_mark = len(server_text())
                     server.stdin.write((step['server'] + '\n').encode()); server.stdin.flush()

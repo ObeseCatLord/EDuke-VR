@@ -21,6 +21,9 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //-------------------------------------------------------------------------
 
 #include "duke3d.h"
+#ifdef USE_OPENXR
+#include "vr.h"
+#endif
 #include "compat.h"
 #include "sbar.h"
 #include "menus.h"
@@ -461,7 +464,11 @@ void G_PrintGameQuotes(int32_t snum)
     const int32_t reserved_quote = (ps->ftq >= QUOTE_RESERVED && ps->ftq <= QUOTE_RESERVED3);
     // NOTE: QUOTE_RESERVED4 is not included.
 
-    int32_t const ybase = (fragbarheight()<<16) + text_ypos() + ud.quote_yoffset;
+    bool centred=false;
+#ifdef USE_OPENXR
+    centred=G_XRQuoteLayer();
+#endif
+    int32_t const ybase = centred ? (52<<16) : (fragbarheight()<<16) + text_ypos() + ud.quote_yoffset;
     int32_t height = 0;
     int32_t k = ps->fta;
 
@@ -530,6 +537,9 @@ void G_PrintGameQuotes(int32_t snum)
         // int32_t const sh = hud_glowingquotes ? sintable[((totalclock+(i<<2))<<5)&2047]>>11 : 0;
 
         // could use some kind of word wrap here
+        if (centred)
+            height = mpgametext(160<<16, y, user_quote[i], textsh(k), texto(k), texta(k), TEXT_XCENTER).y + textsc(1<<16);
+        else
 #ifdef AMC_BUILD
         height = mpgametext(mpgametext_x + (ud.userquote_xoffset << 16), y + (ud.userquote_yoffset << 16), user_quote[i], textsh(k), texto(k), texta(k), 0).y + textsc(1<<16);
 #else

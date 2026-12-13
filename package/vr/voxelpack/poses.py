@@ -465,6 +465,21 @@ def stuck_fingers(ang, trigger=None):
             if not (trigger is not None and f == 'index') and ang.get(f'{f}_proximal', (0.0,))[0] < STUCK_FLEX]
 
 
+def fit_index(ang, root, target):
+    """Fit the gloved index pad after the remaining fingers close on the grip."""
+    from scipy.optimize import least_squares
+    tip = np.array([0., -H.HEIGHT['index'] * H.K * .46, -.6 * H.seg_length('index_distal')])
+    def residual(v):
+        fp, ab, fi, fd = v
+        ang.update(index_proximal=(fp, ab), index_intermediate=(fi, 0.), index_distal=(fd, 0.))
+        m = H.fk(ang, root)['index_distal']
+        delta = m[:3, 3] + m[:3, :3] @ tip - target
+        return np.r_[delta, .0015 * (m[:3, 1] - [1., 0., 0.]), .00002 * (fd - .55 * fi)]
+    result = least_squares(residual, [30., -8., 55., 30.], bounds=([-10., -40., 0., 0.], [90., 20., 105., 80.]),
+                           ftol=1e-7, gtol=1e-10, max_nfev=50)
+    return float(np.linalg.norm(residual(result.x)[:3]))
+
+
 def solve_hold(tris, palm, axis, hold_cfg, trigger=None):
     """Try a few palm wraps (most natural first); keep the first that seats both the trigger finger and
     the thumb, else the best by (trigger seated, thumb seated, contacts). A short grip can leave fingers
@@ -513,6 +528,8 @@ def solve_hold(tris, palm, axis, hold_cfg, trigger=None):
             ang[j] = tuple([flex] + v[1:])
     if left:
         info['tucked'] = left
+    if trigger is not None and hold_cfg.get('fit_index'):
+        info['index_gap_m'] = fit_index(ang, root, trigger)
     return ang, root, info
 
 

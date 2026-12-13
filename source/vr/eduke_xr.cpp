@@ -2370,7 +2370,7 @@ bool Runtime::menuPresentationActive() const
 bool Runtime::menuPresentationArmed() const
 { return m_impl && m_impl->menuActive && m_impl->menuArmed; }
 
-bool Runtime::clearMenuOverlayRect(float const *uvRect)
+bool Runtime::clearMenuOverlayRect(float const *uvRect, float const *rgba)
 {
     if (!menuOverlayTargetBound() || !uvRect) return false;
     auto const w=float(m_impl->menuWidth), h=float(m_impl->menuHeight);
@@ -2380,7 +2380,9 @@ bool Runtime::clearMenuOverlayRect(float const *uvRect)
     GLState state; state.save();
     glEnable(GL_SCISSOR_TEST); glScissor(x0,y0,x1-x0,y1-y0);
     glColorMask(GL_TRUE,GL_TRUE,GL_TRUE,GL_TRUE);
-    glClearColor(0,0,0,0); glClear(GL_COLOR_BUFFER_BIT);
+    if (rgba) glClearColor(rgba[0],rgba[1],rgba[2],rgba[3]);
+    else glClearColor(0,0,0,0);
+    glClear(GL_COLOR_BUFFER_BIT);
     state.restore();
     return true;
 }

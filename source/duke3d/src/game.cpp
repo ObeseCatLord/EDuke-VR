@@ -4700,7 +4700,12 @@ PALONLY:
             else
             {
                 int const viewAng = ((l > 4 && l != 8) || action_flags & AF_VIEWPOINT) ? getangle(pSprite->x-ourx, pSprite->y-oury) : oura;
-                int const angDiff = invertp ? viewAng - pSprite->ang : pSprite->ang - viewAng;
+                int facing=pSprite->ang;
+#ifdef USE_OPENXR
+                if (display_mirror && g_xrMirrorHeading>=0 && i==g_player[myconnectindex].ps->i)
+                    facing=g_xrMirrorHeading;
+#endif
+                int const angDiff = invertp ? viewAng - facing : facing - viewAng;
 
                 switch (l)
                 {

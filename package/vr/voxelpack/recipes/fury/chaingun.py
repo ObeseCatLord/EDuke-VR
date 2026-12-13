@@ -22,6 +22,8 @@ def build(m):
     G.gun(m, '221_MINIGUN', length_m=1.0, hud=[(6034, 6048)], voxel_y=28,
           parts=[('barrels', (0, 44), (-14, 14), (10, 37))],
           frames=[(6036 + k, 6036 + k, f) for k, f in enumerate((1, 2, 5, 8, 11, 12))],   # 6035 (also the idle overlay) = rest
+          trigger=dict(x=(122, 124), y=(-2, 2), z=(39, 42)),
+          hold=dict(fist=dict(r=0.022, half=0.017), fit_index=True, palm_sink=0.007, slide_up=0.014),
           grip=dict(x=(122, 136), y=(-2, 2), z=(40, 54)), grip_axis=(0.3, 1.0),
           muzzle=dict(x=(0, 2), z=(11, 36)), casing=dict(x=(116, 126), y=(-16, -11), z=(18, 30)))
     m.material('cgmetal', [1, 3, 5, 6, 8, 10, 13])                     # pickup 221's metal, dark to light

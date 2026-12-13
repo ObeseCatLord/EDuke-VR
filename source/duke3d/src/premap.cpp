@@ -1673,14 +1673,44 @@ static void G_PadPlayerStarts(void)
     if (first < 0)
         return;
     spritetype const start = sprite[first];
+    // SeriousTC's campaign maps can have just one start. Stacking players there
+    // leaves one standing on the other's head. Probe the same floor before any
+    // player copies exist. Preserve the authored start if there is no clear path.
+    struct Spot { vec2_t xy; int16_t sect; } spots[MAXPLAYERS];
+    int available = 0;
+    if (count == 1 && g_dukeConversion == DUKECONVERSION_SERIOUSTC && (g_gametypeFlags[ud.coop] & GAMETYPE_COOP))
+    {
+        int const floor = P_CoopSafeFloor(start.x, start.y, start.sectnum);
+        sprite[first].cstat &= ~CSTAT_SPRITE_BLOCK;
+        for (int radius : { 768, 1536 })
+            for (int delta : { 512, -512, 0, 1024, 256, -256, 768, -768 })
+            {
+                if (floor == INT32_MIN || available >= MAXPLAYERS-1) break;
+                vec3_t probe = {start.x, start.y, floor - PHEIGHT};
+                int16_t sect = start.sectnum;
+                int const dx = radius * sintable[(start.ang + delta + 512) & 2047];
+                int const dy = radius * sintable[(start.ang + delta) & 2047];
+                if (!clipmove(&probe, &sect, dx, dy, 256, 4 << 8, 4 << 8, CLIPMASK0)
+                    && P_CoopSafeFloor(probe.x, probe.y, sect) == floor
+                    && (sect == start.sectnum || sector[sect].lotag == 0))
+                    spots[available++] = {probe.xy, sect};
+            }
+        sprite[first].cstat = start.cstat;
+    }
     for (; count < MAXPLAYERS; count++)
     {
-        int const k = insertsprite(start.sectnum, STAT_PLAYER);
+        // insertsprite prepends. Keep the first playable slot on the authored
+        // trigger, including Sand Canyon's tiny sector surrounded by level floor.
+        int const slot = MAXPLAYERS - 1 - count - int(G_DedicatedHostPlayer(0));
+        bool const offset = slot > 0 && slot <= available;
+        int const k = insertsprite(offset ? spots[slot - 1].sect : start.sectnum, STAT_PLAYER);
         if (k < 0)
             break;
         auto &s = sprite[k];
         int16_t const statnum = s.statnum, sectnum = s.sectnum;
         s = start;
+        if (offset)
+            s.xy = spots[slot - 1].xy;
         s.statnum = statnum;
         s.sectnum = sectnum;
         s.owner   = k;

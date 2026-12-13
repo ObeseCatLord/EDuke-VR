@@ -42,7 +42,7 @@
 #endif
 
 // VR settings (cvars; vr.h).
-int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0, vr_fatsprites=1, vr_fatwidth=100;
+int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_stickclick=0, vr_stickdown=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0, vr_fatsprites=1, vr_fatwidth=100;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
 int32_t vr_akimbo=1;  // 1 Both hands (a weapon with a gun in each hand: each gun in its own hand, docs/vr/AKIMBO.md), 0 the weapon hand
 int32_t vr_melee=1;   // 1 Swing (immersive melee and throws), 0 Button (the trigger, as before)
@@ -1065,7 +1065,9 @@ void G_XRRegisterCvars()
         { "vr_melee", "VR melee: 1 = swing (swing melee weapons, throw grenades and knives by hand, raise a weapon or shield to block), 0 = button (the trigger attacks, as before)", (void *)&vr_melee, CVAR_BOOL, 0, 1 },
         { "vr_akimbo", "VR akimbo guns: 1 = both hands (a weapon with a gun in each hand holds the second gun in the off hand; each gun aims and shoots from its own hand), 0 = the weapon hand only", (void *)&vr_akimbo, CVAR_BOOL, 0, 1 },
         { "vr_fanning", "VR revolver fanning (Ion Fury's Loverboy): 1 = the game's own fan (off hand above the hammer raises it and locks targets along the gun, a sweep down across the hammer fires the volley), 2 = each sweep fires one shot, 0 = buttons only", (void *)&vr_fanning, CVAR_INT, 0, 2 },
-        { "vr_lefttrigger", "VR left trigger: 0 = mighty foot (alt fire on the right stick click), 1 = alt fire (kick on the right stick click)", (void *)&vr_lefttrigger, CVAR_BOOL, 0, 1 },
+        { "vr_stickclick", "VR right stick click: 0 = game default, 1 = alt fire, 2 = quick kick", (void *)&vr_stickclick, CVAR_INT, 0, 2 },
+        { "vr_stickdown", "VR right stick down: 0 = game default, 1 = alt fire, 2 = quick kick, 3 = off", (void *)&vr_stickdown, CVAR_INT, 0, 3 },
+        { "vr_lefttrigger", "VR left trigger: 0 = game default, 1 = alt fire, 2 = quick kick", (void *)&vr_lefttrigger, CVAR_INT, 0, 2 },
         { "vr_foveation", "VR foveated rendering: 0 = auto (eye-tracked on a Steam Frame, else off), 1 = off (default), 2 = fixed, 3 = eye-tracked (fixed without an eye tracker)", (void *)&vr_foveation, CVAR_INT, 0, 3 },
         { "vr_foveation_method", "VR foveation method: 0 = inset views (each eye wide at low resolution plus a full-detail inset, 4-view multiview), 1 = masked (2x2-pixel quads culled in the periphery and filled in)", (void *)&vr_foveation_method, CVAR_INT, 0, 1 },
         { "vr_foveation_level", "VR foveation strength: 0 = low, 1 = medium, 2 = high (less detail outside the centre/gaze, faster)", (void *)&vr_foveation_level, CVAR_INT, 0, 2 },
@@ -1410,6 +1412,21 @@ static float pendingSnapTurn; // radians, consumed by the next native tick
 
 // Immersive pipebombs: hold the trigger, swing, release to throw with the
 // hand's measured velocity; the off-hand trigger detonates live remote bombs.
+static int triggerBinding()
+{
+    int const bound=gameProfile().binds[VRGameProfile::BindLeftTrigger];
+    if (vr_lefttrigger==1) return gamefunc_Alt_Fire;
+    if (vr_lefttrigger==2) return gamefunc_Quick_Kick;
+    return bound>=0 ? bound : gamefunc_Quick_Kick;
+}
+static int stickClickBinding()
+{
+    if (vr_stickclick==1) return gamefunc_Alt_Fire;
+    if (vr_stickclick==2) return gamefunc_Quick_Kick;
+    int const bound=gameProfile().binds[VRGameProfile::BindRightStickClick];
+    if (bound>=0) return bound;
+    return triggerBinding()==gamefunc_Alt_Fire ? gamefunc_Quick_Kick : gamefunc_Alt_Fire;
+}
 static bool physicalThrowEnabled()
 {
     auto value=sdlayer_xr_option("EDUKE32_XR_PHYSICAL_THROW");
@@ -1418,6 +1435,8 @@ static bool physicalThrowEnabled()
 static struct
 {
     bool held=false, pending=false, detonateHeld=false, detonatePending=false;
+    XrVector3f previous{};
+    double previousAt=0;
     XrVector3f velocity{}; // LOCAL metres/second at release
     float speed=0.f;
     struct Sample { double time; XrVector3f velocity; } recent[16]{};
@@ -2176,8 +2195,7 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
         // An off-hand weapon's trigger throws; whatever the left trigger is bound to waits.
         if (hand==0)
         {
-            int const bound=gameProfile().binds[VRGameProfile::BindLeftTrigger];
-            strip|=uint64_t(1)<<(bound>=0 ? bound : vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick);
+            strip|=uint64_t(1)<<triggerBinding();
         }
         // The trigger throws: hold it, swing, let go. throwkey: presses that key (a separate thrown item);
         // throwactor: the weapon itself, as the game's own throw (its input, and `hold` held through the wind-up).
@@ -2243,6 +2261,7 @@ struct Wheel
     bool gadgets=false;
     bool open=false, hapticPending=false;
     double openedAt=0;
+    mutable float displayFraction=0;
     int hand=1;
     XrVector3f centre{}, forward{}, right{}, up{};
     XrVector3f faceRight{}, faceUp{}, faceBack{}; // display frame: upright, facing the head at opening
@@ -2294,7 +2313,7 @@ constexpr float FanAboveSide=.06f;      // ... and how far beside it
 constexpr double FanArmTime=.8;         // the hand was above the hammer at most this long before the sweep
 constexpr double FanCooldown=.08;       // a jittery pass is one sweep
 constexpr double FanDwell=.12;          // the off hand rests above the hammer this long before the fan comes up
-constexpr double FanAwayRelease=.3;     // ... and is away this long (nothing locked) before it goes down again
+constexpr double FanAwayRelease=.08;    // filter brief tracking jitter before releasing Alt Fire
 }
 // The fan mode in use: 1 the game's own fan (the profile names it), 2 one press of `input` per sweep, 0 off.
 static int fanMode(VRGameProfile::Fan const &entry)
@@ -2434,7 +2453,7 @@ static uint64_t updateFanning(bool cursorOn)
     auto const &g=rawInput.hands[hand], &o=rawInput.hands[off];
     if (!g.gripValid || !validPose(g.gripPose) || !g.aimValid || !validPose(g.aimPose) || !o.gripValid || !validPose(o.gripPose))
         return idle("no hand pose");
-    if (twoHand.engaged || (o.buttons & o.activeButtons & eduke_xr::ButtonGrip)) return idle("off hand gripping");
+    if (twoHand.engaged) return idle("off hand gripping");
     if (wheel.open || gadgetWheel.open) return idle("wheel open");
     if (akimboActive()) return idle("off hand holds a gun");
     // The off hand in the gun's frame, and its velocity relative to the gun hand.
@@ -2516,10 +2535,11 @@ static uint64_t updateFanning(bool cursorOn)
     if (fanMode(*entry)==1)
     {
         // The game's own fan comes up when the off hand rests above the hammer (a short dwell, not a pass) and stays up,
-        // latched, until the sweep. Moved away with nothing locked it goes down again; with locks it stays up (letting go
-        // would fire the volley): sweep to fire, or change weapon to drop the locks.
-        bool const nearHammer=above || fanSegmentHits(P,P,{lo.x-.05f,lo.y-.05f,lo.z-.05f},{hi.x+.05f,hi.y+.05f,hi.z+.05f});
-        if (above) { if (xrFan.aboveSince<0.) xrFan.aboveSince=now; } else xrFan.aboveSince=-1.;
+        // until a sweep or deliberate withdrawal releases the game’s alternate fire.
+        // The tall sweep start region must not keep Alt Fire held when lifting the hand away.
+        float const margin=xrFan.holding ? .07f : .05f;
+        bool const nearHammer=fanSegmentHits(P,P,{lo.x-margin,lo.y-margin,lo.z-margin},{hi.x+margin,hi.y+margin,hi.z+margin});
+        if (nearHammer && P.y>=lo.y) { if (xrFan.aboveSince<0.) xrFan.aboveSince=now; } else xrFan.aboveSince=-1.;
         if (!xrFan.holding && xrFan.aboveSince>=0. && now-xrFan.aboveSince>=FanDwell && int32_t(lockclock)-xrFan.releasedClock>=3*TICSPERFRAME)
         {
             xrFan.holding=true; xrFan.holdSince=now; xrFan.holdClock=int32_t(lockclock); xrFan.awaySince=-1.; xrFan.fanSeenUp=false;
@@ -2544,15 +2564,17 @@ static uint64_t updateFanning(bool cursorOn)
         {
             if (nearHammer) xrFan.awaySince=-1.;
             else if (xrFan.awaySince<0.) xrFan.awaySince=now;
-            if (xrFan.awaySince>=0. && now-xrFan.awaySince>=FanAwayRelease && fanLocks(*entry)==0)
+            if (xrFan.awaySince>=0. && now-xrFan.awaySince>=FanAwayRelease)
             {
                 xrFan.holding=false; xrFan.releasedClock=int32_t(lockclock);
-                if (test) LOG_F(INFO,"VR fan hold: down (hand away, nothing locked).");
+                int const locks=fanLocks(*entry);
+                if (inputRuntime && locks>0) inputRuntime->vibrate(unsigned(hand),.5f,.04f);
+                if (test) LOG_F(INFO,"VR fan hold: down (hand away, locks=%d).",locks);
             }
         }
         if (xrFan.holding) press|=uint64_t(1)<<entry->hold;
     }
-    if (above) { xrFan.armed=true; xrFan.armedAt=now; }
+    if (above || (xrFan.holding && P.y>=lo.y)) { xrFan.armed=true; xrFan.armedAt=now; }
     else if (P.y<lo.y) xrFan.armed=false;   // passed below the hammer: the next sweep starts above it again
     xrFan.prev=P; xrFan.prevTime=now; xrFan.prevValid=true;
     return press;
@@ -2777,7 +2799,7 @@ static bool slotSelectable(Wheel const &w, DukePlayer_t const *p, int slot)
     return w.gadgets ? gadgetSelectable(p,w.slots[slot]) : wheelSelectable(p,w.slots[slot]);
 }
 
-// Only what the player has: weapons picked up (greyed out without ammo) and gadgets carried.
+// Keep gadget positions stable even when depleted. Only acquired weapons appear.
 static void wheelFillSlots(Wheel &w)
 {
     w.count=0;
@@ -2785,7 +2807,7 @@ static void wheelFillSlots(Wheel &w)
     if (w.gadgets)
     {
         for (unsigned gadget=0;gadget<gadgetCount() && w.count<ARRAY_SIZE(w.slots);++gadget)
-            if (gadgetSelectable(p,int(gadget))) w.slots[w.count++]=int(gadget);
+            w.slots[w.count++]=int(gadget);
         return;
     }
     if (profileWheel())
@@ -2854,6 +2876,13 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
     bool const usable=weaponWheelEnabled() && aimHand()>=0 && inputValid() && p && (p->gm & MODE_GAME) && !(p->gm & MODE_MENU)
         && (unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && !p->dead_flag && p->newowner<0 && !ud.recstat
         && rawInput.hands[hand].aimValid && validPose(rawInput.hands[hand].aimPose);
+    // Begin the pulse on the first sampled frame, even when a frame takes
+    // longer than the 70 ms pulse. Throwable gadgets arm instead of pressing.
+    auto applyGadget=[&](int item) {
+        if (p && unsigned(item)<gameProfile().gadgets.size() && gameProfile().gadgets[item].select>=0)
+            p->inven_icon=gameProfile().gadgets[item].select;
+        buttons|=uint64_t(1)<<gadgetKey(item);
+    };
     // Pending pick: press the slot's native key (weapons: release, wait for the change, repeat).
     if (w.target>=0)
     {
@@ -2866,12 +2895,7 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
                 armMeleeThrow(gadgetKey(w.target));
                 w.target=-1;
             }
-            else if (now<w.pressUntil)
-            {
-                if (p && unsigned(w.target)<gameProfile().gadgets.size() && gameProfile().gadgets[w.target].select>=0)
-                    p->inven_icon=gameProfile().gadgets[w.target].select;
-                buttons|=uint64_t(1)<<gadgetKey(w.target);
-            }
+            else if (now<w.pressUntil) applyGadget(w.target);
             else w.target=-1;
         }
         else
@@ -2943,7 +2967,16 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
         if (w.hovered>=0)
         {
             int const item=w.slots[w.hovered];
-            if (w.gadgets) { w.target=item; w.pressUntil=now+.07; }
+            if (w.gadgets)
+            {
+                if (gadgetSelectable(p,item))
+                {
+                    w.target=item;
+                    w.pressUntil=now+.07;
+                    if (!(vr_melee && unsigned(item)<gameProfile().gadgets.size() && gameProfile().gadgets[item].throwArm))
+                        applyGadget(item);
+                }
+            }
             else if (!itemIsCurrent(p,item) || (item==SHRINKER_WEAPON && p->curr_weapon==GROW_WEAPON)
                      || (item==FREEZE_WEAPON && p->curr_weapon==FLAMETHROWER_WEAPON))
             {
@@ -3421,8 +3454,8 @@ static void publishInput()
     }
     // The menu laser (and the game's cursor laser) first: the cursor turns the right trigger into the click.
     bool const menuPointing=updateMenuPointer(down);
+    bool const follow=fullScreenUiUp();
     {
-        bool const follow=fullScreenUiUp();
         static int shown=-1;
         if (follow!=shown && sdlayer_getenv_cached("EDUKE32_XR_TEST_PANEL"))
             LOG_F(INFO,"VR panel follow: %d (gm=%d osd=%d cursor=%d).",int(follow),g_player[myconnectindex].ps->gm,OSD_GetRowsCur(),int(cursorUiUp()));
@@ -3450,8 +3483,24 @@ static void publishInput()
     analog.dyaw=std::lround(turn.x*16383.f); analog.dpitch=std::lround(-turn.y*16383.f);
     if (!stickPitchAllowed()) analog.dpitch=0;
     uint64_t wheelButtons=0;
-    bool const wheelOwnsStick=updateWheel(wheel,wheelButtons,down[1]);
-    updateWheel(gadgetWheel,wheelButtons,down[0]);
+    // A character picker, scripted terminal or pause screen can replace the
+    // entire world. Never activate an invisible slice or interpret it as a map tap.
+    bool wheelOwnsStick=false;
+    if (follow)
+    {
+        for (Wheel *w:{&wheel,&gadgetWheel})
+        {
+            w->open=false;
+            w->target=w->hovered=w->hoveredPlayer=-1;
+        }
+        blockedInputButtons[0]|=down[0]&ButtonGadget;
+        blockedInputButtons[1]|=down[1]&ButtonWheel;
+    }
+    else
+    {
+        wheelOwnsStick=updateWheel(wheel,wheelButtons,down[1]);
+        updateWheel(gadgetWheel,wheelButtons,down[0]);
+    }
     if (wheelOwnsStick || cursorOn) analog.dyaw=analog.dpitch=0;
     if (float const snap=wheelOwnsStick || cursorOn ? 0.f : snapTurnDegrees())
     {
@@ -3513,15 +3562,15 @@ static void publishInput()
     // With `Left trigger: Alt fire` (vr_lefttrigger 1) the left trigger keeps alt fire (Ion Fury raises and lowers its
     // second SMG with it), unless the weapon's line names the left gun's own key (`trigger FUNC`).
     auto akimboWeapon=cursorOn ? nullptr : akimboActive();
-    if (akimboWeapon && vr_lefttrigger && !akimboWeapon->triggerSet) akimboWeapon=nullptr;
+    if (akimboWeapon && vr_lefttrigger==1 && !akimboWeapon->triggerSet) akimboWeapon=nullptr;
     bool const akimboTriggers=akimboWeapon!=nullptr;
     if (akimboTriggers) button(down[0]&ButtonSelect,akimboWeapon->trigger);
     uint32_t const leftTrigger=akimboTriggers ? 0u : (down[0]&ButtonSelect);
-    if (binds[VRGameProfile::BindLeftTrigger]>=0) button(!cursorOn && leftTrigger,binds[VRGameProfile::BindLeftTrigger]);
+    button(!cursorOn && leftTrigger,triggerBinding());
     // The aim-down-sights button (a control bound to the profile's ads function): brings the sights to the eye
     // even with a weapon the game has no aiming mode for (A.W.O.L.'s RPG-7 and its scope). Akimbo: the left trigger
     // is the left gun's, never the ads button.
-    adsButtonDown=!cursorOn && gameProfile().adsFunction>=0 && binds[VRGameProfile::BindLeftTrigger]==gameProfile().adsFunction
+    adsButtonDown=!cursorOn && gameProfile().adsFunction>=0 && triggerBinding()==gameProfile().adsFunction
         && leftTrigger;
     // Automatic aim-down-sights (vr_ads 1): held while an eye is at the held weapon's sights (updateAutoAds).
     if (vr_ads && gameProfile().adsFunction>=0 && !cursorOn)
@@ -3543,15 +3592,14 @@ static void publishInput()
             if (tap<-1000) tap=-1000;
         }
     }
-    else button(!cursorOn && leftTrigger,vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick);
-    if (binds[VRGameProfile::BindRightStickClick]>=0) button(!cursorOn && (down[1]&ButtonStickClick),binds[VRGameProfile::BindRightStickClick]);
-    else button(!cursorOn && (down[1]&ButtonStickClick),vr_lefttrigger ? gamefunc_Quick_Kick : gamefunc_Alt_Fire);
+    button(!cursorOn && (down[1]&ButtonStickClick),stickClickBinding());
     button(down[0]&ButtonGrip,binds[VRGameProfile::BindLeftGrip]>=0 ? binds[VRGameProfile::BindLeftGrip] : gamefunc_Open);
     button(down[1]&ButtonPrimary,binds[VRGameProfile::BindRightPrimary]>=0 ? binds[VRGameProfile::BindRightPrimary] : gamefunc_Jump);
     // Quick kick also on a right-stick-down flick.
     bool const kickFlick=!cursorOn && !stickPitchAllowed() && !wheelOwnsStick && rawInput.hands[1].stickActive
         && rawInput.hands[1].stick.y<-.7f && std::fabs(rawInput.hands[1].stick.x)<.6f;
-    button(kickFlick,gamefunc_Quick_Kick);
+    if (vr_stickdown!=3 && (vr_stickdown || !FURY))
+        button(kickFlick,vr_stickdown==1 ? gamefunc_Alt_Fire : gamefunc_Quick_Kick);
     {
         // A profile's `bind right_stickup F`: one press of F per upward flick of the right stick (a dash),
         // re-armed near the centre; only where the weapon wheel has its own button (else stick-up opens it).
@@ -3594,21 +3642,42 @@ static void publishInput()
     }
     bool const radio=radioGesture(talkMode);
     Voice_SetPushToTalk(talkMode && ((down[talkHand]&talkBit) || radio));
-    if (physicalThrowEnabled() && aimHand()>=0)
+    if (vr_melee && physicalThrowEnabled() && aimHand()>=0)
     {
         int const hand=aimHand();
         auto const p=g_player[myconnectindex].ps;
         // A charged throw (profile `melee N charge`, Demon Throne's spear) holds Fire itself (updateMelee).
         bool const bomb=!cursorOn && (unsigned)p->curr_weapon<MAX_WEAPONS && PWEAPON(myconnectindex,p->curr_weapon,WorksLike)==HANDBOMB_WEAPON
-            && p->ammo_amount[HANDBOMB_WEAPON]>0 && !(vr_melee && xrMelee.kind==VRGameProfile::MeleeCharge);
+            && p->ammo_amount[p->curr_weapon]>0 && !(vr_melee && xrMelee.kind==VRGameProfile::MeleeCharge);
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
         auto const &input=rawInput.hands[hand];
-        if (input.gripVelocityValid)
-        {
-            xrThrow.recent[xrThrow.next++%16]={now,input.gripVelocity};
-        }
         bool const trigger=down[hand]&ButtonSelect;
-        if (bomb && trigger) xrThrow.held=true;
+        if (bomb && trigger && !xrThrow.held) xrThrow={};
+        // Some runtimes provide a pose without a linear velocity. Derive a
+        // short, bounded sample only between consecutive tracked positions.
+        if (bomb && (trigger || xrThrow.held) && input.gripValid && validPose(input.gripPose))
+        {
+            double const dt=now-xrThrow.previousAt;
+            auto const pos=input.gripPose.position;
+            if (input.gripVelocityValid && vlength(input.gripVelocity)>.05f)
+                xrThrow.recent[xrThrow.next++%16]={now,input.gripVelocity};
+            else if (dt>=.003 && dt<=.075)
+            {
+                auto const v=vscale(vsub(pos,xrThrow.previous),float(1./dt));
+                if (vlength(v)<12.f) xrThrow.recent[xrThrow.next++%16]={now,v};
+            }
+            xrThrow.previous=pos;
+            xrThrow.previousAt=now;
+        }
+        else if (bomb && !input.gripValid) xrThrow={};
+        bool const remote=!cursorOn && !profileWheel() && !otherGame() && p->hbomb_on
+            && (p->curr_weapon==HANDREMOTE_WEAPON || p->curr_weapon==HANDBOMB_WEAPON)
+            && triggerBinding()==gamefunc_Quick_Kick && !akimboTriggers;
+        bool const detonate=remote && leftTrigger;
+        if (detonate && !xrThrow.detonateHeld) xrThrow.detonatePending=true;
+        xrThrow.detonateHeld=detonate;
+        if (detonate) buttons&=~(uint64_t(1)<<gamefunc_Quick_Kick);
+        if (bomb && trigger && input.gripValid) xrThrow.held=true;
         else if (bomb && xrThrow.held)
         {
             // Release: use the fastest hand sample of the last 120 ms.
@@ -3620,7 +3689,7 @@ static void publishInput()
                     float const speed=std::sqrt(dot(sample.velocity,sample.velocity));
                     if (speed>best) { best=speed; velocity=sample.velocity; }
                 }
-            if (best>=1.f) { xrThrow.pending=true; xrThrow.velocity=velocity; xrThrow.speed=best; }
+            if (best>=(FURY ? .45f : 1.f)) { xrThrow.pending=true; xrThrow.velocity=velocity; xrThrow.speed=best; }
         }
         else if (!bomb) xrThrow.held=xrThrow.pending=false;
         if (bomb)
@@ -3630,6 +3699,7 @@ static void publishInput()
             if (xrThrow.pending) buttons|=uint64_t(1)<<gamefunc_Fire;
         }
     }
+    else xrThrow={};
     {
         // Immersive melee: swings press the game's input, the trigger stops attacking with a swung weapon.
         uint64_t strip=0;
@@ -6033,7 +6103,7 @@ static unsigned prepareWheel(Wheel const &w, std::vector<HandSegmentSample> &out
         return 0;
     }
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
-    float const frac=wheelOpenFraction(w);
+    float const frac=w.displayFraction=wheelOpenFraction(w);
     auto const tracking=multiply(pitchRoll(nativePitch(body.horizon),body.roll),inverseYaw);
     float const yaw=fix16_to_float(body.angle)*Pi/1024.f, co=std::cos(yaw), si=std::sin(yaw);
     auto const toBuild=[&](XrVector3f v) {
@@ -6080,11 +6150,11 @@ static unsigned prepareWheel(Wheel const &w, std::vector<HandSegmentSample> &out
         bool const selectable=slotSelectable(w,p,int(slot)), hovered=int(slot)==w.hovered;
         float const angle=2*Pi*slot/w.count;
         XrVector3f const position=add(add(centre,w.faceRight,radius*std::sin(angle)),w.faceUp,radius*std::cos(angle));
+        if (!weaponModels) continue;  // flat icons and their discs share one overlay
         // Bubble behind the slot: lit and larger when hovered, dark when unavailable.
         float const bubble=(w.gadgets ? .055f : .046f)*(hovered ? 1.2f : 1.f)*frac;
         place(hovered ? VRWheelBubbleLitTile : VRWheelBubbleTile,instanceBase+int(slot),hovered ? -16 : selectable ? 0 : 26,
               add(position,w.faceBack,-.035f),faceAxes,bubble/32.f,{0,0,0});
-        if (!weaponModels) continue;
         int const weapon=itemWeapon(w.slots[slot]);
         int const tile=wheelModelTile(p,weapon);
         int const modelid=md_tilehasmodel(tile,0);
@@ -6096,14 +6166,19 @@ static unsigned prepareWheel(Wheel const &w, std::vector<HandSegmentSample> &out
         // Long guns display longer than pistols so they don't shrink to slivers (real length in metres).
         float const length=size/64.f;
         float const shown=std::min(.20f,std::max(.11f,.11f+.11f*(length-.25f)));
-        float const metres=shown*(hovered ? 1.25f : selectable ? 1.f : .75f)*frac*testScale;
+        // Keep neighbouring 3D previews apart on full wheels (notably World Tour).
+        float const spacing=w.count>1 ? 2.f*radius*std::sin(Pi/w.count) : .22f*frac;
+        float const metres=std::min(shown*(hovered ? 1.25f : selectable ? 1.f : .75f)*frac,
+                                     spacing*(hovered ? 1.04f : .85f))*testScale;
         // Muzzle to the right, turned 30 degrees away (3/4 view); the hovered weapon spins.
         float const turn=-30.f*Pi/180.f+(hovered ? float(std::fmod(now-w.openedAt,4.0))*Pi*.5f : 0.f);
         XrVector3f const xAxis=add(XrVector3f{w.faceRight.x*std::cos(turn),w.faceRight.y*std::cos(turn),w.faceRight.z*std::cos(turn)},
                                    w.faceBack,-std::sin(turn));
         XrVector3f const zAxis=w.faceUp, yAxis=cross(xAxis,zAxis);
         XrVector3f const axes[3]={xAxis,yAxis,zAxis};
-        place(tile,96+int(slot),hovered ? -24 : selectable ? -8 : 24,position,axes,metres/size,
+        // A rotating preview must stay in front of the disc, including at 90 degrees.
+        auto const preview=add(position,w.faceBack,std::max(0.f,.5f*metres-.028f));
+        place(tile,96+int(slot),hovered ? -24 : selectable ? -8 : 24,preview,axes,metres/size,
               {(lo.x+hi.x)*.5f,(lo.y+hi.y)*.5f,(lo.z+hi.z)*.5f});
     }
     // Pointer bead on the ring plane and the beam to it from the hand.
@@ -7227,6 +7302,31 @@ static void drawAmmoRing(float cx, float cy, float radius, float fraction, int a
     }
 }
 
+// Rasterize the backing into the same UI surface as the pickup and ammo rim.
+// Compensate for the non-square units used by rotatesprite.
+static void drawWheelDisc(float x, float y, float radius, float stretch, bool lit, bool enabled)
+{
+    constexpr int tile=XRTile(30450), side=96;
+    static float lastStretch=0.f;
+    if (!waloff[tile] || lastStretch!=stretch)
+    {
+        auto pixels=(uint8_t *)tileCreate(tile,side,side);
+        if (!pixels) return;
+        auto const colour=paletteGetClosestColorUpToIndex(52,62,78,254);
+        for (int u=0;u<side;++u)
+            for (int v=0;v<side;++v)
+            {
+                float const dx=(u+.5f-side*.5f)/stretch, dy=v+.5f-side*.5f;
+                pixels[u*side+v]=dx*dx+dy*dy<=32.f*32.f ? colour : 255;
+            }
+        picanm[tile].xofs=picanm[tile].yofs=0;
+        tileInvalidate(tile,-1,-1);
+        lastStretch=stretch;
+    }
+    rotatesprite_fs(int(std::lround(x*65536.f)),int(std::lround(y*65536.f)),int(radius*2048.f),0,tile,
+                    lit ? -16 : enabled ? 0 : 20,0,RS_AUTO|RS_NOCLIP);
+}
+
 // 2D icons of a wheel on a panel at the ring itself (never on the HUD): the gadget wheel's
 // inventory items with their charge, and the weapon wheel's pickup sprites when VR models are off
 // or a slot has none. Drawn as its own overlay segment, cropped and placed facing the head.
@@ -7241,7 +7341,11 @@ void G_XRDrawWheelPanels()
         bool const rings=makeRingTiles();
         if (!menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()) return;
         if (!flushHeadPanel()) return;
-        float const frac=wheelOpenFraction(*w);
+        // Match the bubble pass, including its opening animation. CON HUD
+        // translations belong to the game, never to this independent layer.
+        struct RestoreOffset { int y=rotatesprite_y_offset; ~RestoreOffset(){ rotatesprite_y_offset=y; } } restore;
+        rotatesprite_y_offset=0;
+        float const frac=w->displayFraction>0 ? w->displayFraction : wheelOpenFraction(*w);
         float const ringUnits=62.f*frac;
         wheelPanelBounds=SpriteBounds{};
         polymost_xrSpriteBounds=wheelPanelSprite;
@@ -7255,7 +7359,11 @@ void G_XRDrawWheelPanels()
             float unitAcross, unitDown;
             rotatespriteUnitPixels(unitAcross,unitDown);
             float const cx=160.f+unitDown/unitAcross*ringUnits*std::sin(angle), cy=100.f-ringUnits*std::cos(angle);
-            float const crowd=w->count>12 ? 12.f/w->count : 1.f;   // more than 12 slots: smaller icons
+            float const baseRadius=(w->gadgets ? .055f : .046f)*frac*ringUnits/std::max(1e-4f,wheelRadius(*w,frac));
+            float const crowd=models || w->count<3 ? 1.f : std::min(1.f,.88f*ringUnits*std::sin(Pi/w->count)/std::max(.001f,baseRadius));
+            float const radius=baseRadius*crowd*(hovered ? 1.2f : 1.f);
+            float const ringRadius=.92f*radius;
+            if (!models) drawWheelDisc(cx,cy,radius,unitDown/unitAcross,hovered,selectable);
             int const scale=int((hovered ? 62000.f : selectable ? 50000.f : 38000.f)*frac*crowd);
             if (!models && (unsigned)tile<MAXTILES)
             {
@@ -7294,19 +7402,14 @@ void G_XRDrawWheelPanels()
             if (w->gadgets && gadgetAction(item))
             {
                 // An action slice: no charge, a plain bubble rim; its label under an icon.
-                float const bubbleMetres=.055f*(hovered ? 1.2f : 1.f)*frac;
-                float const ringRadius=.92f*bubbleMetres*ringUnits/std::max(1e-4f,wheelRadius(*w,frac));
-                if (rings) drawAmmoRing(cx,cy,ringRadius,0.f,0,frac*(hovered ? 1.15f : 1.f));
+                if (rings) drawAmmoRing(cx,cy,ringRadius,0.f,0,crowd*frac*(hovered ? 1.15f : 1.f));
                 if ((unsigned)tile<MAXTILES) { char const *label=gadgetAction(item);
                     minitext(int(cx)-int(std::strlen(label))*2,int(cy+ringRadius)+3,label,hovered ? 7 : 0,2+8+16); }
                 continue;
             }
             int amount=0;
             float const fraction=slotFraction(*w,p,item,amount);
-            // On the slot's own bubble rim (the 3D bubble: .046 m, .055 m for gadgets, 1.2x when hovered).
-            float const bubbleMetres=(w->gadgets ? .055f : .046f)*(hovered ? 1.2f : 1.f)*frac;
-            float const ringRadius=.92f*bubbleMetres*ringUnits/std::max(1e-4f,wheelRadius(*w,frac));
-            if (rings) drawAmmoRing(cx,cy,ringRadius,fraction,amount,frac*(hovered ? 1.15f : 1.f));
+            if (rings) drawAmmoRing(cx,cy,ringRadius,fraction,amount,crowd*frac*(hovered ? 1.15f : 1.f));
             // The count under the ring: rounds, or a gadget's charge in percent.
             char text[12];
             if (w->gadgets) Bsnprintf(text,sizeof(text),"%d%%",int(std::lround(std::min(fraction,1.f)*100.f)));
@@ -7375,7 +7478,7 @@ void G_XRDrawWheelPanels()
             float const dx=((x0+x1)*.5f-xdim*.5f)*metresPerPixel, dy=-((y0+y1)*.5f-ydim*.5f)*metresPerPixel;
             auto const c=wheelCentre(*w,frac);
             // On the bubbles' face (they sit 3.5 cm behind the slots), so the rings lie on their rims.
-            float const depth=-.033f;
+            float const depth=models ? -.033f : 0.f;
             pose.position={c.x+w->faceRight.x*dx+w->faceUp.x*dy+w->faceBack.x*depth,
                            c.y+w->faceRight.y*dx+w->faceUp.y*dy+w->faceBack.y*depth,
                            c.z+w->faceRight.z*dx+w->faceUp.z*dy+w->faceBack.z*depth};
@@ -7563,6 +7666,21 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
             int const alt=md3_getframeindex(sample.context.modelid,name);
             if (alt>=0) { frame=alt; break; }
         }
+    // Tracking supplies the swing. Keep the mesh fixed in the palm and
+    // sample only the electric effect, even while the CON plays its strike.
+    if (!offHand && meleeSwingWeapon() && g_player[myconnectindex].ps->curr_weapon==xrMelee.weapon)
+    {
+        int const rest=md3_getframeindex(sample.context.modelid,"rest");
+        if (rest>=0) frame=rest;
+        auto const p=g_player[myconnectindex].ps;
+        if (FURY && p->curr_weapon==0 && (counter>0 || xrMelee.swinging ||
+            Gv_GetVarByLabel("press_alt",0,p->i,myconnectindex)>0))
+        {
+            Bsnprintf(name,sizeof(name),"fire_%02d",25+int((unsigned(totalclock)/4)%3));
+            int const spark=md3_getframeindex(sample.context.modelid,name);
+            if (spark>=0) frame=spark;
+        }
+    }
     if (frame<0 && counter==0 && sample.presentation.family==XRWeaponFamily::StockPistol) frame=0; // Legacy stock idle only.
     if (frame<0) { heldReject("prepareHandModel#5"); return false; } // Positive counters never silently substitute rest.
     sample.context.cframe=sample.context.nframe=frame;
@@ -8965,7 +9083,7 @@ void G_XRUpdateShotInput()
                               st->bonkAt.z,st->bonkAxis.x,st->bonkAxis.y,st->bonkAxis.z,vlength(vsub(at,st->grip)));
                 }
             }
-            if (xrThrow.pending && physicalThrowEnabled())
+            if (xrThrow.pending && vr_melee && physicalThrowEnabled())
             {
                 // Throw direction and speed come from the hand's motion, not its aim.
                 auto const v=rotate(tracking,xrThrow.velocity);
@@ -9016,7 +9134,7 @@ void G_XRUpdateShotInput()
             heldReject(why);
         }
     }
-    if ((input.flags & VRShotEnabled) && physicalThrowEnabled())
+    if ((input.flags & VRShotEnabled) && vr_melee && physicalThrowEnabled())
     {
         input.flags|=VRShotPhysical;
         if (xrThrow.detonatePending) { input.flags|=VRShotDetonate; xrThrow.detonatePending=false; }
@@ -9155,7 +9273,7 @@ static void updateUseDot(eduke_xr::Runtime *runtime)
     if (!runtime) return;
     auto const p=g_player[myconnectindex].ps;
     auto const &h=rawInput.hands[0];   // Use (the left grip) acts where the left hand points
-    bool on=vr_usedot && inputValid() && recentered && localAimCamera() && p && (unsigned)p->i<MAXSPRITES
+    bool on=vr_usedot && !xrFan.holding && inputValid() && recentered && localAimCamera() && p && (unsigned)p->i<MAXSPRITES
         && (p->gm & MODE_GAME) && !(p->gm & (MODE_MENU|MODE_TYPE)) && screenpeek==myconnectindex && p->newowner<0
         && sprite[p->i].extra>0 && !ud.overhead_on && !wheel.open && !gadgetWheel.open && !G_VRCursorActive()
         && h.aimValid && validPose(h.aimPose) && unsigned(p->cursectnum)<unsigned(numsectors);
@@ -9494,7 +9612,12 @@ void G_XREndWristHud(bool captured)
 // Wrist map (vr_wristmap): the game's automap, centred on the player and drawn into its own UI
 // segment, cropped to a square and shown on the left forearm, nearer the elbow than the watch.
 static bool wristMapSegment;
-static constexpr int WristMapBackTile=XRTile(30450);
+static void wristMapRect(float *rect)
+{
+    float const half=.3f*std::min(xdim,ydim);
+    rect[0]=.5f-half/xdim; rect[1]=.5f-half/ydim;
+    rect[2]=.5f+half/xdim; rect[3]=.5f+half/ydim;
+}
 // The left watch (health, armour, ...) as last placed: the wrist map sits above it.
 static struct { XrPosef pose{}; float halfHeight=0.f; bool visible=false; } leftWatch;
 bool G_XRBeginWristMap()
@@ -9506,19 +9629,11 @@ bool G_XRBeginWristMap()
         || screenpeek!=myconnectindex || ud.overhead_on || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || ud.camerasprite>=0)
         return false;
     if (!flushHeadPanel()) return false;   // what was drawn so far stays on the head panel
-    // A dark square behind the map (one dark pixel, stretched).
-    if (!waloff[WristMapBackTile])
-    {
-        if (auto const pixel=(uint8_t *)tileCreate(WristMapBackTile,1,1))
-        {
-            *pixel=paletteGetClosestColorUpToIndex(12,14,20,254);
-            picanm[WristMapBackTile].xofs=picanm[WristMapBackTile].yofs=0;
-            tileInvalidate(WristMapBackTile,-1,-1);
-        }
-    }
-    // Solid and larger than the cropped square, so the whole map has the dark backing.
-    if (waloff[WristMapBackTile])
-        rotatesprite_(xdim<<15,ydim<<15,divscale16(ydim*2,1),0,WristMapBackTile,0,0,RS_NOCLIP,0,0,0,0,xdim-1,ydim-1);
+    // Fill the actual cropped texture region, independent of tile offsets, palette and HUD scaling.
+    float rect[4];
+    wristMapRect(rect);
+    constexpr float background[4]={.045f,.055f,.08f,1.f};
+    if (!menuRuntime->clearMenuOverlayRect(rect,background)) return false;
     wristMapSegment=true;
     return true;
 }
@@ -9529,8 +9644,8 @@ void G_XREndWristMap()
     wristMapSegment=false;
     if (!menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()) return;
     // The square around the player (the map's centre), 60% of the screen height.
-    float const half=ydim*.3f;
-    float rect[4]={(xdim*.5f-half)/xdim,(ydim*.5f-half)/ydim,(xdim*.5f+half)/xdim,(ydim*.5f+half)/ydim};
+    float rect[4];
+    wristMapRect(rect);
     XrPosef pose=rawInput.hands[0].aimPose;
     // On the watch's plane (see flushWristWatches), above the watch as you read it, 13 cm square.
     float const mapHalf=.065f;
@@ -9924,6 +10039,59 @@ void G_XRCrosshairLate()
     }
 }
 
+static bool quoteLayer;
+bool G_XRQuoteLayer() { return quoteLayer; }
+void G_XRBeginQuotes()
+{
+    quoteLayer=menuRuntime && menuRuntime->generation()==menuGeneration && menuRuntime->menuOverlayTargetBound()
+        && rawInput.headValid && validPose(rawInput.headPose) && !fullScreenUiUp() && flushHeadPanel();
+}
+void G_XREndQuotes()
+{
+    if (!quoteLayer) return;
+    quoteLayer=false;
+    std::string error;
+    auto panel=menuRuntime->anchoredScreen(rawInput.headPose);
+    if (!menuRuntime->flushMenuOverlay(panel,eduke_xr::PanelHalfWidth,eduke_xr::PanelHalfWidth*float(ydim)/xdim,true,error))
+    { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); }
+}
+
+// Ion Fury drains the native quotes into display_quote and draws them from
+// EVENT_DISPLAYREST. Copy each string now: the script reuses quote 256 for counts.
+struct ScriptQuote { std::string text; int shade, pal, alpha; };
+static std::vector<ScriptQuote> scriptQuotes;
+bool G_XRQueueScriptQuote(int quote, int shade, int pal, int alpha)
+{
+    if (!menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()
+        || !rawInput.headValid || !validPose(rawInput.headPose) || fullScreenUiUp()) return false;
+    int const id=hash_find(&h_arrays,"display_quote");
+    if (id<0 || !aGameArrays[id].pValues || aGameArrays[id].size<90) return false;
+    for (int i=0;i<30;++i)
+    {
+        int const item=Gv_GetArrayValue(id,i);
+        if (!item || Gv_GetArrayValue(id,i+30)<=10) continue;
+        if (quote!=(Gv_GetArrayValue(id,i+60)>1 ? 256 : item)) continue;
+        scriptQuotes.push_back({apStrings[quote],shade,pal,alpha});
+        return true;
+    }
+    return false;
+}
+void G_XRFlushScriptQuotes()
+{
+    if (scriptQuotes.empty()) return;
+    G_XRBeginQuotes();
+    int y=52<<16;
+    for (auto const &q:scriptQuotes)
+    {
+        auto const size=gametext_(160<<16,y,q.text.c_str(),q.shade,q.pal,0,q.alpha,TEXT_XCENTER);
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_PANEL"))
+            LOG_F(INFO,"VR pickup log: anchored=%d x=160 y=%d text=%s",int(quoteLayer),y>>16,q.text.c_str());
+        y+=std::max(7<<16,size.y+(1<<16));
+    }
+    scriptQuotes.clear();
+    G_XREndQuotes();
+}
+
 bool G_XRBeginCrosshair()
 {
     profileCrosshairAnchorValid=false;
@@ -10000,7 +10168,7 @@ void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t fla
         static int reports;
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
         bool const gunOut=!footWeapon(p->curr_weapon) && !(p->gm & MODE_MENU) && sprite[p->i].extra>0 && !wheel.open && !gadgetWheel.open;
-        if (visible && hit.sect>=0 || !gunOut) hiddenSince=-1.;
+        if ((visible && hit.sect>=0) || !gunOut) hiddenSince=-1.;
         else if (hiddenSince<0.) hiddenSince=now;
         else if (now-hiddenSince>1.5 && reports<40)
         {
@@ -11079,13 +11247,12 @@ char const *G_XRGameFuncButton(int gameFunc)
     char const *const names[VRGameProfile::BindCount]={"RIGHT GRIP","LEFT TRIGGER","RIGHT STICK CLICK","LEFT GRIP",
         pads ? "RIGHT TRACKPAD" : "A", pads ? "RIGHT MENU" : "B",
         index ? "LEFT A" : pads ? "LEFT TRACKPAD" : "X", index ? "LEFT B" : pads ? nullptr : "Y", pads ? nullptr : "RIGHT STICK UP"};
-    int const defaults[VRGameProfile::BindCount]={gamefunc_Run,vr_lefttrigger ? gamefunc_Alt_Fire : gamefunc_Quick_Kick,
-        vr_lefttrigger ? gamefunc_Quick_Kick : gamefunc_Alt_Fire,gamefunc_Open,gamefunc_Jump,gamefunc_Crouch,
+    int const defaults[VRGameProfile::BindCount]={gamefunc_Run,triggerBinding(),stickClickBinding(),gamefunc_Open,gamefunc_Jump,gamefunc_Crouch,
         gamefunc_Previous_Weapon,gamefunc_Next_Weapon,-1};
     if (gameFunc==gamefunc_Fire) return "TRIGGER";
     auto const &binds=gameProfile().binds;
     for (int control=0;control<VRGameProfile::BindCount;++control)
-        if (names[control] && (binds[control]>=0 ? binds[control] : defaults[control])==gameFunc) return names[control];
+        if (names[control] && (control!=VRGameProfile::BindLeftTrigger && control!=VRGameProfile::BindRightStickClick && binds[control]>=0 ? binds[control] : defaults[control])==gameFunc) return names[control];
     if (gameFunc>=gamefunc_Weapon_1 && gameFunc<=gamefunc_Weapon_10) return "WEAPON WHEEL";
     for (unsigned gadget=0;gadget<gadgetCount();++gadget)
         if (gadgetKey(int(gadget))==gameFunc) return "GADGET WHEEL";
@@ -11279,6 +11446,7 @@ void G_XRInheritSprite(int32_t destination, int32_t parent)
 
 // A mirror was drawn by the previous XR frame (native gotpic is cleared by
 // G_ClearGotMirror before our pass, after the flat G_HandleMirror used it).
+int g_xrMirrorHeading=-1;
 static bool mirrorSeen;
 
 // G_HandleMirror's mirror choice and draw order from one eye's camera, into
@@ -11356,9 +11524,16 @@ static void drawEyeMirror(Camera const &cam, int32_t smoothRatio, Eye const *eye
     yax_preparedrawrooms();
     int32_t const didmirror=renderDrawRoomsQ16(tposx,tposy,cam.pos.z,tang,cam.horizon,g_mirrorSector[best]+MAXSECTORS);
     if (numyaxbunches) yax_drawrooms(G_DoSpriteAnimations,g_mirrorSector[best],didmirror,smoothRatio);
+    // Sprite-only player reflections must use the same head-relative body
+    // heading as the tracked avatar, never the controller's gameplay yaw.
+    auto const player=g_player[myconnectindex].ps;
+    float headYaw;
+    if (player && localAimCamera() && rawInput.headValid && trackedYaw(rawInput.headPose,headYaw))
+        g_xrMirrorHeading=int(std::lround(fix16_to_float(player->q16ang)+(headYaw-aimYawOffset)*1024.f/Pi))&2047;
     display_mirror=1;
     G_DoSpriteAnimations(tposx,tposy,cam.pos.z,fix16_to_int(tang),smoothRatio);
     display_mirror=0;
+    g_xrMirrorHeading=-1;
     // Your VR body, and other VR players' bodies, replace those players' native sprites in the
     // reflection (the reflected models are drawn below; keeping the native sprites showed every VR
     // player twice: a stiff Duke beside the moving body). Invisible sprites stay out too (the

@@ -50,7 +50,7 @@ demonthrone|WGR2.grp|main|-|keep|-|tile:2492|Demon Throne|William Gee, Dan Gaski
 amc|AMCSQUAD.GRP|amc|cd|keep|-|tile:2493|The AMC Squad|James Stanfield and the AMC team|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/amc" -mx amc_vr_fixes.con -gamegrp AMCSQUAD.GRP
 awol|awol.grp|main|-|keep|-|tile:2493|A.W.O.L.|-|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/awol" -gamegrp awol.grp
 fury|fury.grp|main|-|built:voxel-fury|fury|tile:5463|Ion Fury|Voidpoint, 3D Realms|-j "{data}" {pack} -nosetup -j "{dir}" -j "{data}/games/fury" -gamegrp fury.grp
-serioustc|DATA/SS3DCONS/SS3DVARS.CON|main|atomic|none|-|tile:2456|Serious Sam TC|Bruno Lombard|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/DATA" -j "{data}/games/serioustc" -h ss3ddefs.def {dukegrp}
+serioustc|DATA/SS3DCONS/SS3DVARS.CON|main|atomic|keep|-|tile:2456|Serious Sam TC|Bruno Lombard|-j "{data}" {pack} -nosetup -j "{dir}" -j "{dir}/DATA" -j "{data}/games/serioustc" -h ss3ddefs.def {dukegrp}
 generic|*|main|duke|keep|-|file:preview.png,file:preview.jpg,file:screenshot.png,file:screenshot.jpg,tile:2493|-|-|-j "{data}" {localdata} {hitfeedback} {pack} -nosetup {dukegrp} {content}
 #
 # prepare|NAME|requires|command|notice|env|failure notes

@@ -15,6 +15,8 @@ _s = spec_from_file_location('fury_gun', Path(__file__).with_name('_gun.py')); G
 def build(m):
     G.gun(m, '230_SMG', length_m=0.60, hud=[(6006, 6023)], frames=[(6013, 6016, 6), (6017, 6020, 7), (6021, 6023, 8)],
           parts=[('mag', (24, 42), (-12, 12), (29, 60))],
+          trigger=dict(x=(46, 48), y=(-2, 2), z=(31, 34)),
+          hold=dict(fist=dict(r=0.023, half=0.014), fit_index=True, palm_sink=0.007, slide_up=0.019),
           grip=dict(x=(50, 64), y=(-2, 2), z=(32, 52)), grip_axis=(0.3, 1.0),
           muzzle=dict(x=(0, 2), z=(9, 16)), casing=dict(x=(50, 60), y=(-5, -3), z=(12, 20)),
           support=dict(x=(26, 40), z=(30, 46)), support_hold=dict(kind='peg', wrist_pitch_deg=-30.0))   # forearm down-back, clear of the gun's left side

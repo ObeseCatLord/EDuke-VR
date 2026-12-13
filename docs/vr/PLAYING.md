@@ -231,10 +231,11 @@ controller aim pose instead of being suppressed.
 | Right stick click (Index: rest your thumb on the right trackpad) | hold: weapon wheel |
 | Left stick click (Index: rest your thumb on the left trackpad) | hold: gadget wheel; quick tap: wrist map on/off |
 | Right trigger | fire |
-| Left trigger | mighty foot (quick kick); `vr_lefttrigger 1` makes it alt fire instead |
+| Left trigger | game default (Quick Kick in Duke, Alt Fire in Ion Fury, ADS in AWOL). Set `vr_lefttrigger` to 1 for Alt Fire or 2 for Quick Kick |
 | Left grip | use / interact (doors, switches); on Index, squeeze the grip (holding the controller doesn't count) |
 | Right A / B | jump / crouch |
-| Right stick click (Index: trackpad click) | alt fire (mods that have it, e.g. Alien Armageddon); quick kick with `vr_lefttrigger 1` |
+| Right stick click (Index: trackpad click) | game default (Alt Fire in Ion Fury). Set `vr_stickclick` to 1 for Alt Fire or 2 for Quick Kick |
+| Right stick down | `vr_stickdown 0` uses the game default (disabled in Ion Fury). Choose 1 for Alt Fire, 2 for Quick Kick or 3 to disable |
 | Left X / Y (Index: left A / B) | previous / next weapon; Y is voice push-to-talk when `voice_mode 1` |
 | Right grip | walk (you always run; `EDUKE32_XR_ALWAYS_RUN=0` makes the grip run instead) |
 | Menu button | menu |
@@ -329,8 +330,7 @@ The status bar is drawn as two watches (`EDUKE32_XR_WRIST_HUD`, on in the
 preset): turn your **left** wrist toward you to read health and armour, your
 **right** wrist for ammo and the selected item. They hide while a wheel is open.
 In multiplayer the mic state (`MIC READY` / `MIC LIVE`) and who is talking sit on
-the left watch, just above health. Game messages and menus stay on the panel in
-front of you.
+the left watch, just above health. Pickup messages appear above the centre of your view and follow head turns with the same delay as the menu.
 
 VR Setup **HUD** (`vr_hudmode`) switches between **On wrists** (default) and **In front**, which
 keeps the whole status bar on the panel in front of you, for players who prefer it and for mods
@@ -425,8 +425,9 @@ and character select whole in front instead of splitting them onto the wrists.
 
 **Serious Sam: The Build Engine Encounter** (Bruno Lombard's total conversion; point `play-game` at its `SERIOUSTC`
 folder) runs on Duke's `DUKE3D.GRP` (Atomic 1.5), which its own setup tells you to copy into that folder; else your
-usual `DUKE3D.GRP` is used. It has no 3D weapon models: each weapon is its own 2D art, Sam's hands included, held on a
-card in your hand, and the two Schofields are one in each hand, each firing from its own hand with its own crosshair.
+usual `DUKE3D.GRP` is used. The shared voxel pack includes a SeriousTC overlay. To join a co-op server,
+run `./play-game.sh "SERIOUSTC_FOLDER" vr -connect HOST:26556` or use `play-game.bat` on Windows.
+Start at E1L4 and use the same TC files and EDuke VR version on every machine.
 NETRICSA (left X opens it, left Y closes it) floats in front: move the laser up or down to step through it, pull the
 trigger to choose. Details: `docs/vr/SERIOUSTC.md`.
 
@@ -533,10 +534,11 @@ right of the weapon ring under TELEPORT. Turn your wrist further right, past the
 (it lights up and the controller pulses) and let go: you appear next to that player, facing the
 way they face. The server can turn it off with `mp_teleport 0`.
 
-The **gadget wheel** works the same on the off hand (left stick click; Index:
-rest your thumb on the left trackpad): portable medkit, steroids, HoloDuke,
-jetpack and night vision goggles with their charge as rings and percentages (only the ones you carry); picking one uses or toggles
-it through the normal inventory keys. Scuba gear and boots work by themselves.
+To open the **gadget wheel**, hold the left stick click or rest your thumb on the left
+trackpad on Index controllers. Turn your wrist toward an item and release to use it.
+In Ion Fury, point up toward the medkit at the top of the wheel. Empty slots stay
+dimmed and cannot be selected. Release over the centre to cancel. A quick tap without
+a selection toggles the wrist map.
 
 `EDUKE32_XR_WEAPON_WHEEL=0` disables both. Without VR models the weapon wheel
 shows the pickup sprites, on the ring in front of you rather than on the HUD.

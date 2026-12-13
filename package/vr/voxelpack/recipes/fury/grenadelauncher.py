@@ -15,6 +15,8 @@ DZ = 17     # the voxel's rows below the Disperser's (the ladder sight above)
 def build(m):
     z = lambda a, b: (a + DZ, b + DZ)
     G.gun(m, '231_MGL', length_m=0.80, hud=[],
+          trigger=dict(x=(109, 111), y=(-2, 2), z=(43, 46)),
+          hold=dict(fist=dict(r=0.023, half=0.015), fit_index=True, palm_sink=0.007, slide_up=0.016),
           grip=dict(x=(114, 128), y=(-2, 2), z=z(30, 45)), grip_axis=(0.55, 1.0),
           muzzle=dict(x=(0, 2), z=z(8, 17)),
           support=dict(x=(25, 35), z=z(28, 44)), support_hold=dict(kind='peg'))

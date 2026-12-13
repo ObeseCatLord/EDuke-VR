@@ -1250,7 +1250,15 @@ void G_DisplayRest(int32_t smoothratio)
     }
 #endif
 
+#ifdef USE_OPENXR
+    bool haveQuotes=g_player[screenpeek].ps->fta>1;
+    for (int i=0;i<MAXUSERQUOTES && !haveQuotes;++i) haveQuotes=user_quote_time[i]>0;
+    if (haveQuotes) G_XRBeginQuotes();
+#endif
     G_PrintGameQuotes(screenpeek);
+#ifdef USE_OPENXR
+    G_XREndQuotes();
+#endif
 #ifdef USE_OPENXR
     if (!xrWrist)
 #endif
@@ -1409,6 +1417,7 @@ void G_DisplayRest(int32_t smoothratio)
         renderSetAspect(vr, asp);
     }
 #ifdef USE_OPENXR
+    G_XRFlushScriptQuotes();
     G_XRCrosshairLate();
 #endif
 
@@ -1499,7 +1508,24 @@ void G_DisplayRest(int32_t smoothratio)
         if (g_player[myconnectindex].ps->gm&MODE_TYPE)
             Net_SendMessage();
         else
+        {
+#ifdef USE_OPENXR
+            auto const y=rotatesprite_y_offset, aspect=rotatesprite_yxaspect;
+            int const letter=rotatesprite_letterbox;
+            if (sdlayer_xr_worldActive() && (g_player[myconnectindex].ps->gm&MODE_MENU))
+            {
+                rotatesprite_y_offset=0;
+                rotatesprite_yxaspect=65536;
+                rotatesprite_letterbox=1;
+            }
+#endif
             M_DisplayMenus();
+#ifdef USE_OPENXR
+            rotatesprite_y_offset=y;
+            rotatesprite_yxaspect=aspect;
+            rotatesprite_letterbox=letter;
+#endif
+        }
     }
 
     {

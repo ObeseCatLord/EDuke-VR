@@ -80,7 +80,7 @@ bool G_XRModelsEnabled();
 void G_XRCheckReservedTiles(char const *stage, bool beforeVRPack);
 #endif
 // VR settings (cvars) and model sets for the settings menu.
-extern int32_t vr_monke, vr_wristmap, vr_hudmode, vr_models, vr_laser, vr_fullbody, vr_lefttrigger, vr_ptt_button, vr_twohand, vr_ads, vr_menupointer, vr_usedot, vr_ptt_radio, vr_voxeldistance, vr_fatsprites, vr_fatwidth;
+extern int32_t vr_monke, vr_wristmap, vr_hudmode, vr_models, vr_laser, vr_fullbody, vr_lefttrigger, vr_stickclick, vr_stickdown, vr_ptt_button, vr_twohand, vr_ads, vr_menupointer, vr_usedot, vr_ptt_radio, vr_voxeldistance, vr_fatsprites, vr_fatwidth;
 extern int32_t vr_foveation, vr_foveation_level, vr_melee, vr_akimbo, vr_fanning;
 char const *G_XRFoveationAutoName();   // "Auto (eye-tracked)" on a Steam Frame, else "Auto (off)"
 int G_XRModelSetCount();
@@ -104,6 +104,12 @@ void G_XRScopeView(int smoothRatio);
 void G_XRDrawWheelPanels(); // 2D wheel icons on a panel at the ring (gadgets; weapons without 3D models)
 fix16_t G_XRMovementAngle(fix16_t nativeAngle);
 bool G_XRCrosshairPosition(vec2_t &position);
+extern int g_xrMirrorHeading;
+bool G_XRQueueScriptQuote(int quote, int shade, int pal, int alpha);
+void G_XRFlushScriptQuotes();
+bool G_XRQuoteLayer();
+void G_XRBeginQuotes();
+void G_XREndQuotes();
 bool G_XRBeginCrosshair();
 void G_XREndCrosshair(bool captured, vec2_t position, int32_t scale, int32_t flags, bool eventOnly);
 // Profile `crosshair TILE...`: the game's own reticle sprites are held back during the frame's HUD and

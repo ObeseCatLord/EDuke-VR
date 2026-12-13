@@ -304,7 +304,7 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
     def pose(keys, c):
         """(R, t metres, hidden) of a part at counter c: the latest key at or before c (stepped)."""
         at = [kc for kc in keys if kc <= c]
-        key = keys[max(at)] if at and c else {}
+        key = keys[max(at)] if at else {}
         R_, t_ = np.eye(3), np.zeros(3)
         if key.get('rot'):
             axis, deg, piv = key['rot']

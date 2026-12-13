@@ -3,8 +3,47 @@
 Bruno Lombard's total conversion of Duke Nukem 3D ("public test version 2026", built for EDuke32 r10669, the same base
 as this port). EDuke VR ships **none** of its files (it is strictly non-commercial and holds third-party game art): the
 launchers run the player's own installed copy, and `package/vr/release_gate.py` refuses a release holding its scripts,
-DEF, maps or launch file. Everything below was read from the install (`SERIOUSTC/`, read-only) and tested in the
-GPU-safe software-XR lab only.
+DEF, maps or launch file.
+
+## Co-op in v1.0.2
+
+Use matching v1.0.2 builds, the same 2026 TC files and an Atomic 1.5 DUKE3D.GRP in
+each SERIOUSTC directory. The SeriousTC handshake rejects older clients and plain Duke.
+Everyone starts at Temple of Hatshepsut (E1L4), skipping the three scripted introductions.
+Start the dedicated game from the SERIOUSTC directory using your platform's engine binary.
+
+```sh
+/path/to/eduke32-vr -usecwd -nosetup -noautoload -nologo -dedicated -port 26556 -c2 -v1 -l4 -s2 -j DATA -h ss3ddefs.def
+```
+
+Join from the release folder. Replace HOST with the server address and use desktop in place of vr for a flat client.
+
+```sh
+./play-game.sh "/path/to/SERIOUSTC" vr -connect HOST:26556
+```
+
+```bat
+play-game.bat "C:\Games\SERIOUSTC" vr -connect HOST:26556
+```
+
+The server shares pickups by default. Set `mp_shareweapons 0` on the server for individual pickups.
+Each player chooses their own variant. NETRICSA unlocks follow that player's inventory and discoveries.
+Menu navigation and zoom remain personal. Server snapshots include boss references, health bar switches
+and selected encounter flags. The TC uses the regular world snapshot for actor positions and health.
+Maps with one start keep the first player on the original trigger and use nearby clear floor when available.
+In a confined space the original start remains the fallback.
+
+For a software XR regression run, use `tools/vr/smoke_xr_scene.py` with `--game SERIOUSTC`,
+`--grp DUKE3D.GRP --level 1,4 --server 27933 --bots 1 --cvar r_precache=0` and
+`tools/vr/scenes/mp-serioustc.json`. This exercises separate pickups, transfer to Sand Canyon,
+shared ownership with full ammo, per-player NETRICSA data, a synthetic boss reference and VR respawn.
+The companion `mp-serioustc-campaign.json` advances levels by server command. These checks do not
+verify every encounter, natural exit trigger, secret route or ending. Use a fresh multiplayer game.
+
+## Original single-player investigation
+
+The notes below describe the initial sprite-only implementation. The current shared voxel pack
+includes a SeriousTC overlay. The launcher keeps the selected pack active for this conversion.
 
 ## What the mod is
 
@@ -22,9 +61,6 @@ GPU-safe software-XR lab only.
   after every exact try failed (non-Windows only; directory listings cached). After it: 0 "not found" lines, 0 CON errors.
 - **Levels.** Volume 0 "START GAME" (intro maps INTRO1-3 with NETRICSA's introduction, then the campaign), volume 1
   "CUSTOM GAME" (the campaign from Temple of Hatshepsut, `-v2 -l1`), volume 6 Duke's own episodes (USER.CON 241-292).
-- **Multiplayer:** not supported by the mod (single-player scripts, global gamevars everywhere; nothing about it in
-  its manual). Not done.
-
 ### No 3D weapon or hand models
 
 The request assumed the mod has its own 3D weapon/hand models. **It has none.** All 106 `model` blocks of
@@ -36,14 +72,8 @@ Schofields 6479-6508, the pump shotgun 6412+, the kick 7416-7428), drawn by its 
 (`WEAPHUD.con` 1804-2030) with `rotatesprite`; the manual credits Doom mods' Serious Sam weapon sprites. Sam's gloved
 hands are part of those frames.
 
-So, as asked ("its own models ... instead of any new models being made"), no models were made: in VR each weapon is
-**the TC's own HUD art on a card in the hand** (the port's sprite path, `vr_models` has nothing to switch), which keeps
-its own animation frames (firing, reload, the kick) and Sam's hands. The Duke model sets are left out (the engine
-suppresses them for this game: "VR model pack ... has no overlay for this game"), so neither Duke's hands nor Duke's
-models appear, whatever set is chosen. The solid-pickup fallback (`vr_fatsprites`) needs a model set's hand rig, so it
-does not apply here. There are no sights to line up and no scope to picture-in-picture (the RAPTOR's zoom is a
-zoom that the TC shows by hiding the rifle and the crosshair, with no scope picture: below). The fast model viewer has nothing to load for this mod (no models), so no `ss:` set was
-added to it.
+The original VR implementation used those sprites on a card. The active voxel set now supplies the
+3D models. The following table describes the TC's source artwork and slot logic.
 
 ## Weapons (slots, keys, variants)
 
@@ -165,9 +195,6 @@ Captures and logs were deleted after these results were taken (disk).
   movie skip (labs start with `-nologo`), `play-game.sh` / `.bat` (syntax checked only; the launcher `eduke32-vr-play`
   ran every lab), the flashlight (right stick click with a weapon other than the RAPTOR; the TC hides its crosshair
   while the flashlight is on), the Use dot, the Nharre card (empty at its capture, mid-fire), a real headset, Windows.
-- **Multiplayer:** not done. The TC keeps its weapon state in global gamevars (`var DBPISTOLSSELECTED 0 0`,
-  `GOTMINIGUN`, `menutoggle`... in `SS3DVARS.CON`, flags 0 = shared by all players), its manual has no multiplayer, and
-  Duke's co-op would mix every player's arsenal; so single player only.
 - Lab weapon switches pressed during a long fire cycle (Nharre: 3 s) were ignored by the TC (it switches only at
   `weaponcount 0`), as on a flat screen.
 

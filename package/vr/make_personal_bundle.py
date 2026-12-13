@@ -135,6 +135,24 @@ run() {   # run MODE(vr|desktop) [game arguments...]
     [[ -n ${other_game:-} ]] || voxel_build
     if [[ $mode == vr ]]; then
         export EDUKE32_XR="${EDUKE32_XR:-play}" SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}"
+        # Envision can leave a running compositor without a default loader manifest.
+        # Prefer explicit runtime choices. Only fall back to a profile whose IPC client connects.
+        local config=${XDG_CONFIG_HOME:-$HOME/.config} run_dir=${XDG_RUNTIME_DIR:-/run/user/$UID}
+        if [[ -z ${XR_RUNTIME_JSON:-} && -S $run_dir/monado_comp_ipc && ! -r $config/openxr/1/active_runtime.json ]]; then
+            local service profile prefix manifest
+            service=$(readlink -f "/proc/$(cat "$run_dir/monado.pid" 2>/dev/null)/exe" 2>/dev/null || :)
+            profile=$(sed -nE 's@.*/envision/(prefixes/)?([0-9a-f-]{36})/.*@\2@p' <<<"$service")
+            if [[ -z $profile && -r $config/envision/envision.json ]]; then
+                profile=$(sed -nE 's/.*"selected_profile_uuid"[[:space:]]*:[[:space:]]*"([0-9a-f-]{36})".*/\1/p' "$config/envision/envision.json")
+            fi
+            prefix="${XDG_DATA_HOME:-$HOME/.local/share}/envision/prefixes/$profile"
+            manifest="$prefix/share/openxr/1/openxr_monado.json"
+            if [[ -n $profile && -r $manifest && -x $prefix/bin/monado-ctl ]] && timeout 3 "$prefix/bin/monado-ctl" info >/dev/null 2>&1; then
+                export XR_RUNTIME_JSON="$manifest"
+            elif [[ $service == /usr/bin/monado-service && -r /usr/share/openxr/1/openxr_monado.json ]]; then
+                export XR_RUNTIME_JSON=/usr/share/openxr/1/openxr_monado.json
+            fi
+        fi
         export __GL_SYNC_TO_VBLANK=0 __GL_THREADED_OPTIMIZATIONS=0 mesa_glthread=false
     else
         unset EDUKE32_XR
@@ -585,6 +603,10 @@ if not defined XARGS if exist "!G!\DATA\SS3DCONS\SS3DVARS.CON" (
     set "GAMEMODELS=1"
     set XARGS=-j "!G!" -j "!G!\DATA" -j "!DATA!\games\serioustc" -h ss3ddefs.def !GRP!
     if exist "!G!\DUKE3D.GRP" set XARGS=-j "!G!" -j "!G!\DATA" -j "!DATA!\games\serioustc" -h ss3ddefs.def -gamegrp DUKE3D.GRP
+    if /i "%~3"=="-connect" (
+        if "%~4"=="" (echo play-game: -connect requires HOST[:PORT] & exit /b 2)
+        set XARGS=!XARGS! -connect "%~4"
+    )
 )
 if not defined XARGS (echo play-game: no supported game in !G! ^(Ion Fury: fury.grp, Demon Throne: WGR2.grp, AMC Squad: AMCSQUAD.GRP, A.W.O.L.: awol.grp, Alien Armageddon: AA.grp, Serious Sam TC: DATA\SS3DCONS^) & exit /b 2)
 if defined DRY (echo play-game: would start the game in !G! in !M! mode: "!EXE!" !XARGS! & exit /b 0)

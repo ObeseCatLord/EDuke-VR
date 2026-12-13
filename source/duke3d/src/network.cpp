@@ -2327,6 +2327,110 @@ static void Net_Server_SetupPlayer(int playerindex)
     }
 }
 
+// SeriousTC uses Duke's GRP but has a distinct player record. Reject mixed
+// peers during authentication, before sending the first level or snapshot.
+static bool Net_SeriousTC() { return g_dukeConversion == DUKECONVERSION_SERIOUSTC; }
+static uint16_t Net_Protocol() { return NETVERSION | (Net_SeriousTC() ? 0xc000 : 0); }
+
+// Fixed names only. Never accept a variable index supplied by the other peer.
+// Menu state, view zoom and animation counters stay local.
+static char const *const seriousFlags[] = {
+    "GOTNIGHTVISION", "GOTMEDKIT", "GOTSTEROIDS", "GOTJETPACK", "GOTHOLOSAM",
+    "GOTDBPISTOLS", "GOTNORMALSHOTGUN", "GOTDBSHOTGUN", "GOTTOMMYGUN", "GOTMINIGUN",
+    "GOTSSRPG", "GOTSERIOUSBOMB", "GOTLASERGUN", "GOTFLAMEGUN", "GOTRAPTORGUN",
+    "GOTSBCCANNON", "GOTPLASMAGUN", "GOTNHARRE", "GOTFLASHLIGHT", "DBPISTOLSSELECTED",
+    "DBSHOTGUNSELECTED", "MINIGUNSELECTED", "RPGSELECTED", "SERIOUSBOMBSELECTED",
+    "LASERGUNSELECTED", "FLAMEGUNSELECTED", "RAPTORGUNSELECTED", "SBCCANNONSELECTED",
+    "NHARRESELECTED", "flashlighton", "FLASHLIGHTRELOAD",
+    "NETTIEMISSIONDATA1", "NETTIEMISSIONDATA2", "NETTIEMISSIONDATA3", "NETTIEMISSIONDATA4", "NETTIEWEAPON2_A",
+    "NETTIEWEAPON2_B", "NETTIEWEAPON3_A", "NETTIEWEAPON3_B", "NETTIEWEAPON4", "NETTIEWEAPON5",
+    "NETTIEWEAPON6_A", "NETTIEWEAPON6_B", "NETTIEWEAPON7", "NETTIEWEAPON8", "NETTIEWEAPON9",
+    "NETTIEWEAPON0", "NETTIEINVENT1", "NETTIEINVENT2", "NETTIEINVENT3", "NETTIEINVENT4",
+    "NETTIEINVENT5", "NETTIEINVENT6", "NETTIEINVENT7", "NETTIEINVENT8", "NETTIEINVENT9",
+    "NETTIEENEMY1", "NETTIEENEMY2", "NETTIEENEMY3", "NETTIEENEMY4", "NETTIEENEMY5",
+    "NETTIEENEMY6", "NETTIEENEMY7", "NETTIEENEMY8", "NETTIEENEMY9", "NETTIEENEMY10",
+    "NETTIEENEMY11", "NETTIEENEMY12", "NETTIEENEMY13", "NETTIEENEMY14", "NETTIEENEMY15",
+    "NETTIEENEMY16", "NETTIEENEMY17", "NETTIEENEMY18", "NETTIEENEMY19", "NETTIEENEMY20",
+    "NETTIEENEMY21", "NETTIEENEMY22", "NETTIEENEMY23", "NETTIEENEMY24", "NETTIEENEMY25",
+    "NETTIEENEMY26", "NETTIEENEMY27", "NETTIEENEMY28", "NETTIEENEMY29",
+};
+static char const *const seriousCounters[] = { "FLASHLIGHTENERGY", "NHARREAMMOAMOUNT" };
+struct SeriousState
+{
+    uint32_t flags[3];
+    int32_t counters[ARRAY_SIZE(seriousCounters)];
+};
+static_assert(ARRAY_SIZE(seriousFlags) <= 96 && sizeof(SeriousState) == 20, "SeriousTC wire layout");
+
+// The HUD reads boss sprite indices directly. Carry them with their visibility
+// flags and encounter switches once per snapshot, including for late joiners.
+static char const *const seriousWorld[] = {
+    "BOSSID", "BOSSID2", "BOSSID3", "SECRETBOSSID",
+    "UGHZANHPBAR", "MENTALHPBAR", "DUKEBOSSHPBAR", "WASTERHPBAR",
+    "stopspawnervar", "mentalheal", "D6BOSSFIGHT", "d6bossactive",
+    "circlegnaarspawnvar1", "circlegnaarspawnvar2", "circlegnaarspawnvar3", "circlegnaarspawnvar4"
+};
+struct SeriousWorld
+{
+    int32_t episode, level;
+    int32_t values[ARRAY_SIZE(seriousWorld)];
+};
+
+static size_t Net_ServerHeaderSize()
+{
+    return sizeof(serverupdate_t) + (Net_SeriousTC() ? sizeof(SeriousWorld) : 0);
+}
+
+static bool Net_SeriousWorld(uint8_t *buffer, bool sending)
+{
+    SeriousWorld state{};
+    if (sending)
+    {
+        state.episode = ud.volume_number;
+        state.level = ud.level_number;
+    }
+    else
+    {
+        Bmemcpy(&state, buffer, sizeof(state));
+        if (state.episode != ud.volume_number || state.level != ud.level_number) return false;
+        for (int i = 0; i < 4; ++i)
+            if (state.values[i] < -1 || state.values[i] >= MAXSPRITES) return false;
+    }
+    for (unsigned i = 0; i < ARRAY_SIZE(seriousWorld); ++i)
+    {
+        int const id = hash_find(&h_gamevars, seriousWorld[i]);
+        if (id < 0 || aGameVars[id].flags != 0) continue;
+        if (sending) state.values[i] = Gv_GetVar(id, -1, 0);
+        else Gv_SetVar(id, state.values[i], -1, 0);
+    }
+    if (sending) Bmemcpy(buffer, &state, sizeof(state));
+    return true;
+}
+
+static size_t Net_PlayerRecordSize()
+{
+    return sizeof(serverplayerupdate_t) + (Net_SeriousTC() ? sizeof(SeriousState) : 0);
+}
+
+static void Net_SeriousState(uint8_t *buffer, int player, bool sending)
+{
+    SeriousState state{};
+    if (!sending) Bmemcpy(&state, buffer, sizeof(state));
+    auto transfer = [=](char const *name, int value) -> int {
+        int const id = hash_find(&h_gamevars, name);
+        if (id < 0 || aGameVars[id].flags != GAMEVAR_PERPLAYER) return 0;
+        if (sending) return Gv_GetVar(id, -1, player);
+        Gv_SetVar(id, value, -1, player);
+        return 0;
+    };
+    for (unsigned i = 0; i < ARRAY_SIZE(seriousFlags); ++i)
+        if (transfer(seriousFlags[i], (state.flags[i / 32] >> (i % 32)) & 1))
+            state.flags[i / 32] |= 1u << (i % 32);
+    for (unsigned i = 0; i < ARRAY_SIZE(seriousCounters); ++i)
+        state.counters[i] = transfer(seriousCounters[i], state.counters[i]);
+    if (sending) Bmemcpy(buffer, &state, sizeof(state));
+}
+
 static void Net_ReceiveChallenge(uint8_t *pbuf, int32_t packbufleng, ENetEvent *event)
 {
     const uint16_t byteVersion = B_UNBUF16(&pbuf[1]);
@@ -2335,7 +2439,7 @@ static void Net_ReceiveChallenge(uint8_t *pbuf, int32_t packbufleng, ENetEvent *
 
     UNREFERENCED_PARAMETER(packbufleng);  // remove when this variable is used
 
-    if (byteVersion != BYTEVERSION || netVersion != NETVERSION)
+    if (byteVersion != BYTEVERSION || netVersion != Net_Protocol())
     {
         enet_peer_disconnect_later(event->peer, DISC_VERSION_MISMATCH);
         LOG_F(ERROR, "Bad client protocol: version %u.%u", byteVersion, netVersion);
@@ -2836,8 +2940,8 @@ static void Net_ReceiveServerUpdate(ENetEvent *event)
     serverplayerupdate_t playerupdate;
 
     size_t const length=event->packet->dataLength;
-    if (length<sizeof(serverupdate_t) || (length-sizeof(serverupdate_t))%sizeof(serverplayerupdate_t)) return;
-    size_t const records=(length-sizeof(serverupdate_t))/sizeof(serverplayerupdate_t);
+    if (length<Net_ServerHeaderSize() || (length-Net_ServerHeaderSize())%Net_PlayerRecordSize()) return;
+    size_t const records=(length-Net_ServerHeaderSize())/Net_PlayerRecordSize();
 
     // Owned integration tests can delay player snapshots independently of
     // native world snapshots to exercise the two channels' real ordering.
@@ -2856,7 +2960,8 @@ static void Net_ReceiveServerUpdate(ENetEvent *event)
     uint8_t *updatebuf = (uint8_t *)event->packet->data;
     Bmemcpy(&serverupdate, updatebuf, sizeof(serverupdate_t));
     if (records>MAXPLAYERS || serverupdate.numplayers!=records) return;
-    updatebuf += sizeof(serverupdate_t);
+    if (Net_SeriousTC() && !Net_SeriousWorld(updatebuf + sizeof(serverupdate_t), false)) return;
+    updatebuf += Net_ServerHeaderSize();
     P_AccumulateInput(&inputfifo[0][0], &serverupdate.nsyn, 0);
     ud.pause_on     = serverupdate.pause_on;
 
@@ -2869,6 +2974,11 @@ static void Net_ReceiveServerUpdate(ENetEvent *event)
         int const player=playerupdate.player.playerindex;
         if (unsigned(player)>=MAXPLAYERS || !g_player[player].ps) return;
 
+        if (Net_SeriousTC())
+        {
+            Net_SeriousState(updatebuf, player, false);
+            updatebuf += sizeof(SeriousState);
+        }
         Net_ExtractPlayerUpdate(&playerupdate.player, PACKET_MASTER_TO_SLAVE);
 
         g_player[player].ps->gotweapon = playerupdate.gotweapon;
@@ -2934,7 +3044,7 @@ static void Net_SendChallenge()
 
     tempnetbuf[0] = PACKET_AUTH;
     B_BUF16(&tempnetbuf[1], BYTEVERSION);
-    B_BUF16(&tempnetbuf[3], NETVERSION);
+    B_BUF16(&tempnetbuf[3], Net_Protocol());
     B_BUF32(&tempnetbuf[5], Bcrc32((uint8_t *)g_netPassword, Bstrlen(g_netPassword), 0));
     tempnetbuf[9] = myconnectindex;
 
@@ -6079,7 +6189,8 @@ void Net_SendServerUpdates(void)
     serverupdate.pause_on = ud.pause_on;
 
     serverupdate.numplayers = 0;
-    updatebuf               = tempnetbuf + sizeof(serverupdate_t);
+    if (Net_SeriousTC()) Net_SeriousWorld(tempnetbuf + sizeof(serverupdate_t), true);
+    updatebuf = tempnetbuf + Net_ServerHeaderSize();
 
     for (TRAVERSE_CONNECT(i))
     {
@@ -6117,6 +6228,11 @@ void Net_SendServerUpdates(void)
 
         Bmemcpy(updatebuf, &playerupdate, sizeof(serverplayerupdate_t));
         updatebuf += sizeof(serverplayerupdate_t);
+        if (Net_SeriousTC())
+        {
+            Net_SeriousState(updatebuf, i, true);
+            updatebuf += sizeof(SeriousState);
+        }
         serverupdate.numplayers++;
     }
 
@@ -6129,7 +6245,7 @@ void Net_SendServerUpdates(void)
 
     enet_host_broadcast(
     g_netServer, CHAN_MOVE,
-    enet_packet_create(&tempnetbuf[0], sizeof(serverupdate_t) + (serverupdate.numplayers * sizeof(serverplayerupdate_t)), 0));
+    enet_packet_create(&tempnetbuf[0], Net_ServerHeaderSize() + (serverupdate.numplayers * Net_PlayerRecordSize()), 0));
 
     Dbg_PacketSent(PACKET_MASTER_TO_SLAVE);
 }

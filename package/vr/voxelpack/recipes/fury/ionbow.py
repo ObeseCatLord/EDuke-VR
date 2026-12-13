@@ -14,6 +14,8 @@ _s = spec_from_file_location('fury_gun', Path(__file__).with_name('_gun.py')); G
 
 def build(m):
     G.gun(m, '220_CROSSBOW', length_m=0.80, hud=[(6060, 6067)],
+          trigger=dict(x=(84, 86), y=(-2, 2), z=(16, 19)),
+          hold=dict(fist=dict(r=0.022, half=0.015), fit_index=True, palm_sink=0.007, slide_up=0.009),
           grip=dict(x=(90, 102), y=(-2, 2), z=(18, 33)), grip_axis=(0.4, 1.0),
           muzzle=dict(x=(0, 2), z=(4, 14)),
           support=dict(x=(52, 72), y=(-4, 4), z=(18, 28)), support_hold=dict(kind='cradle'),

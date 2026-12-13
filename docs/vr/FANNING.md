@@ -4,8 +4,8 @@ VR Setup > **Revolver fanning** (`vr_fanning`):
 
 - **Game's fan** (`1`, the default): Ion Fury's own fan, by hand. With the Loverboy in the weapon hand, rest the off hand
   just above the revolver's hammer: the game raises its fanning hand and, while you point the **gun** at enemies, locks
-  them (its own lock-on: two shots each, up to three enemies). Sweep the off hand **down** across the hammer: the game
-  fires its volley, each shot from the gun's muzzle into its locked enemy. The view is never turned.
+  them (its own lock-on: two shots each, up to three enemies). Move your off hand away in any direction to
+  fire the locked volley. No trigger press or downward sweep is needed.
 - **One shot per sweep** (`2`): each downward sweep across the hammer fires the revolver once (its own tapped Fire, at
   its own rate). The first version of this feature; kept as an option.
 - **Off** (`0`): the buttons only.
@@ -41,20 +41,20 @@ Per display frame (`updateFanning`), in the gun's frame: metres from the weapon 
   frame-to-frame move and the runtime's off-hand velocity minus the gun hand's over the last 120 ms, each only when at
   least half of it is downward. It must start from above the hammer (within the last 0.8 s). A sweep up, sideways, a
   hand resting on the gun or a slow lowering is never a sweep.
-- Not while the off hand grips (two-handed aim, its grip button), a wheel is open, the off hand holds an akimbo gun, a
+- Unavailable while two-handed aim is engaged, a wheel is open, the off hand holds an akimbo gun, a
   menu or the game's cursor is up, or the player is dead.
 
 ### Game's fan (`vr_fanning 1`)
 
 | Off hand | The game | Haptics |
 |---|---|---|
-| rests above the hammer for 0.12 s | alt fire held: the fanning hand comes up (4 tics), then locks what the gun points at | off hand 0.15 / 20 ms (the fan is up) |
+| rests near or above the hammer for 0.12 s | the crosshair changes and alt fire stays held while the game acquires targets | off hand 0.15 / 20 ms (the fan is up) |
 | stays (anywhere near) | alt fire held (latched) | |
 | sweeps down across the hammer | alt fire let go: the volley at the locks (nothing locked: nothing, as in the game) | locks: off hand 0.8 / 50 ms and weapon hand 0.5 / 40 ms; nothing locked: off hand 0.25 / 30 ms |
-| moves away without a sweep | nothing locked: let go after 0.3 s (the hand comes down, nothing fires); locks: stays held until a sweep or a weapon change (letting go would fire; a weapon change drops the locks) | |
+| moves away without a sweep | after 0.08 s away, VR releases alt fire and the game fires at any locked targets | |
 | (skill 2 and up) nothing locked for `LOVERBOY_ALT_TIME` (20 tics) | the game puts its fan down by itself and keeps it down while alt stays held: VR lets go, and the next dwell above the hammer raises it again | |
 
-After a sweep, alt fire stays released for at least 3 game tics and the next fan needs the hand above the hammer again.
+After a sweep or withdrawal, alt fire stays released for at least 3 game tics and the next fan needs the hand above the hammer again.
 In co-op the client runs no script for its own player (the server does): the server sends each client its fan globals
 every tic while it holds the Loverboy, and after a weapon switch until they are back at rest (`PACKET_VR_FANSTATE`,
 unreliable, 14 values), so the client's HUD shows the fanning hand and the fan crosshair, and the client's decisions
