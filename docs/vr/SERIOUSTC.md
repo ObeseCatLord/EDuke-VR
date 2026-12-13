@@ -37,6 +37,7 @@ For a software XR regression run, use `tools/vr/smoke_xr_scene.py` with `--game 
 `--grp DUKE3D.GRP --level 1,4 --server 27933 --bots 1 --cvar r_precache=0` and
 `tools/vr/scenes/mp-serioustc.json`. This exercises separate pickups, transfer to Sand Canyon,
 shared ownership with full ammo, per-player NETRICSA data, a synthetic boss reference and VR respawn.
+Run `mp-serioustc-dunes.json` at `--level 1,7` to check camera release on both peers and movement after the drop.
 The companion `mp-serioustc-campaign.json` advances levels by server command. These checks do not
 verify every encounter, natural exit trigger, secret route or ending. Use a fresh multiplayer game.
 

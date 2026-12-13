@@ -2330,7 +2330,7 @@ static void Net_Server_SetupPlayer(int playerindex)
 // SeriousTC uses Duke's GRP but has a distinct player record. Reject mixed
 // peers during authentication, before sending the first level or snapshot.
 static bool Net_SeriousTC() { return g_dukeConversion == DUKECONVERSION_SERIOUSTC; }
-static uint16_t Net_Protocol() { return NETVERSION | (Net_SeriousTC() ? 0xc000 : 0); }
+static uint16_t Net_Protocol() { return NETVERSION | (Net_SeriousTC() ? 0xc100 : 0); }
 
 // Fixed names only. Never accept a variable index supplied by the other peer.
 // Menu state, view zoom and animation counters stay local.
@@ -2357,10 +2357,11 @@ static char const *const seriousFlags[] = {
 static char const *const seriousCounters[] = { "FLASHLIGHTENERGY", "NHARREAMMOAMOUNT" };
 struct SeriousState
 {
+    int32_t camera;
     uint32_t flags[3];
     int32_t counters[ARRAY_SIZE(seriousCounters)];
 };
-static_assert(ARRAY_SIZE(seriousFlags) <= 96 && sizeof(SeriousState) == 20, "SeriousTC wire layout");
+static_assert(ARRAY_SIZE(seriousFlags) <= 95 && sizeof(SeriousState) == 24, "SeriousTC wire layout");
 
 // The HUD reads boss sprite indices directly. Carry them with their visibility
 // flags and encounter switches once per snapshot, including for late joiners.
@@ -2423,6 +2424,21 @@ static void Net_SeriousState(uint8_t *buffer, int player, bool sending)
         Gv_SetVar(id, value, -1, player);
         return 0;
     };
+    // The mod uses player.on_crane == 0 to lock movement during a camera.
+    // Replicate the camera and that lock together, never an arbitrary crane.
+    auto const ps = g_player[player].ps;
+    if (sending)
+    {
+        state.camera = transfer("camerasprite", -1);
+        if (state.camera >= 0 && ps->on_crane == 0) state.flags[2] |= 1u << 31;
+    }
+    else
+    {
+        int const camera = (unsigned)state.camera < MAXSPRITES ? state.camera : -1;
+        transfer("camerasprite", camera);
+        if (camera >= 0 && (state.flags[2] >> 31)) ps->on_crane = 0;
+        else if (ps->on_crane == 0) ps->on_crane = -1;
+    }
     for (unsigned i = 0; i < ARRAY_SIZE(seriousFlags); ++i)
         if (transfer(seriousFlags[i], (state.flags[i / 32] >> (i % 32)) & 1))
             state.flags[i / 32] |= 1u << (i % 32);

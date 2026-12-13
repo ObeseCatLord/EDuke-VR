@@ -9488,7 +9488,20 @@ static void G_DoEventGame(int const nEventID, bool const allowDrawing = true)
                 continue;
 
             int32_t   playerDist;
-            int const playerNum = A_FindPlayer(&sprite[spriteNum], &playerDist);
+            int playerNum = A_FindPlayer(&sprite[spriteNum], &playerDist);
+            // SeriousTC advances each active camera from EVENT_GAME. Its nearest
+            // player can change mid-shot, leaving the original viewer frozen.
+            if (nEventID == EVENT_GAME && g_dukeConversion == DUKECONVERSION_SERIOUSTC
+                && (g_netServer || g_netClient) && sprite[spriteNum].picnum == SECTOREFFECTOR)
+            {
+                for (int TRAVERSE_CONNECT(i))
+                    if (!G_DedicatedHostPlayer(i) && !G_PlayerOutOfGame(i)
+                        && Gv_GetVarByLabel("camerasprite", -1, -1, i) == spriteNum)
+                    {
+                        playerNum = i;
+                        break;
+                    }
+            }
             VM_ExecuteEvent(nEventID, spriteNum, playerNum, playerDist);
 
             if (allowDrawing)
@@ -9580,6 +9593,25 @@ void G_MoveWorld(void)
     VM_OnEvent(EVENT_WORLD);
 
     G_DoEventGame(EVENT_GAME);
+
+    // The TC uses on_crane = 0 as a cutscene lock. A deleted camera (including
+    // a reserved network sprite) cannot run its normal release callback.
+    if (g_dukeConversion == DUKECONVERSION_SERIOUSTC && (g_netServer || g_netClient))
+    {
+        int const id = hash_find(&h_gamevars, "camerasprite");
+        if (id >= 0 && aGameVars[id].flags == GAMEVAR_PERPLAYER)
+            for (int TRAVERSE_CONNECT(i))
+            {
+                if (G_DedicatedHostPlayer(i) || G_PlayerOutOfGame(i)) continue;
+                int const camera = Gv_GetVar(id, -1, i);
+                if (camera >= 0 && ((unsigned)camera >= MAXSPRITES || sprite[camera].statnum >= MAXSTATUS
+                    || sprite[camera].statnum == STAT_NETALLOC || sprite[camera].picnum != SECTOREFFECTOR))
+                {
+                    Gv_SetVar(id, -1, -1, i);
+                    if (g_player[i].ps->on_crane == 0) g_player[i].ps->on_crane = -1;
+                }
+            }
+    }
 
     G_RefreshLights();
     G_DoSectorAnimations();
