@@ -7872,6 +7872,24 @@ void dorotspr_handle_bit2(int32_t *sxptr, int32_t *syptr, int32_t *z, int32_t da
                 sx += oxdim<<15;
         }
 
+        // Scripted widescreen panels mix stretched portraits/backgrounds with
+        // centred 4:3 text. Fit both to a common 16:9 canvas in a tall eye.
+        if (rotatesprite_scriptpanel && rotatesprite_letterbox && 4*oydim > 3*oxdim)
+        {
+            if (dastat & RS_STRETCH)
+            {
+                sy=(oydim<<15)+scale(sy-(oydim<<15),9*oxdim,16*oydim);
+                zoomsc=scale(zoomsc,9*oxdim,16*oydim);
+                ouryxaspect=scale(ouryxaspect,9*oxdim,16*oydim);
+                ourxyaspect=scale(ourxyaspect,16*oydim,9*oxdim);
+            }
+            else
+            {
+                sx=(oxdim<<15)+scale(sx-(oxdim<<15),3,4);
+                sy=(oydim<<15)+scale(sy-(oydim<<15),3,4);
+                zoomsc=scale(zoomsc,3,4);
+            }
+        }
         *sxptr = sx;
         *syptr = sy;
         *z = mulscale16(*z, zoomsc);

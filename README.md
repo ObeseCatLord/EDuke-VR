@@ -2,6 +2,7 @@
   <img src="docs/media/mirror-rpg.gif" alt="Looking at Duke in a mirror, then firing the RPG in VR" width="320">
   <img src="docs/media/coop.gif" alt="Playing co-op in VR with another player" width="320">
   <img src="docs/media/ion-fury.gif" alt="Ion Fury gameplay in VR" width="320">
+  <img src="docs/media/serious-tc.gif" alt="Serious Sam TC gameplay in VR" width="320">
 </p>
 
 <h1 align="center">EDuke VR</h1>
@@ -108,7 +109,13 @@ Everyone in a multiplayer game, including the server, needs the same version of 
 no friendly fire, shared keycards and name tags over other players by default. Turn friendly fire
 on with `mp_friendlyfire 1` on the server.
 
+In Serious Sam TC, a co-op campaign starts at Temple of Hatshepsut, skipping the intro. With
+`mp_respawninplace 1`, the server looks for your most recent safe spot on the ground. If none
+is usable, you return to a map spawn.
+
 ## VR controls
+
+In Demon Throne, the shield glows blue while blocking. To inspect and adjust hand poses, see the [grip editor guide](docs/vr/GRIPVIEW.md).
 
 | Input | Action |
 | --- | --- |
@@ -119,6 +126,7 @@ on with `mp_friendlyfire 1` on the server.
 | Left grip | Use (doors, switches, buttons) |
 | Right A / B | Jump / crouch (or duck for real) |
 | Left X / Y | Previous / next weapon |
+| Left X + Y together | Home (open or close mod tips) |
 | Hold right stick click | Weapon wheel |
 | Hold left stick click | Gadget wheel |
 | Tap left stick click | Map on your left wrist |

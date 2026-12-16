@@ -161,7 +161,7 @@ def melee(m, tile, parts, grip, length_m, hud, rot=1, peel=3, pitch_deg=-50.0, n
         m.animate(part, {n: dict(pose.get(part, {})) for n, pose in poses.items()})
     m.mark('grip', **grip)
     m.mark('muzzle', x=(0, 2))
-    m.option(length_m=length_m, pitch_deg=pitch_deg, flash=False, support_hold=False, hold=dict(fist={}),
+    m.option(length_m=length_m, pitch_deg=pitch_deg, flash=False, support_hold=False, hold=dict(fist=dict(r=.023,half=.016),wrist_pitch_deg=None,palm_sink=.002),
              hud_tiles=hud_ranges([(a, b, 'rest') for a, b in hud] + [(a, b, 'fire_%02d' % n) for a, b, n in frames]),
              **({'hold_note': note} if note else {}))
     return True

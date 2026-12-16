@@ -515,7 +515,7 @@ int G_VRMeleeDamage(int player, int damage, int tile)
     if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
         LOG_F(INFO,"VR melee damage: player=%d tile=%d speed=%.1f scale=%.3f damage=%d->%d sequence=%d.",player,tile,
               m.speed/10.,m.scale/double(VRMeleeScaleOne),damage,scaled,m.sequence);
-    return scaled;
+    return damage>0 && m.scale>0 ? std::max(1,scaled) : scaled;
 }
 
 namespace
@@ -877,7 +877,7 @@ void G_VRMeleePressInput(int player, input_t &input)
     if (G_VRShotReady(player) && (m.flags & VRMeleeMode) && (m.flags & VRMeleeSwing) && m.sequence!=press.lastSequence
         && m.input!=255 && G_VRMeleeGamePress(m.input))
     {
-        press.lastSequence=m.sequence; press.active=true; press.function=m.input; press.ticks=0; press.fan=false;
+        press.lastSequence=m.sequence; press.active=true; press.function=m.input; press.ticks=0; press.fan=false; press.wait=0; press.weapon=p->curr_weapon;
         press.frame=p->kickback_pic; press.quick=p->quick_kick;
         if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
             LOG_F(INFO,"VR melee press: player=%d function=%d sequence=%d frame=%d.",player,int(m.input),int(m.sequence),press.frame);
@@ -892,6 +892,19 @@ void G_VRMeleePressInput(int player, input_t &input)
                   p->curr_weapon,p->kickback_pic);
     }
     if (!press.active) return;
+    // A return stroke can land during recovery. Wait briefly for the
+    // native attack to be ready instead of treating recovery as a new hit.
+    if (!press.fan && press.function==gamefunc_Fire && press.ticks==0)
+    {
+        if (p->curr_weapon!=press.weapon || !(m.flags & VRMeleeMode) || !G_VRShotValid(player))
+        { press.active=false; return; }
+        if (p->kickback_pic>0 || p->weapon_pos!=0)
+        {
+            if (++press.wait>10) press.active=false;
+            return;
+        }
+        press.frame=p->kickback_pic; press.quick=p->quick_kick;
+    }
     if (press.fan && press.ticks==0)
     {
         if (p->curr_weapon!=press.weapon) { press.active=false; return; }

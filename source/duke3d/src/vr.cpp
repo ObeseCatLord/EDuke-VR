@@ -1575,6 +1575,7 @@ struct MeleeState
     float speed=0.f;          // smoothed tip speed, m/s
     // swing
     bool armed=true, swinging=false;
+    XrVector3f stroke{}, lastTip{};
     double swingStart=0., swingEnd=-10., latchUntil=0., pulseUntil=0., lastPulse=-10.;
     int32_t latchClock=0, throwClock=0, pulseClock=0, throwPulseClock=0;   // game time (lockclock) the latch lasts at least until
     int pulseFunction=-1, pulseFrame=0, pulseQuick=0;
@@ -1707,12 +1708,12 @@ static MeleeWeapon meleeWeapon(VRGameProfile::Melee const *entry, int kind)
     return w;
 }
 
-// Damage scale of a swing at tip speed v (synced as a byte, used by the server): none at 40% of a full
+// Damage scale of a swing at tip speed v (synced as a byte, used by the server): positive for every accepted
 // swing, 1.0 at full, up to 1.25 for a swing half again as fast.
 static uint8_t meleeScale(MeleeWeapon const &w, float v)
 {
     float const f=w.fullSpeed;
-    float scale=v<=f ? std::max(0.f,(v-.4f*f)/(.6f*f)) : 1.f+.25f*std::min(1.f,(v-f)/(.5f*f));
+    float scale=v<=f ? .35f+.65f*std::max(0.f,v/f) : 1.f+.25f*std::min(1.f,(v-f)/(.5f*f));
     return uint8_t(std::lround(std::min(scale*VRMeleeScaleOne,float(VRMeleeScaleMax))));
 }
 
@@ -1912,11 +1913,15 @@ static bool meleeSwingStep(MeleeState &st, int hand, int input, double now, uint
         for (auto const &sample:st.recent) if (now-sample.time<=.06) { sum+=sample.speed; ++count; }
         st.speed=count ? sum/count : 0.f;
     }
+    // Track changes of direction independently of smoothed speed. A
+    // backhand can reverse in less than the 60 ms averaging window.
+    auto const step=reset ? XrVector3f{} : vsub(tipTarget,st.lastTip);
+    st.lastTip=tipTarget;
     // ---- swings ----
-    float const start=std::min(1.f,.45f*w.fullSpeed), end=.55f*start;
+    float const start=std::min(.85f,.4f*w.fullSpeed), end=.65f*start;
     float const cooldown=std::max(.2f,std::min(1.f,.6f*w.cycleTics/30.f));
     auto startSwing=[&](XrVector3f from, float peak) {
-        st.swinging=true; st.armed=false; st.swingStart=now; st.lastPulse=now;
+        st.stroke=step; st.swinging=true; st.armed=false; st.swingStart=now; st.lastPulse=now;
         st.peak=std::max(peak,st.speed); st.fromAxis=from; st.peakAxis=st.simAxis;
         // Fire, Quick_Kick, Alt_Fire and Open are pressed by the game itself from the synced swing, for its own
         // tics (G_VRMeleePressInput); other functions by this input.
@@ -1941,6 +1946,16 @@ static bool meleeSwingStep(MeleeState &st, int hand, int input, double now, uint
         LOG_F(INFO,"VR melee test stall: %.2f s.",seconds);
         std::this_thread::sleep_for(std::chrono::milliseconds(int(seconds*1000.)));
     }
+    if (st.swinging && !reset)
+    {
+        bool const reverse=vlength(st.stroke)>.09f && vlength(step)>.003f
+            && dot(st.stroke,step)<-.4f*vlength(st.stroke)*vlength(step);
+        if (reverse && now-st.swingStart>.095)
+        {
+            st.swinging=false; st.armed=true; st.swingEnd=now;
+        }
+        else st.stroke=vadd(st.stroke,step);
+    }
     if (st.pending)
     {
         st.pendingPeak=std::max(st.pendingPeak,st.speed);
@@ -1958,7 +1973,7 @@ static bool meleeSwingStep(MeleeState &st, int hand, int input, double now, uint
     }
     else if (!st.swinging)
     {
-        if (st.speed<end) st.armed=true;
+        if (st.speed<end || speed<end) st.armed=true;
         if (st.armed && !st.throwHeld && st.speed>=start && now-st.lastPulse>=cooldown)
         {
             if (raiseGuard && meleeRaising(hand) && !meleeGuardZone(hand))
@@ -1974,7 +1989,7 @@ static bool meleeSwingStep(MeleeState &st, int hand, int input, double now, uint
         st.peakAxis=st.simAxis;
         if (st.speed<end || now-st.swingStart>.6)
         {
-            st.swinging=false; st.swingEnd=now;
+            st.swinging=false; st.swingEnd=now; st.armed=st.speed<end;
             if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
                 LOG_F(INFO,"VR melee swing: end hand=%d peak=%.2f m/s scale=%.3f.",hand,st.peak,meleeScale(w,st.peak)/double(VRMeleeScaleOne));
         }
@@ -3231,6 +3246,11 @@ static bool updateMenuPointer(uint32_t const down[2])
             // menu mouse): see mouseAbsTo320x200.
             vec2_t const pixel={int32_t(u*xres),int32_t(v*yres)};
             mouseAbsTo320x200(&position,&pixel);
+            if (rotatesprite_letterbox && 4*ydim>3*xdim && !(p->gm & MODE_MENU))
+            {
+                position.x=(160<<16)+scale(position.x-(160<<16),4,3);
+                position.y=(100<<16)+scale(position.y-(100<<16),4,3);
+            }
             lastU=u; lastV=v; moved=true;
         }
         if (!hit) lastU=lastV=-1.f;
@@ -3527,6 +3547,14 @@ static void publishInput()
         else if (std::fabs(x)<.3f) armed=true;
         analog.dyaw=0;
     }
+    // Home is Aim Up (sync bit 3). Send the native action even in a
+    // scripted cursor screen. A chord stays down for one game pulse.
+    static bool homeHeld;
+    static double homeUntil;
+    bool const home=(down[0]&ButtonPrimary) && (down[0]&ButtonSecondary);
+    if (home && !homeHeld) homeUntil=meleeNow()+.105;
+    if (home) down[0]&=~(ButtonPrimary|ButtonSecondary);
+    homeHeld=home;
     uint64_t buttons=wheelButtons;
     auto const button=[&](bool pressed, unsigned gamefunc) { if (pressed) buttons |= uint64_t(1)<<gamefunc; };
     // Right trigger fires (remote pipebombs: the detonator in the same hand), left trigger is the
@@ -3743,6 +3771,7 @@ static void publishInput()
         buttons=(buttons&~strip)|press|updateFanning(cursorOn);
         if (testPressFunction>=0 && meleeNow()<testPressUntil) buttons|=uint64_t(1)<<testPressFunction;
     }
+    if (meleeNow()<homeUntil) buttons|=uint64_t(1)<<gamefunc_Aim_Up;
     UserInput menu{false,false,false,dir_None};
     menu.b_advance=(down[0]|down[1])&(menuPointing ? ButtonPrimary : (ButtonSelect|ButtonPrimary));
     menu.b_return=(down[0]|down[1])&ButtonSecondary;
@@ -6110,7 +6139,8 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
         // A hand holding the shield keeps its fist round the handle; the bare-hand weapon is a fist too, except while
         // the grip alone is held (the hand points at the game's menus and panels as always).
         if (handFistMode[hand]==2 || (handFistMode[hand]==1 && !(grip && !trigger))) name="fist";
-        auto const *pose=rig->pose(hand,name);
+        auto const *pose=handFistMode[hand]==2 ? rig->pose(hand,"shield") : nullptr;
+        if (!pose) pose=rig->pose(hand,name);
         if (!pose) { pose=rig->pose(hand,"relaxed"); name="relaxed"; }
         if (!pose || pose->weaponFrame) return 0;
         wire={uint8_t(!Bstrcmp(name,"fist") ? VRHandFist : !Bstrcmp(name,"point") ? VRHandPoint
@@ -6558,6 +6588,11 @@ static bool prepareShieldModel(HandSegmentSample &sample, Camera const &body, ed
     XrVector3f const face=shieldFace(hand);
     XrVector3f const up=rotate(grip.orientation,{0.f,0.f,hand==0 ? -1.f : 1.f});
     int const modelid=md_tilehasmodel(rig->shieldTile,0);
+    // Use the mod's accepted guard state, including button blocking and
+    // interruptions. Only fall back to the gesture when no state is exposed.
+    int const state=gameProfile().shield.stateVar;
+    bool const blocking=state>=0 ? Gv_GetVar(state,p->i,myconnectindex)>0 : xrShield.guard;
+    sample.context.guardGlow=blocking ? .62f+.08f*std::sin(float(std::fmod(meleeNow(),2.0))*Pi) : 0.f;
     sample.context.instance=126;
     sample.context.modelid=modelid;
     sample.context.skinnum=tile2model[Ptile2tile(rig->shieldTile,0)].skinnum;
@@ -6607,9 +6642,8 @@ struct SpriteBounds
 };
 static bool flushHeadPanel()
 {
-    XrPosef panel=rawInput.headPose;
-    auto const offset=rotate(panel.orientation,{0,0,-eduke_xr::PanelDistance});
-    panel.position.x+=offset.x; panel.position.y+=offset.y; panel.position.z+=offset.z;
+    if (!rawInput.headValid || !validPose(rawInput.headPose)) return false;
+    auto const panel=menuRuntime->anchoredScreen(rawInput.headPose);
     std::string error;
     if (!menuRuntime->flushMenuOverlay(panel,eduke_xr::PanelHalfWidth,eduke_xr::PanelHalfWidth*float(ydim)/xdim,
                                        rawInput.headValid && validPose(rawInput.headPose),error))
@@ -8333,7 +8367,7 @@ static int mvRun(char const *specPath)
             }
             MvHands hands;
             if (shield && rig)
-                if (auto const *fist=rig->pose(side,"fist"))
+                if (auto const *fist=rig->pose(side,"shield") ? rig->pose(side,"shield") : rig->pose(side,"fist"))
                 {
                     HandFrame frame;
                     frame.root[0]=float(body.pos.x)+d.x; frame.root[1]=float(body.pos.y)+d.y; frame.root[2]=float(body.pos.z)+d.z;
@@ -9494,7 +9528,7 @@ static void beginMenuPresentation(bool nativeScreen)
     }
     if (overlay) presentationRuntime=nullptr;
     else pendingRuntime=nullptr; // Runtime now owns capture through the armed final swap.
-    if (overlay) updateUseDot(runtime);
+    if (overlay) { updateUseDot(runtime); }
     else runtime->setHandDot(false,{},0,0,0);
     menuRuntime=runtime; menuGeneration=runtime->generation(); menuOwner=owner;
     static bool injectedNestedSwap;
@@ -9529,9 +9563,7 @@ bool G_XRBeginWeapon()
     auto const enabled=sdlayer_xr_option("EDUKE32_XR_WEAPON");
     if (!enabled || Bstrcmp(enabled,"1") || aimHand()<0 || !localAimCamera()
         || !menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()) return false;
-    XrPosef panel=rawInput.headPose;
-    auto const offset=rotate(panel.orientation,{0,0,-eduke_xr::PanelDistance});
-    panel.position.x+=offset.x; panel.position.y+=offset.y; panel.position.z+=offset.z;
+    auto const panel=menuRuntime->anchoredScreen(rawInput.headPose);
     std::string error;
     if (!menuRuntime->flushMenuOverlay(panel,eduke_xr::PanelHalfWidth,eduke_xr::PanelHalfWidth*float(ydim)/xdim,
                                        rawInput.headValid && validPose(rawInput.headPose),error))
@@ -9701,18 +9733,20 @@ static bool wristHudRequested()
     return value && !Bstrcmp(value,"1") && vr_hudmode==0;
 }
 static SpriteBounds wristBounds[2];
+static float watchExtent[2];
 static bool wristSegment;
 static void wristSprite(float x0,float y0,float x1,float y1)
 {
     wristBounds[(x0+x1)*.5f<xdim*.5f ? 0 : 1].add(x0,y0,x1,y1);
 }
 bool G_XRWristHudActive() { return wristSegment; }
-static void flushWristWatches(float metresPerPixel, bool keepAll);
+static void flushWristWatches(float metresPerPixel, bool keepAll, bool upper=false);
 
 bool G_XRBeginWristHud()
 {
     auto const p=g_player[myconnectindex].ps;
-    if (!wristHudRequested() || !menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()
+    watchExtent[0]=watchExtent[1]=0.f;
+    if (!wristHudRequested() || fullScreenUiUp() || !menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()
         || !inputValid() || screenpeek!=myconnectindex || ud.overhead_on || !(p->gm & MODE_GAME))
     {
         static bool reported;
@@ -9805,7 +9839,7 @@ void G_XREndWristMap()
 // Shows each wrist's crop of the bound UI segment as a watch on that wrist. keepAll leaves the
 // segment in place afterwards (its remainder still goes to the head panel); otherwise the last
 // flush clears it.
-static void flushWristWatches(float metresPerPixel, bool keepAll)
+static void flushWristWatches(float metresPerPixel, bool keepAll, bool upper)
 {
     std::string error;
     for (unsigned hand=0;hand<2;++hand)
@@ -9831,7 +9865,16 @@ static void flushWristWatches(float metresPerPixel, bool keepAll)
             float const half=Pi*35.f/360.f;
             pose.orientation=multiply(multiply(pose.orientation,face),XrQuaternionf{std::sin(half),0,0,std::cos(half)});
         }
-        if (hand==0) { leftWatch.pose=pose; leftWatch.halfHeight=halfHeight; leftWatch.visible=visible; }
+        // Every pass shares the same arm. Reserve the full measured width of
+        // previous status bars and script counters, plus a 7 mm gutter.
+        bool const first=watchExtent[hand]==0.f;
+        if (visible)
+        {
+            float const shift=first ? 0.f : watchExtent[hand]+halfWidth+.007f;
+            pose.position=vadd(pose.position,rotate(input.aimPose.orientation,{0.f,0.f,shift}));
+            watchExtent[hand]=shift+halfWidth;
+        }
+        if (!upper && hand==0 && first) { leftWatch.pose=pose; leftWatch.halfHeight=halfHeight; leftWatch.visible=visible; }
         if (!menuRuntime->flushMenuOverlay(pose,halfWidth,halfHeight,visible,error,nullptr,nullptr,rect,keepAll || hand==0))
         { G_XRCancelMenuPresentation(); sdlayer_xr_disableWorld(error.c_str()); return; }
     }
@@ -9841,16 +9884,26 @@ static void flushWristWatches(float metresPerPixel, bool keepAll)
 // is split onto the wrists like the native status bar; everything else it draws (messages, full
 // screen pictures, its own menus) stays on the panel in front.
 static bool restSegment;
+static SpriteBounds upperWrist[2];
 static void restSprite(float x0,float y0,float x1,float y1)
 {
-    if ((y0+y1)*.5f<gameProfile().restWristBand*ydim) return;
+    float const u=(x0+x1)*.5f/xdim, v=(y0+y1)*.5f/ydim;
+    // Keep centre notifications, subtitles and full-screen art together.
+    if (x1-x0>.38f*xdim || y1-y0>.32f*ydim) return;
+    if (v<.39f && (u<.405f || u>.595f))
+    {
+        upperWrist[u<.5f ? 0 : 1].add(x0,y0,x1,y1);
+        return;
+    }
+    if (v<(gameProfile().restWristBand>0.f ? gameProfile().restWristBand : .80f)) return;
     wristBounds[(x0+x1)*.5f<xdim*.5f ? 0 : 1].add(x0,y0,x1,y1);
 }
 
 bool G_XRBeginRestHud()
 {
+    rotatesprite_scriptpanel=menuRuntime && fullScreenUiUp() && !(g_player[myconnectindex].ps->gm & MODE_MENU);
     auto const p=g_player[myconnectindex].ps;
-    if (!totalConversion() || gameProfile().restWristBand<=0.f || !wristHudRequested())
+    if (!wristHudRequested() || !p || fullScreenUiUp())
         return false;
     // The game shows a full-screen screen (terminal, menu): leave it whole in front.
     if (!gameProfile().restGates.empty() && (unsigned)p->i<MAXSPRITES)
@@ -9870,6 +9923,7 @@ bool G_XRBeginRestHud()
     }
     if (!flushHeadPanel()) return false;
     wristBounds[0]=wristBounds[1]=SpriteBounds{};
+    upperWrist[0]=upperWrist[1]=SpriteBounds{};
     polymost_xrSpriteBounds=restSprite;
     restSegment=true;
     return true;
@@ -9877,6 +9931,7 @@ bool G_XRBeginRestHud()
 
 void G_XREndRestHud(bool captured)
 {
+    rotatesprite_scriptpanel=0;
     if (!restSegment) return;
     restSegment=false;
     polymost_xrSpriteBounds=nullptr;
@@ -9891,6 +9946,15 @@ void G_XREndRestHud(bool captured)
                   wristBounds[0].empty() ? "empty" : "drawn",wristBounds[1].empty() ? "empty" : "drawn");
     }
     flushWristWatches(std::min(.10f/widest,.3f/ydim),true);
+    if (!menuRuntime) return;
+    for (auto const &bounds:wristBounds)
+        if (!bounds.empty()) { float rect[4]; bounds.uv(rect); menuRuntime->clearMenuOverlayRect(rect); }
+    if (upperWrist[0].empty() && upperWrist[1].empty()) return;
+    float const width=std::max(1.f,std::max(upperWrist[0].x1-upperWrist[0].x0,upperWrist[1].x1-upperWrist[1].x0));
+    float const height=std::max(1.f,std::max(upperWrist[0].y1-upperWrist[0].y0,upperWrist[1].y1-upperWrist[1].y0));
+    for (int h=0;h<2;++h) wristBounds[h]=upperWrist[h];
+    flushWristWatches(std::min(.112f/width,.076f/height),true,true);
+    if (!menuRuntime) return;
     // The watches' pixels must not show again on the head panel.
     for (auto const &bounds:wristBounds)
         if (!bounds.empty())
@@ -10239,9 +10303,7 @@ bool G_XRBeginCrosshair()
     if (!crosshairViews.valid || !menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()) return false;
     // Flush the preceding HUD at its original depth/order. Only the native
     // crosshair event and its optional returned tile enter this spatial segment.
-    XrPosef panel=rawInput.headPose;
-    auto const offset=rotate(panel.orientation,{0,0,-eduke_xr::PanelDistance});
-    panel.position.x+=offset.x; panel.position.y+=offset.y; panel.position.z+=offset.z;
+    auto const panel=menuRuntime->anchoredScreen(rawInput.headPose);
     std::string error;
     if (!menuRuntime->flushMenuOverlay(panel,eduke_xr::PanelHalfWidth,eduke_xr::PanelHalfWidth*float(ydim)/xdim,
                                        rawInput.headValid && validPose(rawInput.headPose),error))
@@ -11687,7 +11749,7 @@ static void drawEyeMirror(Camera const &cam, int32_t smoothRatio, Eye const *eye
     // Sprite-only player reflections must use the same head-relative body
     // heading as the tracked avatar, never the controller's gameplay yaw.
     auto const player=g_player[myconnectindex].ps;
-    if (player && localAimCamera())
+    if (player && screenpeek==myconnectindex && player->newowner<0 && !player->over_shoulder_on)
     {
         // Both eyes use the same predicted head and the mirror plane normal.
         // Reconstructing yaw from the last simulation tick lets a fast wrist
@@ -11699,7 +11761,10 @@ static void drawEyeMirror(Camera const &cam, int32_t smoothRatio, Eye const *eye
         g_xrMirrorView=normal;
         int const forward=(normal+1024)&2047;
         int const delta=((headAngle-forward+1024)&2047)-1024;
-        g_xrMirrorHeading=klabs(delta)<176 ? forward : headAngle;
+        // Use one stable octant for both the native sprite and script
+        // animation passes. Keep facing the mirror through small head turns.
+        int const octant=klabs(delta)<192 ? 0 : (delta<0 ? -1 : 1)*((klabs(delta)+128)/256);
+        g_xrMirrorHeading=(forward+octant*256)&2047;
     }
     // Scripted reflections can read the player's native angle as well.
     bool const overrideYaw=g_xrMirrorHeading>=0 && unsigned(player->i)<MAXSPRITES;

@@ -2350,6 +2350,10 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr, md3drawcontext
     // again here; counting it culled the front faces and showed every model inside out in mirrors (the
     // player's own Duke seen from behind).
     else clockwise=!((globalorientation&8) != 0) ^ ((globalorientation&4) != 0);
+    // Native Build MD3 sprites have clockwise front triangles. Generated
+    // explicit VR meshes use the opposite winding in their model frame.
+    // The determinant above already accounts for mirrors and sprite flips.
+    if (xrSprite) clockwise=!clockwise;
     glFrontFace(clockwise ? GL_CW : GL_CCW);
     buildgl_setEnabled(GL_CULL_FACE);
     glCullFace(GL_BACK);
@@ -2394,6 +2398,13 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr, md3drawcontext
     {
         if ((tspr->cstat&2) || sext->alpha > 0.f || pc[3] < 1.0f)
             buildgl_setEnabled(GL_BLEND); //else glDisable(GL_BLEND);
+    }
+    if (explicitContext && ctx->guardGlow>0.f)
+    {
+        float const t=ctx->guardGlow;
+        pc[0]+=(.64f-pc[0])*t;
+        pc[1]+=(.90f-pc[1])*t;
+        pc[2]+=(1.f-pc[2])*t;
     }
     glColor4f(pc[0],pc[1],pc[2],pc[3]);
     //if (MFLAGS_NOCONV(m))

@@ -35,15 +35,25 @@ int32_t althud_shadows = 0;
 int32_t althud_shadows = 1;
 #endif
 
+// The wrist pass requests the compact bar without changing the user's
+// desktop screen_size. Use its coordinate system for both anchors too.
+static bool compactStatusBar()
+{
+#ifdef USE_OPENXR
+    if (G_XRWristHudActive()) return true;
+#endif
+    return ud.screen_size == 4;
+}
+
 static int32_t sbarx(int32_t x)
 {
-    if (ud.screen_size == 4) return sbarsc(x<<16);
+    if (compactStatusBar()) return sbarsc(x<<16);
     return (((320<<16) - sbarsc(320<<16)) >> 1) + sbarsc(x<<16);
 }
 
 static int32_t sbarxr(int32_t x)
 {
-    if (ud.screen_size == 4) return (320<<16) - sbarsc(x<<16);
+    if (compactStatusBar()) return (320<<16) - sbarsc(x<<16);
     return (((320<<16) - sbarsc(320<<16)) >> 1) + sbarsc(x<<16);
 }
 
@@ -361,6 +371,24 @@ static void G_DrawAltDigiNum(int32_t x, int32_t y, int32_t n, char s, int32_t cs
         p = althud_numbertile + b[k]-'0';
         j += tilesiz[p].x+1;
     }
+#ifdef USE_OPENXR
+    if (G_XRWristHudActive())
+    {
+        // Keep custom digit sets inside the slot between the two icons.
+        int const width=rev ? 38 : 40;
+        int const zoom=j>width ? divscale16(width,j) : 65536;
+        int pen=(x<<16)+(rev ? 1 : -1)*(j*zoom/2);
+        for (k=0; k<i; ++k)
+        {
+            p=althud_numbertile+b[k]-'0';
+            if (rev) pen-=(tilesiz[p].x+1)*zoom;
+            int const px=rev ? (320<<16)-sbarsc(pen) : sbarsc(pen);
+            rotatesprite_fs(px,sbary(y),sbarsc(zoom),0,p,s,althud_numberpal,cs);
+            if (!rev) pen+=(tilesiz[p].x+1)*zoom;
+        }
+        return;
+    }
+#endif
     c = x-(j>>1);
 
     if (rev)

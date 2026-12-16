@@ -2880,14 +2880,8 @@ bool Runtime::completeMenuPresentation(std::string &error, char const *capturePr
         != (XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT))
         return cancelMenuPresentation(error,true);
 
-    XrPosef panel=head.pose;
-    float headMatrix[16]; poseMatrix(head.pose,headMatrix);
-    panel.position.x-=PanelDistance*headMatrix[8];
-    panel.position.y-=PanelDistance*headMatrix[9];
-    panel.position.z-=PanelDistance*headMatrix[10];
-    // Full-screen menus (and menus, the console or a game's own full-screen screens over the game) sit on
-    // the floating virtual screen; the in-game HUD stays head-locked.
-    if (!m_impl->menuOverlay || m_impl->panelFollow) panel=anchoredScreen(head.pose);
+    // Residual HUD and script overlays share the menu's world-space anchor.
+    auto const panel=anchoredScreen(head.pose);
     bool rendered=drawMenuCapture(panel,PanelHalfWidth,PanelHalfWidth*float(m_impl->menuHeight)/m_impl->menuWidth,error,nullptr,nullptr,true);
     if (!rendered)
     {

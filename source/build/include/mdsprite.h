@@ -197,6 +197,7 @@ typedef struct
     // skinned hand; vertexCount must equal that surface's vertex count.
     vec3f_t const *vertices;
     int32_t vertexCount;
+    float guardGlow; // 0..1, sampled once for both eyes
 } md3drawcontext_t;
 #endif
 

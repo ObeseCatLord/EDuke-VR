@@ -4557,7 +4557,15 @@ void G_DoSpriteAnimations(int32_t ourx, int32_t oury, int32_t ourz, int32_t oura
                     t->cstat &= ~4;
                 }
                 else
-                    frameOffset = getofs_viewtype_mirrored<5>(t->cstat, pSprite->ang - oura);
+                    {
+#ifdef USE_OPENXR
+                    int const diff=display_mirror && g_xrMirrorHeading>=0 && i==g_player[myconnectindex].ps->i
+                        ? g_xrMirrorHeading-g_xrMirrorView : pSprite->ang-oura;
+#else
+                    int const diff=pSprite->ang-oura;
+#endif
+                    frameOffset=getofs_viewtype_mirrored<5>(t->cstat,diff);
+                }
 
                 if (sector[pSprite->sectnum].lotag == ST_2_UNDERWATER) frameOffset += 1795-1405;
                 else if ((actor[i].floorz-pSprite->z) > (64<<8)) frameOffset += 60;
@@ -4610,7 +4618,15 @@ void G_DoSpriteAnimations(int32_t ourx, int32_t oury, int32_t ourz, int32_t oura
                             t->cstat &= ~4;
                         }
                         else
-                            frameOffset = getofs_viewtype_mirrored<5>(t->cstat, pSprite->ang - oura);
+                            {
+#ifdef USE_OPENXR
+                    int const diff=display_mirror && g_xrMirrorHeading>=0 && i==g_player[myconnectindex].ps->i
+                        ? g_xrMirrorHeading-g_xrMirrorView : pSprite->ang-oura;
+#else
+                    int const diff=pSprite->ang-oura;
+#endif
+                    frameOffset=getofs_viewtype_mirrored<5>(t->cstat,diff);
+                }
 
                         if (sector[t->sectnum].lotag == ST_2_UNDERWATER) frameOffset += 1795-1405;
                         else if ((actor[i].floorz-pSprite->z) > (64<<8)) frameOffset += 60;
@@ -4708,6 +4724,11 @@ PALONLY:
                 {
                     facing=g_xrMirrorHeading;
                     viewAng=g_xrMirrorView;
+                    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MIRROR_FACE"))
+                    {
+                        static int count;
+                        if (count++%16==0) LOG_F(INFO,"XR reflection: normal=%d facing=%d views=%d action=%d.",viewAng,facing,l,int(apScript[scrofs_action+ACTION_STARTFRAME]));
+                    }
                 }
 #endif
                 int const angDiff = invertp ? viewAng - facing : facing - viewAng;

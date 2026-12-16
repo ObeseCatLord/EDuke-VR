@@ -11175,8 +11175,14 @@ void polymost_drawsprite(int32_t snum)
             otex.v *= depthadjust;
             otex.d *= depthadjust;
 
-            // Clip sprites to ceilings/floors when no parallaxing
-            if (!(sector[tspr->sectnum].ceilingstat & 1))
+            // A head-facing card must use the same slope rules as the original
+            // face sprite. The sector base Z can be above the entire actor.
+            int const skipClip =
+#ifdef USE_OPENXR
+                xrBillboard ? 3 :
+#endif
+                1;
+            if (!(sector[tspr->sectnum].ceilingstat & skipClip))
             {
                 if (sector[tspr->sectnum].ceilingz > pos.z - (float)((tspr->yrepeat * tsiz.y) << 2))
                 {
@@ -11184,7 +11190,7 @@ void polymost_drawsprite(int32_t snum)
                     sc1 = (float)(sector[tspr->sectnum].ceilingz - globalposz) * ryp1 + ghoriz;
                 }
             }
-            if (!(sector[tspr->sectnum].floorstat & 1))
+            if (!(sector[tspr->sectnum].floorstat & skipClip))
             {
                 if (sector[tspr->sectnum].floorz < pos.z)
                 {

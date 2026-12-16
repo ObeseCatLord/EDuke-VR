@@ -11,7 +11,22 @@ _s = spec_from_file_location('dt_gun', Path(__file__).with_name('_gun.py')); G =
 
 
 def build(m):
-    G.melee(m, 19, [dict(x=(0, 7), section='round'),
+    if not G.melee(m, 19, [dict(x=(0, 7), section='round'),
                     dict(x=(8, 27), section='box', half=9.0, chamfer=3),
                     dict(x=(28, 86), section='round')],
-            grip=dict(x=(52, 74), y=(-3, 3), z=(18, 26)), length_m=0.62, hud=[(6731, 6735)])
+            grip=dict(x=(52, 74), y=(-3, 3), z=(18, 26)), length_m=0.62, hud=[(6731, 6735)]):
+        return False
+    # The pickup's outline removal also takes out dark leather. Reconstruct
+    # the continuous shaft, preserving the original highlights and bands.
+    import numpy as np
+    from scipy.ndimage import distance_transform_edt
+    sl = tuple(slice(o+a, o+b) for o,a,b in zip(G._ORG, (25,-6,15), (84,7,31)))
+    occ = m.occ[sl]
+    x,y,z = np.indices(occ.shape)
+    radius = np.where((x >= 25) & (x <= 51), 2.6, 2.1)
+    missing = ((y-6)**2 + (z-7)**2 <= radius**2) & ~occ
+    src = tuple(a[missing] for a in distance_transform_edt(~occ, return_indices=True)[1])
+    for name in G._ARRS:
+        a = getattr(m, name)[sl]
+        a[missing] = a[src]
+    return True

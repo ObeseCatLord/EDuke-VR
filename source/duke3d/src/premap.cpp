@@ -715,14 +715,14 @@ void P_ResetExtents(DukePlayer_t* const pPlayer)
 }
 
 // Co-op respawn in place (mp_respawninplace, decided by the server): a dead player comes back where
-// they last stood safely a few seconds before dying, not at a start spot far behind the others. Each
-// living player's standing spot is sampled once a second; a respawn takes the oldest sample that is
+// they last stood safely before dying, not at a start spot far behind the others. Each
+// living player's standing spot is sampled four times a second. A respawn takes the newest sample that is
 // still safe (dry floor that does not hurt, room to stand), so a fall into a pit or lava goes back to
 // the ledge before it. No sample (just joined, new level): the usual spawn point.
 namespace
 {
-struct CoopSafeSpot { int32_t x, y; int16_t sect, ang; bool valid; };
-constexpr int CoopSafeSpots = 4;
+struct CoopSafeSpot { int32_t x, y, floor; int16_t sect, ang; bool valid; };
+constexpr int CoopSafeSpots = 16;
 CoopSafeSpot g_coopSafeSpots[MAXPLAYERS][CoopSafeSpots];
 uint8_t g_coopSafeNext[MAXPLAYERS], g_coopSafeTicks[MAXPLAYERS];
 }
@@ -769,7 +769,7 @@ static int32_t P_CoopSafeFloor(int32_t x, int32_t y, int sect)
 #endif
     int32_t ceilZ, floorZ;
     getzsofslope(sect, x, y, &ceilZ, &floorZ);
-    if (floorZ - ceilZ < PHEIGHT + (8 << 8))
+    if ((sec.floorstat & 1) || int64_t(floorZ) - ceilZ < PHEIGHT + (8 << 8))
         return INT32_MIN;
     return floorZ;
 }
@@ -781,14 +781,14 @@ void P_TrackCoopSafeSpot(int playerNum)
     auto const &p = *g_player[playerNum].ps;
     if ((unsigned)p.i >= MAXSPRITES || sprite[p.i].extra <= 0 || p.dead_flag || p.newowner >= 0 || p.jetpack_on || p.on_crane >= 0)
         return;
-    if (++g_coopSafeTicks[playerNum] < GAMETICSPERSEC)
+    if (!p.on_ground || p.vel.z>0 || ++g_coopSafeTicks[playerNum] < GAMETICSPERSEC/4)
         return;
     int32_t const floorZ = P_CoopSafeFloor(p.pos.x, p.pos.y, p.cursectnum);
-    if (floorZ == INT32_MIN || floorZ - p.pos.z > PHEIGHT + (16 << 8))   // in the air: not a place to stand
+    if (floorZ == INT32_MIN || abs(int64_t(floorZ) - p.pos.z - PHEIGHT) > (16 << 8))   // in the air: not a place to stand
         return;
     g_coopSafeTicks[playerNum] = 0;
     auto &spot = g_coopSafeSpots[playerNum][g_coopSafeNext[playerNum]];
-    spot = { p.pos.x, p.pos.y, p.cursectnum, int16_t(fix16_to_int(p.q16ang) & 2047), true };
+    spot = { p.pos.x, p.pos.y, floorZ, p.cursectnum, int16_t(fix16_to_int(p.q16ang) & 2047), true };
     g_coopSafeNext[playerNum] = (g_coopSafeNext[playerNum] + 1) % CoopSafeSpots;
 }
 
@@ -797,13 +797,13 @@ static bool P_MoveToCoopSafeSpot(int playerNum)
     if (!P_CoopRespawnInPlace())
         return false;
     auto &p = *g_player[playerNum].ps;
-    for (int age = 0; age < CoopSafeSpots; ++age)   // the oldest sample first
+    for (int age = 0; age < CoopSafeSpots; ++age)   // most recent grounded sample first
     {
-        auto const &spot = g_coopSafeSpots[playerNum][(g_coopSafeNext[playerNum] + age) % CoopSafeSpots];
+        auto const &spot = g_coopSafeSpots[playerNum][(g_coopSafeNext[playerNum] + CoopSafeSpots - 1 - age) % CoopSafeSpots];
         if (!spot.valid)
             continue;
         int32_t const floorZ = P_CoopSafeFloor(spot.x, spot.y, spot.sect);
-        if (floorZ == INT32_MIN)
+        if (floorZ == INT32_MIN || abs(int64_t(floorZ)-spot.floor) > (8<<8))
             continue;
         p.opos = p.pos = { spot.x, spot.y, floorZ - PHEIGHT };
         p.bobpos     = p.pos.xy;
@@ -830,19 +830,21 @@ void P_ResetMultiPlayer(int playerNum)
     auto &s = sprite[p.i];
     auto &a = actor[p.i];
 
-    vec3_t tmpvect = p.pos;
-
-    tmpvect.z += p.spritezoffset;
-
     if (!P_MoveToCoopSafeSpot(playerNum))
         P_MoveToRandomSpawnPoint(playerNum);
 
     a.bpos = p.opos = p.pos;
     p.bobpos = p.pos.xy;
 
-    s.xyz = p.pos;
-
+    // Keep the sprite and the replicated player on the same floor from
+    // the first spawn packet. The corpse may have been in a different sector.
+    vec3_t tmpvect = p.pos;
+    tmpvect.z += p.spritezoffset;
+    if ((unsigned)p.cursectnum < (unsigned)numsectors && s.sectnum != p.cursectnum)
+        changespritesect(p.i, p.cursectnum);
     setsprite(p.i, &tmpvect);
+    p.oq16ang = p.q16ang;
+    s.ang = fix16_to_int(p.q16ang);
 
     s.clipdist = 64;
     s.cstat    = 257;
@@ -1595,6 +1597,12 @@ void G_NewGame(int volumeNum, int levelNum, int skillNum)
 
     ud.from_bonus    = 0;
     ud.last_level    = -1;
+    // The TC uses three separate maps for its opening. Resolve the
+    // campaign start before setting up the map, including on a dedicated host.
+    if (g_dukeConversion==DUKECONVERSION_SERIOUSTC && volumeNum==0 && levelNum==0
+        && !boardfilename[0] && (g_netServer || g_netClient || ud.multimode>1)
+        && (g_gametypeFlags[ud.m_coop] & GAMETYPE_COOP))
+        ud.m_level_number=levelNum=3;
     ud.level_number  = levelNum;
     ud.player_skill  = skillNum;
     ud.secretlevel   = 0;

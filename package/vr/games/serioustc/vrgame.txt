@@ -78,7 +78,7 @@ akimbo 1 script when DBPISTOLSSELECTED 1 pair 6479-6508
 # NETRICSA, the avatar choice of the intro and the TC's cutscenes / end screens are full-screen screens it draws itself:
 # they float in front like the menus (NETTIE.CON 2402 menucode: menutoggle; NETTIEINTROPROFILVAR; camerasprite;
 # secretendofgamemessage; D6CURSEDGAME, EFFECTORS.CON 3025+).
-screen when menutoggle not 0 when NETTIEINTROPROFILVAR 1 when camerasprite not -1 when secretendofgamemessage 1 when D6CURSEDGAME above 0
+screen when menutoggle not 0 when quoteridpic not -1 when NETTIEINTROPROFILVAR 1 when camerasprite not -1 when secretendofgamemessage 1 when D6CURSEDGAME above 0
 
 # NETRICSA is a key-driven list (NETTIE.CON 2402-2470 menucode: Move_Forward / Move_Backward, or a look up / down,
 # move the highlighted entry one step per press; Open chooses it; the TC zeroes walking while it is up). `list`: the
