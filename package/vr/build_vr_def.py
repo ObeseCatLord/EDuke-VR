@@ -318,7 +318,7 @@ def main():
                 # The two Disperser modes share HUD frames. Resolve the model by inventory icon.
                 pickup = {'electrifryer': 209, 'loverboy': 210, 'disperser': 224, 'penetrator': 230,
                           'chaingun': 221, 'bowlingbomb': 232, 'grenadelauncher': 231,
-                          'ionbow': 220, 'clusterpuck': 6957}.get(meta.stem.removeprefix('fury_'))
+                          'ionbow': 220, 'clusterpuck': 6957, 'wrecker': 17201}.get(meta.stem.removeprefix('fury_'))
                 if pickup is not None:
                     hud.append(f'pickup {pickup} {tile}')
             if game == 'amc' and record.get('pickup_tile') is not None:
@@ -330,6 +330,14 @@ def main():
         # `shield` line names) and the characters' own kick boots (rig `charboot CHARACTER TILE`).
         next_index = len(holds)
         gdir = pack_root / 'exports/eduke32/games' / game
+        if game == 'fury' and (gdir / 'ride' / 'chassis.md3').is_file():
+            ride = []
+            for part in ('chassis', 'bars', 'dash'):
+                tile = game_model_tile(next_index, game)
+                next_index += 1
+                model(gdir / 'ride' / (part+'.md3'), gdir / 'ride' / (part+'.png'), tile, 'vr_fury_'+part)
+                ride.append(str(tile))
+            gear_rig.append('bikemodel ' + ' '.join(ride))
         if (gdir / 'vr_shield.md3').is_file() and (gdir / 'vr_shield.png').is_file():
             tile = game_model_tile(next_index, game)
             next_index += 1

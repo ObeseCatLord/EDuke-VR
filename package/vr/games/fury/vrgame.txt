@@ -10,6 +10,7 @@ weapon 5 I_BOWLINGBOMB_PICKUP    # Bowling bombs
 weapon 6 I_GRENADELAUNCHER       # Disperser grenades
 weapon 7 I_PLASMACROSSBOW        # Ion Bow
 weapon 8 P_PUCK_PLACED           # Clusterpuck
+weapon 9 17201                   # Wrecker (Aftershock)
 # Quick Kick selects the baton in Fury. Keep the trigger on alternate fire.
 bind left_trigger Alt_Fire
 bind right_stickclick Alt_Fire

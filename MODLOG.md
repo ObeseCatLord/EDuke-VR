@@ -220,3 +220,12 @@ Synthesize senior review into docs/vr/PLAN.md with dispositions and test gates; 
 - Software Monado checks covered left-handed haptics, swing inputs in Demon Throne, contact in Ion Fury, close phone use and primary fire after changing levels.
 - With Steam disabled, the event logger registered World Tour's three cameos, commentary playback, hookah use and five kills from a single shot.
 - These checks used simulated poses. New changes still need physical headset verification. Development and testing assisted by Codex.
+
+## 2026-12-16 — v1.0.4
+
+- Steer the Road Ripper by gripping and turning the handlebars or using the stick.
+- Improved visibility of mod meshes with mixed face directions in VR and corrected reflected player orientation.
+- Reworked wrist readouts, softened HUD movement and adjusted widescreen menus and dialogue. Press X and Y together for Home on mod tip screens.
+- Improved grip poses and swing detection, corrected duplicate paired models and added a glow when the Demon Throne shield is blocking.
+- Updated the Serious Sam TC models and increased the size of the Loverboy. Added grip inspection and adjustment tools for mod authors.
+- Added co-op respawns near the death location with a safe fallback and a way to skip the Serious Sam TC opening sequence.

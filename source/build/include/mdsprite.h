@@ -137,6 +137,7 @@ typedef struct
     md3uv_t *uv;
     md3xyzn_t *xyzn;
     float *geometry;  // used by Polymer
+    bool xrTwoSided; // runtime only, after the disk header
 } md3surf_t;
 
 #define SIZEOF_MD3SURF_T (11*sizeof(int32_t) + 64*sizeof(char))
@@ -197,6 +198,7 @@ typedef struct
     // skinned hand; vertexCount must equal that surface's vertex count.
     vec3f_t const *vertices;
     int32_t vertexCount;
+    uint32_t litQuads[4]; // instrument mesh visibility bits, zero for ordinary models
     float guardGlow; // 0..1, sampled once for both eyes
 } md3drawcontext_t;
 #endif

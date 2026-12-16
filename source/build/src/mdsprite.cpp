@@ -1330,6 +1330,36 @@ static inline void quicksort(uint16_t *indexes, float *depths, int32_t first, in
 //--------------------------------------- MD3 LIBRARY BEGINS ---------------------------------------
 static void md3free(md3model_t *m);
 
+// Native MD3 triangles normally wind clockwise when viewed along the
+// outward normal. Some mods mix inverted sheets and interior surfaces
+// in one model. Preserve both views without rewriting the authored normals.
+static bool md3NeedsTwoSides(md3surf_t const &s)
+{
+    if (s.numframes < 1) return false;
+    double opposite = 0, total = 0;
+    for (int i = 0; i < s.numtris; ++i)
+    {
+        auto const *idx = s.tris[i].i;
+        if ((unsigned)idx[0] >= (unsigned)s.numverts || (unsigned)idx[1] >= (unsigned)s.numverts ||
+            (unsigned)idx[2] >= (unsigned)s.numverts) continue;
+        auto const &a = s.xyzn[idx[0]], &b = s.xyzn[idx[1]], &c = s.xyzn[idx[2]];
+        double const ux=b.x-a.x, uy=b.y-a.y, uz=b.z-a.z;
+        double const vx=c.x-a.x, vy=c.y-a.y, vz=c.z-a.z;
+        double dot = 0;
+        for (int j = 0; j < 3; ++j)
+        {
+            auto const &n = s.xyzn[idx[j]];
+            if (!(n.nlat | n.nlng)) continue;
+            double const polar=n.nlat*(6.283185307179586/255.), azimuth=n.nlng*(6.283185307179586/255.);
+            dot += ((uy*vz-uz*vy)*cos(azimuth) + (uz*vx-ux*vz)*sin(azimuth))*sin(polar)
+                 + (ux*vy-uy*vx)*cos(polar);
+        }
+        total += fabs(dot);
+        if (dot > 0) opposite += dot;
+    }
+    return opposite > total * .25;
+}
+
 static md3model_t *md3load(buildvfs_kfd fil)
 {
     int32_t i, surfi, ofsurf, offs[4], leng[4];
@@ -1468,6 +1498,7 @@ static md3model_t *md3load(buildvfs_kfd fil)
         maxmodelverts = max(maxmodelverts, s->numverts);
         maxmodeltris = max(maxmodeltris, s->numtris);
         maxtrispersurf = max(maxtrispersurf, s->numtris);
+        s->xrTwoSided = md3NeedsTwoSides(*s);
         ofsurf += s->ofsend;
     }
 
@@ -2399,6 +2430,8 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr, md3drawcontext
         if ((tspr->cstat&2) || sext->alpha > 0.f || pc[3] < 1.0f)
             buildgl_setEnabled(GL_BLEND); //else glDisable(GL_BLEND);
     }
+    bool const instruments=explicitContext && (ctx->litQuads[0]&1u);
+    if (instruments) pc[0]=pc[1]=pc[2]=1.f;
     if (explicitContext && ctx->guardGlow>0.f)
     {
         float const t=ctx->guardGlow;
@@ -2470,6 +2503,12 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr, md3drawcontext
 
         const md3surf_t *const s = &m->head.surfs[surfi];
 
+        if (xrSprite && !testCull)
+        {
+            if (s->xrTwoSided) buildgl_setDisabled(GL_CULL_FACE);
+            else buildgl_setEnabled(GL_CULL_FACE);
+        }
+
         v0 = &s->xyzn[cframe*s->numverts];
         v1 = &s->xyzn[nframe*s->numverts];
 
@@ -2494,7 +2533,11 @@ static int32_t polymost_md3draw(md3model_t *m, tspriteptr_t tspr, md3drawcontext
 
             for (i=s->numverts-1; i>=0; i--)
             {
-                if (deformed)
+                // Collapse inactive segments to degenerate triangles. This keeps the dashboard
+                // in the same depth-tested pass as the bike, including multiview and mirrors.
+                if (instruments && i<512 && !(ctx->litQuads[i/128] & (1u<<((i/4)%32))))
+                    fp = {0,0,0};
+                else if (deformed)
                     fp = deformed[i];
                 else
                 {

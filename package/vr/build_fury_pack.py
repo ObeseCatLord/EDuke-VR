@@ -175,6 +175,8 @@ def build(grp, assets, out, jobs, scratch):
     env.update(EDUKE32_VOXEL_PACK=str(stage), EDUKE32_VR_ASSETS=str(assets), PYTHONDONTWRITEBYTECODE='1',
                EDUKE32_GAME_FURY=str(grp.parent), EDUKE32_GAME_CACHE=str(scratch / 'gamecache'),
                EDUKE32_VOXEL_RELEASE='1')   # only the recipes marked finished (RELEASE = True)
+    with zipfile.ZipFile(grp) as game:
+        signature = 'ashock.def' if 'ashock.def' in game.namelist() else SIGNATURE
     chars = hand_chars()
     steps = 6
     run('build_recipes.py', [f'sets={GAME}'], stage, env, "modelling Ion Fury's weapons from its own voxels", 1, steps)
@@ -187,7 +189,7 @@ def build(grp, assets, out, jobs, scratch):
         f'solving the hand poses of {len(metas)} weapons', 3, steps)
     run('solve_supports.py', ['names=' + ','.join(metas)], stage, env, 'solving the off hand on the fore grips', 4, steps)
     info = {'name': PACK, 'title': TITLE, 'texture_filter': 'nearest', 'redistributable': False, 'standalone': True,
-            'only_game': GAME, 'game_overlays': {GAME: SIGNATURE}, 'builder_version': version(),
+            'only_game': GAME, 'game_overlays': {GAME: signature}, 'builder_version': version(),
             'source': f"Built on this machine by build_fury_pack.py from Ion Fury's own voxels in the player's "
                       f"fury.grp ({grp_identity(grp)}): for the player's own use, never redistributable"}
     for char in chars[1:]:

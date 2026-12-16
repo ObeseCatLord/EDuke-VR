@@ -67,6 +67,13 @@ voxel set. Either set can be picked in **Options > VR Setup > Models**.
 Ion Fury and Demon Throne also play in VR, with their own HUD, menus and weapons. Their HUD goes
 on your wrists, the weapon wheel shows their weapons, and your shots leave from your hand.
 
+For **Ion Fury: Aftershock**, point the launcher at the expansion's own folder containing
+`fury.grp` and `fury.grpinfo`, for example `./play-game.sh "/path/to/Ion Fury/Ion.Fury.Aftershock/game" vr`.
+The first launch builds the models from your local files. Switching between the base game and expansion
+can trigger a rebuild. On the Road Ripper, squeeze either or both grips near the handlebars and move
+one hand forward to turn. The turning stick also works. The dashboard shows Shelly's HP, speed, bike
+ammo and remaining boosts.
+
 **Easiest: put EDuke VR and your game and mod folders in one folder.** For example, unpack EDuke VR into
 `Games/EDuke VR/` and put (or link) `alien_armageddon_566/`, `demon_throne_303/`, `amcsquad_522/`, `awol/`, your
 Ion Fury folder and your Duke Nukem 3D folder (with `DUKE3D.GRP` and any add-on GRPs) inside it. In the game, the main menu's

@@ -151,7 +151,7 @@ def game_voxels(name):
             if zipfile.is_zipfile(grp):
                 with zipfile.ZipFile(grp) as z:
                     for info in z.infolist():
-                        if info.filename.lower().startswith('voxels/') and info.filename.lower().endswith('.kvx'):
+                        if info.filename.lower().startswith(('voxels/', 'voxels_dlc/')) and info.filename.lower().endswith('.kvx'):
                             (cache / Path(info.filename).name).write_bytes(z.read(info))
     return (cache, name) if any(cache.glob('*.kvx')) else None
 
@@ -202,6 +202,8 @@ def model(set_, name, pal=None):
     m.tiles = tiles
     if set_ in GAMES:
         m.game_voxels = game_voxels(set_)
+    if set_ == 'fury' and name == 'wrecker' and (not m.game_voxels or not (m.game_voxels[0]/'17201_WRECKER.kvx').exists()):
+        raise RuntimeError('Aftershock is not available')
     # an AA recipe built from AA's own voxels (`AAVOX`, recipes/aa/_aavox.py) skips the sprite trace when the AA
     # install is there (the user's rule: AA's own voxels where AA has them, the pickup sprite traced only where not)
     # (`AATRACE = <tile>`: a recipe that traces AA's pickup sprite itself with hand-set parts, _aavox.trace)
@@ -318,6 +320,9 @@ def build(set_, name, pal=None, vox_dir=None):
         Path(vox_dir).mkdir(parents=True, exist_ok=True)
         m.save_vox(Path(vox_dir) / f'{set_}_{name}.vox')
     k, marks, glow = m.export()
+    if set_ == 'fury' and name == 'wrecker' and (m.game_voxels[0]/'16083_ROADRIPPER.kvx').exists():
+        from road import build_ride
+        build_ride(m.game_voxels[0]/'16083_ROADRIPPER.kvx', Path('exports/eduke32/games/fury/ride'))
     opt = m.options
     con = contract(set_, name)
     spec = dict(kvx=None, fwd='-x', left='+y', up='-z', grip=marks['grip'], glow_mask=glow)

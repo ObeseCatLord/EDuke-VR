@@ -548,6 +548,7 @@ static VRGameProfile const &gameProfile()
                 }
             }
             if (!good) { LOG_F(WARNING,"vrgame.txt: weapon %d: unknown gamevar.",weapon.weapon); continue; }
+            if (FURY && weapon.weapon==9 && hash_find(&h_gamevars,"akira")<0) continue;
             if (weapon.key<0) weapon.key=weapon.weapon+1;
             if ((unsigned)weapon.weapon<MAX_WEAPONS && (unsigned)weapon.key-1<10u && profile.weapons.size()<256)
                 profile.weapons.push_back(weapon);
@@ -3409,6 +3410,14 @@ static void updateDeadPrompt()
 
 static uint8_t akimboKeys;
 static bool leftToggleHeld;
+static struct RideInput
+{
+    bool shown=false, grab[2]{};
+    float turn=0, zero[2]{};
+    double last=0;
+} ride;
+static bool steerRide(uint32_t *down, float stick, bool blocked);
+
 static void publishInput()
 {
     akimboKeys=0;
@@ -3534,7 +3543,12 @@ static void publishInput()
         updateWheel(gadgetWheel,wheelButtons,down[0]);
     }
     if (wheelOwnsStick || cursorOn) analog.dyaw=analog.dpitch=0;
-    if (float const snap=wheelOwnsStick || cursorOn ? 0.f : snapTurnDegrees())
+    if (steerRide(down,turn.x,wheelOwnsStick || cursorOn || follow))
+    {
+        analog.dyaw=std::lround(ride.turn*16383.f);
+        analog.dpitch=0;
+    }
+    else if (float const snap=wheelOwnsStick || cursorOn ? 0.f : snapTurnDegrees())
     {
         // One discrete body rotation per stick flick; re-arm near centre.
         static bool armed=true;
@@ -5084,6 +5098,7 @@ struct HandRig
     // worn shield ("shieldmodel TILE", model frame: the hand's grip, +X forward, +Y out of the back of the hand, +Z up).
     std::array<int,MaxCharacters> charBootTile=[]{ std::array<int,MaxCharacters> a; a.fill(-1); return a; }();
     int shieldTile=-1;
+    int bikeTile[3]={-1,-1,-1};
     bool charOnly=false;
     // A character's other looks (AMC Squad's per-episode outfits): "charlook CHARACTER SIDE TILE SKIN VAR MODE VALUE",
     // used instead of its own hands while gamevar VAR is / is not / is below / is above / has the bits VALUE.
@@ -5215,6 +5230,14 @@ static HandRig const *handRig()
             if (std::fscanf(file,"%d %d",&character,&tile)!=2) break;
             tile=XRTileFromFile(tile);
             if (character>=0 && character<HandRig::MaxCharacters && (unsigned)tile<MAXTILES) rig.charBootTile[character]=tile;
+        }
+        else if (!Bstrcmp(word,"bikemodel"))
+        {
+            int chassis, bars, dash;
+            if (std::fscanf(file,"%d%d%d",&chassis,&bars,&dash)!=3) break;
+            rig.bikeTile[0]=XRTileFromFile(chassis);
+            rig.bikeTile[1]=XRTileFromFile(bars);
+            rig.bikeTile[2]=XRTileFromFile(dash);
         }
         else if (!Bstrcmp(word,"shieldmodel"))
         {
@@ -6051,6 +6074,145 @@ static HandFrame heldModelFrame(WorldModelSample const &model)
 // Pose one hand's segments. Joint sources in priority order: the weapon hold
 // pose (fingers wrap the held model's grip), tracked XR_EXT_hand_tracking
 // joints, then a controller-button pose in the grip frame.
+// Mounted view in recentered tracking space (right, up, back). Coordinates
+// match the stem and grips in road.py. Head motion never steers the bike.
+static constexpr float BarSpan=.27f, BarLock=.53f;
+static constexpr XrVector3f BarHub={0.f,-.37f,-.46f};
+
+static XrVector3f barRotation(XrVector3f v)
+{
+    float const a=ride.turn*BarLock, c=std::cos(a), s=std::sin(a);
+    return {c*v.x-s*v.z,v.y,s*v.x+c*v.z};
+}
+
+static XrVector3f barEnd(unsigned side)
+{
+    auto v=barRotation({side ? BarSpan : -BarSpan,0,0});
+    return {BarHub.x+v.x,BarHub.y,BarHub.z+v.z};
+}
+
+static bool steerRide(uint32_t *down, float stick, bool blocked)
+{
+    auto const *p=g_player[myconnectindex].ps;
+    if (!FURY || !p || p->curr_weapon!=11 || p->dead_flag || !(p->gm&MODE_GAME)
+        || p->newowner>=0 || !recentered || !inputValid() || screenpeek!=myconnectindex)
+    {
+        ride={};
+        return false;
+    }
+    int const id=hash_find(&h_gamevars,"akira");
+    if (id<0 || !Gv_GetVar(id,p->i,myconnectindex))
+    {
+        ride={};
+        return false;
+    }
+    if (blocked || (p->gm&MODE_MENU) || ud.pause_on)
+    {
+        ride={};
+        return true;
+    }
+    double const now=meleeNow();
+    float const dt=ride.last>0 ? float(std::min(.1,std::max(0.,now-ride.last))) : .016f;
+    ride.last=now;
+    float demand=0;
+    unsigned count=0;
+    for (unsigned h=0;h<2;++h)
+    {
+        auto const &in=rawInput.hands[h];
+        bool const held=(down[h]&eduke_xr::ButtonGrip) && in.gripValid && validPose(in.gripPose);
+        if (!held || !ride.shown || !G_XRModelsEnabled())
+        {
+            ride.grab[h]=false;
+            continue;
+        }
+        auto const pos=in.gripPose.position;
+        auto const v=rotate(inverseYaw,{pos.x-origin.x,pos.y-origin.y,pos.z-origin.z});
+        auto const end=barEnd(h);
+        float const dx=v.x-end.x, dy=v.y-end.y, dz=v.z-end.z;
+        float const range=ride.grab[h] ? .36f : .18f;
+        if (dx*dx+dy*dy+dz*dz>range*range)
+        {
+            ride.grab[h]=false;
+            continue;
+        }
+        float const side=h ? 1.f : -1.f;
+        float const angle=std::atan2(side*(v.z-BarHub.z),std::max(.08f,side*v.x));
+        if (!ride.grab[h]) ride.zero[h]=angle-ride.turn*BarLock;
+        ride.grab[h]=true;
+        down[h]&=~eduke_xr::ButtonGrip;
+        demand+=(angle-ride.zero[h])/BarLock;
+        ++count;
+    }
+    if (count) demand/=count;
+    float const magnitude=std::max(0.f,(std::fabs(demand)-.07f)/.93f);
+    float const target=std::max(-1.f,std::min(1.f,stick+std::copysign(magnitude,demand)));
+    ride.turn+=(target-ride.turn)*(1.f-std::exp(-18.f*dt));
+    if (std::fabs(ride.turn)<.002f) ride.turn=0;
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_RIDE"))
+        LOG_F(INFO,"XR ride: shown=%d grips=%d,%d stick=%.3f turn=%.3f",int(ride.shown),int(ride.grab[0]),int(ride.grab[1]),stick,ride.turn);
+    return true;
+}
+
+static bool prepareRide(HandSegmentSample *parts, Camera const &body)
+{
+    auto const *p=g_player[myconnectindex].ps;
+    if (!ride.last || !p || p->curr_weapon!=11 || !FURY || !G_XRModelsEnabled() || !overlayEnabled()
+        || !recentered || !inputValid() || ud.overhead_on || ud.camerasprite>=0 || p->over_shoulder_on
+        || p->dead_flag || p->newowner>=0 || (p->gm&MODE_MENU) || screenpeek!=myconnectindex) return false;
+    auto const *rig=handRig();
+    if (!rig) return false;
+    TrackingToBuild build(body);
+    build.tracking=pitchRoll(nativePitch(body.horizon),body.roll);
+    auto const d=build.offset(BarHub);
+    for (int k=0;k<3;++k)
+    {
+        int const tile=rig->bikeTile[k];
+        if (tile<0 || md_tilehasmodel(tile,0)<0) return false;
+        auto &sample=parts[k];
+        auto &ctx=sample.context;
+        ctx.instance=123+k;
+        if (k==2)
+        {
+            // Quad order matches build_dash in road.py. Read the expansion's
+            // smoothed speed and boost reserve once, shared between eyes.
+            auto const value=[&](char const *name) {
+                int const var=hash_find(&h_gamevars,name);
+                return var>=0 ? int(Gv_GetVar(var,p->i,myconnectindex)) : 0;
+            };
+            auto const light=[&](unsigned q) { ctx.litQuads[q/32]|=1u<<(q%32); };
+            light(0);
+            int const speed=std::max(0,value("gradual_xvel")/2);
+            int const counters[]={speed,sprite[p->i].extra,p->ammo_amount[11]};
+            for (int row=0;row<3;++row)
+            {
+                int number=std::max(0,std::min(999,counters[row]));
+                for (int slot=2;slot>=0;--slot,number/=10)
+                    if (number || slot==2) light(1+30*row+10*slot+number%10);
+            }
+            for (int i=0;i<std::min(26,(speed+9)/10);++i) light(91+i);
+            int const boosts=value("p_bike_boost_num");
+            for (int i=0;i<std::min(3,boosts);++i) light(117+i);
+            if (sdlayer_getenv_cached("EDUKE32_XR_TEST_RIDE"))
+                LOG_F(INFO,"XR dash: speed=%d HP=%d ammo=%d boosts=%d",speed,counters[1],counters[2],boosts);
+        }
+        ctx.modelid=md_tilehasmodel(tile,0);
+        ctx.skinnum=tile2model[Ptile2tile(tile,0)].skinnum;
+        ctx.shade=min<int32_t>(sprite[p->i].shade,24);
+        ctx.modelToEye[0]=ctx.modelToEye[5]=ctx.modelToEye[10]=ctx.modelToEye[15]=1.f;
+        if (!md3_preflightcontext(&ctx)) return false;
+        sample.root={body.pos.x+int32_t(std::lround(d.x)),body.pos.y+int32_t(std::lround(d.y)),body.pos.z+int32_t(std::lround(d.z))};
+        sample.sector=body.sector;
+        sample.pivot={0,0,0};
+        XrVector3f const axes[3]={{0,0,-1},{-1,0,0},{0,1,0}};
+        for (int i=0;i<3;++i)
+        {
+            auto b=build.offset(k==1 ? barRotation(axes[i]) : axes[i]);
+            sample.basis[i]={b.x/64.f,b.y/64.f,b.z/64.f};
+        }
+    }
+    return true;
+}
+
 static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigned hand, Camera const &body,
                                     eduke_xr::Runtime *runtime, HandModelSample const *heldModel, int heldTile,
                                     bool support=false)
@@ -6097,7 +6259,23 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
     if (heldModel && !hold && !support && isFatTile(heldTile)) hold=fatHoldPose(*rig,hand);   // a solid pickup
     auto &wire=handWire[hand];
     HandJoints pinch;
-    if (hold && hold->weaponFrame)
+    if (ride.shown && ride.grab[hand] && rig->pose(hand,"fist"))
+    {
+        auto anchor=barEnd(hand);
+        auto mount=build;
+        mount.tracking=pitchRoll(nativePitch(body.horizon),body.roll);
+        auto const d=mount.offset(anchor);
+        wire.kind=VRHandFist;
+        wire.frame.root[0]=body.pos.x+d.x;
+        wire.frame.root[1]=body.pos.y+d.y;
+        wire.frame.root[2]=body.pos.z+d.z;
+        float const sign=hand ? 1.f : -1.f;
+        XrVector3f const gripAxes[3]={{0,sign,0},{0,0,1},{sign,0,0}};
+        for (int k=0;k<3;++k) wire.frame.axes[k]=mount.offset(barRotation(gripAxes[k]));
+        placeHandJoints(rig->pose(hand,"fist")->joints,false,wire.frame,roots,bases);
+        source="handlebar";
+    }
+    else if (hold && hold->weaponFrame)
     {
         // While this hand's trigger is held the index finger curls (eased over ~80 ms; the trigger
         // action is digital).
@@ -8809,6 +8987,7 @@ static bool weaponSegmentTileReceipt(int32_t tile,int32_t uniqueID,int32_t shade
 static uint32_t shieldDrawnFrame=~0u, bootDrawnFrame=~0u;
 static bool replacedHudTile(int32_t tile)
 {
+    if (ride.shown && tile>=17300 && tile<=17342) return true;
     auto const &profile=gameProfile();
     auto const listed=[tile](std::vector<int> const &tiles) { return std::find(tiles.begin(),tiles.end(),tile)!=tiles.end(); };
     auto const recent=[](uint32_t frame) { return frame!=~0u && g_frameCounter-frame<=2; };
@@ -8818,6 +8997,7 @@ static bool replacedHudTile(int32_t tile)
 }
 static bool profileHidesHudTiles()
 {
+    if (ride.shown) return true;
     auto const &profile=gameProfile();
     if (!profile.shield.hideTiles.empty() || !profile.kickTiles.empty()) return true;
     for (auto const &entry:profile.melee) if (!entry.hideTiles.empty()) return true;
@@ -12255,8 +12435,12 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         segments.reserve(MaxWorldModels);
         WorldModelSample *models[MaxWorldModels]{};
         unsigned modelCount=0, gripMask=0;
-        bool const exactWeapon=good && !fixtureTest && !wheel.open && prepareHandModel(handModel);
-        bool const weaponModel=exactWeapon || (good && !fixtureTest && !wheel.open && prepareHandModelFallback(handModel,body,runtime));
+        HandSegmentSample bike[3];
+        ride.shown=good && !fixtureTest && !wheel.open && prepareRide(bike,body);
+        if (ride.shown)
+            for (auto &part:bike) models[modelCount++]=&part;
+        bool const exactWeapon=!ride.shown && good && !fixtureTest && !wheel.open && prepareHandModel(handModel);
+        bool const weaponModel=exactWeapon || (!ride.shown && good && !fixtureTest && !wheel.open && prepareHandModelFallback(handModel,body,runtime));
         heldModelShown=weaponModel;
         if (weaponModel) models[modelCount++]=&handModel;
         // Akimbo: the off hand's gun (the same single-gun model), drawn while the weapon hand's is.
@@ -12272,7 +12456,7 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         // Another game's 2D weapon sprites draw the character's own arms (AMC Squad, Demon Throne, A.W.O.L., Ion
         // Fury): while its weapon has no model and the game draws that sprite, the hand holding it has no VR mesh
         // (no second pair of arms); with a model, VR hands and the model.
-        bool const spriteArms=!weaponModel && !wheel.open && otherGame() && weaponSpriteSeen
+        bool const spriteArms=!ride.shown && !weaponModel && !wheel.open && otherGame() && weaponSpriteSeen
             && g_frameCounter-weaponSpriteFrame<=2 && g_frameCounter-weaponCardFrame<=2 && !nativeWeaponHidden() && !fistMode();
         if (spriteArms!=lastSpriteArms && sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
             LOG_F(INFO,"OpenXR 2D weapon arms: %s (weapon %d).",spriteArms ? "the game's sprite, no VR hand mesh on the weapon hand" : "VR hands",
@@ -12296,7 +12480,7 @@ bool G_XRDrawRooms(int32_t smoothRatio)
         bool const holdingTestHidden=sdlayer_getenv_cached("EDUKE32_XR_TEST_HIDE_HELD_HAND") && G_XRSightsAimed();
         for (unsigned hand=0;hand<2 && good && !fixtureTest;++hand)
         {
-            if ((cardHand || spriteArms) && int(hand)==aimHand()) continue;
+            if (!ride.shown && (cardHand || spriteArms) && int(hand)==aimHand()) continue;
             if (cardHand && akimboActive() && int(hand)==akimboOffHand()) continue;   // akimbo: a card in each hand
             if (holdingTestHidden && weaponModel && int(hand)==aimHand()) continue;
             bool const holding=weaponModel && int(hand)==aimHand();
