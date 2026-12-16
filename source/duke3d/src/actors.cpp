@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "colmatch.h"
 #include "duke3d.h"
 #include "vrshoot.h"
+#include "dukeawards.h"
 #include "input.h"
 #include "microprofile.h"
 #include "screens.h"
@@ -293,6 +294,7 @@ void A_RadiusDamageObject_Internal(int const spriteNum, int const otherSprite, i
             }
 
             dmgActor.htowner = pSprite->owner;
+            DukeAwards::damage(otherSprite,spriteNum);
         }
     }
 }
@@ -301,6 +303,7 @@ void A_RadiusDamageObject_Internal(int const spriteNum, int const otherSprite, i
 
 void A_RadiusDamage(int const spriteNum, int const blastRadius, int const dmg1, int const dmg2, int const dmg3, int const dmg4)
 {
+    DukeAwards::Attack blast(g_player[myconnectindex].ps && sprite[spriteNum].owner==g_player[myconnectindex].ps->i,spriteNum);
     // Allow checking for radius damage in EVENT_DAMAGE(SPRITE/WALL/FLOOR/CEILING) events.
     decltype(ud.returnvar) const parms = { blastRadius, dmg1, dmg2, dmg3, dmg4 };
     Bmemcpy(ud.returnvar, parms, sizeof(parms));

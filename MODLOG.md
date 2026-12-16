@@ -212,3 +212,11 @@ Synthesize senior review into docs/vr/PLAN.md with dispositions and test gates; 
 * Checked the nine main map loads with server commands and two public-network client connections to an ARM64 dedicated server. The campaign still needs end-to-end human playtesting. No physical headset validation in this pass.
 * Built the platform bundles separately from the unchanged shared voxel asset. Development and testing assisted by Codex.
 * Follow-up Dunes check reproduced a stuck camera when the nearest player changed. Bound the camera to its viewer, synchronized its movement lock, and checked that the VR player could move away while both clients reported a released camera.
+
+## 2026-12-15 — VR interactions and Steam events
+
+- Held models now trace map geometry independently of shot collisions. A stationary Ion Fury controller near a spawned enemy previously produced 18 frames of stepped pullback. The repeat produced none.
+- Both eyes use the same head heading for the local reflection. Tested facing a mirror while rotating the controller in Ion Fury.
+- Software Monado checks covered left-handed haptics, swing inputs in Demon Throne, contact in Ion Fury, close phone use and primary fire after changing levels.
+- With Steam disabled, the event logger registered World Tour's three cameos, commentary playback, hookah use and five kills from a single shot.
+- These checks used simulated poses. New changes still need physical headset verification. Development and testing assisted by Codex.

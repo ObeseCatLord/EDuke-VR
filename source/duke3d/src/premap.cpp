@@ -29,6 +29,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "sbar.h"
 #include "vr.h"
 #include "vrshoot.h"
+#include "dukeawards.h"
 
 #include "vfs.h"
 
@@ -2320,6 +2321,10 @@ int G_EnterLevel(int gameMode)
     Bmemcpy(currentboardfilename, boardfilename, BMAX_PATH);
 
     G_CheckIfStateless();
+    DukeAwards::enterLevel();
+#ifdef USE_OPENXR
+    G_VRResetLevelFan();
+#endif
 
     for (int TRAVERSE_CONNECT(i))
     {

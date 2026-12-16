@@ -988,7 +988,7 @@ int S_PlaySound(int num)
     {
         DLOG_F(INFO, "Caching sound #%d (%s)", sndnum, g_sounds[sndnum]->filename);
 #else
-    if ((unsigned)sndnum < (unsigned)g_highestSoundIdx && g_sounds[sndnum]->ptr == nullptr && g_sounds[sndnum]->filename)
+    if (S_SoundIsDefined(sndnum) && g_sounds[sndnum]->ptr == nullptr && g_sounds[sndnum]->filename)
     {
         LOG_F(WARNING, "Sound #%d (%s) not precached!", sndnum, g_sounds[sndnum]->filename);
 #endif

@@ -24,6 +24,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 
 #include "duke3d.h"
 #include "vrshoot.h"
+#include "dukeawards.h"
+#include "communityapi.h"
 #include "input.h"
 
 // PRIMITIVE
@@ -2569,6 +2571,7 @@ void A_DamageObject_Duke3D(int spriteNum, int const dmgSrc)
             actor[spriteNum].htextra += sprite[dmgSrc].extra;
             actor[spriteNum].htang    = sprite[dmgSrc].ang;
             actor[spriteNum].htowner  = sprite[dmgSrc].owner;
+            DukeAwards::damage(spriteNum,dmgSrc);
 
             if(A_CheckSpriteFlags(spriteNum, SFLAG_DAMAGEEVENT))
                 VM_OnEventWithReturn(EVENT_POSTDAMAGESPRITE, dmgSrc, -1, spriteNum);
@@ -2657,6 +2660,7 @@ void A_DamageObject_Generic(int spriteNum, int const dmgSrc)
                 actor[spriteNum].htextra += sprite[dmgSrc].extra;
                 actor[spriteNum].htang    = sprite[dmgSrc].ang;
                 actor[spriteNum].htowner  = sprite[dmgSrc].owner;
+                DukeAwards::damage(spriteNum,dmgSrc);
 
                 if(A_CheckSpriteFlags(spriteNum, SFLAG_DAMAGEEVENT))
                     VM_OnEventWithReturn(EVENT_POSTDAMAGESPRITE, dmgSrc, -1, spriteNum);
@@ -3383,6 +3387,61 @@ static int32_t our_neartag_blacklist(int32_t spriteNum)
            || sprite[spriteNum].picnum == APLAYER;
 }
 
+// Fury checks a per-actor flag before handling Use. Prefer a nearby visible
+// switch on the support-hand ray, even when the eye ray passes over it.
+static int G_VRNearbySwitch(int player, int angle)
+{
+    auto const p=g_player[player].ps;
+    int const flag=hash_find(&h_gamevars,"actor_switch");
+    int const usable=hash_find(&h_gamevars,"actor_switch_usable");
+    if (flag<0 || usable<0 || !(aGameVars[usable].flags & GAMEVAR_PERACTOR)) return -1;
+    int best=-1, score=INT32_MAX;
+    int const co=sintable[(angle+512)&2047], si=sintable[angle&2047];
+    for (int stat : {STAT_ACTOR,STAT_ZOMBIEACTOR,STAT_DEFAULT,STAT_STANDABLE})
+        for (int i=headspritestat[stat];i>=0;i=nextspritestat[i])
+        {
+            auto const &s=sprite[i];
+            int const dx=s.x-p->pos.x, dy=s.y-p->pos.y;
+            if (klabs(dx)>512 || klabs(dy)>512 || !s.xrepeat || !s.yrepeat || (s.cstat & CSTAT_SPRITE_INVISIBLE)) continue;
+            int const along=mulscale14(dx,co)+mulscale14(dy,si);
+            int const side=klabs(mulscale14(dy,co)-mulscale14(dx,si));
+            if (along<0 || along>512 || side>80+along/4 || along+side*3>=score || Gv_GetVar(flag,i,player)!=1) continue;
+            int const height=tilesiz[s.picnum].y*s.yrepeat*4;
+            int const z=s.z-((s.cstat & CSTAT_SPRITE_YCENTER) ? 0 : height/2);
+            if (klabs(z-p->pos.z)>(48<<8) || !cansee(p->pos.x,p->pos.y,p->pos.z,p->cursectnum,s.x,s.y,z,s.sectnum)) continue;
+            best=i; score=along+side*3;
+        }
+    if (best>=0)
+    {
+        Gv_SetVar(usable,1,best,player);
+        if (std::getenv("EDUKE32_XR_TEST_USE"))
+            LOG_F(INFO,"VR switch use: tile=%d sprite=%d.",sprite[best].picnum,best);
+    }
+    return best;
+}
+
+// Short, symmetric retries only after the normal Use ray missed. Back up the
+// origin inside this sector so flush wall switches remain in front of the ray.
+bool G_VRCloseUse(int player, int angle, int16_t &sect, int16_t &wallNum, int16_t &spr, int32_t &dist)
+{
+    auto const p=g_player[player].ps;
+    if (G_VRUseAngle(player,-1)<0 || unsigned(p->cursectnum)>=unsigned(numsectors)) return false;
+    for (int back : {0,96,192,288})
+    {
+        int const x=p->pos.x-mulscale14(back,sintable[(angle+512)&2047]);
+        int const y=p->pos.y-mulscale14(back,sintable[angle&2047]);
+        if (back && (!inside(x,y,p->cursectnum) ||
+            !cansee(x,y,p->pos.z,p->cursectnum,p->pos.x,p->pos.y,p->pos.z,p->cursectnum))) continue;
+        for (int delta : {0,-48,48,-96,96,-160,160})
+            for (int z : {0,ZOFFSET3,ZOFFSET2})
+            {
+                neartag(x,y,p->pos.z+z,p->cursectnum,(angle+delta)&2047,&sect,&wallNum,&spr,&dist,416+back,1,our_neartag_blacklist);
+                if (sect>=0 || wallNum>=0 || spr>=0) { dist=std::max(0,dist-back); return true; }
+            }
+    }
+    return false;
+}
+
 static void G_ClearCameras(DukePlayer_t *p)
 {
     G_ClearCameraView(p);
@@ -3397,12 +3456,15 @@ static void G_ClearCameras(DukePlayer_t *p)
 // Multiplayer clients: sectors whose one-time trigger (secret, exit, one-shot sound) already fired
 // here this level. The server's world updates restore a trigger until the server clears it too,
 // which must not fire it again (a restarting sound every update).
+#include "dukeawards.inc"
+
 static uint8_t g_clientSectorFired[(MAXSECTORS+7)>>3];
 
 void P_ResetClientSectorTriggers(void) { Bmemset(g_clientSectorFired, 0, sizeof(g_clientSectorFired)); }
 
 void P_CheckSectors(int playerNum)
 {
+    DukeAwards::look(playerNum);
     auto const pPlayer = g_player[playerNum].ps;
 
     if (pPlayer->cursectnum > -1)
@@ -3426,6 +3488,11 @@ void P_CheckSectors(int playerNum)
                 pSector->lotag = 0;
                 P_DoQuote(QUOTE_FOUND_SECRET, pPlayer);
                 pPlayer->secret_rooms++;
+                if (!FURY && playerNum==myconnectindex && !ud.recstat)
+                {
+                    communityapiUnlockAchievement("ACH_FIND_ONE_SECRET");
+                    communityapiDukeProgress("STAT_SECRETS_FOUND",1,70,"ACH_FIND_SECRETS");
+                }
                 return;
 
             case UINT16_MAX:
@@ -3507,6 +3574,9 @@ void P_CheckSectors(int playerNum)
 
         // VR: use where the off hand points (its yaw rides the hand shot sample).
         int const useAng = G_VRUseAngle(playerNum, fix16_to_int(pPlayer->q16ang));
+        if (DukeAwards::use(playerNum,useAng)) return;
+        if (FURY && pPlayer->newowner<0 && G_VRUseAngle(playerNum,-1)>=0 && G_VRNearbySwitch(playerNum,useAng)>=0)
+            return;
         int wallDist = P_FindWall(pPlayer, &foundWall, useAng);
 
         if (foundWall >= 0 && wallDist < 1280 && wall[foundWall].overpicnum == MIRROR)
@@ -3565,6 +3635,9 @@ void P_CheckSectors(int playerNum)
                 nearSector = -1;
             }
         }
+
+        if (pPlayer->newowner == -1 && nearSprite == -1 && nearSector == -1 && nearWall == -1)
+            G_VRCloseUse(playerNum,intang,nearSector,nearWall,nearSprite,nearDist);
 
         if (pPlayer->newowner == -1 && nearSprite == -1 && nearSector == -1 && nearWall == -1)
         {

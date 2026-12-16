@@ -21,6 +21,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 //-------------------------------------------------------------------------
 
 #include "cheats.h"
+#include "communityapi.h"
 
 #include "duke3d.h"
 #include "osdcmds.h"
@@ -411,6 +412,8 @@ void G_DoCheats(void)
             }
 
             {
+                if (!FURY && !ud.recstat && !consoleCheat && unsigned(cheatNum)<NUMCHEATCODES)
+                    communityapiUnlockAchievement("ACH_USE_CHEAT_CODE");
                 switch (cheatNum)
                 {
                 case CHEAT_WEAPONS:

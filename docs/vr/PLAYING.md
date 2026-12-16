@@ -503,7 +503,12 @@ hand points, on the surface it meets.
 VR Setup **Monke movement** (`vr_monke`, off by default) lets you move like in Gorilla Tag or Ancient
 Dungeon VR: put a hand on the floor, a wall or the ceiling and it holds on there; move it and your body
 moves the other way. Push down on the floor to rise, pull yourself along walls, and let go while moving
-to fling yourself, as high as a normal Duke jump with a strong push. The stick still moves you, at 20%.
+to fling yourself. A strong floor push gives roughly 10% more height than the current game's
+normal jump. When you push off from a crouch, the lift compensates for your lower starting position
+so you can reach the same ledges. Ion Fury still has a shorter jump than Duke. Lighter pushes give
+lower jumps.
+Holding still before release lets the push fade. Turning or losing tracking releases the grip
+without launching you. The stick still moves you at 20% speed.
 It is off while you are dead, swimming, on the jetpack, in a security camera or a menu.
 
 In multiplayer it works only where the server allows it: `mp_monke 1` (default) on the server allows it,

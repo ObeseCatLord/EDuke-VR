@@ -9,11 +9,12 @@ shots leave from the weapon hand, as before). With Both hands, while a weapon th
   (which of its two guns it is firing), on the client and on a multiplayer server alike;
 - **each gun has its own crosshair** (the game's crosshair drawn a second time where the off hand points) and its own
   laser (`vr_laser`);
-- **the left trigger fires too** (it presses Fire, or the profile's `trigger` function, instead of its usual mighty
-  foot; with VR Setup > Left trigger: Alt fire, `vr_lefttrigger 1`, the left trigger keeps alt fire unless the line names
-  the left gun's own key with `trigger`, because Ion Fury raises and lowers its second SMG with alt fire); the game
-  still fires the pair its own way (see the table: none of the surveyed weapons has a
-  separate key per gun except AMC's dual shotguns, whose left gun is on AMC's secondary fire);
+- **Ion Fury in single player** uses the first alt-fire press to raise the second Penetrator. Release it, then
+  squeeze either trigger separately or both together. Right stick click still toggles dual wield with the default
+  bindings. Each gun uses its own firing cycle and muzzle flash. Both draw from the same ammo pool.
+- **Other profiles** keep dedicated secondary keys where configured. Native paired bursts can fire from one
+  hand at a time. Mods that script a pair of shots on one input still control their shot count and ammo costs.
+  A network client retains the original shared-fire input for compatibility with existing servers.
 - the off hand's other jobs pause: two-handed aiming, AMC's off-hand loadout melee.
 
 Only weapons that really are one gun per hand are akimbo. **Duke's Devastator is not**: it is one weapon with two pods
@@ -81,9 +82,8 @@ HUD tiles that show both guns in one image, cut between the guns in sprite mode 
 - **3D models** (a held model exists, `vr_models 1`): the off hand draws the same model as the weapon hand (each gun of
   the surveyed weapons is one gun; the mods' held models are mapped from their HUD tiles), posed and resolved against
   walls like the weapon hand's (`prepareOffWeaponVisual`), with the hand rig's hold on it. Each moves with its own hand.
-  It plays the weapon hand's animation frame (the games keep one weapon counter; the left gun's recoil is not its own
-  in 3D; the sprite cards do show each gun's own frames). Only Alien Armageddon has held models for akimbo weapons (its
-  HUD-mapped pistol); Ion Fury, Demon Throne and AMC Squad have none, so their guns are always sprite cards.
+  Each gun tracks its own shot time. The two Penetrators share HUD artwork and use separate muzzle flashes.
+  Equipped models keep their slots even when occlusion or a tracking gap prevents drawing a frame.
 - **Sprites** (no model, or `vr_models 0`): every sprite the game draws for its weapon that frame is held back, measured
   (where it would land on the screen, `polymost_xrBoundsOnly`) and drawn again into the card of its side: sprites left
   of the screen centre into the left hand's card, the others into the right's. Each gun's own frames (firing, recoil,
@@ -122,7 +122,7 @@ the shot logs are kept in `work/akimbo/evidence/` (not in git).
 
 | Game / weapon | Scene | Result |
 |---|---|---|
-| Ion Fury, two Penetrators, single player | `akimbo-fury.json` | Fire: 6 shots `gun=right hand=weapon` (native), 6 `gun=left hand=off` (script, 4 tics later). Sprite cards: each SMG (tiles 6007/6029) in its own hand, both firing; moving the hands moves each SMG on its own; bullet impacts in two places, one per hand. |
+| Ion Fury, two Penetrators, earlier paired-fire implementation | `akimbo-fury.json` | Fire: 6 shots `gun=right hand=weapon` (native), 6 `gun=left hand=off` (script, 4 tics later). Sprite cards: each SMG (tiles 6007/6029) in its own hand, both firing; moving the hands moves each SMG on its own; bullet impacts in two places, one per hand. |
 | Ion Fury, co-op (dedicated server + 1 bot) | `mp-akimbo-fury.json` | Server log: 36 `VR akimbo shot: player=1 ... gun=left hand=off` and 36 `gun=right hand=weapon` (the server fires the second SMG from the left hand, `sync`); client capture: two impact clusters, each with its own crosshair. |
 | Alien Armageddon, Duke's dual pistols (`dukeupgrades[1]` 4) | `akimbo-aa.json` | 12 right (native) / 11 left (script) shots; right offset 202,157 direction +10825 sideways, left 202,-157 direction -10825: mirror images. Models: the pistol model in each hand; sprites (`vr_models 0`): each pistol sprite (tile 2524) in its hand with its own muzzle-flash frame. |
 | Demon Throne, dual revolvers | `akimbo-dt.json` | 8 right (native) / 8 left (script at kickback 8) shots, directions 40 degrees apart about the body's forward. Sprite cards (tile 2680 twice) move with each hand. (The revolvers render dark: the scene forces DT's intro `cutscene` off, which leaves the player sprite's shade dark; the flat mirror shows them dark too.) |

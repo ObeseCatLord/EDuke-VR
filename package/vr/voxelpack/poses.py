@@ -533,8 +533,8 @@ def solve_hold(tris, palm, axis, hold_cfg, trigger=None):
     return ang, root, info
 
 
-def hold_records(md3_path, meta):
-    tris, tags = weapon_tris(md3_path)
+def hold_records(md3_path, meta, mesh_reader=weapon_tris):
+    tris, tags = mesh_reader(md3_path)
     axis = np.array(meta['grip_axis_author'])
     cfg = meta.get('hold') or {}
     trigger = trigger_target(meta)

@@ -12,7 +12,7 @@ struct ShotState
     VRShotInput input; uint32_t at=0; bool blocked=true; int usedThrow=-1; int32_t usedThrowClock=0;
     // The swing as the game last saw it, kept for `latch` of the game's own tics from its arrival
     // (G_VRMeleePressInput): a client that stalls or stops sending it early still gets its hit frame.
-    VRMeleeInput swing; int swingTics=0; int swingSequence=-1;
+    VRMeleeInput swing, swingStart; int swingTics=0; int swingSequence=-1;
     bool offShot=false;   // inside an akimbo shot that leaves from the off hand (G_VRAkimboScope)
     // Revolver fanning: the last valid sample's fan block and aim, kept across a slow client's placeholder samples
     // (a client sends an empty one when its own is stale): the fan is a held state, not a shot.
@@ -72,6 +72,8 @@ bool G_VRValidateShot(VRShotInput const &input)
     auto const &a=input.akimbo;
     if ((a.rules & ~VRAkimboRules) || (a.flags & ~VRAkimboFlags)) return false;
     if ((a.rules & VRAkimboVar) ? (a.var<0 || a.var>=MAXGAMEVARS) : (a.var!=-1 || a.value)) return false;
+    if ((a.flags & (VRAkimboLeft|VRAkimboRight)) && !(a.flags & VRAkimboSplit)) return false;
+    if ((a.flags & VRAkimboSplit) && (!(a.flags & VRAkimboOffValid) || !a.rules)) return false;
     if (a.flags & VRAkimboOffValid)
     {
         int64_t const ax=a.offset[0], ay=a.offset[1], az=a.offset[2];
@@ -183,6 +185,35 @@ bool G_VRAkimboActive(int player)
     auto const &a=shots[player].input.akimbo;
     return a.rules && (a.flags & VRAkimboOffValid);
 }
+bool G_VRAkimboSingle(int player)
+{
+    if (!G_VRAkimboActive(player)) return false;
+    int const flags=shots[player].input.akimbo.flags;
+    return (flags & VRAkimboSplit) && (flags & (VRAkimboLeft|VRAkimboRight))!=(VRAkimboLeft|VRAkimboRight);
+}
+
+void G_VRAkimboAfterInput(int player)
+{
+#ifndef EDUKE32_STANDALONE
+    if (!FURY || !G_VRAkimboActive(player)) return;
+    auto const p=g_player[player].ps;
+    auto const flags=shots[player].input.akimbo.flags;
+    if (!(flags & VRAkimboSplit) || p->curr_weapon!=3 || unsigned(p->i)>=MAXSPRITES) return;
+    int const other=hash_find(&h_gamevars,"kickback_other");
+    if (other<0 || Gv_GetVarByLabel("other_smg_toggle",0,p->i,player)!=1) return;
+    // The stock script queues frame 1 from the primary cycle. Replace only
+    // that start request. CON still advances the burst, ammo and reload.
+    int const frame=Gv_GetVar(other,p->i,player);
+    if (frame!=0 && frame!=1) return;
+    bool const press=(flags & VRAkimboLeft) && G_VRShotCanFire(player) && !p->weapon_pos &&
+        !p->holster_weapon && !p->dead_flag && sprite[p->i].extra>0 && p->newowner<0 &&
+        !(p->gm & (MODE_MENU|MODE_TYPE)) && p->kickback_pic<7 && p->ammo_amount[3]>=2 &&
+        Gv_GetVarByLabel("other_smg",0,p->i,player)>0 && !Gv_GetVarByLabel("weapon3_delay",0,p->i,player);
+    if (frame!=int(press)) Gv_SetVar(other,int(press),p->i,player);
+#else
+    UNREFERENCED_PARAMETER(player);
+#endif
+}
 G_VRAkimboScope::G_VRAkimboScope(int playerNum, int tile)
 {
 #ifndef EDUKE32_STANDALONE
@@ -196,9 +227,15 @@ G_VRAkimboScope::G_VRAkimboScope(int playerNum, int tile)
     if ((a.rules & VRAkimboScript) && !native) isLeft=true;
     if ((a.rules & VRAkimboVar) && unsigned(a.var)<unsigned(g_gameVarCount) && unsigned(p->i)<MAXSPRITES
         && Gv_GetVar(a.var,p->i,playerNum)==a.value) isLeft=true;
+    // Shared-fire profiles use the selected hand for a single-trigger cycle.
+    // Profiles with a dedicated secondary key retain the mod's shot rules.
+    if (!FURY && (a.flags & VRAkimboSplit))
+    {
+        int const keys=a.flags & (VRAkimboLeft|VRAkimboRight);
+        if (keys==VRAkimboLeft || keys==VRAkimboRight) isLeft=keys==VRAkimboLeft;
+    }
     player=playerNum; left=isLeft;
-    // The left gun is in the off hand when the off hand is the left one (right-handed aiming), else in the weapon hand.
-    shots[playerNum].offShot=isLeft==bool(a.flags & VRAkimboOffLeft);
+    shots[playerNum].offShot=isLeft; // Split trigger flags and script cycles are logical roles.
     if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
     {
         auto const e=effectiveInput(playerNum);
@@ -532,9 +569,22 @@ bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sect, int &angle, int &
     // The swept hit volume: the whole held model (front/back of the grip, radius), at least the game's
     // own reach in front of the hand, swept from the swing's start axis to where it ended.
     double const front=std::max<double>(m.front*VRMeleeVolumeStep,range>0 ? range : 1024);
-    double const back=m.back*VRMeleeVolumeStep, radius=std::max(16.,double(m.radius*VRMeleeVolumeStep));
+    // Cover the displacement between successive game ticks as well as the rendered volume.
+    double const back=m.back*VRMeleeVolumeStep, radius=std::max(24.,double(m.radius*VRMeleeVolumeStep))
+        +std::min(64.,double(m.speed)*1.6);
     Vec const origin={double(position.x),double(position.y),position.z/16.};
     Vec const from=axis(m.from), to=axis(m.to);
+    // The hit frame can follow the grip crossing the target. Reconstruct
+    // that motion from the same validated sequence on client and server.
+    auto const &st=shots[player];
+    auto const &first=st.swingStart;
+    Vec travel{};
+    if (!clamped && st.swingSequence==m.sequence && st.swingTics>0)
+    {
+        travel={double(first.origin[0]-m.origin[0]),double(first.origin[1]-m.origin[1]),(first.origin[2]-m.origin[2])/16.};
+        double const len=std::sqrt(dot(travel,travel));
+        if (len>384.) travel=travel*(384./len);
+    }
     int best=-1; double bestT=2., bestDistance=1e18; Vec bestPoint{};
     for (int stat=0;stat<MAXSTATUS;++stat)
     {
@@ -553,20 +603,22 @@ bool G_VRMeleeAim(int player, vec3_t &position, int16_t &sect, int &angle, int &
             double const reach=radius+std::max(32,spr.clipdist<<2);
             // Quick reject: the sprite is out of every axis's reach.
             double const dx=spr.x-origin.x, dy=spr.y-origin.y;
-            if (dx*dx+dy*dy>(front+reach)*(front+reach)) continue;
-            for (int k=0;k<=8;++k)
+            if (dx*dx+dy*dy>(front+reach+384.)*(front+reach+384.)) continue;
+            for (int k=0;k<=24;++k)
             {
-                double const t=k/8.;
+                double const t=k/24.;
                 Vec d=from*(1.-t)+to*t;
                 double const l=std::sqrt(dot(d,d));
                 if (l<1e-6) continue;
                 d=d*(1./l);
                 double sa, sb;
-                double const distance=segmentDistance(origin-d*back,origin+d*front,q0,q1,sa,sb);
+                Vec const grip=origin+travel*(1.-t);
+                double const distance=segmentDistance(grip-d*back,grip+d*front,q0,q1,sa,sb);
                 if (distance>reach) continue;
                 Vec const point=q0+(q1-q0)*sb;
                 if (!cansee(position.x,position.y,position.z,sect,spr.x,spr.y,int32_t(point.z*16.),spr.sectnum)) continue;
                 double const along=std::sqrt(dot(point-origin,point-origin));
+                if (along>front+reach) continue;
                 if (t<bestT-1e-6 || (std::fabs(t-bestT)<1e-6 && along<bestDistance))
                 { best=i; bestT=t; bestDistance=along; bestPoint=point; }
                 break;
@@ -818,7 +870,7 @@ void G_VRMeleePressInput(int player, input_t &input)
     // The latched swing: a new one is kept for its `latch` tics from now; the same one refreshes it (its arc).
     if ((m.flags & VRMeleeMode) && (m.flags & VRMeleeSwing) && G_VRShotValid(player))
     {
-        if (m.sequence!=state.swingSequence) { state.swingSequence=m.sequence; state.swingTics=std::max<int>(m.latch,12); }
+        if (m.sequence!=state.swingSequence) { state.swingSequence=m.sequence; state.swingStart=m; state.swingTics=std::max<int>(m.latch,12); }
         state.swing=m;
     }
     if (state.swingTics>0) --state.swingTics;
@@ -952,7 +1004,7 @@ bool G_VRFanVolleyAim(int playerNum, vec3_t const &origin, vec3_t &direction)
     auto const f=fanBlock(playerNum);
     if (!f) return false;
     auto &aim=fanAims[playerNum];
-    if (!aim.pending || !aim.angSet || int32_t(lockclock)-aim.at>4*TICSPERFRAME || fanState(playerNum,*f)>0) return false;
+    if (!aim.pending || !aim.angSet || int32_t(lockclock)<aim.at || int32_t(lockclock)-aim.at>4*TICSPERFRAME || fanState(playerNum,*f)>0) return false;
     auto const p=g_player[playerNum].ps;
     if ((unsigned)p->cursectnum>=(unsigned)numsectors) return false;
     // Where the script aimed the view: from the eye along its angle and horizon, to what that ray meets.
@@ -1043,11 +1095,24 @@ void playerVarsLoad(int player)
 // A player who left, joined or respawned starts from the reset values; -1: everyone (a new level, a disconnect).
 static void playerVarsForget(int player)
 {
+    if (player<0) { for (auto &aim:fanAims) aim={}; }
+    else if (unsigned(player)<MAXPLAYERS) fanAims[player]={};
     auto &pv=playerVars;
     if (player<0) { pv.owner=-1; for (auto &seeded:pv.seeded) seeded=false; return; }
     if ((unsigned)player>=MAXPLAYERS) return;
     pv.seeded[player]=false;
     if (pv.owner==player) pv.owner=-1;   // the live values are that player's: never saved back for them
+}
+
+// A map transition invalidates sprite indices even in single player,
+// where the per-player co-op copies are never loaded.
+void G_VRResetLevelFan()
+{
+    if (!FURY) return;
+    if (!playerVars.ready) playerVarsSetup();
+    for (int id:playerVars.vars) aGameVars[id].global=aGameVars[id].defaultValue;
+    for (int id:playerVars.arrays)
+        for (int i=1;i<aGameArrays[id].size;++i) aGameArrays[id].pValues[i]=-1;
 }
 
 void G_VRPlayerVarsEnter(int playerNum)

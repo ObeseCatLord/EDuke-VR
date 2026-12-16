@@ -46,7 +46,10 @@ struct VRAkimboInput
 // uzi); Var: while a gamevar has a value.
 constexpr uint8_t VRAkimboBurst=1, VRAkimboScript=2, VRAkimboVar=8, VRAkimboRules=VRAkimboBurst|VRAkimboScript|VRAkimboVar;
 // Flags: the off hand's pose is valid; the off hand is the physical left one (else right: left-handed aiming).
-constexpr uint8_t VRAkimboOffValid=1, VRAkimboOffLeft=2, VRAkimboFlags=3;
+constexpr uint8_t VRAkimboOffValid=1, VRAkimboOffLeft=2;
+constexpr uint8_t VRAkimboSplit=4, VRAkimboLeft=8, VRAkimboRight=16, VRAkimboFlags=31;
+void G_VRAkimboAfterInput(int player);
+bool G_VRAkimboSingle(int player);
 // Revolver fanning with the game's own fan (vr_fanning 1, docs/vr/FANNING.md): the client holds the game's alt fire while
 // the off hand is above the hammer and lets go on the sweep; the game raises its fanning hand, locks targets and fires its
 // volley. VR changes three things, decided by the game (the server in co-op) from this block: while gamevar `var` is above
@@ -163,6 +166,7 @@ struct G_VRAkimboScope
 bool G_VRAkimboActive(int player);
 void G_VRResetShot(int player, bool preserveMode=false);
 void G_VRResetShots();
+void G_VRResetLevelFan();
 bool G_VRShotEnabled(int player);
 // Physical throw speed of this sample as a native pipebomb xvel, or 0.
 int G_VRShotThrowVelocity(int player);
@@ -170,6 +174,7 @@ bool G_VRShotPhysicalThrow(int player);
 bool G_VRShotDetonate(int player);
 // Build angle that Open/use searches along: the off hand's pointing yaw when sent, else fallback.
 int G_VRUseAngle(int player, int fallback);
+bool G_VRCloseUse(int player, int angle, int16_t &sect, int16_t &wallNum, int16_t &spr, int32_t &dist);
 // Required firing/presentation capability, or zero for an unsupported replacement.
 uint8_t G_VRHandShotFeature(int player, int tile=-1);
 // Another game's (not Duke's) own CON projectiles leave from the VR hand too.

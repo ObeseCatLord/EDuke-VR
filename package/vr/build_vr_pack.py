@@ -35,7 +35,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SPECIAL = {'hand-rig.txt', 'hud-model-map.txt', 'pack-filter.txt', 'pack-autoload.txt'}
 # Other games' overlays: a file only that game's data has (the game loads the overlay when it finds it).
-GAME_SIGNATURES = {'awol': 'data/awol_names.con', 'fury': 'fury.def', 'dt': 'WGR2/WGR2GAME.CON', 'amc': 'AMCSQUAD.DEF'}
+GAME_SIGNATURES = {'awol': 'data/awol_names.con', 'fury': 'fury.def', 'dt': 'WGR2/WGR2GAME.CON', 'amc': 'AMCSQUAD.DEF',
+                   'serioustc': 'DATA/SS3DCONS/SS3DVARS.CON'}
 
 
 def run_builder(assets, data, packdir, aa, flags, addon='', game=''):

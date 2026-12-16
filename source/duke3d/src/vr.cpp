@@ -44,6 +44,7 @@
 // VR settings (cvars; vr.h).
 int32_t vr_monke=0, vr_steamvr_keyboard=1, vr_wristmap=0, vr_hudmode=0, vr_models=1, vr_laser=0, vr_fullbody=1, vr_lefttrigger=0, vr_stickclick=0, vr_stickdown=0, vr_ptt_button=0, vr_twohand=1, vr_ads=1, vr_physicalcrouch=1, vr_menupointer=1, vr_usedot=1, vr_ptt_radio=1, vr_voxeldistance=24, vr_audiomix=0, vr_fatsprites=1, vr_fatwidth=100;
 int32_t vr_foveation=1, vr_foveation_level=1, vr_foveation_method=0;   // foveation off by default
+int32_t vr_lefthanded=0;
 int32_t vr_akimbo=1;  // 1 Both hands (a weapon with a gun in each hand: each gun in its own hand, docs/vr/AKIMBO.md), 0 the weapon hand
 int32_t vr_melee=1;   // 1 Swing (immersive melee and throws), 0 Button (the trigger, as before)
 int32_t vr_fanning=1; // revolver fanning (docs/vr/FANNING.md): 1 the game's own fan by hand, 2 one shot per sweep, 0 buttons only
@@ -944,9 +945,10 @@ static constexpr int PickupCounterFrame=-2;
 static int hudObservedFrame=-1, hudPredictedFrame=-1;
 // The local player's last shot (any projectile but the foot): a held model whose game draws the shot on its idle
 // HUD tile shows its shot frame from it.
-static struct { double at=-1.; int weapon=-1; uint32_t count=0; } shotFlash;
-static bool shotFlashFresh()
+static struct { double at=-1.; int weapon=-1; uint32_t count=0; } handFlashes[2];
+static bool shotFlashFresh(bool offHand)
 {
+    auto const &shotFlash=handFlashes[offHand];
     auto const p=g_player[myconnectindex].ps;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     return p && shotFlash.weapon==p->curr_weapon && shotFlash.at>=0. && now-shotFlash.at<2./30.+.01;
@@ -1063,6 +1065,7 @@ void G_XRRegisterCvars()
         { "vr_ads", "VR aim down sights: 1 = automatic (a game with an aim-down-sights mode enters it when an eye comes to the weapon's sights), 0 = only with its button", (void *)&vr_ads, CVAR_BOOL, 0, 1 },
         { "vr_twohand", "VR two-handed aiming: squeeze the off hand's grip at a weapon's foregrip/support to steady and aim it with both hands", (void *)&vr_twohand, CVAR_BOOL, 0, 1 },
         { "vr_melee", "VR melee: 1 = swing (swing melee weapons, throw grenades and knives by hand, raise a weapon or shield to block), 0 = button (the trigger attacks, as before)", (void *)&vr_melee, CVAR_BOOL, 0, 1 },
+        { "vr_lefthanded", "Left-handed weapons (swap trigger and grip roles)", (void *)&vr_lefthanded, CVAR_BOOL, 0, 1 },
         { "vr_akimbo", "VR akimbo guns: 1 = both hands (a weapon with a gun in each hand holds the second gun in the off hand; each gun aims and shoots from its own hand), 0 = the weapon hand only", (void *)&vr_akimbo, CVAR_BOOL, 0, 1 },
         { "vr_fanning", "VR revolver fanning (Ion Fury's Loverboy): 1 = the game's own fan (off hand above the hammer raises it and locks targets along the gun, a sweep down across the hammer fires the volley), 2 = each sweep fires one shot, 0 = buttons only", (void *)&vr_fanning, CVAR_INT, 0, 2 },
         { "vr_stickclick", "VR right stick click: 0 = game default, 1 = alt fire, 2 = quick kick", (void *)&vr_stickclick, CVAR_INT, 0, 2 },
@@ -1236,6 +1239,7 @@ namespace
 static VRGameProfile::Akimbo const *akimboActive(bool forShots=false);
 static bool characterHandsMissing();
 static int32_t fatModelTile();
+static int currentPickupTile();
 static int32_t hudMappedModelTile()
 {
     if (!G_XRModelsEnabled()) return -1;
@@ -1243,7 +1247,15 @@ static int32_t hudMappedModelTile()
     // VR hands keeps those sprites.
     if (characterHandsMissing()) return -1;
     auto const p=g_player[myconnectindex].ps;
-    if (!loadHudModelMap() || !p || p->curr_weapon!=hudPredictedWeapon || hudPredictedModel<0 || md_tilehasmodel(hudPredictedModel,0)<0)
+    if (!p) return -1;
+    if (loadHudModelMap() && !pickupModelMap.empty())
+    {
+        int const pickup=currentPickupTile();
+        if (unsigned(pickup)<pickupModelMap.size() && pickupModelMap[pickup]>=0
+            && md_tilehasmodel(pickupModelMap[pickup],0)>=0)
+            return pickupModelMap[pickup];
+    }
+    if (p->curr_weapon!=hudPredictedWeapon || hudPredictedModel<0 || md_tilehasmodel(hudPredictedModel,0)<0)
         return fatModelTile();   // no model of its own: its pickup picture as a solid object (vr_fatsprites)
     return hudPredictedModel;
 }
@@ -1289,11 +1301,8 @@ static bool nativeWeaponHidden()
     if (footWeapon(p->curr_weapon)) return bootModelAvailable();
     auto const family=effectiveWeaponFamily();
     if (family==XRWeaponFamily::Unsupported || md_tilehasmodel(weaponModelTile(family),0)<0) return false;
-    // Never leave the hand empty: hide the 2D art only when the 3D weapon was drawn, or during the
-    // native switch/kick/hand animations (which the 3D hand replaces).
-    bool const transient=p->weapon_pos || p->last_weapon>=0 || p->holster_weapon || p->knee_incs || p->quick_kick
-        || p->last_quick_kick || p->fist_incs || p->knuckle_incs || p->tipincs || p->access_incs;
-    return heldModelShown || transient;
+    // A model owns its slot even if this frame has no pose or is occluded.
+    return true;
 }
 static XRWeaponFamily mountedWeaponFamily()
 {
@@ -1370,6 +1379,7 @@ struct WeaponVisual
     int player=-1, hand=-1, model=-1;
     XRWeaponFamily family=XRWeaponFamily::Unsupported;
     vec3_t root{}, correction{};
+    XrVector3f fraction{};
     int16_t sector=-1;
     VRShotInput ray{}; // Render-only direction/bounds; never installed as input.
     XrPosef pose{}; // Resolved muzzle in the acquired frame's LOCAL space.
@@ -1452,7 +1462,7 @@ static int aimHand()
     auto mode=sdlayer_xr_option("EDUKE32_XR_AIM");
     if (!mode) return -2;
     if (!Bstrcmp(mode,"head")) return -1;
-    int const hand=!Bstrcmp(mode,"left") ? 0 : !Bstrcmp(mode,"right") ? 1 : -2;
+    int const hand=vr_lefthanded || !Bstrcmp(mode,"left") ? 0 : !Bstrcmp(mode,"right") ? 1 : -2;
     return hand>=0 && meleeOffHand() ? 1-hand : hand;
 }
 
@@ -1867,45 +1877,43 @@ static bool meleeSwingStep(MeleeState &st, int hand, int input, double now, uint
     XrVector3f const axis=vnormal(rotate(in.aimPose.orientation,{0,0,-1}),{0,0,-1});
     XrVector3f const tipTarget=vadd(grip,vscale(axis,w.front));
     float const dt=st.simValid ? float(std::min(.1,std::max(1e-4,now-st.lastTime))) : 0.f;
-    // Tip velocity: the runtime's grip velocity plus its rotation about the grip; else finite differences.
-    XrVector3f tipVelocity{};
-    if (in.gripVelocityValid)
+    // Keep the grip tracked. Adapt Ancient Dungeon's distance-dependent
+    // rotation follow to the model axis, including translation of the wrist.
+    bool const reset=!st.simValid || now-st.lastTime>.1 || vlength(vsub(grip,st.grip))>.30f;
+    float speed=0.f;
+    if (reset)
     {
-        tipVelocity=in.gripVelocity;
-        if (in.gripAngularVelocityValid) tipVelocity=vadd(tipVelocity,vcross(in.gripAngularVelocity,vsub(tipTarget,grip)));
+        st.simAxis=axis; st.armed=false; st.pending=st.swinging=false;
+        for (auto &sample:st.recent) sample={};
     }
-    else if (st.simValid && dt>0.f)
-        tipVelocity=vscale(vsub(tipTarget,vadd(st.grip,vscale(st.axis,w.front))),1.f/dt);
-    // ---- inertia: the weapon's tip follows the hand on a critically damped spring ----
-    if (!st.simValid) { st.simTip=tipTarget; st.simVel={}; }
     else
     {
-        XrVector3f target=tipTarget;
-        if (now<st.bonkUntil) target=vadd(grip,vscale(st.bonkAxis,w.front));   // held at what it hit
-        int const steps=std::max(1,int(std::ceil(dt/.004f)));
-        float const h=dt/steps, k=w.omega*w.omega, c=2.f*w.omega;
-        for (int i=0;i<steps;++i)
-        {
-            auto const accel=vsub(vscale(vsub(target,st.simTip),k),vscale(st.simVel,c));
-            st.simVel=vadd(st.simVel,vscale(accel,h));
-            st.simTip=vadd(st.simTip,vscale(st.simVel,h));
-        }
-        // Rigid: the tip stays the weapon's length from the grip; past 60 degrees it snaps back (AD: 0.3 m).
-        auto lagged=vnormal(vsub(st.simTip,grip),axis);
-        if (dot(lagged,axis)<.5f) lagged=axis;
-        st.simTip=vadd(grip,vscale(lagged,w.front));
+        auto const travel=vsub(grip,st.grip);
+        float const gripSpeed=in.gripVelocityValid ? vlength(in.gripVelocity) : 0.f;
+        float const tipSpeed=vlength(vsub(tipTarget,vadd(st.grip,vscale(st.axis,w.front))))/dt;
+        speed=std::min(15.f,std::max(std::max(gripSpeed,vlength(travel)/dt),tipSpeed));
+        float const gap=vlength(vsub(tipTarget,st.simTip));
+        float const response=std::max(.018f,std::min(.065f,.016f+.003f*w.hitTics));
+        float const follow=std::max(.28f,1.f-6.f*gap);
+        float const blend=1.f-std::exp(-dt*(.55f+follow)/response);
+        auto const dragged=vnormal(vsub(st.simTip,grip),axis);
+        auto const target=now<st.bonkUntil ? st.bonkAxis : axis;
+        auto lag=vnormal(vadd(vscale(dragged,1.f-blend),vscale(target,blend)),axis);
+        // Bound lag to 25 degrees without snapping to the other side.
+        auto const lateral=vsub(lag,vscale(axis,dot(lag,axis)));
+        st.simAxis=dot(lag,axis)<.9063f ? vnormal(vadd(axis,vscale(lateral,.4663f/std::max(.0001f,vlength(lateral)))),axis) : lag;
     }
-    st.simAxis=vnormal(vsub(st.simTip,grip),axis);
+    st.simTip=vadd(grip,vscale(st.simAxis,w.front));
     st.grip=grip; st.axis=axis; st.lastTime=now; st.simValid=true;
     // Speed: mean of the last frames within 60 ms (AD VR averages 5 frames).
-    st.recent[st.next++%8]={now,vlength(tipVelocity)};
+    st.recent[st.next++%8]={now,speed};
     {
         float sum=0.f; int count=0;
         for (auto const &sample:st.recent) if (now-sample.time<=.06) { sum+=sample.speed; ++count; }
         st.speed=count ? sum/count : 0.f;
     }
     // ---- swings ----
-    float const start=.45f*w.fullSpeed, end=.25f*w.fullSpeed;
+    float const start=std::min(1.f,.45f*w.fullSpeed), end=.55f*start;
     float const cooldown=std::max(.2f,std::min(1.f,.6f*w.cycleTics/30.f));
     auto startSwing=[&](XrVector3f from, float peak) {
         st.swinging=true; st.armed=false; st.swingStart=now; st.lastPulse=now;
@@ -3379,8 +3387,11 @@ static void updateDeadPrompt()
     shown=quote;
 }
 
+static uint8_t akimboKeys;
+static bool leftToggleHeld;
 static void publishInput()
 {
+    akimboKeys=0;
     using namespace eduke_xr;
     updateSteamVRKeyboard();
     updateDeadPrompt();
@@ -3447,8 +3458,9 @@ static void publishInput()
         // Pose recovery is not a new trigger press. Hold fire until release.
         if (!valid || !aimPoseWasValid)
         {
-            blockedInputButtons[1] |= rawInput.hands[1].buttons & (ButtonSelect|ButtonStickClick);
-            down[1] &= ~(ButtonSelect|ButtonStickClick);
+            unsigned const triggerHand=vr_lefthanded ? 0u : 1u;
+            blockedInputButtons[triggerHand] |= rawInput.hands[triggerHand].buttons & (ButtonSelect|ButtonStickClick);
+            down[triggerHand] &= ~(ButtonSelect|ButtonStickClick);
         }
         aimPoseWasValid=valid;
     }
@@ -3557,15 +3569,30 @@ static void publishInput()
         if (listPulseAt>=0. && now-listPulseAt<.12) button(true,listPulseDir>0 ? list->up : list->down);
     }
     else { listPending=0; listPulseAt=-1.; }
-    if (!listOn) button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[1]&ButtonSelect),gamefunc_Fire);
-    // Akimbo (docs/vr/AKIMBO.md): each hand's trigger fires (the game fires the pair its own way).
-    // With `Left trigger: Alt fire` (vr_lefttrigger 1) the left trigger keeps alt fire (Ion Fury raises and lowers its
-    // second SMG with it), unless the weapon's line names the left gun's own key (`trigger FUNC`).
-    auto akimboWeapon=cursorOn ? nullptr : akimboActive();
-    if (akimboWeapon && vr_lefttrigger==1 && !akimboWeapon->triggerSet) akimboWeapon=nullptr;
+    int const primary=vr_lefthanded ? 0 : 1, secondary=1-primary;
+    if (!listOn) button(cursorOn ? (down[menuPointerHand]&ButtonSelect) : (down[primary]&ButtonSelect),gamefunc_Fire);
+    // On a dual Penetrator the left hand owns the script's second firing cycle.
+    // Require a release after the alt-fire press that first raised it.
+    auto akimboWeapon=cursorOn || listOn ? nullptr : akimboActive();
+    if (akimboWeapon && !akimboWeapon->triggerSet && vr_lefttrigger==1 && (g_netClient || !FURY))
+        akimboWeapon=nullptr;
     bool const akimboTriggers=akimboWeapon!=nullptr;
-    if (akimboTriggers) button(down[0]&ButtonSelect,akimboWeapon->trigger);
-    uint32_t const leftTrigger=akimboTriggers ? 0u : (down[0]&ButtonSelect);
+    bool const leftDown=(down[secondary]&ButtonSelect)!=0;
+    if (!leftDown) leftToggleHeld=false;
+    if (FURY && !g_netClient && !akimboTriggers && leftDown && triggerBinding()==gamefunc_Alt_Fire)
+        leftToggleHeld=true;
+    if (akimboWeapon && !leftToggleHeld)
+    {
+        bool const split=!akimboWeapon->triggerSet && !g_netClient;
+        if (split && !wheel.open && !gadgetWheel.open && akimboOffPoseValid())
+        {
+            akimboKeys=VRAkimboSplit;
+            if (leftDown) akimboKeys|=VRAkimboLeft;
+            if (down[primary]&ButtonSelect) akimboKeys|=VRAkimboRight;
+        }
+        if (!(FURY && split)) button(leftDown,akimboWeapon->trigger);
+    }
+    uint32_t const leftTrigger=akimboTriggers ? 0u : (down[secondary]&ButtonSelect);
     button(!cursorOn && leftTrigger,triggerBinding());
     // The aim-down-sights button (a control bound to the profile's ads function): brings the sights to the eye
     // even with a weapon the game has no aiming mode for (A.W.O.L.'s RPG-7 and its scope). Akimbo: the left trigger
@@ -3593,7 +3620,7 @@ static void publishInput()
         }
     }
     button(!cursorOn && (down[1]&ButtonStickClick),stickClickBinding());
-    button(down[0]&ButtonGrip,binds[VRGameProfile::BindLeftGrip]>=0 ? binds[VRGameProfile::BindLeftGrip] : gamefunc_Open);
+    button(down[secondary]&ButtonGrip,binds[VRGameProfile::BindLeftGrip]>=0 ? binds[VRGameProfile::BindLeftGrip] : gamefunc_Open);
     button(down[1]&ButtonPrimary,binds[VRGameProfile::BindRightPrimary]>=0 ? binds[VRGameProfile::BindRightPrimary] : gamefunc_Jump);
     // Quick kick also on a right-stick-down flick.
     bool const kickFlick=!cursorOn && !stickPitchAllowed() && !wheelOwnsStick && rawInput.hands[1].stickActive
@@ -3622,12 +3649,12 @@ static void publishInput()
     auto const talkFree=[&](unsigned hand, uint32_t bit) { return !(talkMode && hand==talkHand && bit==talkBit); };
     button(talkFree(0,ButtonPrimary) && (down[0]&ButtonPrimary),binds[VRGameProfile::BindLeftPrimary]>=0 ? binds[VRGameProfile::BindLeftPrimary] : gamefunc_Previous_Weapon);
     button(talkFree(0,ButtonSecondary) && (down[0]&ButtonSecondary),binds[VRGameProfile::BindLeftSecondary]>=0 ? binds[VRGameProfile::BindLeftSecondary] : gamefunc_Next_Weapon);
-    if (binds[VRGameProfile::BindRightGrip]>=0) button(down[1]&ButtonGrip,binds[VRGameProfile::BindRightGrip]);   // bound: held, no run logic
+    if (binds[VRGameProfile::BindRightGrip]>=0) button(down[primary]&ButtonGrip,binds[VRGameProfile::BindRightGrip]);   // bound: held, no run logic
     else {
         // Always run (EDUKE32_XR_ALWAYS_RUN, on in the preset): the right grip walks instead.
         // The native rule combines the Run key with the user's auto-run setting.
         auto const always=sdlayer_xr_option("EDUKE32_XR_ALWAYS_RUN");
-        bool const grip=down[1]&ButtonGrip;
+        bool const grip=down[primary]&ButtonGrip;
         bool const wantRun=always && !Bstrcmp(always,"1") ? !grip : grip;
         button(ud.runkey_mode ? wantRun : (wantRun!=bool(ud.auto_run)),gamefunc_Run);
     }
@@ -3808,7 +3835,7 @@ static bool physicallyDucking()
     }
     float const height=rawInput.headPose.position.y;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
-    if (!valid || height>standing) { standing=height; valid=true; }
+    if (!valid || height>standing+.045f) { standing=height; valid=true; }
     bool const low=standing-height>(ducking ? .3f : .4f);
     if (low && !ducking) duckStart=now;
     if (low && now-duckStart>8.0) { standing=height; return ducking=false; }
@@ -3826,7 +3853,7 @@ static void updateWorldScale()
 {
     static float standing;
     static bool valid;
-    static double lowSince, last;
+    static double last;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     float const dt=float(std::max(0.,std::min(.1,now-last)));
     last=now;
@@ -3837,10 +3864,9 @@ static void updateWorldScale()
     if (rawInput.headValid && rawInput.floorValid && rawInput.eyeAboveFloor>.5f && rawInput.eyeAboveFloor<2.6f)
     {
         float const height=rawInput.eyeAboveFloor;
-        if (!valid || height>standing) { standing=height; valid=true; }
-        bool const low=standing-height>.3f;
-        if (!low) { standing=std::max(height,standing-.02f*dt); lowSince=now; }
-        else if (now-lowSince>8.0) { standing=height; lowSince=now; }
+        if (!valid || height>standing+.045f) { standing=height; valid=true; }
+        // Only a deliberate recenter or standing taller changes the world scale.
+        // Looking down, crouching or setting down the headset must not enlarge it.
         target=std::max(.6f,std::min(1.6f,(float(PHEIGHT)/DukeZUnitsPerMetre)/standing));
     }
     float const before=worldScale;
@@ -3901,8 +3927,7 @@ static float wrapRadians(float angle) { return std::remainder(angle,2.f*Pi); }
 // pulling along it moves you); letting go flings you with the body's recent speed. Positions go to
 // the server in the normal player update, as all client movement does; the client honours the
 // server's switch (mp_monke), as Ancient Dungeon does, and servers that do not say count as off.
-// Duke's jump is far higher than Gorilla Tag's (2.9 m at Duke's scale, with stronger gravity), so the
-// fling multiplier is about three times Ancient Dungeon's and its cap is a native jump.
+// Use the game's jump counter for vertical travel so CON changes to the ascent still run.
 namespace
 {
 constexpr float MonkeMaxArm=2.2f;          // metres from the head (Gorilla Tag 1.5: its players are small; a standing
@@ -3914,17 +3939,18 @@ constexpr float MonkeReleaseRadius=.125f;  // metres: a holding hand lets go thi
 constexpr float MonkeTeleport=.6f;         // metres per tick (Ancient Dungeon: 0.2 per 90 Hz frame)
 constexpr float MonkeVelocityLimit=.4f;    // metres/second before a release flings
 constexpr float MonkeJumpMultiplier=3.5f;
-constexpr int32_t MonkeMaxLaunch=3000;     // Z units per tick: under the player's gravity (256 per tick²) this
-                                           // rises 17,600 units, as high as a native jump (17,558)
+constexpr float MonkeSpring=1.10f;        // extra vertical travel, relative to this game's jump
+constexpr float MonkeMaxLaunch=3000.f;    // speed for full effort, in Z units per tick
 constexpr int MonkeHistory=4;              // ticks of body velocity averaged for a fling
-struct MonkeHand { bool valid=false, touching=false; vec3_t last{}; int16_t lastSector=-1; };
+struct MonkeHand { bool valid=false, touching=false; vec3_t last{}; int32_t lastOffsetZ=0; int16_t lastSector=-1; };
 struct MonkeState
 {
     MonkeHand hand[2];
     vec3_t velocity[MonkeHistory]{};
     int velocityIndex=0, guard=0;
     bool touching=false, active=false;
-    vec3_t lastBody{};
+    int32_t contactZ=0, lastHeldZ=0, liftBalance=0;
+    float ascent=0.f;
     fix16_t lastAngle=0;
 } monke;
 
@@ -3940,16 +3966,14 @@ bool G_XRMonkeAllowed()
 }
 
 bool G_XRMonkeActive() { return monke.active; }
+bool G_XRMonkeRising() { return monke.ascent>0.f && !xrMonkeReset && vr_monke && G_XRMonkeAllowed(); }
 
 namespace
 {
 
 static void monkeReset()
 {
-    for (auto &h:monke.hand) h=MonkeHand{};
-    for (auto &v:monke.velocity) v={0,0,0};
-    monke.touching=false;
-    monke.active=false;
+    monke=MonkeState{};
 }
 
 // Where a hand (its palm) is relative to the player's eye, in Build units: measured from the tracked
@@ -3959,7 +3983,7 @@ static void monkeReset()
 static bool monkeHandOffset(int hand, DukePlayer_t const *p, vec3_t &offset)
 {
     auto const &in=rawInput.hands[hand];
-    if (!in.gripValid || !validPose(in.gripPose) || !rawInput.headValid) return false;
+    if (!in.gripValid || !validPose(in.gripPose) || !rawInput.headValid || !validPose(rawInput.headPose)) return false;
     auto rel=rotate(inverseYaw,{in.gripPose.position.x-origin.x,in.gripPose.position.y-origin.y,in.gripPose.position.z-origin.z});
     auto const head=rotate(inverseYaw,{rawInput.headPose.position.x-origin.x,rawInput.headPose.position.y-origin.y,
                                        rawInput.headPose.position.z-origin.z});
@@ -3994,6 +4018,17 @@ static bool monkeSolid(vec3_t const &from, int16_t fromSector, vec3_t const &to,
     }
     int32_t ceilZ,floorZ;
     getzsofslope(sector,to.x,to.y,&ceilZ,&floorZ);
+    // Some maps use blocking sprites as bridges. Probe at the palm's XY
+    // from its previous height so a fast push cannot pass through the deck.
+    auto const p=g_player[myconnectindex].ps;
+    if (p->spritebridge)
+    {
+        vec3_t probe{to.x,to.y,from.z};
+        int32_t top,topHit,bottom,bottomHit;
+        getzrange(&probe,sector,&top,&topHit,&bottom,&bottomHit,std::max(1,r/16),CLIPMASK0);
+        if ((bottomHit&49152)==49152 && (bottomHit&(MAXSPRITES-1))==p->sbs)
+            floorZ=std::min(floorZ,bottom);
+    }
     if (to.z>floorZ-hold) { contact={to.x,to.y,floorZ-r}; return true; }
     if (to.z<ceilZ+hold) { contact={to.x,to.y,ceilZ+r}; return true; }
     toSector=sector;
@@ -4009,11 +4044,33 @@ static bool monkeUsable(DukePlayer_t const *p)
 
 } // namespace
 
+// Leave velocity and the jump counter visible to CON. Scale only the distance
+// integrated before collision checks and sprite/network position updates.
+int32_t G_XRMonkeDeltaZ(int32_t dz)
+{
+    if (monke.ascent<=0.f) return dz;
+    if (dz>=0 || xrMonkeReset || !monkeUsable(g_player[myconnectindex].ps))
+    {
+        monke.ascent=0.f;
+        return dz;
+    }
+    int32_t const rise=int32_t(std::lround(-dz*monke.ascent));
+    // Spread the lift already gained over the ascent to avoid a pause on release.
+    // A negative balance restores the crouched launch height over several ticks.
+    int32_t const paid=std::max(-rise,std::min(monke.liftBalance,rise/2));
+    monke.liftBalance-=paid;
+    return paid-rise;
+}
+
 void G_XRMonkeTick(int playerNum)
 {
     if (playerNum!=myconnectindex) return;
     if (xrMonkeReset) { xrMonkeReset=false; monke=MonkeState{}; }
     auto const p=g_player[playerNum].ps;
+    if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE"))
+        LOG_F(INFO, "VR jump: z=%d vz=%d counter=%d ground=%d gravity=%d floor=%d offset=%d ceil=%d bridge=%d.",
+              p->pos.z,p->vel.z,int(p->jumping_counter),int(p->on_ground),int(p->gravity),
+              p->truefz,int(p->floorzoffset),p->truecz,int(p->spritebridge));
     if (!monkeUsable(p))
     {
         if (monke.active && sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE")) LOG_F(INFO,"VR monke: off.");
@@ -4022,13 +4079,14 @@ void G_XRMonkeTick(int playerNum)
     }
     if (!monke.active)
     {
-        monke.active=true; monke.lastBody=p->pos; monke.lastAngle=p->q16ang;
+        monke.active=true; monke.lastAngle=p->q16ang;
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE")) LOG_F(INFO,"VR monke: on.");
     }
     // A turn moves the hands' world positions around the body: re-anchor, so turning never drags you.
     bool const turned=p->q16ang!=monke.lastAngle;
     monke.lastAngle=p->q16ang;
     if (monke.guard>0) --monke.guard;
+    bool interrupted=turned;
 
     vec3_t move{0,0,0};
     int touches=0;
@@ -4039,15 +4097,21 @@ void G_XRMonkeTick(int playerNum)
         auto &hand=monke.hand[h];
         vec3_t offset;
         bool const ok=monkeHandOffset(h,p,offset);
-        if (!ok) { hand=MonkeHand{}; continue; }
+        if (!ok) { interrupted |= hand.touching; hand=MonkeHand{}; continue; }
         vec3_t const current{p->pos.x+offset.x,p->pos.y+offset.y,p->pos.z+offset.z};
+        // The native crouch correction and a hand lifting off the floor can
+        // add up to a false tracking jump. Check their vertical deltas separately.
+        int32_t const handDz=offset.z-hand.lastOffsetZ;
+        hand.lastOffsetZ=offset.z;
         if (!hand.valid || turned)
         {
             hand.valid=true; hand.touching=false; hand.last=current; hand.lastSector=p->cursectnum;
             continue;
         }
-        float const jump=std::sqrt(float(current.x-hand.last.x)*float(current.x-hand.last.x)+float(current.y-hand.last.y)*float(current.y-hand.last.y)+(float(current.z-hand.last.z)/16.f)*(float(current.z-hand.last.z)/16.f));
-        if (jump>teleport)
+        float const dx=current.x-hand.last.x, dy=current.y-hand.last.y;
+        float const dz=(monke.touching ? handDz : current.z-hand.last.z)/16.f;
+        if (dx*dx+dy*dy+dz*dz>teleport*teleport ||
+            (monke.touching && std::abs(p->pos.z-monke.lastHeldZ)>teleport*16.f))
         {
             hand.touching=false; hand.last=current; hand.lastSector=p->cursectnum; monke.guard=2;
             continue;
@@ -4072,8 +4136,30 @@ void G_XRMonkeTick(int playerNum)
     }
     if (touches==2) { move.x/=2; move.y/=2; move.z/=2; }
 
-    if (touches && !monke.guard)
+    bool const wasTouching=monke.touching && !interrupted && !monke.guard;
+    monke.touching=touches>0 && !monke.guard;
+    if (monke.touching && !wasTouching)
     {
+        for (auto &v:monke.velocity) v={0,0,0};
+        monke.contactZ=monke.lastHeldZ=p->pos.z;
+        // Measure a low floor push from standing eye height. Ignore normal
+        // landing tolerance and never grant a crouch bonus for climbing in air.
+        if (p->on_ground && sprite[p->i].yrepeat>=32 && (p->spritebridge || sector[p->cursectnum].lotag!=ST_1_ABOVE_WATER))
+        {
+            int32_t const below=p->pos.z-(actor[p->i].floorz-p->floorzoffset);
+            if (below>2*p->floorzcutoff)
+                monke.contactZ-=std::min(below,2*int32_t(p->crouchzincrement));
+        }
+    }
+    if (monke.touching)
+    {
+        monke.ascent=0.f;
+        vec3_t const before=p->pos;
+        // During a crouched push the eye crosses the previous player sprite.
+        // Exclude our own body just as the native Fury floor probe does.
+        auto &body=sprite[p->i];
+        auto const savedCstat=body.cstat;
+        body.cstat &= ~CSTAT_SPRITE_BLOCK;
         vec3_t pos=p->pos;
         int16_t sector=p->cursectnum;
         if (move.x || move.y)
@@ -4084,26 +4170,22 @@ void G_XRMonkeTick(int playerNum)
             getzrange(&pos,sector,&ceilZ,&ceilHit,&floorZ,&floorHit,163,CLIPMASK0);
             // Never below the height the player already has (crouching stays crouched), nor above
             // standing height on the floor through a hand pulling down.
-            pos.z=std::max(ceilZ+PMINHEIGHT,std::min(pos.z+move.z,std::max(p->pos.z,floorZ-PHEIGHT)));
+            pos.z=std::max(ceilZ+PMINHEIGHT,std::min(pos.z+move.z,std::max(p->pos.z,floorZ-p->floorzoffset)));
             p->pos=pos; p->cursectnum=sector;
         }
+        body.cstat=savedCstat;
         // Holding on: no falling, no fall damage building up.
         p->vel={0,0,0};
         p->falling_counter=0;
         p->jumping_counter=0;
-    }
 
-    // Body velocity over the last ticks (Build units per tick).
-    vec3_t const step{p->pos.x-monke.lastBody.x,p->pos.y-monke.lastBody.y,p->pos.z-monke.lastBody.z};
-    monke.lastBody=p->pos;
-    if (!monke.guard)
-    {
-        monke.velocity[monke.velocityIndex]=step;
+        // Ignore stick input. Measure Z between held positions so cancelling
+        // gravity each tick while hanging still cannot charge a jump.
+        monke.velocity[monke.velocityIndex]={p->pos.x-before.x,p->pos.y-before.y,p->pos.z-monke.lastHeldZ};
+        monke.lastHeldZ=p->pos.z;
         monke.velocityIndex=(monke.velocityIndex+1)%MonkeHistory;
     }
-    bool const wasTouching=monke.touching;
-    monke.touching=touches>0;
-    if (wasTouching && !monke.touching && !monke.guard)
+    if (wasTouching && !monke.touching)
     {
         // Let go: fling with the recent body velocity, faster than it, up to a native jump.
         float vx=0,vy=0,vz=0;
@@ -4117,8 +4199,19 @@ void G_XRMonkeTick(int playerNum)
             if (speed*k>MonkeMaxLaunch) k=MonkeMaxLaunch/speed;
             p->vel.x=int32_t(std::lround(vx*k))*(1<<14);
             p->vel.y=int32_t(std::lround(vy*k))*(1<<14);
-            p->vel.z=std::min(0,int32_t(std::lround(vz*k)));   // up or level: a fling into the floor only hurts
-            if (p->vel.z<0) { p->pos.z-=1<<8; p->on_ground=0; }   // off the floor, so it is a flight, not a landing
+            float const upwardSpeed=-vz/ZUnitsPerMetre*REALGAMETICSPERSEC;
+            if (upwardSpeed>MonkeVelocityLimit && !p->jumping_counter && VM_OnEvent(EVENT_JUMP,p->i,playerNum)==0)
+            {
+                // A push replaces the two grounded wind-up ticks (counter 1 -> 181 -> 361).
+                // Resume at the first upward impulse. Cancel the extra gravity tick
+                // because the hand has already lifted the player clear of the ground.
+                p->jumping_counter=361;
+                p->vel.z=-p->gravity;
+                p->on_ground=0;
+                float const effort=std::min(1.f,-vz*k/MonkeMaxLaunch);
+                monke.ascent=MonkeSpring*effort*effort;
+                monke.liftBalance=int32_t(std::lround(effort*effort*(monke.contactZ-p->pos.z)));
+            }
             if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MONKE"))
                 LOG_F(INFO,"VR monke: fling %.2f m/s -> vel %d,%d,%d.",metresPerSecond,int(p->vel.x>>14),int(p->vel.y>>14),int(p->vel.z));
         }
@@ -4157,14 +4250,28 @@ static bool localAimCamera()
         && screenpeek==myconnectindex && !ud.recstat && (p->gm & MODE_GAME)
         && p->newowner<0 && ud.camerasprite<0 && !p->over_shoulder_on;
 }
+static Camera lastLiveCamera{};
+static bool liveCameraValid=false;
 static Camera aimBodyCamera(Camera c)
 {
     if (localAimCamera())
     {
+        auto const p=g_player[myconnectindex].ps;
+        bool const dead=p->dead_flag || unsigned(p->i)>=MAXSPRITES || sprite[p->i].extra<=0;
+        // Keep the last level body transform, then apply fresh HMD motion as usual.
+        // Never inherit the corpse's spin, roll or trip through a death sector.
+        if (dead && liveCameraValid && unsigned(lastLiveCamera.sector)<unsigned(numsectors))
+            return lastLiveCamera;
         c.angle=(c.angle-fix16_from_float(aimYawOffset*1024.f/Pi)) & 0x7FFFFFF;
         // Head-owned pitch keeps the rendered body level from the first frame.
         c.horizon=!stickPitchAllowed() ? F16(100)
             : fix16_from_float(100.f+128.f*std::tan(nativePitch(c.horizon)-aimPitchOffset));
+        if (!dead && unsigned(c.sector)<unsigned(numsectors))
+        {
+            lastLiveCamera=c;
+            lastLiveCamera.roll=0.f;
+            liveCameraValid=true;
+        }
     }
     return c;
 }
@@ -4352,6 +4459,7 @@ void eyeState(Eye const &eye, unsigned pass=0)
 
 struct WorldModelSample
 {
+    XrVector3f fraction{};
     md3drawcontext_t context{};
     vec3_t root{};
     int16_t sector=-1;
@@ -4573,10 +4681,11 @@ static bool resolveWeaponVisual(WeaponVisual &visual, Camera const &body, bool w
     vec3f_t muzzle{}, palm{}; XrVector3f position;
     if (!weaponMuzzle(visual.family,visual.hand,visual.model,muzzle,palm,position)) { heldReject("prepareWeaponVisual#3"); return false; }
     visual.pose=rawInput.hands[visual.hand].aimPose;
-    if (weaponHand && meleeSwingWeapon() && xrMelee.simValid)
+    auto const &motion=weaponHand ? xrMelee : xrMeleeOff;
+    if ((weaponHand ? meleeSwingWeapon() : vr_melee && motion.offEntry) && motion.simValid && motion.hand==visual.hand)
     {
         // Inertia and the bonk: the swung weapon turns about the grip toward its lagging (or stopped) tip.
-        auto const q=quatBetween(xrMelee.axis,xrMelee.simAxis);
+        auto const q=quatBetween(motion.axis,motion.simAxis);
         auto const grip=rawInput.hands[visual.hand].gripPose.position;
         visual.pose.orientation=multiply(q,visual.pose.orientation);
         position=vadd(grip,rotate(q,vsub(position,grip)));
@@ -4612,17 +4721,35 @@ static bool resolveWeaponVisual(WeaponVisual &visual, Camera const &body, bool w
     visual.ray.flags=VRShotEnabled|VRShotValid;
     if (!G_VRValidateShot(visual.ray)) { heldReject("prepareWeaponVisual#5"); return false; }
     vec3_t const desired={int32_t(requested[0]),int32_t(requested[1]),int32_t(requested[2])};
-    if (!G_VRResolveShot(myconnectindex,visual.root,visual.sector,visual.clamped,&desired)) { heldReject("prepareWeaponVisual#6"); return false; }
-    int64_t const correction[]={int64_t(visual.root.x)-desired.x,int64_t(visual.root.y)-desired.y,int64_t(visual.root.z)-desired.z};
-    for (auto value:correction) if (value<INT32_MIN || value>INT32_MAX) { heldReject("prepareWeaponVisual#7"); return false; }
-    visual.correction={int32_t(correction[0]),int32_t(correction[1]),int32_t(correction[2])};
-    // Include Build rounding when converting the resolved muzzle back to LOCAL,
-    // so the native ART card and mesh consume exactly the same visual root.
-    float const dx=float(int64_t(visual.root.x)-body.pos.x)/UnitsPerMetre;
-    float const dy=float(int64_t(visual.root.y)-body.pos.y)/UnitsPerMetre;
-    XrVector3f const relative={-dx*si+dy*co,-float(int64_t(visual.root.z)-body.pos.z)/ZUnitsPerMetre,-dx*co-dy*si};
-    auto const local=rotate({-tracking.x,-tracking.y,-tracking.z,tracking.w},relative);
-    visual.pose.position={origin.x+local.x,origin.y+local.y,origin.z+local.z};
+    // A shot can back up in discrete steps to clear an actor. Applying those
+    // steps to a tracked model makes it jump when a sprite crosses the hand.
+    // Trace only map geometry, from this frame's interpolated camera anchor.
+    if (unsigned(body.sector)>=unsigned(numsectors)) return false;
+    float scale=1.f;
+    float const reach=std::sqrt(delta.x*delta.x+delta.y*delta.y+delta.z*delta.z/256.f);
+    if (reach>1.f)
+    {
+        hitdata_t hit;
+        hitscan(&body.pos,body.sector,desired.x-body.pos.x,desired.y-body.pos.y,desired.z-body.pos.z,&hit,CLIPMASK1 & 0xffff);
+        if (hit.sect>=0)
+        {
+            double const x=double(hit.x)-body.pos.x, y=double(hit.y)-body.pos.y, z=(double(hit.z)-body.pos.z)/16.;
+            scale=std::max(0.f,std::min(1.f,(float(std::sqrt(x*x+y*y+z*z))-16.f)/reach));
+        }
+    }
+    XrVector3f const d={delta.x*scale,delta.y*scale,delta.z*scale};
+    vec3_t const step={int32_t(std::lround(d.x)),int32_t(std::lround(d.y)),int32_t(std::lround(d.z))};
+    visual.root={body.pos.x+step.x,body.pos.y+step.y,body.pos.z+step.z};
+    visual.sector=body.sector;
+    updatesectorz(visual.root.x,visual.root.y,visual.root.z,&visual.sector);
+    if (visual.sector<0 || !cansee(body.pos.x,body.pos.y,body.pos.z,body.sector,
+                                  visual.root.x,visual.root.y,visual.root.z,visual.sector)) return false;
+    visual.clamped=scale<1.f;
+    visual.correction={visual.root.x-desired.x,visual.root.y-desired.y,visual.root.z-desired.z};
+    // Keep sub-unit tracking precision through the model-to-eye transform.
+    visual.fraction={d.x-step.x,d.y-step.y,d.z-step.z};
+    if (visual.clamped)
+        visual.pose.position=vadd(origin,{(position.x-origin.x)*scale,(position.y-origin.y)*scale,(position.z-origin.z)*scale});
     visual.valid=true;
     return true;
 }
@@ -4824,7 +4951,7 @@ bool prepareBodyModel(BodyModelSample &sample, Camera const &body, eduke_xr::Run
     if (!yawValid) { bodyYaw=headYaw; stride=0.f; yawValid=true; }
     float const lag=wrapRadians(headYaw-bodyYaw), limit=Pi/4.f;
     if (lag>limit) bodyYaw=headYaw-limit; else if (lag<-limit) bodyYaw=headYaw+limit;
-    if (moving) bodyYaw+=wrapRadians(headYaw-bodyYaw)*(1.f-std::exp(-dt/.08f));
+    bodyYaw+=wrapRadians(headYaw-bodyYaw)*(1.f-std::exp(-dt/(moving ? .08f : .18f)));
 
     // Feet on the player's floor, neck kept below the eyes.
     auto const tracking=multiply(pitchRoll(nativePitch(body.horizon),body.roll),inverseYaw);
@@ -5882,7 +6009,7 @@ namespace
 static HandFrame heldModelFrame(WorldModelSample const &model)
 {
     HandFrame frame;
-    frame.root[0]=float(model.root.x); frame.root[1]=float(model.root.y); frame.root[2]=float(model.root.z);
+    frame.root[0]=float(model.root.x)+model.fraction.x; frame.root[1]=float(model.root.y)+model.fraction.y; frame.root[2]=float(model.root.z)+model.fraction.z;
     float const pivot[3]={model.pivot.x,model.pivot.y,model.pivot.z};
     for (unsigned k=0;k<3;++k)
     {
@@ -6609,7 +6736,7 @@ static bool solveIkBody(HandSegmentSample &sample, IkInput const &in, IkState &s
     float const walk=std::min(1.f,state.walk.speed/(1.2f*DukeUnitsPerMetre));   // full stride from 1.2 m/s
     float const lag=wrapRadians(headYaw-bodyYaw), limit=Pi/4.f;
     if (lag>limit) bodyYaw=headYaw-limit; else if (lag<-limit) bodyYaw=headYaw+limit;
-    if (walk>.25f) bodyYaw+=wrapRadians(headYaw-bodyYaw)*(1.f-std::exp(-dt/.08f));
+    bodyYaw+=wrapRadians(headYaw-bodyYaw)*(1.f-std::exp(-dt/(walk>.25f ? .08f : .18f)));
     stride+=state.walk.speed*dt/(1.4f*DukeUnitsPerMetre);
     stride-=std::floor(stride);
 
@@ -7590,7 +7717,7 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
     if (visual.selected)
     {
         if (!visual.valid || visual.hand!=(offHand ? akimboOffHand() : aimHand()) || visual.family!=sample.presentation.family) { heldReject("prepareHandModel#3"); return false; }
-        sample.shot=visual.ray; sample.root=visual.root; sample.sector=visual.sector;
+        sample.shot=visual.ray; sample.root=visual.root; sample.fraction=visual.fraction; sample.sector=visual.sector;
     }
     else if (!G_VRResolveShot(myconnectindex,sample.root,sample.sector,clamped)) { heldReject("prepareHandModel#4"); return false; }
     // Reuse the current native pickup DEF routing, loader and skin cache.
@@ -7600,6 +7727,7 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
     sample.context.modelid=md_tilehasmodel(modelTile,sample.context.palette);
     sample.context.skinnum=tile2model[tile].skinnum;
     char name[16];
+    auto const &shotFlash=handFlashes[offHand];
     int const counter=sample.presentation.counter;
     if (counter) Bsnprintf(name,sizeof(name),sample.presentation.family==XRWeaponFamily::AARpg
         || counter<(sample.presentation.family==XRWeaponFamily::AAPistol ? 6 : 5) ? "fire_%02d" : "reload_%02d",counter);
@@ -7615,7 +7743,7 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
     // when no named HUD pose was observed, including swings without shots.
     if (sample.presentation.family==XRWeaponFamily::HudMapped && hudPredictedFrame==PickupCounterFrame)
     {
-        int const step=counter>0 && counter<=3 ? counter : shotFlashFresh() ? 1 : 0;
+        int const step=counter>0 && counter<=3 ? counter : shotFlashFresh(offHand) ? 1 : 0;
         static char const *const frames[]={"rest","fire_01","fire_02","fire_03"};
         frame=md3_getframeindex(sample.context.modelid,frames[step]);
         if (frame<0) frame=md3_getframeindex(sample.context.modelid,"rest");
@@ -7623,12 +7751,12 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
     // A solid pickup has no moving parts: at rest, its flash on the shot.
     if (sample.presentation.family==XRWeaponFamily::HudMapped && isFatTile(hudMappedModelTile()))
     {
-        int const flash=shotFlashFresh() ? md3_getframeindex(sample.context.modelid,"fire_01") : -1;
+        int const flash=shotFlashFresh(offHand) ? md3_getframeindex(sample.context.modelid,"fire_01") : -1;
         frame=flash>=0 ? flash : std::max(0,md3_getframeindex(sample.context.modelid,"rest"));
     }
     // A game that draws a shot on its idle HUD tile (A.W.O.L.'s SPAS-12, M4, AK-47, RPG-7): the shot itself shows
     // the model's first shot frame (its muzzle flash) for two game tics.
-    if (sample.presentation.family==XRWeaponFamily::HudMapped && shotFlashFresh()
+    if (sample.presentation.family==XRWeaponFamily::HudMapped && shotFlashFresh(offHand)
         && (unsigned)hudPredictedFrame<hudFrameNames.size() && hudFrameNames[hudPredictedFrame]=="rest")
     {
         int const flash=md3_getframeindex(sample.context.modelid,"fire_01");
@@ -7643,6 +7771,15 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
                 lastShot=shotFlash.count;
             }
         }
+    }
+    // Both Penetrators draw the same HUD tiles. A shared weapon counter
+    // must not flash the idle hand when the other hand fires.
+    if (FURY && g_player[myconnectindex].ps->curr_weapon==3 && akimboActive() &&
+        sample.presentation.family==XRWeaponFamily::HudMapped &&
+        (unsigned(hudPredictedFrame)>=hudFrameNames.size() || hudFrameNames[hudPredictedFrame]=="rest"))
+    {
+        int const own=md3_getframeindex(sample.context.modelid,shotFlashFresh(offHand) ? "fire_01" : "rest");
+        if (own>=0) frame=own;
     }
     // Counter-keyed stock sets name the whole native cycle fire_NN and may
     // author only key counters: hold the nearest earlier authored frame.
@@ -7805,9 +7942,9 @@ void worldModelMatrix(WorldModelSample &sample, vec3_t const &camera)
         local[column*4+1]=sample.basis[column].y;
         local[column*4+2]=sample.basis[column].z;
     }
-    local[12]=float(int64_t(sample.root.x)-camera.x);
-    local[13]=float(int64_t(sample.root.y)-camera.y);
-    local[14]=float(int64_t(sample.root.z)-camera.z);
+    local[12]=float(int64_t(sample.root.x)-camera.x)+sample.fraction.x;
+    local[13]=float(int64_t(sample.root.y)-camera.y)+sample.fraction.y;
+    local[14]=float(int64_t(sample.root.z)-camera.z)+sample.fraction.z;
     float const pivot[3]={sample.pivot.x,sample.pivot.y,sample.pivot.z};
     for (int column=0;column<3;++column)
         for (int row=0;row<3;++row) local[12+row]-=local[column*4+row]*pivot[column];
@@ -8773,8 +8910,11 @@ static bool weaponReceiptComplete()
 
 void G_XRResetAim(int playerNum)
 {
-    if (playerNum==myconnectindex) crosshairViews.weapon.valid=false;
+    if (playerNum==myconnectindex) { crosshairViews.weapon.valid=false; liveCameraValid=false; }
     if (playerNum!=myconnectindex || aimHand()==-2) return;
+    xrFan={}; xrMelee={}; xrMeleeOff={}; twoHand={};
+    leftToggleHeld=false; akimboKeys=0;
+    for (auto &flash:handFlashes) flash={};
     aimYawOffset=aimPitchOffset=0;
     aimPoseWasValid=false;
     recentered=trackingRebase=lastHeadValid=false;
@@ -8998,14 +9138,14 @@ void G_XRUpdateShotInput()
                         a.offset[i]=finite ? int16_t(std::lround(std::max(-32000.f,std::min(32000.f,o[i]*k)))) : 0;
                         a.direction[i]=finite ? int16_t(std::lround(std::max(-1.f,std::min(1.f,d[i]))*32767.f)) : 0;
                     }
-                    if (finite) a.flags|=VRAkimboOffValid;
+                    if (finite) a.flags|=VRAkimboOffValid | akimboKeys;
                     else for (int i=0;i<3;++i) a.offset[i]=a.direction[i]=0;
                 }
             }
             // Open/use (left grip) searches where the left hand points.
-            if (rawInput.hands[0].aimValid && validPose(rawInput.hands[0].aimPose))
+            if (rawInput.hands[vr_lefthanded!=0].aimValid && validPose(rawInput.hands[vr_lefthanded!=0].aimPose))
             {
-                auto const use=rotate(multiply(tracking,rawInput.hands[0].aimPose.orientation),{0,0,-1});
+                auto const use=rotate(multiply(tracking,rawInput.hands[vr_lefthanded!=0].aimPose.orientation),{0,0,-1});
                 float const ux=-use.z*co-use.x*si, uy=-use.z*si+use.x*co;
                 if (ux*ux+uy*uy>.01f)
                     input.use=uint16_t(1+(int(std::lround(std::atan2(uy,ux)*1024.f/Pi))&2047));
@@ -9272,7 +9412,7 @@ static void updateUseDot(eduke_xr::Runtime *runtime)
 {
     if (!runtime) return;
     auto const p=g_player[myconnectindex].ps;
-    auto const &h=rawInput.hands[0];   // Use (the left grip) acts where the left hand points
+    auto const &h=rawInput.hands[vr_lefthanded!=0];   // Use follows the support grip
     bool on=vr_usedot && !xrFan.holding && inputValid() && recentered && localAimCamera() && p && (unsigned)p->i<MAXSPRITES
         && (p->gm & MODE_GAME) && !(p->gm & (MODE_MENU|MODE_TYPE)) && screenpeek==myconnectindex && p->newowner<0
         && sprite[p->i].extra>0 && !ud.overhead_on && !wheel.open && !gadgetWheel.open && !G_VRCursorActive()
@@ -9293,7 +9433,8 @@ static void updateUseDot(eduke_xr::Runtime *runtime)
         vec3_t start={p->pos.x+int32_t(offsets[0]),p->pos.y+int32_t(offsets[1]),p->pos.z+p->pyoff+int32_t(offsets[2])};
         int16_t sector=p->cursectnum;
         updatesectorz(start.x,start.y,start.z,&sector);
-        if (sector<0) { start={p->pos.x,p->pos.y,p->pos.z+p->pyoff}; sector=p->cursectnum; }
+        bool const fromBody=sector<0 || !cansee(p->pos.x,p->pos.y,p->pos.z,p->cursectnum,start.x,start.y,start.z,sector);
+        if (fromBody) { start={p->pos.x,p->pos.y,p->pos.z+p->pyoff}; sector=p->cursectnum; }
         hitdata_t hit{}; hit.sect=-1;
         auto &owner=sprite[p->i]; auto const cstat=owner.cstat;
         owner.cstat &= ~(CSTAT_SPRITE_BLOCK|CSTAT_SPRITE_BLOCK_HITSCAN);
@@ -9305,7 +9446,8 @@ static void updateUseDot(eduke_xr::Runtime *runtime)
         if (on)
         {
             auto const ray=rotate(h.aimPose.orientation,{0,0,-1});
-            point={h.aimPose.position.x+ray.x*metres,h.aimPose.position.y+ray.y*metres,h.aimPose.position.z+ray.z*metres};
+            auto const &rayStart=fromBody ? origin : h.aimPose.position;
+            point={rayStart.x+ray.x*metres,rayStart.y+ray.y*metres,rayStart.z+ray.z*metres};
             // As Use does it (P_HandleSharedKeys -> neartag from the body, yaw only, 1280 units).
             if (direction[0]*direction[0]+direction[1]*direction[1]>1e-4f)
             {
@@ -9316,6 +9458,7 @@ static void updateUseDot(eduke_xr::Runtime *runtime)
                     neartag(p->pos.x,p->pos.y,p->pos.z+z,sprite[p->i].sectnum,angle,&nearSector,&nearWall,&nearSprite,&nearDist,1280,1,nullptr);
                     if (nearSector>=0 || nearWall>=0 || nearSprite>=0) { usable=true; break; }
                 }
+                if (!usable) usable=G_VRCloseUse(myconnectindex,angle,nearSector,nearWall,nearSprite,nearDist);
             }
         }
     }
@@ -9448,10 +9591,7 @@ void G_XREndWeapon(bool captured)
     {
         // A newly seen mapped tile (or a weapon change) updates the prediction.
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
-        // Only unmapped tiles for about half a second: the weapon in hand has no model (a game may switch its
-        // weapon number while the old gun is still being lowered, so the choice must not stick to the number).
-        // (Other games only: Alien Armageddon's map names reference tiles, not every animation tile.)
-        static double unmappedSince=-1.;
+        // A missing animation tile must not evict the current model.
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
         // Resolve the loadout once per complete HUD segment. Preserve the
         // script's pose when two variants draw the same weapon tile. A
@@ -9461,16 +9601,17 @@ void G_XREndWeapon(bool captured)
             int const pickup=currentPickupTile();
             if (unsigned(pickup)<pickupModelMap.size() && pickupModelMap[pickup]>=0)
             {
-                if (hudObservedModel<0) hudObservedFrame=PickupCounterFrame;
+                bool const sharedFrame=FURY && (pickup==224 || pickup==231) &&
+                    (hudObservedModel==pickupModelMap[224] || hudObservedModel==pickupModelMap[231]);
+                if (hudObservedModel<0 || (hudObservedModel!=pickupModelMap[pickup] && !sharedFrame))
+                    hudObservedFrame=PickupCounterFrame;
                 hudObservedModel=pickupModelMap[pickup];
             }
         }
-        if (hudObservedModel>=0) unmappedSince=-1.;
-        else if (unmappedSince<0.) unmappedSince=now;
-        bool const stale=otherGame() && unmappedSince>=0. && now-unmappedSince>.5;
         if (hudObservedModel>=0) { mappedSeenAt=now; mappedSeenWeapon=weapon; }
         if (hudObservedModel>=0) { hudPredictedModel=hudObservedModel; hudPredictedFrame=hudObservedFrame; hudPredictedWeapon=weapon; }
-        else if (weapon!=hudPredictedWeapon || stale) { hudPredictedModel=-1; hudPredictedFrame=-1; }
+        else if (weapon!=hudPredictedWeapon) { hudPredictedModel=-1; hudPredictedFrame=-1; }
+        else hudPredictedFrame=-1;
         hudSegmentObserved=false;
     }
     if (captured)
@@ -9517,7 +9658,7 @@ void G_XREndWeapon(bool captured)
     // card held in the hand, its bottom edge at the controller and facing back along the aim;
     // at 0.6 m per screen height, as large as the native weapon reads on a flat screen.
     float rect[4]={0,0,1,1};
-    visible=visible && !weaponCardBounds.empty();
+    visible=visible && !weaponCardBounds.empty() && !nativeWeaponHidden();
     float halfWidth=.01f, halfHeight=.01f;
     if (visible)
     {
@@ -9860,7 +10001,7 @@ static bool akimboCardsCaptured() { return !akimboCardSprites.empty(); }
 static bool akimboCardsBegin()
 {
     akimboCardSprites.clear();
-    akimboCardsArmed=akimboActive() && !heldModelShown;
+    akimboCardsArmed=akimboActive() && !heldModelShown && !nativeWeaponHidden();
     if (!akimboCardsArmed) return false;
     akimboCardsChained=polymost_xrRotateSpriteFilter==akimboCardFilter ? nullptr : polymost_xrRotateSpriteFilter;
     polymost_xrRotateSpriteFilter=akimboCardFilter;
@@ -9929,7 +10070,7 @@ static void akimboCardsEnd(bool captured)
         // The card of this side in that hand, like the one-gun card (its bottom edge at the controller).
         auto const &input=rawInput.hands[side];
         XrPosef pose=input.aimPose;
-        bool visible=input.aimValid && validPose(pose) && !weaponCardBounds.empty();
+        bool visible=input.aimValid && validPose(pose) && !weaponCardBounds.empty() && !nativeWeaponHidden();
         float rect[4]={0,0,1,1};
         float halfWidth=.01f, halfHeight=.01f;
         if (visible)
@@ -10457,8 +10598,24 @@ static void updateHaptics(eduke_xr::Runtime *runtime)
     bool const spent=weapon==lastWeapon && ammo<lastAmmo;
     // (a swung melee weapon pulses when it hits instead: the bonk)
     bool const swing=weapon==KNEE_WEAPON && lastWeapon==KNEE_WEAPON && lastCounter==0 && p->kickback_pic>0 && !meleeSwingWeapon();
-    if (spent || swing)
+    static uint32_t seen[2]={};
+    bool fired[2]={};
+    for (int i=0;i<2;++i)
     {
+        auto const &flash=handFlashes[i];
+        fired[i]=flash.count!=seen[i] && flash.weapon==weapon && meleeNow()-flash.at<.12;
+        seen[i]=flash.count;
+    }
+    if (fired[1])
+    {
+        bool const applied=runtime->vibrate(1-hand,.6f,.04f);
+        if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HAPTICS"))
+            LOG_F(INFO,"OpenXR haptic: off hand=%u weapon=%d applied=%d.",1-hand,weapon,int(applied));
+    }
+    bool const recent=handFlashes[0].weapon==weapon && meleeNow()-handFlashes[0].at<.09;
+    if ((fired[0] && !meleeSwingWeapon()) || (spent && !recent && !fired[1] && !G_VRAkimboActive(myconnectindex)) || swing)
+    {
+        if (twoHand.engaged) runtime->vibrate(1-hand,.42f,.045f);
         bool const applied=runtime->vibrate(hand,weapon==RPG_WEAPON || weapon==DEVISTATOR_WEAPON ? 1.f : .6f,
                                             weapon==CHAINGUN_WEAPON ? .03f : .07f);
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HAPTICS"))
@@ -11446,7 +11603,7 @@ void G_XRInheritSprite(int32_t destination, int32_t parent)
 
 // A mirror was drawn by the previous XR frame (native gotpic is cleared by
 // G_ClearGotMirror before our pass, after the flat G_HandleMirror used it).
-int g_xrMirrorHeading=-1;
+int g_xrMirrorHeading=-1, g_xrMirrorView=-1;
 static bool mirrorSeen;
 
 // G_HandleMirror's mirror choice and draw order from one eye's camera, into
@@ -11498,7 +11655,7 @@ static void drawMirrorModels(Eye const &eye, int mirrorWall)
     }
 }
 
-static void drawEyeMirror(Camera const &cam, int32_t smoothRatio, Eye const *eye=nullptr)
+static void drawEyeMirror(Camera const &cam, int32_t smoothRatio, Eye const *eye, int headAngle)
 {
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HANDS"))
     {
@@ -11507,11 +11664,15 @@ static void drawEyeMirror(Camera const &cam, int32_t smoothRatio, Eye const *eye
     }
     if (!mirrorSeen || g_mirrorCount<=0) return;
     int best=-1;
-    int32_t distance=INT32_MAX;
+    double distance=1e30;
     for (int k=g_mirrorCount-1;k>=0;--k)
     {
         if (!wallvisible(cam.pos.x,cam.pos.y,g_mirrorWall[k])) continue;
-        int32_t const d=klabs(wall[g_mirrorWall[k]].x-cam.pos.x)+klabs(wall[g_mirrorWall[k]].y-cam.pos.y);
+        auto const &a=wall[g_mirrorWall[k]], &b=wall[a.point2];
+        if (a.overpicnum!=MIRROR) continue;
+        double const x=double(cam.pos.x)-a.x, y=double(cam.pos.y)-a.y, dx=double(b.x)-a.x, dy=double(b.y)-a.y;
+        double const t=std::max(0.,std::min(1.,(x*dx+y*dy)/std::max(1.,dx*dx+dy*dy)));
+        double const d=(x-dx*t)*(x-dx*t)+(y-dy*t)*(y-dy*t);
         if (d<distance) { distance=d; best=k; }
     }
     if (best<0 || wall[g_mirrorWall[best]].overpicnum!=MIRROR) return;
@@ -11523,17 +11684,39 @@ static void drawEyeMirror(Camera const &cam, int32_t smoothRatio, Eye const *eye
     spritesortcnt=0;
     yax_preparedrawrooms();
     int32_t const didmirror=renderDrawRoomsQ16(tposx,tposy,cam.pos.z,tang,cam.horizon,g_mirrorSector[best]+MAXSECTORS);
-    if (numyaxbunches) yax_drawrooms(G_DoSpriteAnimations,g_mirrorSector[best],didmirror,smoothRatio);
     // Sprite-only player reflections must use the same head-relative body
     // heading as the tracked avatar, never the controller's gameplay yaw.
     auto const player=g_player[myconnectindex].ps;
-    float headYaw;
-    if (player && localAimCamera() && rawInput.headValid && trackedYaw(rawInput.headPose,headYaw))
-        g_xrMirrorHeading=int(std::lround(fix16_to_float(player->q16ang)+(headYaw-aimYawOffset)*1024.f/Pi))&2047;
+    if (player && localAimCamera())
+    {
+        // Both eyes use the same predicted head and the mirror plane normal.
+        // Reconstructing yaw from the last simulation tick lets a fast wrist
+        // turn leak into the reflection between input and rendering.
+        auto const &a=wall[g_mirrorWall[best]], &b=wall[a.point2];
+        int normal=(getangle(b.x-a.x,b.y-a.y)+512)&2047;
+        if (int64_t(cam.pos.x-a.x)*sintable[(normal+512)&2047]+int64_t(cam.pos.y-a.y)*sintable[normal]<0)
+            normal=(normal+1024)&2047;
+        g_xrMirrorView=normal;
+        int const forward=(normal+1024)&2047;
+        int const delta=((headAngle-forward+1024)&2047)-1024;
+        g_xrMirrorHeading=klabs(delta)<176 ? forward : headAngle;
+    }
+    // Scripted reflections can read the player's native angle as well.
+    bool const overrideYaw=g_xrMirrorHeading>=0 && unsigned(player->i)<MAXSPRITES;
+    int const slot=overrideYaw ? player->i : 0;
+    auto const oldSprite=sprite[slot].ang;
+    auto const oldYaw=overrideYaw ? player->q16ang : 0, oldPrev=overrideYaw ? player->oq16ang : 0;
+    if (overrideYaw)
+    {
+        sprite[slot].ang=g_xrMirrorHeading;
+        player->q16ang=player->oq16ang=fix16_from_int(g_xrMirrorHeading);
+    }
     display_mirror=1;
+    if (numyaxbunches) yax_drawrooms(G_DoSpriteAnimations,g_mirrorSector[best],didmirror,smoothRatio);
     G_DoSpriteAnimations(tposx,tposy,cam.pos.z,fix16_to_int(tang),smoothRatio);
+    if (overrideYaw) { sprite[slot].ang=oldSprite; player->q16ang=oldYaw; player->oq16ang=oldPrev; }
     display_mirror=0;
-    g_xrMirrorHeading=-1;
+    g_xrMirrorHeading=g_xrMirrorView=-1;
     // Your VR body, and other VR players' bodies, replace those players' native sprites in the
     // reflection (the reflected models are drawn below; keeping the native sprites showed every VR
     // player twice: a stiff Duke beside the moving body). Invisible sprites stay out too (the
@@ -11748,7 +11931,12 @@ bool G_XRDrawRooms(int32_t smoothRatio)
                     glClearColor(0,0,0,1);
                     glClear(GL_COLOR_BUFFER_BIT);
                     // Mirrors use the front pass camera only.
-                    if (!collect) drawEyeMirror(view.camera,smoothRatio,&eye);
+                    if (!collect)
+                    {
+                        int const left=fix16_to_int(eyes[0].camera.angle), right=fix16_to_int(eyes[1].camera.angle);
+                        int const middle=(left+(((right-left+1024)&2047)-1024)/2)&2047;
+                        drawEyeMirror(view.camera,smoothRatio,&eye,middle);
+                    }
                 }
                 spritesortcnt=0;
                 if (collect) polymost_xrBeginCollection(POLYMOST_XR_OPAQUE,i);
@@ -12623,8 +12811,9 @@ bool G_XRDrawRooms(int32_t smoothRatio)
     return good || animated;
 }
 
-void G_XRLocalShot(int projecTile)
+void G_XRLocalShot(int projecTile, bool offHand)
 {
+    auto &shotFlash=handFlashes[offHand];
     auto const p=g_player[myconnectindex].ps;
     if (!p || projecTile==KNEE) return;
     auto const &casings=gameProfile().casingTiles;   // shell casings are shot from the player too

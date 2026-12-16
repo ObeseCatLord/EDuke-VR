@@ -19,8 +19,8 @@ shapes and pieces of the player's own Voxel Duke voxels, sets the marks ('grip' 
 surface, 64 units/m, muzzle +X, the v6 frame names / tags / effect frames, palm tags on the grip voxels' side
 faces, length matched to v6. Each model's parts are listed in metadata/assets/<name>.json (`parts`).
 
-Recipes are this repository's own code. The add-on / AA art is only ever looked at by the modeller (reference
-sheets); the builder reads none of it, so these models need only the player's voxel_duke3d.zip.
+Local game overlays may read installed pickup and held art, and Serious Sam Classic geometry and textures.
+Do not distribute packs derived from private game data.
 """
 import importlib.util
 import json
@@ -38,6 +38,7 @@ from md3parts import parts as md3_parts  # noqa: E402
 from voxmodel import Model  # noqa: E402
 from weapon_specs import FLASH, COLLAPSED  # noqa: E402
 import effects  # noqa: E402
+import arsenal
 
 RECIPES = HERE / 'recipes'
 VOX = ROOT / 'source' / 'voxels'
@@ -45,7 +46,7 @@ META = ROOT / 'metadata' / 'assets'
 SETS = ('base', 'vacation', 'aa')
 # Other games (their own art and tile numbers): recipes/<game>/, built into exports/eduke32/games/<game>/ and
 # loaded through a game overlay of the pack. Their data: EDUKE32_GAME_<GAME> = the install folder.
-GAMES = ('awol', 'dt', 'amc', 'fury')
+GAMES = ('awol', 'dt', 'amc', 'fury', 'serioustc')
 
 
 ORIGINAL = not (VOX / 'weapons' / '21_PISTOL.kvx').is_file()   # no Voxel Duke source: the redistributable pack
@@ -131,6 +132,8 @@ def game_art(name):
     if not (root / 'PALETTE.DAT').is_file():
         return None, None
     art = aaart.Art(root)
+    if name == 'amc' and any(50100 <= t < 50400 for t in art.index):
+        raise ValueError('AMC extended model tiles overlap game art (50100–50399)')
     return _Tiles(art), art.palette
 
 
@@ -162,6 +165,8 @@ def recipes(sets=SETS):
     release = os.environ.get('EDUKE32_VOXEL_RELEASE') == '1'
     out = []
     for s in sets:
+        if not release and s in GAMES:
+            out.extend((s, name) for name in arsenal.catalog(s))
         for p in sorted((RECIPES / s).glob('*.py')):
             if p.name.startswith('_'):
                 continue
@@ -172,6 +177,8 @@ def recipes(sets=SETS):
 
 
 def load(set_, name):
+    if name in arsenal.catalog(set_):
+        return arsenal.catalog(set_)[name]
     path = RECIPES / set_ / f'{name}.py'
     spec = importlib.util.spec_from_file_location(f'recipe_{set_}_{name}', path)
     mod = importlib.util.module_from_spec(spec)
@@ -347,7 +354,15 @@ def build(set_, name, pal=None, vox_dir=None):
                    scale_m=opt.get('length_m'),
                    sights={n[6:]: marks[n] for n in marks if n.startswith('sight_')} or None,
                    points={n: marks[n] for n in marks if n in BW.POINT_MARKS} or None)
-    rec.update(set=set_, weapon=name, recipe=f'recipes/{set_}/{name}.py', about=(mod.__doc__ or '').strip(),
+    if name in arsenal.catalog(set_):
+        if opt.get('reference_height'):
+            source['reference_height'] = opt['reference_height']
+            source['reference_top'] = k['shift'][2]
+        source.update(recipe=f'recipes/{set_}/_arsenal.txt#{name}', held_tile=opt.get('held_tile'),
+                      modelled=('textured Serious Sam Classic surfaces and TC animation table'
+                                if any(r['kind']=='textured_surface' for r in m.record)
+                                else 'pickup sections, sculpted details and HUD pose table'))
+    rec.update(set=set_, weapon=name, recipe=source['recipe'], about=(mod.__doc__ or '').strip(),
                parts=m.record, materials={n: m.ramps[n] for n in m.names}, marks=marks,
                voxels=int(k['solid'].sum()), grid=list(k['size']), solve_hold=True,
                hold=dict(rec.get('hold') or {}, name={'base': name, 'aa': name}.get(set_, f'{set_}_{name}'),
@@ -370,6 +385,10 @@ def build(set_, name, pal=None, vox_dir=None):
         rec['hold_note'] = opt['hold_note']
     if set_ in GAMES:                               # which of the game's HUD tiles show this weapon (-> model frame)
         rec['game'] = set_
+        if set_ == "amc" and name == "zaxtor_charge":
+            rec["pickup_tile"] = 5450  # the held briefcase contents use art 5449
+        elif set_ == "amc" and hasattr(mod, "PICKUP"):
+            rec['pickup_tile'] = mod.PICKUP
         rec['hud_tiles'] = opt.get('hud_tiles', [])
     if set_ == 'vacation':
         rec['base_weapon'] = name

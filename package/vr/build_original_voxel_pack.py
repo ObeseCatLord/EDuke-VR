@@ -64,6 +64,9 @@ def main():
     parser.add_argument('--fury', type=Path, help='an Ion Fury install folder (fury.grp): also build its weapons (recipes/fury) from its pickup sprites')
     parser.add_argument('--dt', type=Path, help='a Demon Throne install folder (or its WGR2 folder): also build its weapons '
                         '(recipes/dt) from its own voxels and pickup sprites, and the gunslinger\'s foot')
+    parser.add_argument('--tse', type=Path, help='Classic Second Encounter folder containing SE1_00.gro')
+    parser.add_argument('--tfe', type=Path, help='Classic First Encounter folder containing 1_00c.gro')
+    parser.add_argument('--serioustc', type=Path, help='SeriousTC folder with TILES*.ART and DATA/SS3DCONS')
     parser.add_argument('--amc', type=Path, help='an AMC Squad install folder (AMCART.GRP): also build its weapons and '
                         'characters\' hands (recipes/amc) from its own art')
     parser.add_argument('--sets', default='base,vacation,aa', help='recipe sets to build (default: all)')
@@ -103,6 +106,20 @@ def main():
             raise SystemExit(f'build_original_voxel_pack: {args.dt} is not a Demon Throne folder (no WGR2/michaelvoxels)')
         env['EDUKE32_GAME_DT'] = str(dt)
         args.sets += ',dt'
+    if args.tse:
+        if not (args.tse / 'SE1_00.gro').is_file():
+            raise SystemExit(f'Missing SE1_00.gro under {args.tse}')
+        env['EDUKE32_TSE'] = str(args.tse.resolve())
+    if args.tfe:
+        if not (args.tfe / '1_00c.gro').is_file():
+            raise SystemExit(f'Missing 1_00c.gro under {args.tfe}')
+        env['EDUKE32_TFE'] = str(args.tfe.resolve())
+    if args.serioustc:
+        root = args.serioustc.resolve()
+        if not (root / GAME_SIGNATURES['serioustc']).is_file():
+            raise SystemExit(f'No SeriousTC scripts under {root}')
+        env['EDUKE32_GAME_SERIOUSTC'] = str(root)
+        args.sets += ',serioustc'
     if args.amc:
         amc = args.amc.resolve()
         if not (amc / 'AMCART.GRP').is_file() and not list(amc.glob('tiles[0-9][0-9][0-9].art')):
@@ -135,11 +152,17 @@ def main():
         run('build_boot.py', [], stage, env, 'modelling the Mighty Foot')
         if 'vacation' in sets.split(',') and any((stage / 'exports/eduke32/addons/vacation').glob('*.md3')):
             run('build_boot.py', ['addon=vacation'], stage, env, "modelling Life's a Beach's sandal foot")
+        if 'serioustc' in sets.split(',') and any((stage / 'exports/eduke32/games/serioustc').glob('*.md3')):
+            run('build_boot.py', ['game=serioustc'], stage, env, 'modelling Sam’s sneaker')
         if 'dt' in sets.split(',') and any((stage / 'exports/eduke32/games/dt').glob('*.md3')):
             run('build_boot.py', ['game=dt'], stage, env, "modelling Demon Throne's gunslinger's foot")
             run('build_gear.py', ['game=dt', 'item=boot_knight'], stage, env, "modelling Demon Throne's knight's armoured foot")
             run('build_gear.py', ['game=dt', 'item=shield'], stage, env, "modelling Demon Throne's knight's shield")
         run('build_hands.py', ['chars=all'], stage, env, "voxelising the hands (Duke, the Alien Armageddon characters, Ion Fury's Shelly)")
+        if not args.serioustc or args.release:
+            shutil.rmtree(stage / 'exports/eduke32/games/serioustc', ignore_errors=True)
+            for record in (stage / 'metadata/assets').glob('serioustc_*hands.json'):
+                record.unlink()
         if args.release and not args.fury:
             # Ion Fury's Shelly is built at launch from the player's fury.grp (build_fury_pack.py), never shipped.
             shutil.rmtree(stage / 'exports/eduke32/games/fury', ignore_errors=True)
@@ -153,7 +176,7 @@ def main():
     if not args.no_holds:
         metas = {p.stem: json.loads(p.read_text()) for p in (stage / 'metadata/assets').glob('*.json')}
         want = [n for n, m in metas.items() if m.get('solve_hold') and m.get('recipe')
-                and (not update or m['recipe'][8:-3] in update)]
+                and (not update or f"{m['set']}/{m['weapon']}" in update)]
         base = [n for n in want if not n.startswith('aa_')]
         aa_names = [n[3:] for n in want if n.startswith('aa_')]
         if base:
@@ -162,6 +185,9 @@ def main():
             run('solve_holds.py', ['aa=' + ','.join(aa_names), f'jobs={args.jobs}'], stage, env, f'solving {len(aa_names)} Alien Armageddon hand poses')
         if base:
             run('solve_supports.py', ['names=' + ','.join(base)], stage, env, 'solving the off hand on the supports')
+            fitted = [n for n in base if '_arsenal.txt#' in metas[n]['recipe']]
+            if fitted:
+                run('fit_arsenal.py', [','.join(fitted), str(args.jobs)], stage, env, 'checking voxel hand clearance')
     if not (stage / 'metadata/hand_poses_flat.json').is_file():      # no holds solved yet: the contract's own
         shutil.copy2(assets / 'v6-original/metadata/hand_poses_flat.json', stage / 'metadata/hand_poses_flat.json')
     addons = {n: sig for n, sig in ADDONS.items() if any((stage / 'exports/eduke32/addons' / n).glob('*.md3'))}
@@ -175,6 +201,9 @@ def main():
                     if (json.loads(p.read_text()).get('source') or {}) and isinstance(json.loads(p.read_text()).get('source'), dict)
                     and json.loads(p.read_text())['source'].get('traces_sprites'))
     if traced:
+        if any('_arsenal.txt#' in json.loads(p.read_text()).get('recipe', '')
+               for p in (stage / 'metadata/assets').glob('*.json')):
+            info['redistributable'] = False
         info['sprite_traced'] = traced           # models whose sides are the game's own pickup sprites
     (stage / 'pack.json').write_text(json.dumps(info, indent=1) + '\n')
     (stage / 'README.txt').write_text('"Voxel (original)" model set of EDuke32 VR, built by package/vr/build_original_voxel_pack.py.\n')

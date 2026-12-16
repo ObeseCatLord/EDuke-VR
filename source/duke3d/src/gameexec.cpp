@@ -31,6 +31,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "compat.h"
 #include "duke3d.h"
 #include "vrshoot.h"
+#include "dukeawards.h"
 #include "gamestructures.h"
 #include "input.h"
 #include "menus.h"
@@ -3825,6 +3826,8 @@ breakfor:
             vInstruction(CON_TIP):
                 insptr++;
                 vm.pPlayer->tipincs = GAMETICSPERSEC;
+                if (!FURY && vm.playerNum==myconnectindex && !ud.recstat)
+                    communityapiUnlockAchievement("ACH_TIP_DANCER");
                 dispatch();
 
             vInstruction(CON_FALL):
@@ -3867,6 +3870,17 @@ breakfor:
 
             vInstruction(CON_ADDKILLS):
                 insptr++;
+#ifndef EDUKE32_STANDALONE
+                if (*insptr==1 && !FURY && !ud.recstat && vm.playerNum==myconnectindex)
+                {
+                    DukeAwards::killed(vm.spriteNum);
+                    if (vm.pActor->htpicnum==FLAMETHROWERFLAME__)
+                        communityapiDukeProgress("STAT_ENEMIES_BURNED",1,50,"ACH_FLAMETHROWER_50_ENEMIES");
+                    if (tileGetMapping(vm.pSprite->picnum)==FIREFLY__ && vm.pSprite->xrepeat<=12 && vm.pSprite->yrepeat<=10
+                        && vm.pSprite->z<vm.pActor->floorz-ZOFFSET2)
+                        communityapiUnlockAchievement("ACH_KILL_SMALL_FIREFLY");
+                }
+#endif
                 P_AddKills(vm.pPlayer, *insptr++);
                 vm.pActor->stayput = -1;
                 dispatch();
@@ -4785,7 +4799,12 @@ breakfor:
                             if (!S_CheckSoundPlaying(soundNum))
                             {
                                 fallthrough__;
-                                case CON_SOUND: A_PlaySound((int16_t)soundNum, vm.spriteNum);
+                                case CON_SOUND:
+#ifndef EDUKE32_STANDALONE
+                                    if (!FURY && !ud.recstat && vm.playerNum==myconnectindex && vm.pSprite->picnum==FECES && soundNum==280 /* STEPNIT in World Tour */)
+                                        communityapiUnlockAchievement("ACH_STEP_IN_POOP");
+#endif
+                                    A_PlaySound((int16_t)soundNum, vm.spriteNum);
                             }
                             dispatch();
                         case CON_GLOBALSOUND: A_PlaySound((int16_t)soundNum, g_player[screenpeek].ps->i); dispatch();
@@ -4820,9 +4839,22 @@ breakfor:
                 }
 
             vInstruction(CON_STARTSCREEN):
-                insptr++;
-                Screen_Play();
-                dispatch();
+                {
+                    // Screen_Play pumps input and renders nested frames. Actor
+                    // execution during a frame can clear the global instruction
+                    // pointer. Resume the calling CON event after the screen.
+                    auto const resume = insptr + 1;
+                    auto const caller = vm;
+                    int const event = g_currentEvent;
+                    auto const result = aGameVars[g_returnVarID].global;
+                    insptr = resume;
+                    Screen_Play();
+                    vm = caller;
+                    g_currentEvent = event;
+                    aGameVars[g_returnVarID].global = result;
+                    insptr = resume;
+                    dispatch();
+                }
 
             vInstruction(CON_GUNIQHUDID):
                 insptr++;

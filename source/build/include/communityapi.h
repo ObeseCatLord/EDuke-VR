@@ -8,6 +8,8 @@ extern "C" {
 #endif
 
 void communityapiInit(void);
+void communityapiGameInit(unsigned app);
+void communityapiDukeProgress(const char *statName, int amount, int goal, const char *achievement);
 void communityapiShutdown(void);
 void communityapiRunCallbacks(void);
 

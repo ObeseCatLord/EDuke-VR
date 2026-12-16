@@ -64,7 +64,7 @@ void G_ShowParameterHelp(void)
         "-nam\t\tRun in NAM compatibility mode\n"
         "-napalm\t\tRun in NAPALM compatibility mode\n"
 #endif
-#if defined VW_ENABLED
+#if defined(VW_ENABLED) || defined(USE_OPENXR)
         "-nosteam\t\tDisable Steam support\n"
 #endif
         "-rts [file.rts]\tLoad a custom Remote Ridicule sound bank\n"
@@ -590,7 +590,7 @@ void G_CheckCommandLine(int32_t argc, char const * const * argv)
                     continue;
                 }
 #endif
-#ifdef VW_ENABLED
+#if defined(VW_ENABLED) || defined(USE_OPENXR)
                 if (!Bstrcasecmp(c+1, "nosteam"))
                 {
                     i++;

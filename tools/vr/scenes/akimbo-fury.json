@@ -10,7 +10,7 @@
  {"wait": 4},
  {"capture": "fury-apart"},
  {"buttons": {"right": {"trigger_value": 1.0, "trigger_click": 1}}},
- {"until": "VR akimbo shot: .*gun=left", "timeout": 30},
+ {"until": "VR akimbo shot: .*gun=right hand=weapon", "timeout": 30},
  {"wait": 0.3},
  {"capture": "fury-fire"},
  {"wait": 1.0},
@@ -21,8 +21,12 @@
  {"wait": 2},
  {"capture": "fury-moved"},
  {"buttons": {"left": {"trigger_value": 1.0, "trigger_click": 1}}},
- {"wait": 1.0},
+ {"until": "VR akimbo shot: .*gun=left hand=off", "timeout": 10},
  {"capture": "fury-moved-fire"},
  {"buttons": {"left": {"trigger_value": 0.0, "trigger_click": 0}}},
- {"wait": 1.5}
+ {"wait": 1.5},
+ {"buttons": {"left": {"trigger_value": 1.0, "trigger_click": 1}, "right": {"trigger_value": 1.0, "trigger_click": 1}}, "mark": true},
+ {"until": "VR akimbo shot: .*gun=right hand=weapon", "timeout": 10},
+ {"until": "VR akimbo shot: .*gun=left hand=off", "timeout": 10},
+ {"buttons": {"left": {"trigger_value": 0.0, "trigger_click": 0}, "right": {"trigger_value": 0.0, "trigger_click": 0}}}
 ]

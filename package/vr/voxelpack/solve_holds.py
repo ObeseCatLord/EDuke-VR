@@ -31,7 +31,7 @@ def cropped_weapon_tris(md3_path, radius=0.20):
     return tris[near], tags
 
 
-P.weapon_tris = cropped_weapon_tris
+
 
 V6META = Path(os.environ.get('EDUKE32_VR_ASSETS', ROOT.parent)) / 'v6-original' / 'metadata'
 NAMES = ['pistol', 'shotgun', 'chaingun', 'rpg', 'freezer', 'shrinker', 'expander', 'devastator', 'tripbomb', 'pipebomb',
@@ -42,7 +42,7 @@ def job(name):
     meta = json.loads((ROOT / 'metadata' / 'assets' / f'{name}.json').read_text())
     meta['voxel'] = True
     md3 = ROOT / meta['md3'] if meta.get('md3') else ROOT / 'exports' / 'eduke32' / f'{meta["stem"]}.md3'
-    return meta.get('hold', {}).get('name', name), P.hold_records(md3, meta)
+    return meta.get('hold', {}).get('name', name), P.hold_records(md3, meta, mesh_reader=cropped_weapon_tris)
 
 
 def main():

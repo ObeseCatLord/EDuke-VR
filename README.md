@@ -1,6 +1,7 @@
 <p align="center">
   <img src="docs/media/mirror-rpg.gif" alt="Looking at Duke in a mirror, then firing the RPG in VR" width="320">
   <img src="docs/media/coop.gif" alt="Playing co-op in VR with another player" width="320">
+  <img src="docs/media/ion-fury.gif" alt="Ion Fury gameplay in VR" width="320">
 </p>
 
 <h1 align="center">EDuke VR</h1>
@@ -12,6 +13,8 @@ You need your own copy of Duke Nukem 3D (for example the 20th Anniversary World 
 game data is included.
 
 **[Download the latest release](../../releases)**
+
+The port has been tested in-headset on Windows, Linux and Steam Frame.
 
 ## Features
 
@@ -127,6 +130,20 @@ one toggles the wrist map), and squeeze the grip to use things. VR options are u
 **Options > VR Setup**, including **HUD: On wrists / In front** to show the whole HUD in front of
 you instead of on your wrists. Everything else, including other controllers, multiplayer servers and model
 sets, is in [docs/vr/PLAYING.md](docs/vr/PLAYING.md).
+
+Enable **Left-handed weapons** in **Options > VR Setup** to swap weapon hands. In Ion Fury, bring your free hand near the back of the Loverboy to mark targets, then move it away to fire.
+
+## Steam on Linux x86-64
+
+With Steam running, Ion Fury uses its own Steam app. All other games and mods use Duke Nukem 3D
+World Tour for playtime, presence and supported achievements. Start with `-nosteam` to opt out.
+The engine looks for the Steam API library in the default Linux Steam installation of Ion Fury.
+Set `EDUKE32_STEAM_API` to the absolute path of a compatible 64-bit `libsteam_api.so` for another
+installation. The game can run without Steam.
+
+Ion Fury uses its scripted achievement events. World Tour also recognizes the three
+cameos when you look at them, using the hookah, starting developer commentary and
+defeating five enemies with one shot.
 
 ## Building from source
 

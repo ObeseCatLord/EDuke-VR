@@ -14,7 +14,7 @@ _s = spec_from_file_location('fury_gun', Path(__file__).with_name('_gun.py')); G
 def build(m):
     G.gun(m, '224_SHOTGUN', length_m=0.80, hud=[(5954, 5976)],
           trigger=dict(x=(109, 111), y=(-2, 2), z=(26, 29)),
-          hold=dict(fist=dict(r=0.023, half=0.015), fit_index=True, palm_sink=0.007, slide_up=0.016),
+          hold=dict(fist=dict(r=0.020, half=0.014), fit_index=True, palm_sink=0.001, slide_up=0.008),
           grip=dict(x=(114, 128), y=(-2, 2), z=(30, 45)), grip_axis=(0.55, 1.0),
           muzzle=dict(x=(0, 2), z=(8, 17)),
           support=dict(x=(25, 35), z=(28, 44)), support_hold=dict(kind='peg'),

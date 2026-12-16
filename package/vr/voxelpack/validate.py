@@ -220,7 +220,8 @@ def main():
             print(st, 'ERR' if r['errors'] else 'ok', r['errors'][:2])
             continue
         rec_path = ROOT / 'metadata/assets' / f'{g}_{name}.json'
-        like = 'shotgun'
+        import arsenal
+        like = getattr(arsenal.catalog(g).get(name), 'CONTRACT', 'shotgun')
         recipe = Path(__file__).resolve().parent / 'recipes' / g / f'{name}.py'
         if recipe.is_file():
             import re
@@ -236,6 +237,7 @@ def main():
               'ERR' if r['errors'] else 'ok', r['errors'][:2])
     # skinned hand shells (build_hands.py): the generic hands and every character's
     shells = sorted((EXP / 'hands').glob('vr_hand_*_shell*.md3')) + sorted((EXP / 'characters').glob('*/hands/vr_hand_*_shell.md3'))
+    shells += sorted((EXP / 'games').glob('*/hands/**/vr_hand_*_shell.md3'))
     for md3 in shells:
         key = md3.relative_to(EXP).with_suffix('').as_posix()
         out[key] = r = check_hand(md3)

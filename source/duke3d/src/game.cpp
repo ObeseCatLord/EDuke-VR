@@ -59,6 +59,7 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "vr.h"
 #include "voice.h"
 #include "vrshoot.h"
+#include "dukeawards.h"
 #ifdef USE_OPENGL
 # include "mdsprite.h"
 #endif
@@ -1488,6 +1489,7 @@ int32_t A_InsertSprite(int16_t whatsect,int32_t s_x,int32_t s_y,int32_t s_z,picn
     g_spriteStat.numins++;
 #endif
 
+    DukeAwards::created(newSprite,s_ow);
     sprite[newSprite] = { s_x, s_y, s_z, 0, s_pn, s_s, 0, 0, 0, s_xr, s_yr, 0, 0, whatsect, s_ss, s_a, s_ow, s_ve, 0, s_zv, 0, 0, 0 };
 
     auto &a = actor[newSprite];
@@ -4699,11 +4701,14 @@ PALONLY:
             }
             else
             {
-                int const viewAng = ((l > 4 && l != 8) || action_flags & AF_VIEWPOINT) ? getangle(pSprite->x-ourx, pSprite->y-oury) : oura;
+                int viewAng = ((l > 4 && l != 8) || action_flags & AF_VIEWPOINT) ? getangle(pSprite->x-ourx, pSprite->y-oury) : oura;
                 int facing=pSprite->ang;
 #ifdef USE_OPENXR
                 if (display_mirror && g_xrMirrorHeading>=0 && i==g_player[myconnectindex].ps->i)
+                {
                     facing=g_xrMirrorHeading;
+                    viewAng=g_xrMirrorView;
+                }
 #endif
                 int const angDiff = invertp ? viewAng - facing : facing - viewAng;
 
@@ -7099,6 +7104,27 @@ static int G_EndOfLevel(void)
 
     if (p.gm & MODE_EOL)
     {
+#if defined(USE_OPENXR) && !defined(EDUKE32_STANDALONE)
+        if (!FURY && !ud.recstat && p.player_par>0)
+        {
+            if (p.max_actors_killed>0 && p.actors_killed>=p.max_actors_killed)
+                communityapiUnlockAchievement("ACH_KILL_ALL_ENEMIES_ONE_LEVEL");
+            if (ud.player_skill==4) communityapiUnlockAchievement("ACH_FINISH_ANY_LEVEL_ON_HARDEST");
+            int const ep=ud.volume_number, level=ud.last_level;
+            if (!ep && level==1 && p.player_par<180*REALGAMETICSPERSEC)
+                communityapiUnlockAchievement("ACH_FINISH_E1L1_UNDER_3MINUTES");
+            static int const finales[]={5,9,9,10,7};
+            if (unsigned(ep)<5 && level==finales[ep] && ud.eog)
+            {
+                char key[]="ACH_COMPLETE_EPISODE_1";
+                key[sizeof(key)-2]+=ep;
+                communityapiUnlockAchievement(key);
+            }
+            if ((!ep && level==6) || ((ep==1 || ep==2) && (level==10 || level==11))
+                || (ep==3 && level==11) || (ep==4 && level==8))
+                communityapiUnlockAchievement("ACH_FINISH_ANY_SECRET_LEVEL");
+        }
+#endif
         G_CloseDemoWrite();
 
         ready2send = 0;
@@ -7622,6 +7648,10 @@ int app_main(int argc, char const* const* argv)
         G_MaybeAllocPlayer(i);
 
     G_Startup(); // a bunch of stuff including compiling cons
+#if defined(USE_OPENXR) && !defined(EDUKE32_STANDALONE)
+    if (!G_CheckCmdSwitch(argc,argv,"-nosteam") && g_networkMode!=NET_DEDICATED_SERVER)
+        communityapiGameInit(FURY ? 562860u : 434050u);
+#endif
 
     g_player[0].playerquitflag = 1;
 
@@ -8287,6 +8317,7 @@ int G_DoMoveThings(void)
         {
             P_ProcessInput(i);
             G_VRFanAfterInput(i);
+            G_VRAkimboAfterInput(i);
 #ifdef USE_OPENXR
             if (i == myconnectindex)
                 G_XRMonkeTick(i);

@@ -1664,7 +1664,9 @@ static MenuOption_t MEO_VR_HUDMODE = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_VR_HUD
 static MenuEntry_t ME_VR_HUDMODE = MAKE_MENUENTRY( "HUD", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_HUDMODE, Option );
 static MenuOption_t MEO_VR_WRISTMAP = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_wristmap );
 static MenuEntry_t ME_VR_WRISTMAP = MAKE_MENUENTRY( "Wrist map (tap gadget button)", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_WRISTMAP, Option );
+static MenuOption_t MEO_VR_LEFTHANDED = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_lefthanded );
 static MenuOption_t MEO_VR_TWOHAND = MAKE_MENUOPTION( &MF_Bluefont, &MEOS_OffOn, &vr_twohand );
+static MenuEntry_t ME_VR_LEFTHANDED = MAKE_MENUENTRY( "Left-handed weapons", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_LEFTHANDED, Option );
 static MenuEntry_t ME_VR_TWOHAND = MAKE_MENUENTRY( "Two-handed aiming", &MF_Bluefont, &MEF_SmallOptions, &MEO_VR_TWOHAND, Option );
 static char const *MEOSN_VR_ADS[] = { "Button", "Automatic" };
 static MenuOptionSet_t MEOS_VR_ADS = MAKE_MENUOPTIONSET( MEOSN_VR_ADS, NULL, 0x3 );
@@ -1735,6 +1737,7 @@ static MenuEntry_t *MEL_VRSETUP[] = {
     &ME_VR_FULLBODY,
     &ME_VR_HUDMODE,
     &ME_VR_WRISTMAP,
+    &ME_VR_LEFTHANDED,
     &ME_VR_TWOHAND,
     &ME_VR_ADS,
     &ME_VR_MELEE,

@@ -24,7 +24,7 @@ bool G_XRSkipPressed();
 // The local player's held weapon is aimed down its sights (eye on the sight line or the weapon brought to it).
 bool G_XRSightsAimed();
 // The local player shot (a projectile of the held weapon): the held model shows its shot frame.
-void G_XRLocalShot(int projecTile);
+void G_XRLocalShot(int projecTile, bool offHand);
 // In VR, the controller button that does game function `gameFunc` ("LEFT GRIP", "A", "WEAPON WHEEL"...)
 // for the game's own button prompts (CON getkeyname / getgamefuncbind); nullptr when not in VR or
 // no button does it.
@@ -47,8 +47,10 @@ bool G_XRBeginWristMap();
 void G_XREndWristMap();
 // Monke movement (vr_monke): run once per game tick for the local player, after P_ProcessInput.
 void G_XRMonkeTick(int playerNum);
+int32_t G_XRMonkeDeltaZ(int32_t dz);
 bool G_XRMonkeAllowed();   // single player, or the server allows it (mp_monke)
 bool G_XRMonkeActive();
+bool G_XRMonkeRising();
 bool G_XRBeginRestHud();
 void G_XREndRestHud(bool captured);
 bool G_XRWristHudActive();
@@ -81,7 +83,7 @@ void G_XRCheckReservedTiles(char const *stage, bool beforeVRPack);
 #endif
 // VR settings (cvars) and model sets for the settings menu.
 extern int32_t vr_monke, vr_wristmap, vr_hudmode, vr_models, vr_laser, vr_fullbody, vr_lefttrigger, vr_stickclick, vr_stickdown, vr_ptt_button, vr_twohand, vr_ads, vr_menupointer, vr_usedot, vr_ptt_radio, vr_voxeldistance, vr_fatsprites, vr_fatwidth;
-extern int32_t vr_foveation, vr_foveation_level, vr_melee, vr_akimbo, vr_fanning;
+extern int32_t vr_foveation, vr_foveation_level, vr_melee, vr_lefthanded, vr_akimbo, vr_fanning;
 char const *G_XRFoveationAutoName();   // "Auto (eye-tracked)" on a Steam Frame, else "Auto (off)"
 int G_XRModelSetCount();
 char const *G_XRModelSetTitle(int index);
@@ -104,7 +106,7 @@ void G_XRScopeView(int smoothRatio);
 void G_XRDrawWheelPanels(); // 2D wheel icons on a panel at the ring (gadgets; weapons without 3D models)
 fix16_t G_XRMovementAngle(fix16_t nativeAngle);
 bool G_XRCrosshairPosition(vec2_t &position);
-extern int g_xrMirrorHeading;
+extern int g_xrMirrorHeading, g_xrMirrorView;
 bool G_XRQueueScriptQuote(int quote, int shade, int pal, int alpha);
 void G_XRFlushScriptQuotes();
 bool G_XRQuoteLayer();

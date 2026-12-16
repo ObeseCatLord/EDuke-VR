@@ -274,6 +274,9 @@ class HandsPerGame(Scratch):
                 # the recipe's later ranges win, one line per tile (the game keeps a tile's first line)
                 self.assertIn('6918 30100 fire_02', hud)
                 self.assertNotIn('6918 30100 rest', hud)
+                self.assertEqual(hud.count('pickup 210 30100'), 1)
+                hud.remove('pickup 210 30100')
+                self.assertEqual({int(line.split()[0]) for line in hud}, set(range(6912, 6922)))
                 self.assertEqual(len(hud), 10)
         # without the pack's own hands for the game: Duke's
         info.pop('game_hands')

@@ -31,7 +31,7 @@ AX = {'x': 0, 'y': 1, 'z': 2}
 # Marks of a recipe that become point tags (tag_<name>) for the game: `casing` = the ejection port (shell casings
 # are drawn from it), `scope` / `scope_eye` = a scope's objective and eyepiece (picture-in-picture).
 ZERO_SIGN = 1.0     # pitch_deg that tips the muzzle down
-POINT_MARKS = ('casing', 'scope', 'scope_eye', 'hammer')   # hammer: a revolver's hammer spur (off-hand fanning)
+POINT_MARKS = ('casing', 'scope', 'scope_eye', 'reflex', 'hammer')   # hammer: a revolver's hammer spur (off-hand fanning)
 MIRROR = np.diag([1.0, -1.0, 1.0])     # true-handed (fwd, left, up) -> MD3 (fwd, right, up)
 
 
@@ -284,6 +284,13 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
     vol = signed_volume(pos, tris)
     assert vol > 0, (name, vol)
     ranges = m['part_ranges']
+    # One fullbright fleck sized in metres, independent of the voxel pitch.
+    for gi, (group, _) in enumerate(groups):
+        if group == 'reflex_dot':
+            start, end = ranges[first_group + gi]
+            dot = pos[start:end]
+            centre = (dot.min(0) + dot.max(0)) * .5
+            dot[:] = centre + (dot-centre)*min(1., .0025/s)
     # ---- frames: v6's, plus every counter a moving part has a key at
     anim = k.get('anim') or {}
     shift = np.asarray(k.get('shift', (0, 0, 0)), float)

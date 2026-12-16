@@ -26,6 +26,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "input.h"
 #include "vr.h"
 #include "vrshoot.h"
+#include "dukeawards.h"
+#include "communityapi.h"
 #ifdef USE_OPENXR
 #include "sdlayer.h"
 #endif
@@ -60,6 +62,26 @@ int const inv_to_icon[GET_MAX] = { ICON_STEROIDS, ICON_NONE,  ICON_SCUBA, ICON_H
 void P_AddKills(DukePlayer_t * const pPlayer, uint16_t kills)
 {
     pPlayer->actors_killed += kills;
+    // ADDKILLS also passes -1 through this unsigned argument on resurrection.
+    if (!FURY && !ud.recstat && pPlayer==g_player[myconnectindex].ps && kills>0 && kills<32768)
+    {
+        communityapiDukeProgress("STAT_ENEMIES_KILLED",kills,1000,"ACH_KILL_ENEMIES");
+        static int onSteroids[10], next, count;
+        int const time=pPlayer->player_par;
+        if (count && time<onSteroids[(next+9)%10]) count=next=0;
+        if (pPlayer->inv_amount[GET_STEROIDS]>0 && pPlayer->inv_amount[GET_STEROIDS]<400)
+        {
+            for (unsigned i=0;i<kills && i<10;++i)
+            {
+                onSteroids[next]=time;
+                next=(next+1)%10;
+                if (count<10) ++count;
+            }
+            if (count==10 && time-onSteroids[next]<=10*REALGAMETICSPERSEC)
+                communityapiUnlockAchievement("ACH_KILL_10_ENEMIES_IN_10_SECS_ON_STEROIDS");
+        }
+        else count=next=0;
+    }
 }
 
 void P_UpdateScreenPal(DukePlayer_t * const pPlayer)
@@ -2161,10 +2183,6 @@ int A_ShootWithZvel(int const spriteNum, picnum32_t const projecTile, int const 
     int    shootAng;
     vec3_t startPos;
 
-#ifdef USE_OPENXR
-    if (playerNum == myconnectindex)
-        G_XRLocalShot(projecTile);
-#endif
     if (pPlayer != NULL)
     {
         startPos = pPlayer->pos;
@@ -2214,6 +2232,10 @@ int A_ShootWithZvel(int const spriteNum, picnum32_t const projecTile, int const 
 
     // Akimbo: an off-hand gun's shot leaves from that hand (the game's own state says which gun fires).
     G_VRAkimboScope const akimbo(playerNum, projecTile);
+#ifdef USE_OPENXR
+    if (playerNum==myconnectindex)
+        G_XRLocalShot(projecTile, akimbo.player>=0 && akimbo.left);
+#endif
 #ifdef EDUKE32_STANDALONE
     return A_CheckSpriteTileFlags(projecTile, SFLAG_PROJECTILE) ? A_ShootCustom(spriteNum, projecTile, shootAng, &startPos) : -1;
 #else
@@ -2533,6 +2555,7 @@ static void P_FireWeapon(int playerNum)
     // Animation/delayed fire can outlive the input that started it. An invalid
     // tracked source cannot consume ammo or queue another native burst.
     if (P_HandWeaponBlocked(playerNum)) return;
+    DukeAwards::Attack attack(playerNum==myconnectindex);
 
     auto const pPlayer = g_player[playerNum].ps;
 
@@ -2552,6 +2575,9 @@ static void P_FireWeapon(int playerNum)
     if (PWEAPON(playerNum, pPlayer->curr_weapon, WorksLike) == FLAMETHROWER_WEAPON && sector[pPlayer->cursectnum].lotag == ST_2_UNDERWATER)
         return;
 
+    if (!FURY && playerNum==myconnectindex && !ud.recstat && pPlayer->curr_weapon==FLAMETHROWER_WEAPON)
+        communityapiUnlockAchievement("ACH_USE_FLAMETHROWER");
+
     if (PWEAPON(playerNum, pPlayer->curr_weapon, FireSound) > 0)
         A_PlaySound(PWEAPON(playerNum, pPlayer->curr_weapon, FireSound), pPlayer->i);
 
@@ -2570,6 +2596,8 @@ static void P_FireWeapon(int playerNum)
 
     for (bssize_t burstFire = 1; burstFire < PWEAPON(playerNum, pPlayer->curr_weapon, ShotsPerBurst); burstFire++)
     {
+        if ((G_VRGetShotSample(playerNum).akimbo.rules & VRAkimboBurst) && G_VRAkimboSingle(playerNum))
+            break;
         if (PWEAPON(playerNum, pPlayer->curr_weapon, Flags) & WEAPON_FIREEVERYOTHER)
         {
             // devastator hack to make the projectiles fire on a delay from player code
@@ -4491,12 +4519,21 @@ void P_DropWeapon(int const playerNum)
 #endif
 }
 
+static void P_CheckFullArsenal(DukePlayer_t const *p)
+{
+    if (FURY || ud.recstat || p!=g_player[myconnectindex].ps) return;
+    for (int w=PISTOL_WEAPON;w<=FLAMETHROWER_WEAPON;++w)
+        if (w!=HANDREMOTE_WEAPON && (!(p->gotweapon & (1<<w)) || p->ammo_amount[w]<=0)) return;
+    communityapiUnlockAchievement("ACH_CARRY_ALL_WEAPONS");
+}
+
 void P_AddAmmo(DukePlayer_t * const pPlayer, int const weaponNum, int const addAmount)
 {
     pPlayer->ammo_amount[weaponNum] += addAmount;
 
     if (pPlayer->ammo_amount[weaponNum] > pPlayer->max_ammo_amount[weaponNum])
         pPlayer->ammo_amount[weaponNum] = pPlayer->max_ammo_amount[weaponNum];
+    if (addAmount>0) P_CheckFullArsenal(pPlayer);
 }
 
 static void P_AddWeaponNoSwitch(DukePlayer_t * const p, int const weaponNum)
@@ -4506,6 +4543,7 @@ static void P_AddWeaponNoSwitch(DukePlayer_t * const p, int const weaponNum)
     if ((p->gotweapon & (1<<weaponNum)) == 0)
     {
         p->gotweapon |= (1<<weaponNum);
+        P_CheckFullArsenal(p);
 
 #ifndef EDUKE32_STANDALONE
         if (!FURY && weaponNum == SHRINKER_WEAPON)
@@ -5937,11 +5975,11 @@ void P_ProcessInput(int playerNum)
     int getZRangeClipDist = pPlayer->clipdist - GETZRANGECLIPDISTOFFSET;
     // VR: in the air the crouched (low) step height applies, so a jump at a vent or duct opening
     // gets in without timing a crouch (natively only a crouch on the ground does that).
-    bool const vrCrouchJump = G_VRShotEnabled(playerNum);
+    bool const vrMovement = G_VRShotEnabled(playerNum);
     int32_t floorZ, ceilZ, highZhit, lowZhit;
 
     bool const sbwActive = ((((TEST_SYNC_KEY(playerBits, SK_CROUCH) && pPlayer->on_ground && !pPlayer->jumping_toggle)
-                              || (vrCrouchJump && !pPlayer->on_ground)) && sectorLotag != ST_2_UNDERWATER)
+                              || (vrMovement && !pPlayer->on_ground)) && sectorLotag != ST_2_UNDERWATER)
                             || (sectorLotag == ST_1_ABOVE_WATER && pPlayer->spritebridge != 1));
 
     int getZRangeOffset  = sbwActive ? pPlayer->autostep_sbw : pPlayer->autostep;
@@ -5975,9 +6013,9 @@ void P_ProcessInput(int playerNum)
     int getZRangeClipDist = (pPlayer->clipdist >> 1) - GETZRANGECLIPDISTOFFSET;
     // VR: in the air the crouched (low) step height applies, so a jump at a vent or duct opening
     // gets in without timing a crouch (natively only a crouch on the ground does that).
-    bool const vrCrouchJump = G_VRShotEnabled(playerNum);
+    bool const vrMovement = G_VRShotEnabled(playerNum);
     int const stepHeight  = ((((TEST_SYNC_KEY(playerBits, SK_CROUCH) && pPlayer->on_ground && !pPlayer->jumping_toggle)
-                               || (vrCrouchJump && !pPlayer->on_ground)) && sectorLotag != ST_2_UNDERWATER)
+                               || (vrMovement && !pPlayer->on_ground)) && sectorLotag != ST_2_UNDERWATER)
                             || (sectorLotag == ST_1_ABOVE_WATER && pPlayer->spritebridge != 1))
                             ? pPlayer->autostep_sbw
                             : pPlayer->autostep;
@@ -6336,6 +6374,16 @@ void P_ProcessInput(int playerNum)
             }
         }
 
+#ifdef USE_OPENXR
+        // A low hand push can start below standing eye height. Ground smoothing
+        // and crouch input would otherwise cancel the first ticks of the ascent.
+        if (playerNum == myconnectindex && G_XRMonkeRising() && pPlayer->pos.z >= floorZ-floorZOffset)
+        {
+            pPlayer->vel.z += pPlayer->gravity;
+            pPlayer->on_ground = 0;
+        }
+        else
+#endif
         if (pPlayer->pos.z < (floorZ-floorZOffset))  //falling
         {
             // this is what keeps you glued to the ground when you're running down slopes
@@ -6472,7 +6520,7 @@ void P_ProcessInput(int playerNum)
                         pPlayer->jumping_toggle = 1;
 
                         // VR: jump while holding crouch too (and stay crouched in the air).
-                        if (!TEST_SYNC_KEY(playerBits, SK_CROUCH) || vrCrouchJump)
+                        if (!TEST_SYNC_KEY(playerBits, SK_CROUCH) || vrMovement)
                             pPlayer->jumping_counter = 1;
                         else
                         {
@@ -6714,6 +6762,8 @@ HORIZONLY:;
 
         P_ClampZ(pPlayer, sectorLotag, ceilZ, floorZ);
 
+        vec3_t const beforeMove=pPlayer->pos;
+        int16_t const beforeSector=pPlayer->cursectnum;
 #ifdef AMC_BUILD
         int const touchObject = playerSlide ? clipmove(&pPlayer->pos, &pPlayer->cursectnum, pPlayer->vel.x, pPlayer->vel.y, pPlayer->clipdist,
                                                    (4L << 8), getZRangeOffset, CLIPMASK0)
@@ -6727,6 +6777,58 @@ HORIZONLY:;
                                         : clipmove(&pPlayer->pos, &pPlayer->cursectnum, pPlayer->vel.x, pPlayer->vel.y, pPlayer->clipdist,
                                                    (4L << 8), stepHeight, CLIPMASK0);
 #endif
+
+        // VR: the headset can still be over a walkway when the collision
+        // centre steps past its edge. Guard only a drop into a parallax void.
+        // Probe the actual floor so sprite bridges spanning the void still
+        // work, including when the bridge ends inside the same sector.
+        auto const unsupported=[&](vec3_t const &pos, int16_t sect) {
+            if (unsigned(sect)>=unsigned(numsectors)) return true;
+            auto const &dest=sector[sect];
+            if (!(dest.floorstat & 1) || dest.lotag==ST_1_ABOVE_WATER || dest.lotag==ST_2_UNDERWATER)
+                return false;
+#ifdef YAX_ENABLE
+            if (yax_getbunch(sect,YAX_FLOOR)>=0 && !(dest.floorstat & 512)) return false;
+#endif
+            int32_t const limit=floorZ+(pPlayer->floorzoffset>>1);
+            if (getflorzofslope(sect,pos.x,pos.y)<=limit) return false;
+            int32_t top,topHit,bottom,bottomHit;
+            auto const saved=pSprite->cstat;
+            pSprite->cstat &= ~CSTAT_SPRITE_BLOCK;
+            getzrange(&pos,sect,&top,&topHit,&bottom,&bottomHit,0,CLIPMASK0);
+            pSprite->cstat=saved;
+            return bottom>limit;
+        };
+        if (vrMovement && pPlayer->on_ground && !pPlayer->jumping_counter && !pPlayer->jetpack_on &&
+            pPlayer->on_crane<0 && sectorLotag!=ST_1_ABOVE_WATER && sectorLotag!=ST_2_UNDERWATER &&
+            (beforeSector!=pPlayer->cursectnum || pPlayer->spritebridge ||
+             (unsigned(beforeSector)<unsigned(numsectors) && (sector[beforeSector].floorstat & 1))) &&
+            unsupported(pPlayer->pos,pPlayer->cursectnum))
+        {
+            // Retry each component through clipmove, retaining the longer
+            // supported slide. Never move through a wall or invent a floor.
+            vec3_t const attempted=pPlayer->pos;
+            pPlayer->pos=beforeMove;
+            pPlayer->cursectnum=beforeSector;
+            int best=0,axis=-1;
+            for (int i=0; i<2; ++i)
+            {
+                vec3_t q=beforeMove;
+                int16_t sect=beforeSector;
+                int const dx=i==0 ? attempted.x-beforeMove.x : 0;
+                int const dy=i==1 ? attempted.y-beforeMove.y : 0;
+                if (!(dx|dy)) continue;
+                clipmove(&q,&sect,dx*16384,dy*16384,pPlayer->clipdist,4<<8,stepHeight,CLIPMASK0);
+                int const distance=klabs(q.x-beforeMove.x)+klabs(q.y-beforeMove.y);
+                if (distance<=best || unsupported(q,sect)) continue;
+                pPlayer->pos=q;
+                pPlayer->cursectnum=sect;
+                best=distance;
+                axis=i;
+            }
+            if (axis!=0) pPlayer->vel.x=0;
+            if (axis!=1) pPlayer->vel.y=0;
+        }
 
         if (touchObject)
             P_CheckTouchDamage(pPlayer, touchObject);
@@ -6751,11 +6853,17 @@ HORIZONLY:;
 
 #ifdef AMC_BUILD
         if (!playerSlide && sectorLotag != ST_2_UNDERWATER)
-            pPlayer->pos.z += pPlayer->vel.z;
 #else
         if (sectorLotag != ST_2_UNDERWATER)
-            pPlayer->pos.z += pPlayer->vel.z;
 #endif
+        {
+            int32_t dz = pPlayer->vel.z;
+#ifdef USE_OPENXR
+            if (playerNum == myconnectindex && G_XRMonkeActive())
+                dz = G_XRMonkeDeltaZ(dz);
+#endif
+            pPlayer->pos.z += dz;
+        }
     }
 
     P_ClampZ(pPlayer, sectorLotag, ceilZ, floorZ);
@@ -6948,7 +7056,11 @@ RECHECK:
                     }
                     default:
                         if (A_CheckEnemySprite(&sprite[pPlayer->actorsqu]))
+                        {
                             P_AddKills(pPlayer, 1);
+                            if (!FURY && !ud.recstat && pPlayer==g_player[myconnectindex].ps)
+                                communityapiDukeProgress("STAT_ENEMIES_STEPPED_ON",1,40,"ACH_STEP_ON_ENEMIES");
+                        }
                         A_DeleteSprite(pPlayer->actorsqu);
                         break;
                 }

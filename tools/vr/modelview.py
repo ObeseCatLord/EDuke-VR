@@ -66,6 +66,8 @@ ADDONS = {'vacation': 'vacation.grp', 'dukedc': 'dukedc.grp', 'nwinter': 'nwinte
 # Games on EDuke32, started as eduke32-vr-play starts them (the pack's game overlay / AA set loads with them):
 # install folder option, default folder, main data file.
 GAMES = {'fury': ('--fury-dir', Path.home() / '.local/share/Steam/steamapps/common/Ion Fury', 'fury.grp'),
+         'serioustc': ('--serioustc-dir', Path.home() / 'LargeGames/Games/EDuke VR/serioustc/SERIOUSTC',
+                       'DATA/SS3DCONS/SS3DVARS.CON'),
          'awol': ('--awol-dir', Path.home() / 'LargeGames/Games/awol', 'awol.grp'),
          'aa': ('--aa-dir', Path.home() / 'LargeGames/Games/alien_armageddon_566', 'AA.grp'),
          'dt': ('--dt-dir', Path.home() / 'LargeGames/Games/demon_throne_303/Demon Throne v3.03', 'WGR2.grp'),
@@ -112,6 +114,7 @@ def parse():
     p.add_argument('--weapons', default='pistol,shotgun,chaingun,vacation:chaingun',
                    help='comma list: NAME, ADDON:NAME (vacation, dukedc, nwinter) or tile=N (a held-model tile)')
     p.add_argument('--views', default=','.join(DEFAULT_VIEWS))
+    p.add_argument('--scope-for', default='', help='also capture the scope view on these comma-separated SET:NAME holds')
     p.add_argument('--frame', action='append', default=[], help='extra model frame to show (eye + side)')
     p.add_argument('--grp', type=Path, default=Path.home() / '.config/eduke32/DUKE3D.GRP')
     p.add_argument('--binary', type=Path, default=REPO / 'eduke32-xr')
@@ -249,7 +252,7 @@ def sandbox_command(out, extra_ro):
 def run_once(args, out):
     inputs = [p.resolve() for p in (args.pack, args.assets, args.grp, args.binary) if p]
     inner = [sys.executable, '-I', str(Path(__file__).resolve()), '--_inside', '--out', str(out)]
-    for key in ('weapons', 'views', 'size', 'shade', 'trigger', 'timeout', 'offset', 'pack_dir'):
+    for key in ('weapons', 'views', 'size', 'shade', 'trigger', 'timeout', 'offset', 'pack_dir', 'scope_for'):
         inner.append(f'--{key.replace("_", "-")}={getattr(args, key)}')   # '=': values may start with '-'
     # The pack is built (--assets) or linked inside the sandbox, where only OUT is writable.
     inner += ['--assets', str(args.assets.resolve())] if args.assets else ['--pack', str(args.pack.resolve())]
@@ -392,12 +395,14 @@ def spec_text(args, out_dir, items, width, height):
     if items[0].get('hands'):
         lines.append(f'hands {items[0]["hands"]}')
     views = [v.strip() for v in args.views.split(',') if v.strip()]
+    scoped = set(args.scope_for.split(','))
     shift = [float(v) for v in args.offset.split(',')]
     if len(shift) != 3:
         raise SystemExit('modelview: --offset takes X,Y,Z')
     moved = lambda pose: [pose[0] + shift[0], pose[1] + shift[1], pose[2] + shift[2]] + list(pose[3:])  # noqa: E731
     for item in [i for i in items if i['what']]:
-        frames = [('rest', item['label'], views)] + [(f, f'{item["label"]}@{frame_label(f)}',
+        extra = ['scope'] if f"{item['set']}:{item['name']}" in scoped and 'scope' not in views else []
+        frames = [('rest', item['label'], views + extra)] + [(f, f'{item["label"]}@{frame_label(f)}',
                                                        [v for v in ('eye', 'side') if v in views] or ['eye']) for f in args.frame]
         for frame, label, frame_views in frames:
             lines += [f'weapon {label} {item["what"]} {frame}', 'grip ' + ' '.join(map(str, moved(GRIP))),
@@ -507,7 +512,10 @@ def run_set(args, out, set_name, items, display, width, height, procs):
         data += ['-j', str(profile)] if profile.is_dir() else []
         if set_name == 'amc' and (profile / 'amc_vr_fixes.con').is_file():
             data += ['-mx', 'amc_vr_fixes.con']
-        data += ['-gamegrp', main]
+        if set_name == 'serioustc':
+            data += ['-j', str(folder / 'DATA'), '-j', str(work / 'grp'), '-gamegrp', grp.name, '-h', 'ss3ddefs.def']
+        else:
+            data += ['-gamegrp', main]
     (work / 'spec.txt').write_text(spec_text(args, out, items, width, height))
     env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HOME': os.environ.get('HOME', str(work)), 'DISPLAY': display,
            'SDL_VIDEODRIVER': 'x11', 'SDL_AUDIODRIVER': 'dummy', 'XDG_SESSION_TYPE': 'x11',

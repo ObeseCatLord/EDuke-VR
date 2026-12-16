@@ -1,3 +1,4 @@
+#include "vrsteam.h"
 // Made possible by the Build Engine linking exception.
 
 #if defined _WIN32 || defined __linux__ || defined EDUKE32_OSX
@@ -49,6 +50,38 @@ static void steam_callback_printdebug(char const * str)
 }
 #endif
 
+
+void communityapiGameInit(unsigned app)
+{
+#ifdef __linux__
+    char const *home=getenv("HOME");
+    char const *api=getenv("EDUKE32_STEAM_API");
+    if (!home && !api) return;
+    std::string path=api ? api : std::string(home)+"/.steam/steam/steamapps/common/Ion Fury/libsteam_api.so";
+    if (edvrsteam::openSession(app,path.c_str()))
+    {
+        LOG_F(INFO,"Steam session active for app %u.",app);
+        communityapiSetRichPresence("status","In menu");
+    }
+#else
+    (void)app;
+#endif
+}
+
+void communityapiDukeProgress(const char *statName, int amount, int goal, const char *achievement)
+{
+#ifdef __linux__
+    using namespace edvrsteam;
+    int32_t value=0;
+    if (game!=434050 || amount<=0 || !getInt(stats,statName,&value) || value<0 || value>=goal) return;
+    int const next=amount>=goal-value ? goal : value+amount;
+    if (!edvrsteam::stat(stats,statName,next)) return;
+    pending=true;
+    if (next==goal) unlock(achievement);
+#else
+    (void)statName; (void)amount; (void)goal; (void)achievement;
+#endif
+}
 
 void communityapiInit()
 {
@@ -108,6 +141,9 @@ void communityapiInit()
 
 void communityapiShutdown()
 {
+#ifdef __linux__
+    if (edvrsteam::game) { using namespace edvrsteam; closeSession(); return; }
+#endif
 #ifdef VW_ENABLED
     if (!steamworks_enabled)
         return;
@@ -121,6 +157,9 @@ void communityapiShutdown()
 
 void communityapiRunCallbacks()
 {
+#ifdef __linux__
+    if (edvrsteam::game) { using namespace edvrsteam; tick(); return; }
+#endif
 #ifdef VW_ENABLED
     if (!steamworks_enabled)
         return;
@@ -149,6 +188,10 @@ char const *communityApiGetPlatformName()
 
 void communityapiUnlockAchievement(char const * id)
 {
+    if (id && std::getenv("EDUKE32_XR_TEST_AWARDS")) LOG_F(INFO,"Gameplay award: %s",id);
+#ifdef __linux__
+    if (edvrsteam::game) { using namespace edvrsteam; unlock(id); return; }
+#endif
 #ifdef VW_ENABLED
     if (!steamworks_enabled)
         return;
@@ -164,6 +207,9 @@ void communityapiUnlockAchievement(char const * id)
 
 void communityapiSetStat(char const * id, int32_t value)
 {
+#ifdef __linux__
+    if (edvrsteam::game) { using namespace edvrsteam; if (id && edvrsteam::stat(stats,id,value)) pending=true; return; }
+#endif
 #ifdef VW_ENABLED
     if (!steamworks_enabled)
         return;
@@ -193,6 +239,9 @@ void communityapiResetStats()
 
 void communityapiSetRichPresence(char const * key, char const * str)
 {
+#ifdef __linux__
+    if (edvrsteam::game) { using namespace edvrsteam; presence(friends,key,str); return; }
+#endif
 #ifdef VW_ENABLED
     if (!steamworks_enabled)
         return;
@@ -209,6 +258,9 @@ void communityapiSetRichPresence(char const * key, char const * str)
 
 void communityapiClearRichPresence(void)
 {
+#ifdef __linux__
+    if (edvrsteam::game) { using namespace edvrsteam; clear(friends); return; }
+#endif
 #ifdef VW_ENABLED
     if (!steamworks_enabled)
         return;

@@ -65,11 +65,16 @@ LOOK_TILES = list(range(30432, 30450)) + list(range(30480, 30500))
 LOOK_MODES = ('is', 'not', 'below', 'above', 'bits')
 
 
-def game_model_tile(index):
+def game_model_tile(index, game=None):
     for first, count in GAME_MODEL_TILES:
         if index < count:
             return first + index
         index -= count
+    # AMC 5.2.2 uses ART through 44438. Its extended build takes raw tile
+    # IDs outside the logical VR range in both the DEF and rig. Never use
+    # this space on stock EDuke32. The engine checks this bank before loading the pack.
+    if game == 'amc' and 0 <= index < 300:
+        return 50100 + index
     sys.exit(f'build_vr_def: more than {sum(c for _, c in GAME_MODEL_TILES)} held models for one game')
 
 
@@ -295,12 +300,13 @@ def main():
     if game:
         hud = []
         metas = sorted((pack_root / 'metadata/assets').glob(f'{game}_*.json'))
-        for index, meta in enumerate(metas):
+        for meta in metas:
             record = json.loads(meta.read_text())
             md3 = pack_root / record.get('md3', '')
             if not md3.is_file() or not md3.with_suffix('.png').is_file():
                 continue
-            tile = game_model_tile(index)
+            index = len(holds)
+            tile = game_model_tile(index, game)
             model(md3, md3.with_suffix('.png'), tile, f'vr_{game}_{index}')
             # A record lists its whole HUD range as `rest` first, then the tiles that show a moving part away from
             # rest (fire_NN): later ranges win. The game keeps the FIRST line per HUD tile, so write one line each.
@@ -308,15 +314,24 @@ def main():
             for first, last, frame in record.get('hud_tiles', []):
                 frames.update((t, frame) for t in range(int(first), int(last) + 1))
             hud += [f'{t} {tile} {frame}' for t, frame in sorted(frames.items())]
+            if game == 'fury':
+                # The two Disperser modes share HUD frames. Resolve the model by inventory icon.
+                pickup = {'electrifryer': 209, 'loverboy': 210, 'disperser': 224, 'penetrator': 230,
+                          'chaingun': 221, 'bowlingbomb': 232, 'grenadelauncher': 231,
+                          'ionbow': 220, 'clusterpuck': 6957}.get(meta.stem.removeprefix('fury_'))
+                if pickup is not None:
+                    hud.append(f'pickup {pickup} {tile}')
+            if game == 'amc' and record.get('pickup_tile') is not None:
+                hud.append(f"pickup {int(record['pickup_tile'])} {tile}")
             holds.append((tile, f"hold_{record.get('hold', {}).get('name', meta.stem)}"))
             notes.append(f'{game} {meta.stem}: {md3}')
         (data / 'hud-model-map.txt').write_text('\n'.join(hud) + '\n')
         # Worn gear (build_gear.py): the game's shield (rig `shieldmodel TILE`, shown on the hand the game profile's
         # `shield` line names) and the characters' own kick boots (rig `charboot CHARACTER TILE`).
-        next_index = len(metas)
+        next_index = len(holds)
         gdir = pack_root / 'exports/eduke32/games' / game
         if (gdir / 'vr_shield.md3').is_file() and (gdir / 'vr_shield.png').is_file():
-            tile = game_model_tile(next_index)
+            tile = game_model_tile(next_index, game)
             next_index += 1
             model(gdir / 'vr_shield.md3', gdir / 'vr_shield.png', tile, f'vr_{game}_shield')
             gear_rig.append(f'shieldmodel {tile}')
@@ -324,7 +339,7 @@ def main():
         for name, number in sorted(GAME_CHARACTERS.get(game, {}).get('names', {}).items(), key=lambda item: item[1]):
             boot = gdir / f'vr_boot_{name}.md3'
             if boot.is_file() and boot.with_suffix('.png').is_file():
-                tile = game_model_tile(next_index)
+                tile = game_model_tile(next_index, game)
                 next_index += 1
                 model(boot, boot.with_suffix('.png'), tile, f'vr_{game}_boot_{name}')
                 gear_rig.append(f'charboot {number} {tile}')
