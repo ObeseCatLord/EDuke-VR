@@ -197,8 +197,8 @@ def build(m, name, tile, kind, length, gx, gz, hud):
         m.option(grip_axis=(.86,.5),hold=dict(fist=dict(r=.025,half=.018),
                  wrist_pitch_deg=None,palm_sink=.001,slide_up=-.012))
     if name=='schofield':
-        m.option(grip_axis=(.42,1.),hold=dict(fist=dict(r=.021,half=.012),
-                 palm_sink=.001,slide_up=-.009,fit_index=True))
+        m.option(grip_axis=(.42,1.),hold=dict(fist=dict(r=.021,half=.019,top=.022,clear=.034),
+                 palm_sink=0.,slide_up=-.009,fit_index=True))
     if name == 'james_auto5':
         m.option(hold=dict(fist={},slide_up=-.027,palm_sink=.002))
     if name == 'serious_bomb':

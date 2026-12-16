@@ -159,9 +159,14 @@ def build(name, spec=None, k=None, flashes=None, collapsed=None, flash_colours=N
         pr, pl = [], []
         for sign, store in ((1, pr), (-1, pl)):
             sel = fn_m[:, 1] * sign > 0.7
-            c = fc_m[sel].mean(0)
-            k_ = np.argmin(np.linalg.norm(fc_m[sel][:, [0, 2]] - c[[0, 2]], axis=1))
-            store.append(np.array([c[0], fc_m[sel][k_, 1], c[2]]))
+            faces = fc_m[sel]
+            c = faces.mean(0)
+            # A hollow voxel grip can have several faces on the same ray.
+            # Pick the outer panel on the palm side, never the inner wall.
+            distances = np.linalg.norm(faces[:, [0, 2]] - c[[0, 2]], axis=1)
+            nearest = faces[distances <= distances.min() + 1e-9]
+            outer = sign * (sign * nearest[:, 1]).max()
+            store.append(np.array([c[0], outer, c[2]]))
         palm_r, palm_l = pr[0], pl[0]
         # grip axis: principal direction of the grip voxels in the x-z plane, pointing up
         q = gcent[:, [0, 2]] - gcent[:, [0, 2]].mean(0)

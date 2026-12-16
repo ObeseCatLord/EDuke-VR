@@ -32,8 +32,9 @@ melee 0 kick
 kicktiles 7416-7428
 
 weapon 0 none noammo                                                      # Serious sneaker kick (no icon: the wheel shows key 1)
-weapon 1 6663 key 2 is DBPISTOLSSELECTED 0                                # Schofield .45
-weapon 1 6654 key 2 is DBPISTOLSSELECTED 1 owned GOTDBPISTOLS 1           # two Schofields
+# Keep the first pistol slice as the upgrade when the second Schofield is acquired.
+weapon 1 6654 key 2 is DBPISTOLSSELECTED 1 owned GOTDBPISTOLS 1 label DUAL
+weapon 1 6663 key 2 is DBPISTOLSSELECTED 0 label SINGLE
 weapon 2 6680 key 3 is DBSHOTGUNSELECTED 0 owned GOTNORMALSHOTGUN 1       # pump shotgun
 weapon 2 6688 key 3 is DBSHOTGUNSELECTED 1 owned GOTDBSHOTGUN 1           # double barrel coach gun
 weapon 3 6712 key 4 is MINIGUNSELECTED 0 owned GOTTOMMYGUN 1              # Thompson

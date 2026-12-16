@@ -299,7 +299,7 @@ static bool profileWheel();
 struct VRGameProfile
 {
     struct Weapon { int weapon, tile, key; bool noAmmo, isBits, isClear; int var, value, isVar, isValue, ownVar, ownMask, ammoVar, ammoMax;
-                    int tileArray, tileIndex, fallbackTile; };   // icon from gamearray tileArray[tileIndex] (-1: static tile)
+                    int tileArray, tileIndex, fallbackTile; char label[16]{}; };   // icon from gamearray tileArray[tileIndex] (-1: static tile)
     struct RestGate { int var, value; int mode; int value2=0; };   // mode 0: var != 0, 1: ==, 2: !=, 3: < value, 4: > value, 5: value..value2
 
     struct Gadget { int item, tile, function, full; int var=-1; bool action=false; char label[20]{}; int select=-1; bool throwArm=false; };
@@ -525,6 +525,10 @@ static VRGameProfile const &gameProfile()
             while (char const *option=next())
             {
                 if (!Bstrcasecmp(option,"noammo")) weapon.noAmmo=true;
+                else if (!Bstrcasecmp(option,"label"))
+                {
+                    if (auto const label=next()) Bsnprintf(weapon.label,sizeof(weapon.label),"%s",label);
+                }
                 else if (!Bstrcasecmp(option,"fallback")) weapon.fallbackTile=profileValue(next());
                 else if (!Bstrcasecmp(option,"key")) weapon.key=profileValue(next());
                 else if (!Bstrcasecmp(option,"is") || !Bstrcasecmp(option,"isbits") || !Bstrcasecmp(option,"isclear") || !Bstrcasecmp(option,"owned") || !Bstrcasecmp(option,"ammo"))
@@ -7769,7 +7773,11 @@ void G_XRDrawWheelPanels()
             char text[12];
             if (w->gadgets) Bsnprintf(text,sizeof(text),"%d%%",int(std::lround(std::min(fraction,1.f)*100.f)));
             else Bsnprintf(text,sizeof(text),"%d",amount);
-            gametext_center(96,text);
+            // Variants can share a key and ammo count. Identify the actual wheel choice.
+            auto const entry=w->gadgets ? nullptr : itemEntry(centreItem);
+            bool const labeled=entry && entry->label[0];
+            if (labeled) gametext_center(86,entry->label);
+            gametext_center(labeled ? 102 : 96,text);
         }
         // Teammates to teleport to, right of the ring: their name tags on dark rows, the hovered
         // one lit.

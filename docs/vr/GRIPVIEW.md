@@ -19,3 +19,11 @@ python3 tools/vr/gripview.py original.zip --edits tools/vr/dt-shield.json --smoo
 The report gives nearest sampled surface distances by digit in millimetres. Inspect outliers visually. A small distance alone cannot rule out clipping. The final command applies the shield thumb preset and blends thumb and palm skin weights across the pack. Run it once on an unadjusted build. For Fury, use a separate edits file without the shield preset.
 
 The Serious TC recipes can read the player's Classic game files. Set `EDUKE32_TFE` to the installation directory containing `1_00c.gro` for the original textured parts. Game archives are not included.
+
+For Serious Sam TC, set `EDUKE32_TSE` to the folder containing `SE1_00.gro` for the Second Encounter references. The Warped plasma model also needs `Mods/Warped/Warped3.gro`. The two shotguns share a 980 mm length, with the double barrel hinge at voxel 64. The 390 mm Schofield uses separate left and right poses. Apply its preset once after solving both hands on a fresh Classic-based build, before creating the release checksums.
+
+```sh
+python3 tools/vr/gripview.py adjusted.zip --edits tools/vr/sam-schofield.json --out sam-fitted.zip
+```
+
+In the Sam wheel, the first pistol position upgrades to DUAL when the second Schofield is acquired. The next position still selects SINGLE. To check switching, select the pump, return to DUAL and wait through the draw animation. Both revolvers should remain visible.

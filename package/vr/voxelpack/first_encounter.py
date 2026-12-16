@@ -238,14 +238,14 @@ def build(m,name,path):
                 for x in range(39,56):
                     m.cyl('x',(0,8),3.4,(x,x),'wood' if x%3 else 'bodytone',squash=1.18)
         elif name=='coach':
-            add(0,(0,54,-4,4,0,6),'hinge')
-            add(1,(54,93,-2,2,1,15))
+            add(0,(0,64,-4,4,0,6),'hinge')
+            add(1,(64,93,-2,2,1,15))
             with m.group('hinge'):
                 for y in (-2,2):
                     m.cyl('x',(y,2),1.2,(0,3),None)
                     m.cyl('x',(y,2),1.2,(3,3),'black',shade=0)
-                    m.cyl('x',(y,2),1.3,(52,54),None)
-                m.box((2,52),0,0,'gunmetal')
+                    m.cyl('x',(y,2),1.3,(62,64),None)
+                m.box((2,62),0,0,'gunmetal')
         elif name=='minigun':
             add(1,(61,97,-10,10,0,17))
             for side in (-1,1):
@@ -290,10 +290,10 @@ def animate(m,name):
         m.animate(group,{i+1:dict(move=(amount,0,0)) for i,amount in enumerate(offsets)})
     if name=='pump':
         shift('pump',[0,2,6,9,6,2,0])
-        turn('all','y',(88,0,12),[-4,-8,-14,-17,-13,-7,-2])
+        turn('all','y',(85,0,12),[-4,-8,-14,-17,-13,-7,-2])
     elif name=='coach':
-        turn('hinge','y',(54,0,5),[0,8,25,41,33,18,4])
-        turn('all','y',(61,0,6),[-4,-11,-15,-9,-7,-5,-2])
+        turn('hinge','y',(64,0,5),[0,8,25,41,33,18,4])
+        turn('all','y',(80,0,9),[-4,-11,-15,-9,-7,-5,-2])
     elif name=='schofield':
         turn('cylinder','x',(33,0,5),[15,42,60,90,125,161,180,240])
         turn('spur','y',(40,0,4),[12,5,-8,-15,-15,-15,-5,0])
@@ -319,6 +319,10 @@ def register(m, img, name):
     from scipy.ndimage import distance_transform_edt
     h,w=img.shape
     x,y,z=_ORG
+    if name == 'coach':
+        # Move the pickup's break line with the extended barrels. Otherwise
+        # registration trims them back and paints a second stock contour.
+        img = img[:, np.rint(np.interp(np.arange(w), [0,64,w-1], [0,54,w-1])).astype(int)]
     # All source parts are placed in model coordinates before registration.
     m.occ[:x]=False
     m.occ[x+w:]=False

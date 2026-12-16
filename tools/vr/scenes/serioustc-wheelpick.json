@@ -43,7 +43,7 @@
 "wait": 2
 },
 {
-"console": "xr_wheelpick 1001"
+"console": "xr_wheelpick 1002"
 },
 {
 "wait": 9
@@ -52,7 +52,13 @@
 "console": "xr_var currentweapon DBPISTOLSSELECTED DBSHOTGUNSELECTED MINIGUNSELECTED SBCCANNONSELECTED"
 },
 {
-"console": "xr_wheelpick 1002"
+"console": "xr_select 2"
+},
+{
+"wait": 2
+},
+{
+"console": "xr_wheelpick 1001"
 },
 {
 "wait": 9
