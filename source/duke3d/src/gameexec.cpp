@@ -1080,7 +1080,7 @@ void G_ShareWeaponPickup(int takerNum, int spriteNum, int weaponNum, int amount)
             g_weaponTakenBy[spriteNum] |= bit;
         if (std::getenv("EDUKE32_TEST_PICKUP"))
             LOG_F(INFO, "Shared weapon: weapon=%d amount=%d sprite=%d from=%d to=%d ammo=%d.", weaponNum, amount, spriteNum, takerNum,
-                  playerNum, ps->ammo_amount[weaponNum]);
+                  int(playerNum), ps->ammo_amount[weaponNum]);
     }
 }
 

@@ -2220,11 +2220,9 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
     if (entry && entry->trigger>=0 && trigger) press|=uint64_t(1)<<entry->trigger;
     if (entry && (entry->throwKey>=0 || entry->throwActor>=0))
     {
-        // An off-hand weapon's trigger throws; whatever the left trigger is bound to waits.
-        if (hand==0)
-        {
-            strip|=uint64_t(1)<<triggerBinding();
-        }
+        // An off-hand weapon's trigger throws; whatever that hand's trigger is bound to waits. The weapon hand's
+        // own trigger is Fire (stripped above), so with Left-handed weapons the other trigger keeps its binding.
+        if (hand!=(vr_lefthanded ? 0 : 1)) strip|=uint64_t(1)<<triggerBinding();
         // The trigger throws: hold it, swing, let go. throwkey: presses that key (a separate thrown item);
         // throwactor: the weapon itself, as the game's own throw (its input, and `hold` held through the wind-up).
         if (trigger) xrMelee.throwHeld=true;
@@ -2278,8 +2276,8 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
 }
 
 // Weapon and gadget wheels (after Q3VR's controller mode). Hold a wheel's button to open it in
-// front of that hand (weapon wheel: weapon hand, right stick click / Index right trackpad touch,
-// else hold the turn stick up; gadget wheel: off hand, left stick click / Index left trackpad
+// front of that hand (weapon wheel: right hand, right stick click / Index right trackpad touch,
+// else hold the turn stick up; gadget wheel: left hand, left stick click / Index left trackpad
 // touch), frozen to the hand's direction at that moment. Turning the wrist ~22 degrees moves a
 // pointer bead (with a beam from the hand) across the ring; the slot under it lights up; release
 // to pick. Weapons switch through the native weapon keys (networked input; pressing again for the
@@ -2899,8 +2897,9 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
     auto const p=g_player[myconnectindex].ps;
     double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
     char const *const name=w.gadgets ? "gadget" : "weapon";
-    int const weaponHand=aimHand()>=0 ? aimHand() : 1;
-    int const hand=w.gadgets ? 1-weaponHand : weaponHand;
+    // The buttons are on fixed controllers (weapon wheel right, gadget wheel left): the ring opens at that hand and the
+    // same hand points, whichever hand holds the weapon (Left-handed weapons, a game's off-hand melee).
+    int const hand=w.gadgets ? 0 : 1;
     bool const usable=weaponWheelEnabled() && aimHand()>=0 && inputValid() && p && (p->gm & MODE_GAME) && !(p->gm & MODE_MENU)
         && (unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && !p->dead_flag && p->newowner<0 && !ud.recstat
         && rawInput.hands[hand].aimValid && validPose(rawInput.hands[hand].aimPose);
@@ -9811,8 +9810,16 @@ void G_XREndWeapon(bool captured)
     {
         // A newly seen mapped tile (or a weapon change) updates the prediction.
         int const weapon=g_player[myconnectindex].ps->curr_weapon;
-        // A missing animation tile must not evict the current model.
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
+        // A missing animation tile must not evict the weapon's own model. But a game may change its weapon number
+        // while the old gun is still being lowered, so the old gun's model is first seen under the new number: until
+        // another model is seen, or the same one after half a second, it is only carried over. Unmapped tiles alone
+        // then mean that this weapon has no model (Demon Throne's gauntlets), and the old gun must not stay in hand.
+        static int slotWeapon=-1, slotCarried=-1;
+        static double slotSince=0., unmappedSince=-1.;
+        static bool slotOwnModel=false;
+        if (weapon!=slotWeapon)
+        { slotWeapon=weapon; slotCarried=hudPredictedModel; slotSince=now; unmappedSince=-1.; slotOwnModel=false; }
         // Resolve the loadout once per complete HUD segment. Preserve the
         // script's pose when two variants draw the same weapon tile. A
         // pickup-only variant follows the game counter and shot events.
@@ -9828,9 +9835,15 @@ void G_XREndWeapon(bool captured)
                 hudObservedModel=pickupModelMap[pickup];
             }
         }
-        if (hudObservedModel>=0) { mappedSeenAt=now; mappedSeenWeapon=weapon; }
+        if (hudObservedModel>=0)
+        {
+            mappedSeenAt=now; mappedSeenWeapon=weapon; unmappedSince=-1.;
+            if (hudObservedModel!=slotCarried || now-slotSince>=.5) slotOwnModel=true;
+        }
+        else if (unmappedSince<0.) unmappedSince=now;
+        bool const carriedOver=otherGame() && !slotOwnModel && unmappedSince>=0. && now-unmappedSince>.5;
         if (hudObservedModel>=0) { hudPredictedModel=hudObservedModel; hudPredictedFrame=hudObservedFrame; hudPredictedWeapon=weapon; }
-        else if (weapon!=hudPredictedWeapon) { hudPredictedModel=-1; hudPredictedFrame=-1; }
+        else if (weapon!=hudPredictedWeapon || carriedOver) { hudPredictedModel=-1; hudPredictedFrame=-1; }
         else hudPredictedFrame=-1;
         hudSegmentObserved=false;
     }
@@ -11598,7 +11611,8 @@ void G_XRBeginFrame()
             trackingRebase=trackingRebase || (recentered && lastHeadValid);
             recentered=false; aimPoseWasValid=false;
             shotReferenceInvalidated=true;
-            blockedInputButtons[1]|=sample.hands[1].buttons&(eduke_xr::ButtonSelect|eduke_xr::ButtonStickClick);
+            unsigned const triggerHand=vr_lefthanded ? 0u : 1u;
+            blockedInputButtons[triggerHand]|=sample.hands[triggerHand].buttons&(eduke_xr::ButtonSelect|eduke_xr::ButtonStickClick);
             G_VRBlockShot(myconnectindex);
         }
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_INPUT"))

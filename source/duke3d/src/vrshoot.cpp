@@ -812,7 +812,7 @@ void G_VRThrownActorSpawned(int player, int spriteNum)
     int const zvel=int(std::max(-40000.,std::min(40000.,14592.*d.z/std::max(horizontal,.05))));
     thrownActors[spriteNum]={spr.picnum,spr.ang,zvel,true};
     if (std::getenv("EDUKE32_XR_TEST_SHOTS"))
-        LOG_F(INFO,"VR actor throw: player=%d sprite=%d tile=%d at=%d,%d,%d angle=%d zvel=%d hand=%.1f m/s.",player,spriteNum,int(spr.picnum),spr.x,spr.y,spr.z,
+        LOG_F(INFO,"VR actor throw: player=%d sprite=%d tile=%d at=%d,%d,%d angle=%d zvel=%d hand=%.1f m/s.",player,spriteNum,int(spr.picnum),int(spr.x),int(spr.y),int(spr.z),
               int(spr.ang),zvel,m.speed/10.);
 }
 
@@ -901,6 +901,9 @@ void G_VRMeleePressInput(int player, input_t &input)
         if (p->kickback_pic>0 || p->weapon_pos!=0)
         {
             if (++press.wait>10) press.active=false;
+            // The latch covers the time from the press to the hit frame: it does not run while the press waits, else
+            // the hit lost the swing's aim, reach and damage.
+            else if (state.swingSequence==press.lastSequence && state.swingTics>0) ++state.swingTics;
             return;
         }
         press.frame=p->kickback_pic; press.quick=p->quick_kick;

@@ -3225,8 +3225,10 @@ static void Net_ParseServerPacket(ENetEvent *event)
 
     case PACKET_SERVER_FLAGS:
         if (packbufleng >= 2)
+        {
             g_netMonkeAllowed = pbuf[1] & 1;
             g_netTeleportAllowed = (pbuf[1] & 2) != 0;
+        }
         break;
 
     case PACKET_ACK:
