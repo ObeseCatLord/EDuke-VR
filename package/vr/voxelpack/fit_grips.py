@@ -44,6 +44,8 @@ RADIUS = H.HEIGHT['thumb'] * H.K * 500              # mm
 # Bars pressed flat on a wall, not guns: held crosswise by the end, panel to the player, as Duke's own hands do it.
 PLATES = ('hold_tripbomb', 'hold_vacation_tripbomb')
 PLATE_TAG = -.004                                   # m: where along the bar's thickness the controller sits
+# Held in a fist: a gap in their shape is no trigger guard.
+MELEE = re.compile(r'(axe|sword|blades?|saber|sabre|knife|dagger|katana|cutlass|guandao|_hammer|morningstar|staff|mop|talisman|tome|word|claw)$')
 OFF_TRIGGER = 8.0                                   # mm: the index finger's pad this far from the trigger is not on it
 BURIED = -12.0                                      # mm: a marked trigger deeper in the weapon than this is a wrong mark
 SLIDE = .06                                         # m: the furthest a hand is slid to its trigger
@@ -302,6 +304,8 @@ def loose(field, lo, mats, trigger=None):
     g = float(np.median(sample(field, lo, palm_points(mats))))
     out['palm'] = round(g, 1) if g > 2 * LOOSE else 0
     out['joints'] = unnatural(mats)
+    n = int(thumb_in_front(field, lo, digit_points([mats[H.SHORT[i]] for i in CHAINS['thumb']], 'thumb')[6::3, 0], -mats['palm'][:3, 2]))
+    out['front'] = 5 * n if n > 3 else 0
     if trigger is not None:
         d = float(off_trigger(index_pad(mats['index_distal'], mats['index_tip']), trigger))
         out['trigger'], out['index'] = round(d, 1) if d > OFF_TRIGGER else 0, 0
@@ -360,6 +364,12 @@ def thumb_shape(x, root=None):
 _THUMBS = None
 
 
+def thumb_in_front(field, lo, points, way):
+    """How many of a thumb's seven outer points have the weapon behind them: it went round the front with the fingers."""
+    behind = [sample(field, lo, (points - way * d).reshape(-1, 3)).reshape(points.shape[:-1]) for d in (.015, .03, .045)]
+    return (np.stack(behind, -1) < 0).any(-1).sum(-1)
+
+
 def thumb_table():
     """Every thumb a hand can make, in the palm's frame: joints and sample points."""
     global _THUMBS
@@ -387,8 +397,7 @@ def thumb_cost(field, lo, root, shapes, joints, points, across, up, fore, far, h
     last = root[:3, :3] @ joints[:, 2, :3, :3]
     c += 130 * (1 + last[:, :, 2] @ fore) + 60 * np.maximum(0, .3 - last[:, :, 1] @ (root[:3, 2] if plate else across))     # tip forward, pad to the palm
     way = -root[:3, 2]                                                                   # opposed to the fingers: never the weapon behind it
-    behind = np.stack([sample(field, lo, (pts[:, 6::3, 0] - way * d).reshape(-1, 3)).reshape(len(pts), -1) for d in (.015, .03, .045)], -1)
-    c += 90 * (behind < 0).any(-1).sum(1)
+    c += 90 * (in_front := thumb_in_front(field, lo, pts[:, 6::3, 0], way)) + 600 * (in_front > 3)
     f, w = shapes[:, 0], shapes[:, 2]
     c += .01 * (f - 25) ** 2 + .01 * (shapes[:, 1] - 5) ** 2 + .03 * (w - .8 * f) ** 2 + .015 * (shapes[:, 3] - 20) ** 2 + .015 * (shapes[:, 4] - 20) ** 2
     if fingers is not None:
@@ -451,7 +460,7 @@ def setup(job):
     reach = np.abs(to_trigger(mats, trigger) @ slides(mats))
     lo, hi = pos.min(0) - .07 - reach, pos.max(0) + .07 + reach
     field = solid_distance(tris, lo, hi)
-    if hold in PLATES:
+    if hold in PLATES or trigger is None and MELEE.search(hold):
         trigger = None
     elif trigger is None or float(sample(field, lo, trigger[None])[0]) < BURIED:
         trigger = guard_opening(field, lo, mats)
@@ -564,7 +573,7 @@ def refit(job):
 
 def faults(result):
     b, s = result
-    return ' '.join([f'{k}:through{v}' for k, v in b.items() if v] + [f'{k}:loose{v:.0f}' if k not in ('joints', 'trigger') else f'index:{v:.0f}mm-off-trigger' if k == 'trigger' else f'thumb:bent{v}' for k, v in s.items() if v]) or 'good'
+    return ' '.join([f'{k}:through{v}' for k, v in b.items() if v] + [f'{k}:loose{v:.0f}' if k not in ('joints', 'trigger', 'front') else f'index:{v:.0f}mm-off-trigger' if k == 'trigger' else 'thumb:round-the-front' if k == 'front' else f'thumb:bent{v}' for k, v in s.items() if v]) or 'good'
 
 
 # ---- writing ----------------------------------------------------------------------------------------------------
