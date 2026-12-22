@@ -41,6 +41,9 @@ CHAINS = {'thumb': [2, 3, 4, 5], 'index': [7, 8, 9, 10], 'middle': [12, 13, 14, 
           'little': [22, 23, 24, 25]}
 FINGERS = ['index', 'middle', 'ring', 'little']
 RADIUS = H.HEIGHT['thumb'] * H.K * 500              # mm
+# Bars pressed flat on a wall, not guns: held crosswise by the end, panel to the player, as Duke's own hands do it.
+PLATES = ('hold_tripbomb', 'hold_vacation_tripbomb')
+PLATE_TAG = -.004                                   # m: where along the bar's thickness the controller sits
 OFF_TRIGGER = 8.0                                   # mm: the index finger's pad this far from the trigger is not on it
 LOOSE = 5.0                                         # mm: a pad further than this from the weapon does not hold it
 WORN = ('hold_mando_wrist',)                        # on the forearm, not in the hand
@@ -96,6 +99,49 @@ def md3_triangles(b):
         out.append(v[np.frombuffer(b, '<i4', nt * 3, at + ot).reshape(-1, 3)])
         at += end
     return np.concatenate(out) / 64.0 * FLIP
+
+
+def turn_plate(b):
+    """A bar modelled end-on, turned a quarter so it lies across the view; each palm tag goes to its own end."""
+    b = bytearray(b)
+    head = struct.unpack_from('<4si64s9i', b, 0)
+    frames, tags, at_frames, at_tags, at = head[4], head[5], head[8], head[9], head[10]
+    surfaces = []
+    for _ in range(head[6]):
+        s = struct.unpack_from('<4s64s10i', b, at)
+        surfaces.append(np.frombuffer(b, '<i2', frames * s[5] * 4, at + s[10]).reshape(frames, s[5], 4))
+        at += s[11]
+    rest = np.concatenate([v[0, :, :3] for v in surfaces]) / 64.0          # MD3 units, y to the right
+    lo, hi = rest.min(0), rest.max(0)
+    if hi[1] - lo[1] > hi[0] - lo[0]:
+        return bytes(b)                                                     # turned already
+    centre, end, thick = (lo + hi) / 2, (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2
+    for v in surfaces:
+        x, y = v[..., 0].copy(), v[..., 1].copy()
+        v[..., 0], v[..., 1] = y - round(centre[1] * 64), round(centre[0] * 64) - x
+        n = v[..., 3].view('<u2')
+        n[:] = (n & 0xff) | ((((n >> 8) - 64) & 0xff) << 8)                 # the normals' heading turns with it
+    places = {'tag_muzzle': (thick, 0), 'tag_support': (0, 0), 'tag_grip': (PLATE_TAG * 64, end),
+              'tag_palm_right': (PLATE_TAG * 64, end), 'tag_palm_left': (PLATE_TAG * 64, -end)}
+    for i in range(frames * tags):
+        o = at_tags + i * 112
+        name = bytes(b[o:o + 64]).split(b'\0')[0].decode()
+        x, y, z = struct.unpack_from('<3f', b, o + 64)
+        x, y = places.get(name, (y - centre[1], centre[0] - x))
+        struct.pack_into('<3f', b, o + 64, x, y, centre[2] if name in places else z)
+    for f in range(frames):
+        every = np.concatenate([v[f, :, :3] for v in surfaces]) / 64.0
+        struct.pack_into('<10f', b, at_frames + f * 56, *every.min(0), *every.max(0), 0, 0, 0, float(np.linalg.norm(every, axis=1).max()))
+    return bytes(b)
+
+
+def plate_joints(joints, side, md3):
+    """The hand to start from: the palm on the end of the bar, the knuckles just past its far face."""
+    q = md3_triangles(md3).reshape(-1, 3)
+    j = np.array(joints)
+    want = np.array([PLATE_TAG - .021, (q[:, 1].max() + .010) * (1 if side else -1), (q[:, 2].min() + q[:, 2].max()) / 2])
+    j[:, :3] += want - j[H.JI['palm'], :3]
+    return j.tolist()
 
 
 def solid_distance(tris, lo, hi):
@@ -319,7 +365,7 @@ def thumb_table():
     return _THUMBS
 
 
-def thumb_cost(field, lo, root, shapes, joints, points, across, up, fore, far, housed, fingers=None):
+def thumb_cost(field, lo, root, shapes, joints, points, across, up, fore, far, housed, plate=False, fingers=None):
     pts = points @ root[:3, :3].T + root[:3, 3]
     s = sample(field, lo, pts.reshape(-1, 3)).reshape(len(points), 27, 6)
     c = 5 * (np.minimum(through(s), 10) ** 2).sum(1)
@@ -328,13 +374,14 @@ def thumb_cost(field, lo, root, shapes, joints, points, across, up, fore, far, h
     want = np.concatenate([np.linspace(.1, .55, 9), np.full(18, .6)]) * RADIUS
     c += .5 * (np.maximum(0, want - np.maximum(s[..., 0], -10)) ** 2).sum(1)
     g = np.minimum(np.maximum(0, pads(s[..., 0], 'thumb') - 1), 25)
-    c += g ** 2 @ (0, 1., 5.)                                                           # it presses on the weapon
+    c += g ** 2 @ ((0, 1., 40.) if plate else (0, 1., 5.))                                                           # it presses on the weapon
     p = (pts[:, [9, 18, 26], 0] - root[:3, 3]) * 1000
     c += 1.5 * (np.clip(far - p[:, 2] @ across, 0, 40) ** 2) + .5 * (np.clip(far - 6 - p[:, 1] @ across, 0, 40) ** 2)                              # on the far side
     rise = p @ up
-    c += .8 * (np.maximum(0, rise - 60) ** 2).sum(1) + .8 * (np.maximum(0, 24 - rise[:, 1:]) ** 2).sum(1)
+    low, high = (-5, 22) if plate else (24, 60)                                          # on the bar's face, or above the fingers
+    c += .8 * (np.maximum(0, rise[:, plate:] - high) ** 2).sum(1) + .8 * (np.maximum(0, low - rise[:, 1:]) ** 2).sum(1)
     last = root[:3, :3] @ joints[:, 2, :3, :3]
-    c += 130 * (1 + last[:, :, 2] @ fore) + 60 * np.maximum(0, .3 - last[:, :, 1] @ across)     # tip forward, pad to the palm
+    c += 130 * (1 + last[:, :, 2] @ fore) + 60 * np.maximum(0, .3 - last[:, :, 1] @ (root[:3, 2] if plate else across))     # tip forward, pad to the palm
     way = -root[:3, 2]                                                                   # opposed to the fingers: never the weapon behind it
     behind = np.stack([sample(field, lo, (pts[:, 6::3, 0] - way * d).reshape(-1, 3)).reshape(len(pts), -1) for d in (.015, .03, .045)], -1)
     c += 90 * (behind < 0).any(-1).sum(1)
@@ -346,7 +393,7 @@ def thumb_cost(field, lo, root, shapes, joints, points, across, up, fore, far, h
     return c
 
 
-def close_finger(field, lo, base, table, digit, beside, housed, trigger=None):
+def close_finger(field, lo, base, table, digit, beside, housed, trigger=None, fist=175):
     """The curl that wraps a finger round the weapon without breaking it: (index, cost)."""
     _, chains, points, now = table
     at = points @ base[:3, :3].T + base[:3, 3]
@@ -366,7 +413,7 @@ def close_finger(field, lo, base, table, digit, beside, housed, trigger=None):
     if digit == 'index':
         c += .03 * np.maximum(0, 115 - CURLS[:, 0] - CURLS[:, 1] * (1 + CURLS[:, 2])) ** 2     # on the trigger, not pointing
     else:
-        c += .03 * np.maximum(0, 175 - CURLS[:, 0] - CURLS[:, 1] * (1 + CURLS[:, 2])) ** 2     # a closed hand, not a pinch
+        c += .03 * np.maximum(0, fist - CURLS[:, 0] - CURLS[:, 1] * (1 + CURLS[:, 2])) ** 2     # a closed hand, not a pinch
     g = np.minimum(np.maximum(0, pads(s[..., 0], digit) - 1), 25)
     c = c + g ** 2 @ ((.3, .5, 1.) if digit == 'index' else (.6, 1.5, 1.5))
     c += .01 * ((CURLS[:, :2] - now) ** 2).sum(1) + .006 * (CURLS[:, 1] - CURLS[:, 0] - 10) ** 2
@@ -384,7 +431,9 @@ def setup(job):
     pos = np.array([mats[n][:3, 3] for n in H.SHORT])
     lo, hi = pos.min(0) - .07, pos.max(0) + .07
     field = solid_distance(tris, lo, hi)
-    if trigger is None:
+    if hold in PLATES:
+        trigger = None
+    elif trigger is None:
         trigger = guard_opening(field, lo, mats)
     else:
         trigger = np.array(trigger, float) * ((1, 1, 1) if side else FLIP)
@@ -406,7 +455,8 @@ def refit(job):
     mats, pos, lo, field, trigger = setup(job)
     before = broken(field, lo, mats)
     slack, housed = loose(field, lo, mats, trigger), hidden(field, lo, mats)
-    if job[1] in WORN or not (any(before.values()) or any(slack.values())):
+    plate = job[1] in PLATES
+    if job[1] in WORN or not plate and not (any(before.values()) or any(slack.values())):
         return job[0], job[1], job[2], (before, slack), None, None
     palm = mats['palm']
     across, up, ahead = -palm[:3, 1], -palm[:3, 0], -palm[:3, 2]      # out of the palm, toward the index, the fingers' way
@@ -422,6 +472,9 @@ def refit(job):
             if (s < 0).any():
                 faces.append(np.nonzero(s < 0)[0].max() * 2.0)
     far = min(48.0, float(np.median(faces)) + 9 if faces else 40.0)
+    if plate:
+        far = 40.0
+    along = across if plate else fore                                    # where the thumb points: over the panel, or to the muzzle
     joints, points = thumb_table()
     seat = min(30.0, max(0.0, float(np.median(sample(field, lo, palm_points(mats)))) - 2))        # how far the palm floats
     places = []
@@ -454,19 +507,19 @@ def refit(job):
             if f == 'index' and pulls:
                 (i, c), table = min(((close_finger(field, lo, base, q, f, None, housed, trigger), q) for q in pulls), key=lambda o: o[0][1])
             else:
-                i, c = close_finger(field, lo, base, table, f, None if f == 'index' else beside, housed)
+                i, c = close_finger(field, lo, base, table, f, None if f == 'index' else beside, housed, fist=110 if plate else 175)
             effort += c
             beside = i
             for n, m in zip(table[0], table[1][i]):
                 w0[n] = base @ m
-        c = thumb_cost(field, lo, w0['palm'], SHAPES, joints, points, across, up, fore, far, housed)
+        c = thumb_cost(field, lo, w0['palm'], SHAPES, joints, points, across, up, along, far, housed, plate)
         options.append((effort + float(c.min()), n_, effort, w0))
     options.sort(key=lambda o: o[:2])
     best = None
     for _, _, effort, w0 in options[:12]:
         root = w0['palm']
         fingers = np.concatenate([bones(np.array([w0[n][:3, 3] for n in H.SHORT]), CHAINS[f], 5) for f in FINGERS])
-        rest = (across, up, fore, far, housed, fingers)
+        rest = (across, up, along, far, housed, plate, fingers)
         shapes, js, ps = SHAPES, joints, points
         step = np.array([5., 5.5, 7.5, 8, 10])
         for _ in range(3):                              # the grid's best, then finer round it
@@ -482,7 +535,7 @@ def refit(job):
     new = best[1]
     after, tight = broken(field, lo, new, housed), loose(field, lo, new, trigger)
     score = lambda b, s: sum(b.values()) + .5 * sum(min(v, 25) for v in s.values())
-    good = score(after, tight) < .8 * score(before, slack)
+    good = plate or score(after, tight) < .8 * score(before, slack)
     return job[0], job[1], job[2], (before, slack), (after, tight), records(new, job[2]) if good else None
 
 
@@ -492,7 +545,7 @@ def faults(result):
 
 
 # ---- writing ----------------------------------------------------------------------------------------------------
-def rewrite(z, new, prefix=''):
+def rewrite(z, new, models, prefix=''):
     """The pack's bytes with the poses of NEW {(set, side, hold): 26 joints} in its rigs."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, 'w') as o:
@@ -500,7 +553,9 @@ def rewrite(z, new, prefix=''):
             data = z.read(item)
             name = {'vrpack/hand-rig.txt': prefix or 'base', 'vrpack/hand-rig-aa.txt': 'aa'}.get(item.filename)
             if item.filename.startswith('vrpack/addons/') and item.filename.endswith('.zip'):
-                data = rewrite(zipfile.ZipFile(io.BytesIO(data)), new, Path(item.filename).stem)
+                data = rewrite(zipfile.ZipFile(io.BytesIO(data)), new, models, Path(item.filename).stem)
+            elif any((s, item.filename) in models for s in ([prefix] if prefix else ['base', 'aa'])):
+                data = next(models[(s, item.filename)] for s in ([prefix] if prefix else ['base', 'aa']) if (s, item.filename) in models)
             elif name:
                 lines, result, i = data.decode().split('\n'), [], 0
                 while i < len(lines):
@@ -527,7 +582,7 @@ def main():
     p.add_argument('--jobs', type=int, default=8)
     p.add_argument('--report', type=Path)
     a = p.parse_args()
-    jobs, own, triggers = [], {}, {}
+    jobs, own, triggers, models = [], {}, {}, {}
     for f in a.assets.glob('*.json') if a.assets else []:
         record = json.loads(f.read_text())
         if isinstance(record, dict) and record.get('trigger_author'):
@@ -543,9 +598,16 @@ def main():
                     continue
                 if files.get(tile) not in src.namelist():
                     continue        # an overlay that uses the base set's model: measured there
+                model = src.read(files[tile])
+                turned = turn_plate(model) if hold in PLATES and a.out else model
+                if turned != model:
+                    models[(name, files[tile])] = turned
                 for side in (1, 0):
                     if len(poses.get((side, hold), [])) == 26:
-                        jobs.append((name, hold, side, src.read(files[tile]), poses[(side, hold)],
+                        joints = poses[(side, hold)]
+                        if turned != model:
+                            joints = plate_joints(joints, side, turned)
+                        jobs.append((name, hold, side, turned, joints,
                                      triggers.get(hold[5:]) or triggers.get(f'{name}_{hold[5:]}')))
         same = {}        # sets share weapons: fit each once
         for j in jobs:
@@ -570,7 +632,7 @@ def main():
                     own.setdefault((side, hold), joints)
                 if after:
                     print(f"{name:10s} {'LR'[side]} {hold:32s} {faults(before)}  =>  {faults(after)}{'' if joints else '  KEPT AS IT WAS'}", flush=True)
-        a.out.write_bytes(rewrite(z, new))
+        a.out.write_bytes(rewrite(z, new, models))
     if a.report:
         a.report.write_text(json.dumps(sorted(rows), indent=1))
     if a.poses:
