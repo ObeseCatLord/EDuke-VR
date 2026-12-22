@@ -832,12 +832,22 @@ boost:
     return explosion;
 }
 
+// A dedicated server has no listener: every sound was loaded, failed to play and was logged. (Its sound setting is left
+// alone: settings.cfg may be shared with the player's own game.)
+static bool S_Audible(void)
+{
+#ifndef NETCODE_DISABLE
+    if (g_networkMode == NET_DEDICATED_SERVER) return false;
+#endif
+    return ud.config.SoundToggle != 0;
+}
+
 int S_PlaySound3D(int num, int spriteNum, const vec3_t& pos)
 {
     if (g_vrSoundHook) g_vrSoundHook(num, spriteNum);
     int const sndNum = VM_OnEventWithReturn(EVENT_SOUND, spriteNum, screenpeek, num);
 
-    if ((sndNum == -1 && num != -1) || !ud.config.SoundToggle || (unsigned)spriteNum >= MAXSPRITES) // check that the user returned -1, but only if -1 wasn't playing already (in which case, warn)
+    if ((sndNum == -1 && num != -1) || !S_Audible() || (unsigned)spriteNum >= MAXSPRITES) // check that the user returned -1, but only if -1 wasn't playing already (in which case, warn)
         return -1;
 
 #ifdef AMC_BUILD
@@ -980,7 +990,7 @@ int S_PlaySound(int num)
     if (g_vrSoundHook) g_vrSoundHook(num, -1);
     int sndnum = VM_OnEventWithReturn(EVENT_SOUND, g_player[screenpeek].ps->i, screenpeek, num);
 
-    if ((sndnum == -1 && num != -1) || !ud.config.SoundToggle) // check that the user returned -1, but only if -1 wasn't playing already (in which case, warn)
+    if ((sndnum == -1 && num != -1) || !S_Audible()) // check that the user returned -1, but only if -1 wasn't playing already (in which case, warn)
         return -1;
 
 #ifdef AMC_BUILD

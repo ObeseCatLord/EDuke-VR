@@ -397,8 +397,6 @@ void G_CheckCommandLine(int32_t argc, char const * const * argv)
                 {
                     g_networkMode = NET_DEDICATED_SERVER;
                     g_noSetup = g_noLogo = TRUE;
-                    g_noSound = 2;   // nobody listens: as -ns -nm (every sound was loaded, failed and logged)
-                    g_noMusic = 1;
                     i++;
                     continue;
                 }
