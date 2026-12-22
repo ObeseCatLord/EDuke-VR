@@ -25,6 +25,8 @@ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
 #include "prlights.h"
 #include "md4.h"
 #include "savegame.h"
+#include "dukeawards.h"
+#include "vrshoot.h"
 
 #include "vfs.h"
 
@@ -831,6 +833,15 @@ int32_t G_LoadPlayer(savebrief_t & sv)
 
     sv_postudload();  // ud.m_XXX = ud.XXX
     sv_viewscreen_cleanup();
+    if (status != 2)
+    {
+        // What entering a level sets up beside the saved state (G_EnterLevel does not run here).
+        DukeAwards::enterLevel();
+        G_VRResetShots();
+#ifdef USE_OPENXR
+        G_VRResetLevelFan();
+#endif
+    }
     sv_update_app_title(mapidx);
     VM_OnEvent(EVENT_LOADGAME, g_player[screenpeek].ps->i, screenpeek, -1, h.userbytever);
     kclose(fil);

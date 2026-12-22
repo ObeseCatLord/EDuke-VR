@@ -239,7 +239,7 @@ def main():
     import release_gate
     leaks = release_gate.scan(out)
     if leaks:
-        sys.exit('make_release: Ion Fury data in the release:\n  ' + '\n  '.join(leaks[:20]))
+        sys.exit('make_release: content that must not ship:\n  ' + '\n  '.join(leaks[:20]))
     print(json.dumps({'out': str(out), 'asset_files': len(copied), 'packs': sorted(p.name for p in (game / 'vrpacks').glob('*.zip')),
                       'binary': (game / 'eduke32-xr').is_file(), 'binary_amc': (game / 'eduke32-xr-amc').is_file(),
                       'source_archive': (game / 'eduke32-vr-source.tar.gz').is_file()}, indent=1))

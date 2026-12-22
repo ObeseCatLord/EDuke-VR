@@ -548,7 +548,7 @@ static VRGameProfile const &gameProfile()
                     char const *var=next();
                     weapon.var=var ? hash_find(&h_gamevars,var) : -1;
                     weapon.value=profileValue(next());
-                    good=weapon.var>=0;
+                    good=good && weapon.var>=0;
                 }
             }
             if (!good) { LOG_F(WARNING,"vrgame.txt: weapon %d: unknown gamevar.",weapon.weapon); continue; }
@@ -1471,6 +1471,14 @@ static int aimHand()
     return hand>=0 && meleeOffHand() ? 1-hand : hand;
 }
 
+// A native menu, the chat line or a pause is over the game: MODE_GAME stays set, but hand motion is not play. (In single
+// player no game tic runs meanwhile, so a swing or throw made there would wait and happen when it closes.)
+static bool uiOverGame()
+{
+    auto const p=g_player[myconnectindex].ps;
+    return p && ((p->gm & (MODE_MENU|MODE_TYPE)) || ud.pause_on);
+}
+
 static bool inputValid()
 {
     // Native polling may recreate the SDL context after this sample was taken.
@@ -2076,12 +2084,13 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
             }
         }
     }
-    if (!vr_melee || cursorOn || !playing)
+    if (!vr_melee || cursorOn || !playing || uiOverGame())
     {
         static double lastWhy;
         if (vr_melee && kind>=0 && now-lastWhy>2. && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
         { lastWhy=now; LOG_F(INFO,"VR melee idle: cursor=%d playing=%d.",int(cursorOn),int(playing)); }
-        xrMelee.simValid=false; xrMelee.guard=false;
+        for (auto st:{&xrMelee,&xrMeleeOff})
+        { st->simValid=st->guard=st->throwHeld=st->swinging=st->pending=st->armed=false; st->pulseFunction=-1; }
         if (xrShield.guard && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE")) LOG_F(INFO,"VR shield guard: down (melee idle).");
         xrShield.guard=false;
         return 0;
@@ -2330,7 +2339,7 @@ struct FanState
     int pulseFunction=-1; double pulseUntil=0.; int32_t pulseClock=0;
     int count=0;
     // the game's own fan: hold its function from a dwell above the hammer to the sweep
-    bool holding=false; double aboveSince=-1., awaySince=-1., holdSince=0.; int32_t holdClock=0, releasedClock=0;
+    bool holding=false; double aboveSince=-1., awaySince=-1., lostAt=-1., holdSince=0.; int32_t holdClock=0, releasedClock=0;
     bool fanSeenUp=false;   // the game's fan state rose during this hold (a drop back to 0 means the game put it down)
 } xrFan;
 constexpr float FanHandRadius=.03f;     // the off hand's palm edge around its grip point
@@ -2444,7 +2453,7 @@ static uint64_t updateFanning(bool cursorOn)
     }
     auto const p=g_player[myconnectindex].ps;
     int const hand=aimHand(), off=hand>=0 ? 1-hand : -1;
-    bool const playing=p && (p->gm & MODE_GAME) && !ud.recstat && (unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && !p->dead_flag && inputValid();
+    bool const playing=p && (p->gm & MODE_GAME) && !ud.recstat && (unsigned)p->i<MAXSPRITES && sprite[p->i].extra>0 && !p->dead_flag && inputValid() && !uiOverGame();
     auto const found=vr_fanning && playing && !cursorOn && off>=0 ? fanEntry() : nullptr;
     auto const entry=found && fanMode(*found) ? found : nullptr;
     bool const test=sdlayer_getenv_cached("EDUKE32_XR_TEST_FAN")!=nullptr;
@@ -2478,7 +2487,13 @@ static uint64_t updateFanning(bool cursorOn)
     }
     auto const &g=rawInput.hands[hand], &o=rawInput.hands[off];
     if (!g.gripValid || !validPose(g.gripPose) || !g.aimValid || !validPose(g.aimPose) || !o.gripValid || !validPose(o.gripPose))
+    {
+        // A hand lost for a moment (one controller hides the other) does not let go: that would fire the volley.
+        if (xrFan.lostAt<0.) xrFan.lostAt=now;
+        if (xrFan.holding && now-xrFan.lostAt<.25) return press;
         return idle("no hand pose");
+    }
+    xrFan.lostAt=-1.;
     if (twoHand.engaged) return idle("off hand gripping");
     if (wheel.open || gadgetWheel.open) return idle("wheel open");
     if (akimboActive()) return idle("off hand holds a gun");
@@ -2851,7 +2866,7 @@ static void wheelFillSlots(Wheel &w)
             }
         }
         else
-            for (int weapon=0;weapon<MAX_WEAPONS && w.count<ARRAY_SIZE(w.slots);++weapon)
+            for (int weapon=0;weapon<10 && w.count<ARRAY_SIZE(w.slots);++weapon)   // (only ten slots have a weapon key)
                 if (p->gotweapon & (1<<weapon)) w.slots[w.count++]=weapon;
         return;
     }
@@ -2975,8 +2990,8 @@ static bool updateWheel(Wheel &w, uint64_t &buttons, uint32_t handDown)
         w.faceRight={back.z,0.f,-back.x};   // up x back
         if (wheelLog())
         {
-            char list[64]{}; int at=0;
-            for (unsigned i=0;i<w.count;++i) at+=Bsnprintf(list+at,sizeof(list)-at,"%s%d",i?",":"",w.slots[i]);
+            char list[256]{}; int at=0;
+            for (unsigned i=0;i<w.count && at<int(sizeof(list))-12;++i) at+=Bsnprintf(list+at,sizeof(list)-at,"%s%d",i?",":"",w.slots[i]);
             LOG_F(INFO,"OpenXR %s wheel: open slots=%u order=%s.",name,w.count,list);
         }
         return !w.gadgets;
@@ -3158,6 +3173,7 @@ static bool cursorUiUp()
 static int listPending;
 static double listPulseAt=-1.;
 static int listPulseDir;
+static float listAnchor=-1.f;   // the beam's height the next step is measured from; none while no list is up
 // A full-screen UI is up over the game (a menu, the console, the game's own cursor screen or a
 // full-screen screen named by vrgame.txt `wristhud rest ... unless`): the runtime floats it in front
 // like the flat menus instead of locking it to the head like the HUD.
@@ -3197,6 +3213,7 @@ static bool updateMenuPointer(uint32_t const down[2])
         if (runtime) runtime->setMenuPointer(false,{});
         if (menuPointerPressed) { g_mouseClickState=MOUSE_RELEASED; menuPointerPressed=false; }
         g_mouseExternal=false;
+        listAnchor=-1.f;
         return false;
     }
     runtime->setMenuPointer(true,h.aimPose);
@@ -3208,23 +3225,23 @@ static bool updateMenuPointer(uint32_t const down[2])
         // the button mapping), the trigger is SELECT.
         if (menuPointerPressed) { g_mouseClickState=MOUSE_RELEASED; menuPointerPressed=false; }
         g_mouseExternal=false;
-        static float anchor=-1.f;
         constexpr float step=.06f;
         if (runtime->menuPointerHit(u,v))
         {
-            if (anchor<0.f) anchor=v;
-            while (v<anchor-step && listPending<6) { ++listPending; anchor-=step; }
-            while (v>anchor+step && listPending>-6) { --listPending; anchor+=step; }
+            if (listAnchor<0.f) listAnchor=v;
+            while (v<listAnchor-step && listPending<6) { ++listPending; listAnchor-=step; }
+            while (v>listAnchor+step && listPending>-6) { --listPending; listAnchor+=step; }
         }
-        else anchor=-1.f;
+        else listAnchor=-1.f;
         if (sdlayer_getenv_cached("EDUKE32_XR_TEST_MENU_POINTER"))
         {
             static double last;
             double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
-            if (now-last>.5) { last=now; LOG_F(INFO,"VR list: active=1 v=%.3f pending=%d",anchor<0.f ? -1.f : v,listPending); }
+            if (now-last>.5) { last=now; LOG_F(INFO,"VR list: active=1 v=%.3f pending=%d",listAnchor<0.f ? -1.f : v,listPending); }
         }
         return false;
     }
+    listAnchor=-1.f;
     if (cursor)
     {
         // The game's cursor: the trigger is Fire (set with the other buttons), the position goes to its gamevars.
@@ -3566,12 +3583,31 @@ static void publishInput()
     }
     // Home is Aim Up (sync bit 3). Send the native action even in a
     // scripted cursor screen. A chord stays down for one game pulse.
-    static bool homeHeld;
+    // Fingers never land together: one button alone waits 70 ms for the other (a shorter tap is played on release), and
+    // after a chord both stay silent until both are up. Otherwise the chord also changed the weapon.
     static double homeUntil;
-    bool const home=(down[0]&ButtonPrimary) && (down[0]&ButtonSecondary);
-    if (home && !homeHeld) homeUntil=meleeNow()+.105;
-    if (home) down[0]&=~(ButtonPrimary|ButtonSecondary);
-    homeHeld=home;
+    {
+        struct Single { bool held=false, passed=false; double at=0., tapUntil=0.; };
+        static Single single[2];
+        static bool chord;
+        double const now=meleeNow();
+        uint32_t const bits[2]={ButtonPrimary,ButtonSecondary};
+        bool const both=(down[0]&bits[0]) && (down[0]&bits[1]), passed=single[0].passed || single[1].passed;
+        if (both && !chord && !passed) { chord=true; homeUntil=now+.105; }
+        for (int k=0;k<2;++k)
+        {
+            auto &one=single[k];
+            bool const press=(down[0]&bits[k])!=0;
+            if (press && !one.held) { one.at=now; one.passed=false; }
+            if (press && !chord && now-one.at>=.07) one.passed=true;
+            if (!press && one.held && !one.passed && !chord) one.tapUntil=now+.07;
+            if (!press) one.passed=false;
+            one.held=press;
+            if (chord || (press && !one.passed)) down[0]&=~bits[k];
+            if (!chord && now<one.tapUntil) down[0]|=bits[k];
+        }
+        if (!single[0].held && !single[1].held) chord=false;
+    }
     uint64_t buttons=wheelButtons;
     auto const button=[&](bool pressed, unsigned gamefunc) { if (pressed) buttons |= uint64_t(1)<<gamefunc; };
     // Right trigger fires (remote pipebombs: the detonator in the same hand), left trigger is the
@@ -3648,17 +3684,21 @@ static void publishInput()
     if (vr_ads && gameProfile().adsFunction>=0 && !cursorOn)
     {
         auto const &ads=gameProfile();
-        if (!ads.adsState[0]) button(autoAdsActive,ads.adsFunction);      // a function that aims while held
+        // A function that aims while held (A.W.O.L.'s own "Hold" option makes its toggle one).
+        if (!ads.adsState[0] || ud.adsmode==1) button(autoAdsActive,ads.adsFunction);
         else
         {
             // A function that toggles (or that the player may also press): follow the game's own state. When
             // it differs from what the eye is doing, tap the function: 3 polls down, then a pause for the
             // game to answer, and again if it still differs.
             static int tap, wanted=-1;
+            static bool entered;   // aiming came from the eye: only that is taken back, never the player's own toggle
             auto const p=g_player[myconnectindex].ps;
             bool const on=p && (unsigned)p->i<MAXSPRITES && Gv_GetVarByLabel(ads.adsState,0,p->i,myconnectindex)!=0;
-            if (wanted!=int(autoAdsActive)) { wanted=int(autoAdsActive); if (on!=autoAdsActive && tap<=0) tap=18; }
-            else if (tap<=-40 && on!=autoAdsActive && autoAdsActive) tap=18;   // the game dropped it (reload, switch): aim again
+            if (autoAdsActive && on) entered=true; else if (!autoAdsActive && !on) entered=false;
+            if (tap<=0 && wanted!=int(autoAdsActive)) { wanted=int(autoAdsActive); if (on!=autoAdsActive) tap=18; }
+            // The game dropped it (reload, switch): aim again. Or it ignored the way out (A.W.O.L. does while firing).
+            else if (tap<=-40 && on!=autoAdsActive && (autoAdsActive || entered)) tap=18;
             if (tap>0) { button(tap>15,ads.adsFunction); if (tap==1) tap=-1; }
             if (tap!=0) --tap;
             if (tap<-1000) tap=-1000;
@@ -3714,7 +3754,7 @@ static void publishInput()
     }
     bool const radio=radioGesture(talkMode);
     Voice_SetPushToTalk(talkMode && ((down[talkHand]&talkBit) || radio));
-    if (vr_melee && physicalThrowEnabled() && aimHand()>=0)
+    if (vr_melee && physicalThrowEnabled() && aimHand()>=0 && !uiOverGame())
     {
         int const hand=aimHand();
         auto const p=g_player[myconnectindex].ps;
@@ -5457,7 +5497,7 @@ static bool characterHandsMissing()
 // Solid pickups (vr_fatsprites): the held weapon has no model of its own, so its pickup picture (the wheel's icon:
 // the game profile's per-weapon / per-loadout pickup tile, or Duke's pickup sprite) is extruded into a solid object
 // (vrfat.cpp) and held with the rig's pistol hold. A few VR tiles carry the models of the recently held ones.
-static double mappedSeenAt=-1.; static int mappedSeenWeapon=-1;   // a HUD-mapped model was last seen for this weapon
+static int mappedSeenWeapon=-1;   // the weapon in hand, once its own HUD-mapped model was seen
 constexpr int FatTileFirst=30050, FatTileCount=8;
 static int fatPickup[FatTileCount]={-1,-1,-1,-1,-1,-1,-1,-1}, fatModel[FatTileCount]={-1,-1,-1,-1,-1,-1,-1,-1}, fatNext;
 static char const *fatHoldName(HandRig const &rig, unsigned side)
@@ -5498,8 +5538,8 @@ static int32_t fatModelTile()
     static int heldWeapon=-1; static double heldSince=0.;
     if (heldWeapon!=p->curr_weapon) { heldWeapon=p->curr_weapon; heldSince=now; }
     // (A weapon whose own model was seen since it came to hand keeps it, or its 2D sprite on unmapped tiles.)
-    // (Mapped tiles in the first half second can be the old gun going down: the weapon number changes first.)
-    if (now-heldSince<.6 || (mappedSeenWeapon==p->curr_weapon && mappedSeenAt>=heldSince+.5)) return -1;
+    // (Mapped tiles right after the switch can be the old gun going down: G_XREndWeapon tells them apart.)
+    if (now-heldSince<.6 || mappedSeenWeapon==p->curr_weapon) return -1;
     int const pickup=currentPickupTile();
     auto const rig=handRig();
     if (pickup<=0 || !rig) return -1;
@@ -6223,7 +6263,9 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
     auto const *rig=handRig();
     auto const p=g_player[myconnectindex].ps;
     auto const &input=rawInput.hands[hand];
-    if (!rig || (rig->segments[hand].empty() && rig->shellTile[hand]<0) || !G_XRModelsEnabled() || !overlayEnabled() || !recentered || !inputValid()
+    // (a set may hold characters' own hands only, no shared pair)
+    if (!rig || (rig->segments[hand].empty() && rig->shellTile[hand]<0 && characterShellTile(*rig,playerCharacter(),hand)<0)
+        || !G_XRModelsEnabled() || !overlayEnabled() || !recentered || !inputValid()
         || inputRuntime!=runtime || inputGeneration!=runtime->generation()
         || screenpeek!=myconnectindex || ud.recstat || ud.overhead_on || ud.camerasprite>=0
         || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || p->newowner>=0 || p->over_shoulder_on
@@ -7350,7 +7392,13 @@ static void publishBodyPose(Camera const &body, eduke_xr::Runtime *runtime, Hand
             pose.pull[side]=uint8_t(std::lround(std::max(0.f,std::min(1.f,wire.pull))*255.f));
             if (wire.kind!=VRHandNone) pose.handFrame[side]=encodeFrame(wire.frame,body.pos);
         }
-        if (held && heldTile>=0)
+        // A solid pickup's tile is this machine's own slot (built as weapons came to hand): on the others it is another
+        // object or none. They see closed hands instead.
+        if (held && isFatTile(heldTile))
+        {
+            for (auto &kind:pose.hand) if (kind==VRHandHold || kind==VRHandSupport) kind=VRHandNone;
+        }
+        else if (held && heldTile>=0)
         {
             pose.flags|=VRBodyWeapon;
             pose.weaponTile=picnum16_t(heldTile);
@@ -9129,6 +9177,10 @@ static bool weaponReceiptComplete()
     return (handModelReceipt.seen&required)==required;
 }
 
+// The game clock starts again at 0 (a new level, a loaded save, a restored map state): deadlines kept in it would lie
+// minutes ahead.
+void G_XRClockReset() { xrFan={}; xrMelee={}; xrMeleeOff={}; xrThrow={}; }
+
 void G_XRResetAim(int playerNum)
 {
     if (playerNum==myconnectindex) { crosshairViews.weapon.valid=false; liveCameraValid=false; }
@@ -9813,13 +9865,14 @@ void G_XREndWeapon(bool captured)
         double const now=double(timerGetNanoTicks())/double(timerGetNanoTickRate());
         // A missing animation tile must not evict the weapon's own model. But a game may change its weapon number
         // while the old gun is still being lowered, so the old gun's model is first seen under the new number: until
-        // another model is seen, or the same one after half a second, it is only carried over. Unmapped tiles alone
+        // another model is seen, or the same one after 24 game tics (the old gun is down by then, at any
+        // frame rate), it is only carried over. Unmapped tiles alone
         // then mean that this weapon has no model (Demon Throne's gauntlets), and the old gun must not stay in hand.
         static int slotWeapon=-1, slotCarried=-1;
-        static double slotSince=0., unmappedSince=-1.;
+        static uint32_t slotSince=0; static double unmappedSince=-1.;
         static bool slotOwnModel=false;
         if (weapon!=slotWeapon)
-        { slotWeapon=weapon; slotCarried=hudPredictedModel; slotSince=now; unmappedSince=-1.; slotOwnModel=false; }
+        { slotWeapon=weapon; slotCarried=hudPredictedModel; slotSince=g_moveThingsCount; unmappedSince=-1.; slotOwnModel=false; mappedSeenWeapon=-1; }
         // Resolve the loadout once per complete HUD segment. Preserve the
         // script's pose when two variants draw the same weapon tile. A
         // pickup-only variant follows the game counter and shot events.
@@ -9837,13 +9890,19 @@ void G_XREndWeapon(bool captured)
         }
         if (hudObservedModel>=0)
         {
-            mappedSeenAt=now; mappedSeenWeapon=weapon; unmappedSince=-1.;
-            if (hudObservedModel!=slotCarried || now-slotSince>=.5) slotOwnModel=true;
+            unmappedSince=-1.;
+            if (hudObservedModel!=slotCarried || uint32_t(g_moveThingsCount)-slotSince>=24u) slotOwnModel=true;
+            if (slotOwnModel) mappedSeenWeapon=weapon;
         }
         else if (unmappedSince<0.) unmappedSince=now;
         bool const carriedOver=otherGame() && !slotOwnModel && unmappedSince>=0. && now-unmappedSince>.5;
         if (hudObservedModel>=0) { hudPredictedModel=hudObservedModel; hudPredictedFrame=hudObservedFrame; hudPredictedWeapon=weapon; }
-        else if (weapon!=hudPredictedWeapon || carriedOver) { hudPredictedModel=-1; hudPredictedFrame=-1; }
+        else if (weapon!=hudPredictedWeapon || carriedOver)
+        {
+            if (carriedOver && hudPredictedModel>=0 && sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD"))
+                LOG_F(INFO,"OpenXR held model: weapon %d has none of its own, the last gun's (tile %d) is put away.",weapon,hudPredictedModel);
+            hudPredictedModel=-1; hudPredictedFrame=-1;
+        }
         else hudPredictedFrame=-1;
         hudSegmentObserved=false;
     }
@@ -10002,7 +10061,7 @@ bool G_XRBeginWristMap()
     auto const &hand=rawInput.hands[0];
     if (!vr_wristmap || !menuRuntime || menuRuntime->generation()!=menuGeneration || !menuRuntime->menuOverlayTargetBound()
         || !inputValid() || !hand.aimValid || !validPose(hand.aimPose) || !rawInput.headValid || wheel.open || gadgetWheel.open
-        || screenpeek!=myconnectindex || ud.overhead_on || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || ud.camerasprite>=0)
+        || screenpeek!=myconnectindex || ud.overhead_on || !(p->gm & MODE_GAME) || (p->gm & MODE_MENU) || ud.camerasprite>=0 || p->newowner>=0)
         return false;
     if (!flushHeadPanel()) return false;   // what was drawn so far stays on the head panel
     // Fill the actual cropped texture region, independent of tile offsets, palette and HUD scaling.
@@ -10843,12 +10902,12 @@ static void updateHaptics(eduke_xr::Runtime *runtime)
     if (wheel.hapticPending)
     {
         wheel.hapticPending=false;
-        runtime->vibrate(hand,.6f,.05f);
+        runtime->vibrate(unsigned(wheel.hand),.6f,.05f);
     }
     if (gadgetWheel.hapticPending)
     {
         gadgetWheel.hapticPending=false;
-        runtime->vibrate(1-hand,.6f,.05f);
+        runtime->vibrate(unsigned(gadgetWheel.hand),.6f,.05f);
     }
     if (xrShield.hapticPending)
     {
@@ -11560,7 +11619,9 @@ void G_XRBeginFrame()
         std::string ignored;
         runtime->finishFrame(false,ignored);
         neutral();
-        sdlayer_xr_disableWorld(error.empty() ? "session exit requested" : error.c_str());
+        // The user ended VR from the headset: stay on the desktop. A lost session or runtime is tried again.
+        bool const ended=status==eduke_xr::Runtime::FrameResult::Exit && runtime->exitRequested();
+        sdlayer_xr_disableWorld(error.empty() ? "session exit requested" : error.c_str(),!ended);
         return;
     }
     pendingGeneration=runtime->generation();
@@ -11665,7 +11726,8 @@ char const *G_XRGameFuncButton(int gameFunc)
     Controllers const kind=inputRuntime->controllers();
     bool const index=kind==Controllers::Index, pads=kind==Controllers::Vive || kind==Controllers::WindowsMR;
     // The bindable controls in VRGameProfile::Bind order, their names on these controllers and their default functions.
-    char const *const names[VRGameProfile::BindCount]={"RIGHT GRIP","LEFT TRIGGER","RIGHT STICK CLICK","LEFT GRIP",
+    char const *const names[VRGameProfile::BindCount]={vr_lefthanded ? "LEFT GRIP" : "RIGHT GRIP",
+        vr_lefthanded ? "RIGHT TRIGGER" : "LEFT TRIGGER","RIGHT STICK CLICK",vr_lefthanded ? "RIGHT GRIP" : "LEFT GRIP",
         pads ? "RIGHT TRACKPAD" : "A", pads ? "RIGHT MENU" : "B",
         index ? "LEFT A" : pads ? "LEFT TRACKPAD" : "X", index ? "LEFT B" : pads ? nullptr : "Y", pads ? nullptr : "RIGHT STICK UP"};
     int const defaults[VRGameProfile::BindCount]={gamefunc_Run,triggerBinding(),stickClickBinding(),gamefunc_Open,gamefunc_Jump,gamefunc_Crouch,

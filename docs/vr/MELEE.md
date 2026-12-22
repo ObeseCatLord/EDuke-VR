@@ -48,12 +48,13 @@ Per display frame (`updateMelee`):
   grip-to-tip lever (`gripVelocity + gripAngularVelocity x (tip - grip)`), falling back to finite
   differences; mean of the frames in the last 60 ms (AD VR: a 5-frame mean, about 55 ms at 90 Hz).
 - **Inertia.** The weapon's tip follows the hand on a critically damped spring of natural frequency
-  `omega` (below), sub-stepped at 4 ms, kept the weapon's length from the grip; if it lags more than
-  60 degrees it snaps back (AD VR snaps its joint at 0.3 m). The drawn held model is rotated from the
+  `omega` (below), sub-stepped at 4 ms, kept the weapon's length from the grip; its lag
+  held to 25 degrees (AD VR snaps its joint at 0.3 m). The drawn held model is rotated from the
   hand's aim to the lagged axis, so a heavy weapon visibly trails a fast swing.
-- **Start / end.** A swing starts when the smoothed tip speed reaches `0.45 x full`, after it has been
-  below `0.25 x full` (re-armed), and at least `cooldown` after the last one; it ends below
-  `0.25 x full` or after 0.6 s.
+- **Start / end.** A swing starts when the smoothed tip speed reaches `start` = `0.4 x full`, at most 0.85 m/s,
+  after it has been below `0.65 x start` (re-armed), and at least `cooldown` after the last one; it ends below
+  `0.65 x start` or after 0.6 s. A stroke that turns back sharply (after 95 ms) ends too and re-arms, so a backhand
+  counts as its own swing.
 - **The press.** A swing presses its input (Fire, or the profile's) **in the game itself**, from the synced
   swing (`G_VRMeleePressInput`, before the game reads the tic's buttons): when a new swing sequence arrives,
   the game presses it for at least two of its own tics, then until the weapon frame or kick counter moves, at
@@ -110,8 +111,8 @@ or `cycle N`), `front` = the model's length in front of the grip (0.6 m without 
 | heaviness | `clamp((max(hit, cycle/2) - 5) / 15, 0, 1)` | 5 tics to strike is a flick, 20 a heavy wind-up |
 | spring `omega` (rad/s) | `30 - 21 x heaviness` (lag about `1/omega`: 33 ms light .. 111 ms heavy) | a heavy weapon trails the hand more |
 | full-damage tip speed `full` (m/s) | `(2.6 + 4.5 x min(front, 1.2)) x (1 - 0.25 x heaviness)` | a longer weapon's tip moves faster for the same arm swing; a heavy one needs less |
-| damage scale | `0` up to `0.4 x full`, linear to `1.0` at `full`, then up to `1.25` at `1.5 x full` (synced as a byte, /200) | AD VR: no damage below a threshold, about linear above it, full swing = nominal damage (the port allows +25 %) |
-| swing start / end | `0.45 x full` / `0.25 x full` | the start threshold gives about 8 % damage: a deliberate tap barely hurts |
+| damage scale | `0.35 + 0.65 x speed / full` up to `1.0` at `full`, then up to `1.25` at `1.5 x full` (synced as a byte, /200) | AD VR: about linear, full swing = nominal damage (the port has a floor of 35 % and allows +25 %) |
+| swing start / end | `min(0.85 m/s, 0.4 x full)` / `0.65 x start` | short, quick strokes count; how fast they are decides the damage |
 | cooldown | `clamp(0.6 x cycle / 30, 0.2, 1.0)` s | flailing never out-paces the game's own rhythm (Fury's stun stacking, AMC stamina); the game also refuses a press while its own swing runs |
 
 AD VR's own thresholds (tip 7.75 m/s for zero, 17.75 m/s for full) are for a standing room-scale
@@ -126,18 +127,18 @@ else computed from the same formula with the game's timing (`front` 0.60 m: no h
 | Game | Weapon | hit / cycle (source) | heaviness | omega | full m/s | start m/s | cooldown s |
 |---|---|---|---|---|---|---|---|
 | Duke | mighty foot (kick, not swung) | 7 / 14 (WEAPON0 defaults) | 0.13 | 27.2 | 5.12 | — | — |
-| Ion Fury | Electrifryer | 10 / 17 (`hit 10 cycle 17`: script strike at frame 21 of its x2 timeline, chain 7 tics later) | 0.33 | 23.0 | 4.86 | 2.19 | 0.34 |
-| A.W.O.L. | knife | 10 / 19 (`hit 10 cycle 19`: FireDelay 8/10/11 by its random variant, loop 19 -> 5) | 0.33 | 23.0 | 4.86 | 2.19 | 0.38 |
-| Alien Armageddon | fists | 7 / 14 (WEAPON0 FireDelay 7, TotalTime 14) | 0.13 | 27.2 | 5.12 | 2.31 | 0.28 |
-| Alien Armageddon | vorpal blade / sword / claws | 9 / 16 (`hit 9 cycle 16`: first saberpos window 8-11) | 0.27 | 24.4 | 4.95 | 2.23 | 0.32 |
-| Demon Throne | knight fists (the bare hand, `length 0.12`) | 7 / 14 (WEAPON0; PUNCHPROJ at frame 6) | 0.13 | 27.2 | 3.04 (lab) | 1.37 | 0.28 |
-| Demon Throne | necrosword | 8 / 16 (`hit 8 cycle 16`: SWORDPROJ frames 5-8 of 16; the engine's WEAPON1 4 / 30 is the gunslinger's) | 0.20 | 25.8 | 5.04 | 2.27 | 0.32 |
-| Demon Throne | hammer | 12 / 24 (`hit 12 cycle 24`: KNEE frames 6-11, quake at 12) | 0.47 | 20.2 | 4.68 | 2.11 | 0.48 |
-| Demon Throne | axe | 13 / 22 (`hit 13 cycle 22`: SWORDPROJ frames 8-13) | 0.53 | 18.8 | 4.59 | 2.07 | 0.44 |
-| Demon Throne | Armageddon sword | 11 / 16 (`hit 11 cycle 16`: hits on frames 8-11) | 0.40 | 21.6 | 4.77 | 2.15 | 0.32 |
-| AMC Squad | fists | 7 / 17 (FireDelay / TotalTime) | 0.23 | 25.1 | 4.99 | 2.25 | 0.34 |
-| AMC Squad | katana | 8 / 15 | 0.20 | 25.8 | 5.03 | 2.27 | 0.30 |
-| AMC Squad | magic axe, vorpal sword | 18 / 25 | 0.87 | 11.8 | 4.15 | 1.87 | 0.50 |
+| Ion Fury | Electrifryer | 10 / 17 (`hit 10 cycle 17`: script strike at frame 21 of its x2 timeline, chain 7 tics later) | 0.33 | 23.0 | 4.86 | 0.85 | 0.34 |
+| A.W.O.L. | knife | 10 / 19 (`hit 10 cycle 19`: FireDelay 8/10/11 by its random variant, loop 19 -> 5) | 0.33 | 23.0 | 4.86 | 0.85 | 0.38 |
+| Alien Armageddon | fists | 7 / 14 (WEAPON0 FireDelay 7, TotalTime 14) | 0.13 | 27.2 | 5.12 | 0.85 | 0.28 |
+| Alien Armageddon | vorpal blade / sword / claws | 9 / 16 (`hit 9 cycle 16`: first saberpos window 8-11) | 0.27 | 24.4 | 4.95 | 0.85 | 0.32 |
+| Demon Throne | knight fists (the bare hand, `length 0.12`) | 7 / 14 (WEAPON0; PUNCHPROJ at frame 6) | 0.13 | 27.2 | 3.04 (lab) | 0.85 | 0.28 |
+| Demon Throne | necrosword | 8 / 16 (`hit 8 cycle 16`: SWORDPROJ frames 5-8 of 16; the engine's WEAPON1 4 / 30 is the gunslinger's) | 0.20 | 25.8 | 5.04 | 0.85 | 0.32 |
+| Demon Throne | hammer | 12 / 24 (`hit 12 cycle 24`: KNEE frames 6-11, quake at 12) | 0.47 | 20.2 | 4.68 | 0.85 | 0.48 |
+| Demon Throne | axe | 13 / 22 (`hit 13 cycle 22`: SWORDPROJ frames 8-13) | 0.53 | 18.8 | 4.59 | 0.85 | 0.44 |
+| Demon Throne | Armageddon sword | 11 / 16 (`hit 11 cycle 16`: hits on frames 8-11) | 0.40 | 21.6 | 4.77 | 0.85 | 0.32 |
+| AMC Squad | fists | 7 / 17 (FireDelay / TotalTime) | 0.23 | 25.1 | 4.99 | 0.85 | 0.34 |
+| AMC Squad | katana | 8 / 15 | 0.20 | 25.8 | 5.03 | 0.85 | 0.30 |
+| AMC Squad | magic axe, vorpal sword | 18 / 25 | 0.87 | 11.8 | 4.15 | 0.85 | 0.50 |
 
 With a held model, `front` is the model's own length and `full` changes with it (a 1 m sword: about
 6.8 m/s light, 5.3 m/s heavy). The table's numbers are for the no-model case. Measured in the lab: Alien

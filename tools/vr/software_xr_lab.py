@@ -179,18 +179,18 @@ def audit_processes(processes: list[OwnedProcess]) -> None:
         proc = Path("/proc") / str(pid)
         try:
             maps = (proc / "maps").read_text(errors="replace").lower()
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):   # it ended meanwhile
             continue
         if any(token in maps for token in forbidden):
             raise LabError(f"pid {pid} mapped a hardware GPU driver")
         try:
             fds = list((proc / "fd").iterdir())
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):   # it ended meanwhile
             continue
         for fd in fds:
             try:
                 target = os.readlink(fd)
-            except FileNotFoundError:
+            except (FileNotFoundError, ProcessLookupError):   # it ended meanwhile
                 continue
             if "/dev/dri" in target or "/dev/nvidia" in target:
                 raise LabError(f"pid {pid} opened a hardware GPU device: {target}")

@@ -39,6 +39,7 @@ typedef void (APIENTRYP PFNGLFRAMEBUFFERTEXTUREMULTIVIEWOVRPROC)(GLenum target, 
 #include <cstring>
 #include <openxr/openxr.h>
 #include <openxr/openxr_platform.h>
+#include "steamvr_keyboard.h"
 #include <string>
 #include <vector>
 
@@ -540,6 +541,7 @@ struct Runtime::Impl
     std::chrono::steady_clock::time_point   gazeSeen {};
     std::string                             systemName, runtimeName;
     bool                                    running = false, exiting = false;
+    bool                                    exitRequested = false;     // the user ended the session (not a loss)
     XrSessionState                          sessionState = XR_SESSION_STATE_UNKNOWN;
     bool                                    frameBegun = false, imageAcquired = false, imageReady = false;
     uint32_t                                imageIndex = 0;
@@ -827,7 +829,7 @@ struct Runtime::Impl
         if (fovFbo && fovWidth == w && fovHeight == h && fovLayers == layers) return true;
         if (!fovMaskProgram)
         {
-            // keep(): whether a pixel's 2x2 quad is shaded. Mask: depth 0 on the culled quads.
+            // keep(): whether a pixel's 2x2 quad is shaded. Mask: the culled quads (stencil).
             // Fill: culled pixels take the average of the shaded pixels 2 away (axes, else diagonals).
             std::string const keep = "uniform vec2 uCenter[2]; uniform float uRadius; "
                                      "bool keep(ivec2 p, int view){ ivec2 q=p>>1; float d=distance(vec2(q*2)+1.0,uCenter[view]); "
@@ -1060,16 +1062,25 @@ struct Runtime::Impl
         glUniform1f(glGetUniformLocation(program, "uRadius"), maskRadius());
     }
 
-    // Masked method: cull the periphery's quads in the freshly cleared target (depth 0 fails every
-    // later depth test, so those quads are never shaded).
+    // Masked method: cull the periphery's quads in the freshly cleared target. The stencil does it: the world's
+    // replay draws in painter's order with the depth test always passing, so a depth value would not stop it.
+    // The test stays on for everything drawn until endMask().
+    bool maskStencil = false;
+    void endMask()
+    {
+        if (maskStencil) glDisable(GL_STENCIL_TEST);
+        maskStencil = false;
+    }
     bool maskFoveation(std::string &error)
     {
         if (!foveationPending || !foveationMasked) return true;
         GLState state;
         state.save();
         glDisable(GL_SCISSOR_TEST); glDisable(GL_BLEND); glDisable(GL_CULL_FACE); glDisable(GL_ALPHA_TEST);
-        glDisable(GL_STENCIL_TEST); glDisable(GL_RASTERIZER_DISCARD);
+        glDisable(GL_RASTERIZER_DISCARD);
         glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glStencilMask(~0u); glClearStencil(0); glClear(GL_STENCIL_BUFFER_BIT);
+        glEnable(GL_STENCIL_TEST); glStencilFunc(GL_ALWAYS, 1, 0xFF); glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
         glEnable(GL_DEPTH_TEST); glDepthFunc(GL_ALWAYS); glDepthMask(GL_TRUE);
         glViewport(0, 0, fovWidth, fovHeight);
         glUseProgram(fovMaskProgram);
@@ -1078,6 +1089,9 @@ struct Runtime::Impl
         glDrawArrays(GL_TRIANGLES, 0, 3);
         bool const good = glSucceeded("masking the foveated periphery", error);
         state.restore();
+        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        glStencilFunc(GL_EQUAL, 0, 0xFF);
+        if (good) { glEnable(GL_STENCIL_TEST); maskStencil = true; }
         return good;
     }
 
@@ -1131,6 +1145,7 @@ struct Runtime::Impl
     bool resolveFoveation(std::string &error)
     {
         foveateNow = false;
+        endMask();
         if (!foveationPending)
         {
             restoreGameViewport();
@@ -1421,7 +1436,7 @@ struct Runtime::Impl
         colorImages.clear();
         width = height = swapWidth = swapHeight = 0;
         multiview      = nullptr;
-        running = exiting = false;
+        running = exiting = exitRequested = false;
         sessionState = XR_SESSION_STATE_UNKNOWN;
         frameBegun = imageAcquired = imageReady = false;
         clearMenuPresentation();
@@ -1930,13 +1945,17 @@ void Runtime::shutdown()
         m_impl->destroyGl();
     }
     if (hasXrResources)
+    {
+        steamvrKeyboardShutdown();   // its overlay lives in the runtime's own SteamVR connection
         m_impl->destroyXr();
+    }
     m_impl->colorImages.clear();
     m_impl->system = XR_NULL_SYSTEM_ID;
     m_impl->width = m_impl->height = 0;
     m_impl->multiview              = nullptr;
     m_impl->submitted              = 0;
-    m_impl->running = m_impl->exiting = false;
+    m_impl->running = m_impl->exiting = m_impl->exitRequested = false;
+    m_impl->referenceChanges.clear();
     if (hasContext)
         state.restore();
 }
@@ -2013,6 +2032,7 @@ Runtime::FrameResult Runtime::beginFrame(Frame &frame, std::string &error)
             }
             else if (changed->state == XR_SESSION_STATE_EXITING || changed->state == XR_SESSION_STATE_LOSS_PENDING)
             {
+                if (changed->state == XR_SESSION_STATE_EXITING) m_impl->exitRequested = true;
                 m_impl->exiting = true;
                 m_impl->running = false;
             }
@@ -2178,6 +2198,7 @@ bool Runtime::bindEye(uint32_t eye, std::string &error)
     // A pending foveated frame stays pending: per-eye collection draws nothing, and per-eye native
     // drawing resolves first (see the header).
     m_impl->restoreGameViewport();
+    m_impl->endMask();
     glBindFramebuffer(GL_FRAMEBUFFER, m_impl->fbo);
     glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, m_impl->targetImage(), 0, eye);
     glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, m_impl->depth, 0, eye);
@@ -2277,6 +2298,7 @@ bool Runtime::resolveFoveation(std::string &error)
     if (!m_impl->imageReady)
     {
         m_impl->foveateNow = m_impl->foveationPending = false;
+        m_impl->endMask();
         return true;
     }
     return m_impl->resolveFoveation(error);
@@ -3044,6 +3066,7 @@ bool Runtime::finishFrame(bool submit, std::string &error)
         else
         {
             m_impl->foveateNow = m_impl->foveationPending = false;
+            m_impl->endMask();
             m_impl->restoreGameViewport();
         }
     }
@@ -3471,6 +3494,7 @@ uint64_t Runtime::submittedFrames() const
 { return m_impl ? m_impl->submitted : 0; }
 
 bool Runtime::sessionRunning() const { return m_impl->running; }
+bool Runtime::exitRequested() const { return m_impl && m_impl->exitRequested; }
 
 uint64_t Runtime::generation() const
 { return m_impl ? m_impl->actionGeneration : 0; }

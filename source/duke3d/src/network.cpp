@@ -95,7 +95,12 @@ static bool Net_ClientMayRelay(uint8_t type)
 static void Net_HandleClientPackets(void);
 static void Net_SendNewPlayer(int32_t newplayerindex);
 static void Net_HandleServerPackets(void);
-static void Net_ReceiveEndLevel(ENetEvent const *event);
+static void Net_ReceiveEndLevel(uint8_t const *d, size_t length);
+static void Net_ApplyPendingEndLevel(void);
+// A level end that came while this client was still loading or on a bonus screen: lost, it would stay on the wrong
+// level (every world update dropped) until the next one. The newest is applied once the client plays again.
+static struct { uint8_t data[14]; size_t length; } g_pendingEndLevel;
+static bool g_receivingNewGame;
 static void Net_AllocatePacketBuffer(void);
 static void Net_AcknowledgePendingClients(void);
 static bool netStartupComplete = false;
@@ -1875,6 +1880,7 @@ static void Net_SyncPlayer(ENetEvent *event)
     NET_75_CHECK++; // is it necessary to se event->peer->data to the new player index in Net_SyncPlayer?
     event->peer->data = (void *)(intptr_t)newPlayerIndex;
     G_VRResetShot(newPlayerIndex);
+    G_VRForgetPresses(newPlayerIndex);
     Net_ClearPlayerInputDeltas(newPlayerIndex);
 
     g_player[newPlayerIndex].netsynctime = (int32_t) totalclock;
@@ -1917,6 +1923,7 @@ static void display_betascreen(void)
 
 static void Net_Disconnect(void)
 {
+    g_pendingEndLevel.length = 0;
     G_VRResetShots();
     G_VRResetBodyPoses();
     if (g_netClient)
@@ -2302,6 +2309,7 @@ static void Net_Server_SetupPlayer(int playerindex)
     = actor[g_player[playerindex].ps->i].t_data[4]                                   = 0;
 
     P_ResetPlayer(playerindex);
+    G_ClearWeaponsTakenBy(playerindex);  // what the slot's last player took is not theirs
     P_ClearCoopSafeSpots(playerindex);   // a new player in this slot: nowhere of theirs to respawn yet
 
     // The copy above put the joining player on top of player 0. Start at a
@@ -2497,23 +2505,9 @@ static void Net_CheckForEnoughVotes()
         return;
     }
 
-    int32_t requiredvotes;
-
-    // If there are just two players, both of them deserve a vote
-    if (numplayers == 2)
-    {
-        requiredvotes = 2;
-    }
-    else
-    {
-        // If more than two players, we need at least 50% of the players to vote
-        // Which means that if there's an odd number of players, we'll need slightly more than 50% of the vote.
-        requiredvotes = numplayers / 2;
-        if (numplayers % 2 == 1)
-        {
-            requiredvotes++;
-        }
-    }
+    // More than half of the people playing, or both of two (a dedicated server's own player does not vote).
+    int32_t const voters = numplayers - (g_networkMode == NET_DEDICATED_SERVER ? 1 : 0);
+    int32_t const requiredvotes = voters == 2 ? 2 : (voters + 1) / 2;
 
     int32_t numfor = 0;
     int32_t numagainst = 0;
@@ -2538,7 +2532,7 @@ static void Net_CheckForEnoughVotes()
         Net_StartNewGame();
         Net_SendNewGame(1, NULL);  // map vote
     }
-    else if (numagainst >= requiredvotes || (numfor + numagainst) == numplayers)
+    else if (numagainst >= requiredvotes || (numfor + numagainst) == voters)
     {
         Net_SendMapVoteCancel(1);
     }
@@ -2568,7 +2562,7 @@ static void Net_ReceiveMapVote(uint8_t *pbuf, int32_t packbufleng)
 
 static void Net_ReceiveMapVoteCancel(uint8_t *pbuf, int32_t packbufleng)
 {
-    if (packbufleng < 2)
+    if (packbufleng < 1)   // (the length leaves out the last byte, here the player number)
         return;
     // Ignore if we're not voting
     if (voting == -1)
@@ -2577,7 +2571,8 @@ static void Net_ReceiveMapVoteCancel(uint8_t *pbuf, int32_t packbufleng)
     }
 
     // Ignore cancellations from clients that did not initiate the map vote
-    if (voting != pbuf[1] && voting != myconnectindex)
+    // (the server's own word that a vote failed counts)
+    if (g_netServer && voting != pbuf[1])
     {
         return;
     }
@@ -2625,7 +2620,8 @@ static void Net_ReceiveClientInfo(uint8_t *pbuf, int32_t packbufleng, int32_t fr
 
     for (j = byteIndex; byteIndex - j < 10; byteIndex++)
     {
-        g_player[other].wchoice[byteIndex - j] = pbuf[byteIndex];
+        // (P_CheckWeapon uses these as weapon numbers, 1 more than the weapon; 0 is the freezer)
+        g_player[other].wchoice[byteIndex - j] = pbuf[byteIndex] < MAX_WEAPONS ? pbuf[byteIndex] : 0;
     }
 
     if (fromserver)
@@ -2695,7 +2691,7 @@ static void Net_ReceiveMapVoteInitiate(uint8_t *pbuf, int32_t packbufleng)
 {
     int32_t playerIndex;
 
-    if (packbufleng < (int32_t)sizeof(newgame_t) || !Net_ValidPlayer(((newgame_t const *)pbuf)->connection)
+    if (packbufleng < (int32_t)sizeof(newgame_t) - 1 || !Net_ValidPlayer(((newgame_t const *)pbuf)->connection)
         || (uint8_t)((newgame_t const *)pbuf)->volume_number >= MAXVOLUMES || (uint8_t)((newgame_t const *)pbuf)->level_number >= MAXLEVELS)
         return;
     Bmemcpy(&pendingnewgame, pbuf, sizeof(newgame_t));
@@ -2719,6 +2715,7 @@ static void Net_ReceiveMapVoteInitiate(uint8_t *pbuf, int32_t packbufleng)
     }
 
     g_player[voting].gotvote = g_player[voting].vote = 1;
+    Net_CheckForEnoughVotes();   // the only player of a dedicated server decides alone
 }
 
 
@@ -2777,7 +2774,11 @@ static void Net_ParseClientPacket(ENetEvent *event)
          || pbuf[0] == PACKET_MAP_VOTE || pbuf[0] == PACKET_MAP_VOTE_INITIATE || pbuf[0] == PACKET_MAP_VOTE_CANCEL)
         && (unsigned)other < MAXPLAYERS)
     {
-        pbuf[packbufleng] = uint8_t(other);
+        // (a vote call is a newgame_t: it ends in a game setting, and has the player in byte 1 only)
+        if (pbuf[0] != PACKET_MAP_VOTE_INITIATE)
+            pbuf[packbufleng] = uint8_t(other);
+        else if (packbufleng >= 1)
+            pbuf[1] = uint8_t(other);
         if ((pbuf[0] == PACKET_MAP_VOTE || pbuf[0] == PACKET_MAP_VOTE_CANCEL) && packbufleng >= 2)
             pbuf[1] = uint8_t(other);
     }
@@ -2812,6 +2813,7 @@ static void Net_ParseClientPacket(ENetEvent *event)
             if (g_player[myconnectindex].ps->gm & MODE_EOL)
             {
                 g_player[other].ready = 1;
+                g_netPlayerJoining[other] = false;   // the next level gives them their player; no second READY comes
             }
             else
             {
@@ -3082,7 +3084,11 @@ static void Net_ReceiveAcknowledge(uint8_t *pbuf, int32_t packbufleng)
 // client only
 static void Net_ReceiveNewGame(ENetEvent *event)
 {
+    if (event->packet->dataLength < sizeof(newgame_t))
+        return;
     ClientPlayerReady = 0;
+    g_pendingEndLevel.length = 0;   // the new game says where everyone is
+    g_receivingNewGame = true;
 
     if ((vote_map + vote_episode + voting) != -3)
         G_AddUserQuote("Vote Succeeded");
@@ -3118,14 +3124,23 @@ static void Net_ReceiveNewGame(ENetEvent *event)
 
     g_player[myconnectindex].ps->gm = MODE_GAME;
     ready2send                      = 1;
+    g_receivingNewGame              = false;
 }
 
+
+// Three player counts from the server (here, at most at once, slots in use): they size loops over the player arrays.
+static bool Net_ValidPlayerCounts(uint8_t const *counts)
+{
+    for (int i = 0; i < 3; i++)
+        if (counts[i] < 1 || counts[i] > MAXPLAYERS) return false;
+    return true;
+}
 
 static void Net_ReceiveNewPlayer(uint8_t *pbuf, int32_t packbufleng)
 {
     int32_t i;
 
-    if (packbufleng < 5 || pbuf[4] >= MAXPLAYERS)
+    if (packbufleng < 5 || pbuf[4] >= MAXPLAYERS || !Net_ValidPlayerCounts(&pbuf[1]))
         return;
     g_netMonkeAllowed = packbufleng >= 8 && (pbuf[7] & 1);   // servers before this byte: no monke
     g_netTeleportAllowed = packbufleng >= 8 && (pbuf[7] & 2);
@@ -3216,7 +3231,7 @@ static void Net_ParseServerPacket(ENetEvent *event)
         break;
 
     case PACKET_END_LEVEL:
-        Net_ReceiveEndLevel(event);
+        Net_ReceiveEndLevel(event->packet->data, event->packet->dataLength);
         break;
 
     case PACKET_VR_FANSTATE:
@@ -3252,9 +3267,12 @@ static void Net_ParseServerPacket(ENetEvent *event)
             P_RemovePlayer(pbuf[1]);
         }
 
-        numplayers = pbuf[2];
-        ud.multimode = pbuf[3];
-        g_mostConcurrentPlayers = pbuf[4];
+        if (packbufleng >= 5 && Net_ValidPlayerCounts(&pbuf[2]))
+        {
+            numplayers = pbuf[2];
+            ud.multimode = pbuf[3];
+            g_mostConcurrentPlayers = pbuf[4];
+        }
 
         break;
 
@@ -3306,6 +3324,8 @@ static void Net_ParseServerPacket(ENetEvent *event)
 static void Net_HandleServerPackets(void)
 {
     ENetEvent event;
+
+    Net_ApplyPendingEndLevel();
 
     enet_host_service(g_netClient, NULL, 0);
 
@@ -4506,6 +4526,7 @@ static void NetBuffer_ReadDeltaActor(NetBuffer_t* netBuffer, const netactor_t *f
     if (maxChgIndex  > cStructFields || maxChgIndex < 0)
     {
         Net_Error_Disconnect("NetBuffer_ReadDeltaActor: Invalid delta field count from server.");
+        return;
     }
 
     // for each field of the delta struct
@@ -5591,34 +5612,46 @@ void Net_SendEndLevel(void)
     LOG_F(INFO, "Level end sent: next E%dL%d%s.", ud.volume_number + 1, ud.level_number + 1, ud.eog ? " (end of episode)" : "");
 }
 
-static void Net_ReceiveEndLevel(ENetEvent const *event)
+static bool Net_CanEndLevel(void)
 {
-    if (event->packet->dataLength < 3)
+    auto const gm = g_player[myconnectindex].ps->gm;
+    return (gm & MODE_GAME) && !(gm & MODE_EOL) && !g_netLevelLoading && !g_receivingNewGame;
+}
+
+static void Net_ReceiveEndLevel(uint8_t const *d, size_t length)
+{
+    if (length < 3)
         return;
-    int const volume = event->packet->data[1], level = event->packet->data[2];
-    auto const p = g_player[myconnectindex].ps;
-    if (!(p->gm & MODE_GAME) || (p->gm & MODE_EOL) || level >= MAXLEVELS || volume >= MAXVOLUMES)
+    int const volume = d[1], level = d[2];
+    if (level >= MAXLEVELS || volume >= MAXVOLUMES)
         return;
+    if (!Net_CanEndLevel())
+    {
+        g_pendingEndLevel.length = min(length, sizeof(g_pendingEndLevel.data));
+        Bmemcpy(g_pendingEndLevel.data, d, g_pendingEndLevel.length);
+        LOG_F(INFO, "Level end from the server kept until this client plays: next E%dL%d.", volume + 1, level + 1);
+        return;
+    }
+    g_pendingEndLevel.length = 0;
     LOG_F(INFO, "Level end from the server: next E%dL%d.", volume + 1, level + 1);
     for (int TRAVERSE_CONNECT(playerNum))
         g_player[playerNum].ps->gm = MODE_EOL;
     ud.volume_number = ud.m_volume_number = volume;
     ud.level_number = ud.m_level_number = level;
     ud.from_bonus = 0;
-    g_netCutscenes = event->packet->dataLength >= 6 ? event->packet->data[5] != 0 : 1;
-    g_netLevelStats.valid = event->packet->dataLength >= 14;
+    g_netCutscenes = length >= 6 ? d[5] != 0 : 1;
+    g_netLevelStats.valid = length >= 14;
     if (g_netLevelStats.valid)
     {
-        auto const d = event->packet->data;
         g_netLevelStats.kills = d[6] | d[7] << 8;
         g_netLevelStats.maxKills = d[8] | d[9] << 8;
         g_netLevelStats.secrets = d[10] | d[11] << 8;
         g_netLevelStats.maxSecrets = d[12] | d[13] << 8;
     }
-    if (event->packet->dataLength >= 5 && event->packet->data[3])
+    if (length >= 5 && d[3])
     {
         ud.eog = 1;   // G_EndOfLevel moves on to the episode the server chose
-        g_netNextEpisode = event->packet->data[4] < MAXVOLUMES ? event->packet->data[4] : -1;
+        g_netNextEpisode = d[4] < MAXVOLUMES ? d[4] : -1;
     }
     else
     {
@@ -5627,6 +5660,14 @@ static void Net_ReceiveEndLevel(ENetEvent const *event)
         ud.eog = 0;
         g_netNextEpisode = -1;
     }
+}
+
+static void Net_ApplyPendingEndLevel(void)
+{
+    if (!g_pendingEndLevel.length || !Net_CanEndLevel())
+        return;
+    auto const pending = g_pendingEndLevel;
+    Net_ReceiveEndLevel(pending.data, pending.length);
 }
 
 void Net_SendNewGame(int32_t frommenu, ENetPeer *peer)
@@ -6346,6 +6387,9 @@ void Net_SendTestPackets(void)
     buf[0] = PACKET_MAP_VOTE; buf[1] = 250; buf[2] = 1; buf[3] = myconnectindex; send(buf, 4, CHAN_GAMESTATE);
     buf[0] = PACKET_USER_MAP; Bmemset(buf + 1, 'C', 400); buf[401] = myconnectindex; send(buf, 402, CHAN_GAMESTATE);
     buf[0] = PACKET_RTS; send(buf, 1, CHAN_CHAT);                                              // no index
+    // One more chat line: the quote list moves down over the overlong one.
+    buf[0] = PACKET_MESSAGE; buf[1] = 255; Bmemcpy(buf + 2, "TESTCHAT after", 14); buf[16] = myconnectindex;
+    send(buf, 17, CHAN_CHAT);
     LOG_F(INFO, "Test packets sent.");
 }
 

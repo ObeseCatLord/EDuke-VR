@@ -398,7 +398,7 @@ void G_AddUserQuote(const char *daquote)
         Bstrcpy(user_quote[i], user_quote[i-1]);
         user_quote_time[i] = user_quote_time[i-1];
     }
-    Bstrcpy(user_quote[0], daquote);
+    Bstrncpyz(user_quote[0], daquote, sizeof(user_quote[0]));   // (a peer's chat line may be longer)
     OSD_Printf("%s\n", daquote);
 
     user_quote_time[0] = ud.msgdisptime;

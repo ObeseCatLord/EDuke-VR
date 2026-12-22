@@ -210,6 +210,7 @@ class Runtime
     PerfStats   takePerf();   // returns and resets the accumulated perf sums
     uint64_t    generation() const;
     bool        sessionRunning() const;
+    bool        exitRequested() const;   // the runtime ended the session on the user's word; false after shutdown()
 
     XrPosef anchoredScreen(XrPosef const &head);
   private:

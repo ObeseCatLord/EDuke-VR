@@ -723,6 +723,15 @@ bool G_VRDecodeBodyPose(uint8_t const *bytes, size_t size, VRBodyPose &pose)
     if ((decoded.flags & VRBodyHead) && (!unitVector(decoded.headForward) || !unitVector(decoded.headUp))) return false;
     if ((decoded.flags & VRBodyWeapon) && ((unsigned)decoded.weaponTile>=MAXTILES
         || decoded.weaponFrame<0 || decoded.weaponNextFrame<0)) return false;
+    // Flat or missing axes cannot be drawn (a model without volume ends the receiving player's VR frame).
+    if (decoded.flags & VRBodyWeapon)
+    {
+        auto const &a=decoded.weapon.axes;
+        double const volume=double(a[0])*(double(a[4])*a[8]-double(a[5])*a[7])
+                           -double(a[1])*(double(a[3])*a[8]-double(a[5])*a[6])
+                           +double(a[2])*(double(a[3])*a[7]-double(a[4])*a[6]);
+        if (std::fabs(volume)<1.) return false;
+    }
     pose=decoded; return true;
 }
 
@@ -838,6 +847,8 @@ struct MeleePress { int lastSequence=-1; bool active=false; uint8_t function=255
                     bool fan=false; int wait=0, weapon=-1; };
 MeleePress meleePresses[MAXPLAYERS];
 }
+
+void G_VRForgetPresses(int player) { if ((unsigned)player<MAXPLAYERS) meleePresses[player]={}; }
 
 // EDUKE32_XR_TEST_FANVIEW=1: the player's view angle and horizon, weapon frame and Ion Fury's fanning state every game
 // tic while the fan is up, locked or firing (evidence that the view never turns).

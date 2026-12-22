@@ -165,6 +165,8 @@ struct G_VRAkimboScope
 // Akimbo is on for this player's weapon (a rule was sent and the off hand's pose is valid).
 bool G_VRAkimboActive(int player);
 void G_VRResetShot(int player, bool preserveMode=false);
+// Another player takes the slot: their swing counters start again (one equal to the last player's was ignored).
+void G_VRForgetPresses(int player);
 void G_VRResetShots();
 void G_VRResetLevelFan();
 bool G_VRShotEnabled(int player);

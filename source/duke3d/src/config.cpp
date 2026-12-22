@@ -797,7 +797,11 @@ int CONFIG_ReadSetup(void)
         }
     }
 
-    SCRIPT_GetString(ud.config.scripthandle, "Setup", "VRModelPack", &g_vrModelPack[0]);
+    {
+        char pack[BMAX_PATH * 4] = "";   // (longer than the option holds: a hand-edited line)
+        SCRIPT_GetString(ud.config.scripthandle, "Setup", "VRModelPack", pack);
+        Bstrncpyz(g_vrModelPack, pack, sizeof(g_vrModelPack));
+    }
 
     if (g_grpNamePtr == NULL && g_addonNum == 0)
     {

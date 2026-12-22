@@ -214,6 +214,16 @@ static void sdlayer_xr_desktopPresent()
 // Play mode retries a stopped world session with backoff (ms tick, attempts).
 static uint64_t sdl_xr_retryAt;
 static unsigned sdl_xr_retries;
+static uint64_t sdl_xr_activeSince;
+// A player in a headset should not be left on the desktop by one bad frame or a runtime that restarts. Tests keep the
+// stop final (EDUKE32_XR=1 without the option). Eight tries, further and further apart.
+static void sdlayer_xr_scheduleRetry()
+{
+    char const *retry = sdlayer_xr_option("EDUKE32_XR_RETRY");
+    if (!retry || std::strcmp(retry, "1") || sdl_xr_retries >= 8) return;
+    sdl_xr_retryAt = timerGetTicks() + (1000u << std::min(sdl_xr_retries, 4u));
+    ++sdl_xr_retries;
+}
 
 static void sdlayer_xr_shutdown()
 {
@@ -259,6 +269,10 @@ static char const *sdlayer_xr_option_uncached(char const *name)
 {
     if (char const *value = std::getenv(name))
         return value;
+    // Windows: what SDL_setenv sets (the model pack's filter) is not in the C runtime's own copy of the environment.
+    if (!std::strcmp(name, "EDUKE32_XR_MODEL_FILTER"))
+        if (char const *value = SDL_getenv(name))
+            return value;
     char const *mode = std::getenv("EDUKE32_XR");
     if (!mode || std::strcmp(mode, "play"))
         return nullptr;
@@ -321,9 +335,11 @@ eduke_xr::Runtime *sdlayer_xr_worldRuntime()
         if (!sdl_xr.initialize(sdl_window, error, width, height))
         {
             LOG_F(ERROR, "OpenXR world initialization failed: %s", error.c_str());
+            sdlayer_xr_scheduleRetry();   // the runtime may still be starting again
             return nullptr;
         }
         sdl_xr_worldActive = true;
+        sdl_xr_activeSince = timerGetTicks();
         sdl_xr_worldWidth=width; sdl_xr_worldHeight=height;
         sdlayer_xr_desktopSync(true);
         char const *pixelated = sdlayer_xr_option("EDUKE32_XR_PIXELATED");
@@ -340,23 +356,19 @@ eduke_xr::Runtime *sdlayer_xr_worldRuntime()
         }
         LOG_F(INFO, "OpenXR experimental Polymost world session started (two-pass stereo oracle).");
     }
+    // Half a minute of running session: the next trouble gets its own tries.
+    if (sdl_xr_retries && sdl_xr_worldActive && sdl_xr.sessionRunning() && timerGetTicks() - sdl_xr_activeSince > 30000)
+        sdl_xr_retries = 0;
     return sdl_xr_worldActive ? &sdl_xr : nullptr;
 }
 
-void sdlayer_xr_disableWorld(char const *reason)
+void sdlayer_xr_disableWorld(char const *reason, bool const retry)
 {
     LOG_F(ERROR, "OpenXR world stopped: %s", reason);
     sdl_xr.shutdown();
     sdl_xr_worldActive = false;
     sdlayer_xr_desktopSync(false);
-    // A player in a headset should not be left on the desktop by one bad
-    // frame. Tests keep the stop final (EDUKE32_XR=1 without the option).
-    char const *retry = sdlayer_xr_option("EDUKE32_XR_RETRY");
-    if (retry && !std::strcmp(retry, "1") && sdl_xr_retries < 8)
-    {
-        sdl_xr_retryAt = timerGetTicks() + (1000u << std::min(sdl_xr_retries, 4u));
-        ++sdl_xr_retries;
-    }
+    if (retry) sdlayer_xr_scheduleRetry();
 }
 
 bool sdlayer_xr_worldActive() { return sdl_xr_worldActive; }

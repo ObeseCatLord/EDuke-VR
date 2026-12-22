@@ -237,7 +237,7 @@ if [[ -n $list_only || -z ${1:-} || ${1:-} =~ ^[0-9]+$ ]]; then
     run "$mode" -modstart "$choice" "$@"; exit
 fi
 dir=${1:?usage: play-game.sh [GAME_FOLDER|NUMBER] [vr|desktop]}; mode=${2:-vr}; shift $(( $# >= 2 ? 2 : 1 ))
-dir=$(cd -P "$dir" && pwd)   # a linked folder: its real path (find does not enter a link given as its start)
+dir=$(CDPATH= cd -P -- "$dir" >/dev/null && pwd)   # a linked folder: its real path (find does not enter a link given as its start)
 found=""
 for name in fury.grp WGR2.grp AMCSQUAD.GRP awol.grp AA.grp; do
     found=$(find "$dir" -maxdepth 1 -iname "$name" -print -quit)
@@ -354,8 +354,8 @@ while IFS= read -r -d '' f; do
         || { rm -f "$here/$f.update-new"; echo "update: could not replace $f" >&2; exit 1; }
 done < <(cd "$new" && find . \( -type f -o -type l \) -print0)
 rm -f "$here/install.sh" "$here/install.ps1"   # older versions had an installer; the game is portable
-ensure_voxels
-cp -a "$new/VERSION" "$here/VERSION"
+cp -a "$new/VERSION" "$here/VERSION"   # the game is updated; missing voxels are fetched again on the next run
+ensure_voxels || echo "update: the voxel weapon models could not be downloaded; run update.sh again" >&2
 echo "EDuke VR is now $(cat "$here/VERSION" 2>/dev/null || echo updated)."
 exit 0
 }
@@ -572,6 +572,9 @@ exit /b
 :folder
 if "!G!"=="" (echo usage: play-game.bat [GAME_FOLDER^|NUMBER] [vr^|desktop] & exit /b 2)
 for %%i in ("!G!") do set "G=%%~fi"
+rem No closing backslash: before a quote it would swallow the quote (and the arguments after it).
+if "!G:~-1!"=="\" set "G=!G:~0,-1!"
+if "!G:~-1!"==":" set "G=!G!\."
 set "XARGS="
 if exist "!G!\fury.grp" set XARGS=-j "!G!" -j "!DATA!\games\fury" -gamegrp fury.grp
 rem Ion Fury: its VR weapon models, built from your fury.grp on the first launch (see :fury).
@@ -687,8 +690,9 @@ try {
     if ($LASTEXITCODE -ge 8) { throw "Copying the update failed (robocopy exit $LASTEXITCODE). Close EDuke VR and run the update again." }
     # Older versions had an installer; the game is portable.
     Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $here 'install.ps1'), (Join-Path $here 'install.sh')
-    Install-Voxels
+    # The game is updated; missing voxels are fetched again on the next run.
     Copy-Item -Force (Join-Path $new.DirectoryName 'VERSION') (Join-Path $here 'VERSION')
+    try { Install-Voxels } catch { Write-Warning "The voxel weapon models could not be downloaded ($_); run update.ps1 again." }
     Write-Host ('EDuke VR is now ' + (Get-Content "$here\VERSION" -Raw).Trim() + '.')
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue

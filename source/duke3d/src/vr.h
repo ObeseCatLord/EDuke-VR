@@ -21,6 +21,8 @@ void G_XRClearInput();
 // A fresh press of a skip button (A, B, left grip, menu; the trigger too outside AMC Squad) on either
 // controller since the last call: lets VR players skip movies.
 bool G_XRSkipPressed();
+// G_ResetTimers set the game clock back to 0.
+void G_XRClockReset();
 // The local player's held weapon is aimed down its sights (eye on the sight line or the weapon brought to it).
 bool G_XRSightsAimed();
 // The local player shot (a projectile of the held weapon): the held model shows its shot frame.

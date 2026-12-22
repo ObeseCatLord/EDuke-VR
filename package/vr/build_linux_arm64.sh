@@ -13,7 +13,7 @@ out=${1:?usage: build_linux_arm64.sh OUT [WORK]}
 work=${2:-$HOME/eduke32-vr-arm/deps}
 src=$(cd "$(dirname "$0")/../.." && pwd)
 [[ $(uname -m) == aarch64 ]] || { echo "build_linux_arm64: run this on an arm64 (aarch64) machine" >&2; exit 1; }
-mkdir -p "$work"; work=$(cd "$work" && pwd)
+mkdir -p "$work" "$out"; work=$(cd "$work" && pwd); out=$(cd "$out" && pwd)   # (OUT is deleted below: from here, not from the source tree)
 
 if [[ ! -f $work/prefix/lib/libopenxr_loader.so.$OPENXR_VERSION ]]; then
     curl -fsSL -o "$work/openxr-sdk.tar.gz" "https://github.com/KhronosGroup/OpenXR-SDK/archive/refs/tags/release-$OPENXR_VERSION.tar.gz"

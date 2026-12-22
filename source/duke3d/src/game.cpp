@@ -5183,7 +5183,7 @@ void G_HandleLocalKeys(void)
         if (KB_UnBoundKeyPressed(sc_F1) || KB_UnBoundKeyPressed(sc_F2) || ud.autovote)
         {
             G_AddUserQuote("Vote Cast");
-            Net_SendMapVote(KB_UnBoundKeyPressed(sc_F1) || ud.autovote ? ud.autovote-1 : 0);
+            Net_SendMapVote(KB_UnBoundKeyPressed(sc_F1) || ud.autovote ? 1 : 0);   // (autovote: 1 = always yes)
             KB_ClearKeyDown(sc_F1);
             KB_ClearKeyDown(sc_F2);
         }

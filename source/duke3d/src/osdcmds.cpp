@@ -1397,6 +1397,29 @@ static int osdcmd_net_testpackets(osdcmdptr_t)
     return OSDCMD_OK;
 }
 
+static int osdcmd_callvote(osdcmdptr_t parm)
+{
+#ifndef NETCODE_DISABLE
+    if (parm->numparms != 2)
+        return OSDCMD_SHOWHELP;
+    int const volume = Batoi(parm->parms[0]) - 1, level = Batoi(parm->parms[1]) - 1;
+    if ((unsigned)volume >= MAXVOLUMES || (unsigned)level >= MAXLEVELS || g_mapInfo[volume * MAXLEVELS + level].filename == NULL)
+    {
+        LOG_F(WARNING, "callvote: no such level.");
+        return OSDCMD_OK;
+    }
+    if (!g_netClient || voting != -1)
+    {
+        LOG_F(WARNING, "callvote: %s.", g_netClient ? "a vote is already running" : "only a player on a server can call a vote");
+        return OSDCMD_OK;
+    }
+    ud.m_volume_number = volume;
+    ud.m_level_number  = level;
+    Net_SendMapVoteInitiate();
+#endif
+    return OSDCMD_OK;
+}
+
 static int osdcmd_net_countdown(osdcmdptr_t parm)
 {
     if (!parm || parm->numparms != 1)
@@ -2061,6 +2084,7 @@ int32_t registerosdcommands(void)
     OSD_RegisterFunction("listplayers","listplayers: lists currently connected multiplayer clients", osdcmd_listplayers);
     OSD_RegisterFunction("net_endlevel","net_endlevel [episode]: (test) ends the level here as the exit button does (or the episode, as its boss does)", osdcmd_net_endlevel);
     OSD_RegisterFunction("net_testpackets","net_testpackets: (test hook, EDUKE32_TEST_BAD_PACKETS) a client sends a chat line and malformed packets", osdcmd_net_testpackets);
+    OSD_RegisterFunction("callvote","callvote <episode> <level>: online, calls a vote to change to that level", osdcmd_callvote);
     OSD_RegisterFunction("net_countdown","net_countdown <player>: (server, test) starts the 8 s level-end countdown on that player, as an end sector does", osdcmd_net_countdown);
     OSD_RegisterFunction("net_spawn","net_spawn <player> <tile> [distance] [freeze|live] [side]: (test) an actor in front of that player (freeze: inert; side: Build units to the right)", osdcmd_net_spawn);
     OSD_RegisterFunction("net_spriteinfo","net_spriteinfo <sprite|last>: (test) a sprite (last: the last net_spawn)'s picnum, status list and health", osdcmd_net_spriteinfo);

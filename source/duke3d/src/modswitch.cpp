@@ -301,7 +301,7 @@ struct State
     mutable std::string prepareLastLine;
     time_t prepareStart = 0;
 #ifdef _WIN32
-    HANDLE prepareProcess = nullptr;
+    HANDLE prepareProcess = nullptr, prepareJob = nullptr;
 #else
     pid_t preparePid = -1;
 #endif
@@ -439,6 +439,7 @@ std::vector<ZipEntry> zipDirectory(std::string const &path)
         if (u32(&buf[size_t(i)]) == 0x06054b50u) { eocd = i; break; }
     if (eocd < 0) { std::fclose(f); return out; }
     uint32_t const count = u16(&buf[size_t(eocd) + 10]), cdSize = u32(&buf[size_t(eocd) + 12]), cdOffset = u32(&buf[size_t(eocd) + 16]);
+    if (uint64_t(cdOffset) + cdSize > uint64_t(size)) { std::fclose(f); return out; }   // (a broken or hostile file)
     std::vector<uint8_t> cd(cdSize);
     std::fseek(f, long(cdOffset), SEEK_SET);
     if (std::fread(cd.data(), 1, cd.size(), f) != cd.size()) { std::fclose(f); return out; }
@@ -892,6 +893,9 @@ std::string caseOverlay(std::string const &dir)
     mkdir(overlay.c_str(), 0755);
     if (!isDir(overlay)) return dir;
     for (auto const &n : listDir(overlay)) unlink(joinPath(overlay, n).c_str());   // links only
+    // Real names first: where two files differ only in case, each keeps its own.
+    for (auto const &n : listDir(dir))
+        if (symlink(joinPath(dir, n).c_str(), joinPath(overlay, n).c_str()) != 0 && errno != EEXIST) return dir;
     std::string upper = "", low = "";
     for (auto const &n : listDir(dir))
     {
@@ -899,7 +903,7 @@ std::string caseOverlay(std::string const &dir)
         for (auto &c : upper) c = char(std::toupper((unsigned char)c));
         for (auto &c : low) c = char(std::tolower((unsigned char)c));
         std::string const target = joinPath(dir, n);
-        for (auto const &alias : { n, upper, low })
+        for (auto const &alias : { upper, low })
             if (symlink(target.c_str(), joinPath(overlay, alias).c_str()) != 0 && errno != EEXIST)
                 return dir;
     }
@@ -1119,6 +1123,18 @@ void doScan()
         visited.insert(c);
         matchRows(c);
     }
+    // Duke in EDuke VR's own data/grp folder (the documented place), which the scans above leave out.
+    {
+        std::string const own = joinPath(S.dataDir, "grp");
+        for (size_t i = 0; i < S.rows.size(); ++i)
+        {
+            std::string matched;
+            if (S.rows[i].id != "duke3d" || !detectRow(S.rows[i], own, matched)) continue;
+            bool have = false;
+            for (auto const &e : S.entries) have |= e.id == "duke3d" && canon(e.detectFile) == canon(matched);
+            if (!have) addEntry(int(i), own, "", matched);
+        }
+    }
     // Duke's add-ons and the generic content need the Duke GRP: say so when there is none.
     bool const haveDuke = !dukeGrpFor(Entry()).empty();
     for (auto &e : S.entries)
@@ -1225,6 +1241,9 @@ bool readFrom(Source const &s, std::string const &name, std::vector<uint8_t> &ou
             if (std::fread(local, 1, 30, f) != 30) { std::fclose(f); return false; }
             offset = item.offset + 30 + uint32_t(local[26] | local[27] << 8) + uint32_t(local[28] | local[29] << 8);
         }
+        std::fseek(f, 0, SEEK_END);
+        uint64_t const fileSize = uint64_t(std::max(0l, std::ftell(f)));
+        if (uint64_t(offset) + item.csize > fileSize || item.size > (1u << 29)) { std::fclose(f); return false; }
         std::vector<uint8_t> raw(item.csize);
         std::fseek(f, long(offset), SEEK_SET);
         bool const ok = std::fread(raw.data(), 1, raw.size(), f) == raw.size();
@@ -1332,7 +1351,7 @@ bool tileFrom(std::vector<Source> const &sources, int tile, Rgb &out)
             auto const i32 = [&](std::vector<uint8_t> const &b, size_t at) { return int32_t(b[at] | b[at + 1] << 8 | b[at + 2] << 16 | uint32_t(b[at + 3]) << 24); };
             if (i32(head, base) != 1) continue;
             int32_t const first = i32(head, base + 8), last = i32(head, base + 12);
-            if (tile < first || tile > last || last < first || last - first > 100000) continue;
+            if (tile < first || tile > last || first < 0 || last < first || int64_t(last) - first > 100000) continue;
             int32_t const count = last - first + 1;
             size_t const sizes = base + 16, table = sizes + size_t(count) * 8;
             std::vector<uint8_t> dims;
@@ -1343,7 +1362,7 @@ bool tileFrom(std::vector<Source> const &sources, int tile, Rgb &out)
                 offset += size_t(std::max(0, i16(size_t(t) * 2))) * size_t(std::max(0, i16(size_t(count) * 2 + size_t(t) * 2)));
             int const w = i16(size_t(tile - first) * 2), h = i16(size_t(count) * 2 + size_t(tile - first) * 2);
             std::vector<uint8_t> px;
-            if (w <= 0 || h <= 0 || !get(offset, size_t(w) * size_t(h), px)) continue;
+            if (w <= 0 || h <= 0 || w > 8192 || h > 8192 || !get(offset, size_t(w) * size_t(h), px)) continue;
             out.w = w; out.h = h;
             out.px.resize(size_t(w) * size_t(h) * 3);
             for (int x = 0; x < w; ++x)
@@ -1657,9 +1676,14 @@ bool startPrepare(Entry const &e, Prepare const &p, bool blocking)
     PROCESS_INFORMATION pi = {};
     std::vector<char> mutableLine(line.begin(), line.end());
     mutableLine.push_back(0);
-    BOOL const ok = CreateProcessA(nullptr, mutableLine.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi);
+    BOOL const ok = CreateProcessA(nullptr, mutableLine.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, nullptr, &si, &pi);
     if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
     if (!ok) { LOG_F(ERROR, "Mods: could not run %s (error %lu).", cmd[0].c_str(), (unsigned long)GetLastError()); return false; }
+    // In a job of its own: cancelling stops the steps it started too.
+    if (S.prepareJob) CloseHandle(S.prepareJob);
+    S.prepareJob = CreateJobObjectA(nullptr, nullptr);
+    if (S.prepareJob && !AssignProcessToJobObject(S.prepareJob, pi.hProcess)) { CloseHandle(S.prepareJob); S.prepareJob = nullptr; }
+    ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
     S.prepareProcess = pi.hProcess;
     S.preparing = 1;
@@ -1677,6 +1701,7 @@ bool startPrepare(Entry const &e, Prepare const &p, bool blocking)
     if (pid < 0) { LOG_F(ERROR, "Mods: could not start the prepare step (%s).", std::strerror(errno)); return false; }
     if (pid == 0)
     {
+        setpgid(0, 0);   // its own group: cancelling stops the steps it started too
         int const fd = open(S.prepareLog.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (fd >= 0) { dup2(fd, 1); dup2(fd, 2); close(fd); }
         std::vector<char *> argv;
@@ -1686,6 +1711,7 @@ bool startPrepare(Entry const &e, Prepare const &p, bool blocking)
         std::fprintf(stderr, "could not run %s: %s\n", argv[0], std::strerror(errno));
         _exit(127);
     }
+    setpgid(pid, pid);
     S.preparePid = pid;
     S.preparing = 1;
     if (blocking)
@@ -1778,7 +1804,11 @@ bool G_ModSwitchStartup(int argc, char const *const *argv)
     doScan();
     // Only a plain start of Duke 3D (play.sh) goes on to the last game; a game picked on purpose stays.
     S.scanned = false;   // the menu scans again once the game's search paths are set
-    bool const duke = S.running >= 0 ? S.entries[size_t(S.running)].id == "duke3d" : plainStart();
+    // (Duke's own files and nothing more: "-g mod.zip" or a game elsewhere names Duke's GRP as well.)
+    Strings const given(S.argv.size() > 1 ? S.argv.begin() + 1 : S.argv.end(), S.argv.end());
+    bool const duke = S.running >= 0 ? S.entries[size_t(S.running)].id == "duke3d"
+                                       && argKeys(given).size() <= argKeys(buildArgs(S.entries[size_t(S.running)], true)).size()
+                                     : plainStart();
     if (!duke || S.last < 0 || S.last == S.running) return false;
     LOG_F(INFO, "Mods: starting the last game played, %s (\"Start in last game\" is on).", S.entries[size_t(S.last)].name.c_str());
     std::string error;
@@ -1912,9 +1942,9 @@ int G_ModSwitchPrepareSeconds(void) { return S.prepareStart ? int(std::time(null
 void G_ModSwitchCancel(void)
 {
 #ifdef _WIN32
-    if (S.prepareProcess) { TerminateProcess(S.prepareProcess, 1); CloseHandle(S.prepareProcess); S.prepareProcess = nullptr; }
+    if (S.prepareProcess) { if (S.prepareJob) TerminateJobObject(S.prepareJob, 1); TerminateProcess(S.prepareProcess, 1); CloseHandle(S.prepareProcess); S.prepareProcess = nullptr; }
 #else
-    if (S.preparePid > 0) { kill(S.preparePid, SIGTERM); int status; waitpid(S.preparePid, &status, 0); S.preparePid = -1; }
+    if (S.preparePid > 0) { if (kill(-S.preparePid, SIGTERM) != 0) kill(S.preparePid, SIGTERM); int status; waitpid(S.preparePid, &status, 0); S.preparePid = -1; }
 #endif
     if (S.preparing || S.pending) LOG_F(INFO, "Mods: switch cancelled.");
     S.preparing = 0;
@@ -1935,7 +1965,7 @@ bool G_ModSwitchRestartSelfWithPack(char const *pack)
     args.push_back("-vrpack");
     args.push_back(pack);
     setEnv("EDUKE32_XR_RESTART_REQUEST", nullptr);
-    setPending(S.exe, args, currentDir(), std::string("this game with the ") + pack + " models");
+    setPending(S.exe, args, S.launchCwd.empty() ? currentDir() : S.launchCwd, std::string("this game with the ") + pack + " models");
     LOG_F(INFO, "Mods: restarting with model set %s: %s.", pack, commandText(S.exe, args).c_str());
     return true;
 }

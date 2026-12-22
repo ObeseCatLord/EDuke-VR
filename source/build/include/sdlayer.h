@@ -22,7 +22,7 @@ extern void (*sdlayer_xr_flatFrameHook)(void);
 bool sdlayer_xr_requested();
 // Environment option, or its EDUKE32_XR=play preset default, else nullptr.
 char const *sdlayer_xr_option(char const *name);
-void sdlayer_xr_disableWorld(char const *reason);
+void sdlayer_xr_disableWorld(char const *reason, bool retry = true);
 bool sdlayer_xr_worldActive();
 // True while a running OpenXR session paces frames through xrWaitFrame.
 bool sdlayer_xr_paced();

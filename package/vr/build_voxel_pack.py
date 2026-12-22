@@ -166,7 +166,7 @@ def main():
             continue
         print(f'build_voxel_pack: {label}', flush=True)
         fmt = dict(jobs=args.jobs, chars='all' if aa else 'duke')
-        run = subprocess.run([sys.executable, '-I', str(SCRIPTS / script), *[a.format(**fmt) for a in extra]],
+        run = subprocess.run([sys.executable, '-E', str(SCRIPTS / script), *[a.format(**fmt) for a in extra]],
                              cwd=stage, env=env, capture_output=True, text=True)
         if run.returncode:
             raise SystemExit(f'build_voxel_pack: {script} failed:\n{run.stdout[-3000:]}{run.stderr[-3000:]}')

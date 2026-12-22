@@ -1764,8 +1764,17 @@ static void G_CollectSpawnPoints(int gameMode)
         s.xrepeat  = 42;
         s.yrepeat  = 36;
 
-        s.cstat
-        = (pindex < (!g_fakeMultiMode ? numplayers : ud.multimode)) ? CSTAT_SPRITE_BLOCK + CSTAT_SPRITE_BLOCK_HITSCAN : CSTAT_SPRITE_INVISIBLE;
+        // Online, slots keep their numbers when someone leaves: who is here is not a matter of how many are.
+        bool here = pindex < (!g_fakeMultiMode ? numplayers : ud.multimode);
+#ifndef NETCODE_DISABLE
+        if (g_netServer || g_netClient)
+        {
+            here = false;
+            for (int TRAVERSE_CONNECT(k))
+                if (k == pindex && g_player[k].playerquitflag) here = true;
+        }
+#endif
+        s.cstat = here ? CSTAT_SPRITE_BLOCK + CSTAT_SPRITE_BLOCK_HITSCAN : CSTAT_SPRITE_INVISIBLE;
 
         auto &plr = g_player[pindex];
         auto &p   = *plr.ps;
@@ -1935,6 +1944,9 @@ void G_ResetTimers(bool saveMoveCnt)
 
     if (!saveMoveCnt)
         g_moveThingsCount = 0;
+#ifdef USE_OPENXR
+    G_XRClockReset();
+#endif
 }
 
 void G_ResetViewScreenData(void)

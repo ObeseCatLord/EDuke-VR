@@ -27,6 +27,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -274,11 +275,12 @@ def main():
         (out / name).unlink(missing_ok=True)
     scratch = out / f'.{PACK}.build'
     shutil.rmtree(scratch, ignore_errors=True)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))    # cancelled (the Mods menu): the scratch folder still goes
     t0 = time.time()
     try:
         scratch.mkdir(parents=True)
         count = build(grp, assets, out, args.jobs, scratch)
-    except (RuntimeError, OSError) as error:
+    except (RuntimeError, OSError, zipfile.BadZipFile) as error:
         (out / f'{PACK}.failed').write_text(json.dumps(want))
         say(f'building the Ion Fury VR weapon models FAILED after {time.time() - t0:.0f} s:')
         print(str(error), flush=True)

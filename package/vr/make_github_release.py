@@ -283,7 +283,7 @@ def main():
     if leaks:
         for archive in archives:
             Path(archive).unlink()
-        sys.exit('make_github_release: Ion Fury data in the release (archives deleted):\n  ' + '\n  '.join(leaks[:20]))
+        sys.exit('make_github_release: content that must not ship (archives deleted):\n  ' + '\n  '.join(leaks[:20]))
     print(json.dumps({'version': args.version, 'archives': archives}, indent=1))
 
 
