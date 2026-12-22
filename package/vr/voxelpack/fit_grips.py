@@ -45,8 +45,12 @@ RADIUS = H.HEIGHT['thumb'] * H.K * 500              # mm
 PLATES = ('hold_tripbomb', 'hold_vacation_tripbomb')
 PLATE_TAG = -.004                                   # m: where along the bar's thickness the controller sits
 OFF_TRIGGER = 8.0                                   # mm: the index finger's pad this far from the trigger is not on it
+BURIED = -12.0                                      # mm: a marked trigger deeper in the weapon than this is a wrong mark
+SLIDE = .06                                         # m: the furthest a hand is slid to its trigger
+REACH = 60.0                                        # mm: knuckle to trigger of an index finger that still bends
 LOOSE = 5.0                                         # mm: a pad further than this from the weapon does not hold it
-WORN = ('hold_mando_wrist',)                        # on the forearm, not in the hand
+# On the forearm or a finger, not in the hand.
+WORN = ('hold_mando_wrist', 'hold_vacation_shrinker', 'hold_vacation_expander')
 THUMB_RANGE = {     # degrees from the open hand's thumb
     'flex': (-10, 55), 'spread': (-25, 35), 'turn': (-10, 50), 'middle': (-5, 60), 'tip': (-10, 75)}
 SINK = -4.0                                         # mm: a digit's bone may be this deep in the weapon
@@ -423,20 +427,34 @@ def close_finger(field, lo, base, table, digit, beside, housed, trigger=None, fi
     return i, float(c[i])
 
 
+def slides(mats):
+    """The two ways a hand slides along what it holds: the fingers' way and up the grip."""
+    return np.stack([-mats['palm'][:3, 2], -mats['palm'][:3, 0]])
+
+
+def to_trigger(mats, trigger):
+    """How far (m) to slide the hand, that way and up, for the index finger to lie level with the trigger and bend on it."""
+    if trigger is None:
+        return np.zeros(2)
+    way = slides(mats) @ (trigger - mats['index_proximal'][:3, 3]) - np.array([.050, -.004])
+    return way if np.abs(way).max() <= SLIDE else np.zeros(2)
+
+
 def setup(job):
     name, hold, side, md3, joints, trigger = job
     tris, mats = md3_triangles(md3), matrices(joints, side)
     if side == 0:
         tris = tris * FLIP
     pos = np.array([mats[n][:3, 3] for n in H.SHORT])
-    lo, hi = pos.min(0) - .07, pos.max(0) + .07
+    if trigger is not None:
+        trigger = np.array(trigger, float) * ((1, 1, 1) if side else FLIP)
+    reach = np.abs(to_trigger(mats, trigger) @ slides(mats))
+    lo, hi = pos.min(0) - .07 - reach, pos.max(0) + .07 + reach
     field = solid_distance(tris, lo, hi)
     if hold in PLATES:
         trigger = None
-    elif trigger is None:
+    elif trigger is None or float(sample(field, lo, trigger[None])[0]) < BURIED:
         trigger = guard_opening(field, lo, mats)
-    else:
-        trigger = np.array(trigger, float) * ((1, 1, 1) if side else FLIP)
     return mats, pos, lo, field, trigger
 
 
@@ -477,19 +495,24 @@ def refit(job):
     along = across if plate else fore                                    # where the thumb points: over the panel, or to the muzzle
     joints, points = thumb_table()
     seat = min(30.0, max(0.0, float(np.median(sample(field, lo, palm_points(mats)))) - 2))        # how far the palm floats
+    near, high = (float(round(v * 1000)) for v in to_trigger(mats, trigger))
+    near, high = (near if abs(near) > 12 else 0.0), (high if abs(high) > 8 else 0.0)
     places = []
     pivot = palm[:3, 3] + across * (far / 2000 + .008)            # inside the handle: the hand turns round it
     for yaw in (-36, -24, -12, 0, 12, 24, 36):
         turn = np.eye(4)
         turn[:3, :3] = axis_turn(up, yaw)
-        for ahead_by in (-18, -12, -6, 0, 6, 12):
+        for ahead_by in (-18, -12, -6, 0, 6, 12) + ((near,) if near else ()):
             for out in sorted({-5, 0, 5, 10, round(seat), round(seat / 2)}):
-                for rise in (-8, 0, 8):
+                for rise in (-8, 0, 8) + ((high / 2, high) if high else ()):
                     move = np.eye(4)
                     move[:3, :3] = turn[:3, :3]
                     move[:3, 3] = pivot - turn[:3, :3] @ pivot + (ahead * ahead_by + across * out + up * rise) / 1000
                     p = sample(field, lo, palm_points({n: move @ m for n, m in mats.items()}))
-                    e = .12 * (ahead_by ** 2 + (out - seat) ** 2 * .5 + rise ** 2) + .02 * yaw ** 2
+                    e = .12 * (min(ahead_by ** 2, (ahead_by - near) ** 2) + (out - seat) ** 2 * .5 + min(rise ** 2, (rise - high) ** 2)) + .02 * yaw ** 2
+                    if trigger is not None:                                               # the trigger within the bent finger's reach
+                        knuckle = (move @ mats['index_proximal'])[:3, 3]
+                        e += max(0.0, float(np.linalg.norm(knuckle - trigger)) * 1000 - REACH) ** 2
                     points_to = turn[:3, :3] @ ahead
                     e += 500 * (1 - float(points_to @ fore))                              # the forearm behind the barrel
                     if fore[0] == 1:
