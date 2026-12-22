@@ -13,7 +13,7 @@ Every weapon is a **recipe** (`recipes/<set>/<name>.py`) that assembles a `voxmo
 
 `build_recipes.py` meshes the result on the held-weapon contract (see the `build_weapons.py` docstring):
 MD3 v15, one surface, 64 units/m, muzzle +X, the v6 file's frames / tags / effect frames, palm tags on the
-grip voxels' side faces, length matched to v6. `solve_holds.py` then solves the hand pose on the new shape.
+grip voxels' side faces, length matched to v6. `solve_holds.py` then solves the hand pose on the new shape. After the pack is built, `fit_grips.py PACK.zip --out NEW.zip --poses metadata/hand_poses_flat.json --assets metadata/assets` closes every hand round the finished models (rules in its header; look at the renders as well, the score does not see everything).
 
 Sets: `base` (detonator, flamethrower), `vacation` (name = the stock weapon it reskins), `aa` (name = the
 family id in `v6-original/metadata/aa_inventory.json`).
