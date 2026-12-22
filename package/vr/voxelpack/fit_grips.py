@@ -43,9 +43,12 @@ FINGERS = ['index', 'middle', 'ring', 'little']
 RADIUS = H.HEIGHT['thumb'] * H.K * 500              # mm
 # Bars pressed flat on a wall, not guns: held crosswise by the end, panel to the player, as Duke's own hands do it.
 PLATES = ('hold_tripbomb', 'hold_vacation_tripbomb')
+TILE_OFFSET = {'amc': 20400}                         # build_vr_def.py: the AMC build's models sit on moved tiles
 PLATE_TAG = -.004                                   # m: where along the bar's thickness the controller sits
 # Held in a fist: a gap in their shape is no trigger guard.
 MELEE = re.compile(r'(axe|sword|blades?|saber|sabre|knife|dagger|katana|cutlass|guandao|_hammer|morningstar|staff|mop|talisman|tome|word|claw)$')
+BALL = re.compile(r'(charge|pipebomb|bomb|grenade|detonator|mine|ball|turret|trap|manacle|claymore)s?$')     # held in the open hand
+FLAT = 100                                          # degrees a finger bends in all; under this it lies along a gun's side
 OFF_TRIGGER = 8.0                                   # mm: the index finger's pad this far from the trigger is not on it
 BURIED = -12.0                                      # mm: a marked trigger deeper in the weapon than this is a wrong mark
 SLIDE = .06                                         # m: the furthest a hand is slid to its trigger
@@ -344,6 +347,12 @@ def thumb_angles(mats):
     return np.array([flex, spread, turn, *hinge]), float(skew)
 
 
+def bend(mats, finger):
+    """Degrees between a finger's first and last bone."""
+    a, b, c, d = (mats[f'{finger}_{k}'][:3, 3] for k in ('proximal', 'intermediate', 'distal', 'tip'))
+    return float(np.degrees(np.arccos(np.clip((b - a) @ (d - c) / np.linalg.norm(b - a) / np.linalg.norm(d - c), -1, 1))))
+
+
 def unnatural(mats):
     """Degrees by which the thumb leaves the human range (0 = a hand could do it)."""
     a, skew = thumb_angles(mats)
@@ -406,7 +415,7 @@ def thumb_cost(field, lo, root, shapes, joints, points, across, up, fore, far, h
     return c
 
 
-def close_finger(field, lo, base, table, digit, beside, housed, trigger=None, fist=175):
+def close_finger(field, lo, base, table, digit, beside, housed, trigger=None, fist=175, flat=0):
     """The curl that wraps a finger round the weapon without breaking it: (index, cost)."""
     _, chains, points, now = table
     at = points @ base[:3, :3].T + base[:3, 3]
@@ -427,6 +436,8 @@ def close_finger(field, lo, base, table, digit, beside, housed, trigger=None, fi
         c += .03 * np.maximum(0, 115 - CURLS[:, 0] - CURLS[:, 1] * (1 + CURLS[:, 2])) ** 2     # on the trigger, not pointing
     else:
         c += .03 * np.maximum(0, fist - CURLS[:, 0] - CURLS[:, 1] * (1 + CURLS[:, 2])) ** 2     # a closed hand, not a pinch
+    if flat:                                            # round a solid grip (or into a solid guard) it may sink in, but comes out beyond
+        c = np.minimum(c, 900) + 4 * np.maximum(0, flat + 8 - CURLS[:, 0] - CURLS[:, 1] * (1 + CURLS[:, 2])) ** 2
     g = np.minimum(np.maximum(0, pads(s[..., 0], digit) - 1), 25)
     c = c + g ** 2 @ ((.3, .5, 1.) if digit == 'index' else (.6, 1.5, 1.5))
     c += .01 * ((CURLS[:, :2] - now) ** 2).sum(1) + .006 * (CURLS[:, 1] - CURLS[:, 0] - 10) ** 2
@@ -488,6 +499,7 @@ def refit(job):
     palm = mats['palm']
     across, up, ahead = -palm[:3, 1], -palm[:3, 0], -palm[:3, 2]      # out of the palm, toward the index, the fingers' way
     fore = np.array([1.0, 0, 0]) if ahead[0] > -.3 else ahead         # the muzzle's way, for any hand not turned back
+    flat = 0 if plate or MELEE.search(job[1]) or BALL.search(job[1]) else FLAT
     tables = {f: curls(mats, f) for f in FINGERS}
     pulls = [curls(mats, 'index', a) for a in SWAYS] if trigger is not None else []
     # The far face of what is held, just above the index finger and along it.
@@ -539,7 +551,7 @@ def refit(job):
             if f == 'index' and pulls:
                 (i, c), table = min(((close_finger(field, lo, base, q, f, None, housed, trigger), q) for q in pulls), key=lambda o: o[0][1])
             else:
-                i, c = close_finger(field, lo, base, table, f, None if f == 'index' else beside, housed, fist=110 if plate else 175)
+                i, c = close_finger(field, lo, base, table, f, None if f == 'index' else beside, housed, fist=110 if plate else 175, flat=flat)
             effort += c
             beside = i
             for n, m in zip(table[0], table[1][i]):
@@ -566,6 +578,9 @@ def refit(job):
             step /= 2
     new = best[1]
     after, tight = broken(field, lo, new, housed), loose(field, lo, new, trigger)
+    if flat:
+        for s, m in ((slack, mats), (tight, new)):
+            s['flat'] = round(max(0.0, flat - np.mean([bend(m, f) for f in FINGERS[1:]])), 1)
     score = lambda b, s: sum(b.values()) + .5 * sum(min(v, 25) for v in s.values())
     good = plate or score(after, tight) < .8 * score(before, slack)
     return job[0], job[1], job[2], (before, slack), (after, tight), records(new, job[2]) if good else None
@@ -573,7 +588,7 @@ def refit(job):
 
 def faults(result):
     b, s = result
-    return ' '.join([f'{k}:through{v}' for k, v in b.items() if v] + [f'{k}:loose{v:.0f}' if k not in ('joints', 'trigger', 'front') else f'index:{v:.0f}mm-off-trigger' if k == 'trigger' else 'thumb:round-the-front' if k == 'front' else f'thumb:bent{v}' for k, v in s.items() if v]) or 'good'
+    return ' '.join([f'{k}:through{v}' for k, v in b.items() if v] + [f'{k}:loose{v:.0f}' if k not in ('joints', 'trigger', 'front', 'flat') else f'index:{v:.0f}mm-off-trigger' if k == 'trigger' else 'thumb:round-the-front' if k == 'front' else f'fingers:flat{v:.0f}' if k == 'flat' else f'thumb:bent{v}' for k, v in s.items() if v]) or 'good'
 
 
 # ---- writing ----------------------------------------------------------------------------------------------------
@@ -628,9 +643,13 @@ def main():
             for hold, tile in holds.items():
                 if a.only and hold not in a.only.split(','):
                     continue
-                if files.get(tile) not in src.namelist():
-                    continue        # an overlay that uses the base set's model: measured there
-                model = src.read(files[tile])
+                if tile < 50000:
+                    tile += TILE_OFFSET.get(name, 0)
+                where = next((s for s in (src, z) if files.get(tile) in s.namelist()), None)      # or the base set's model
+                if where is None:
+                    print(f'{name} {hold}: no model on tile {tile}')
+                    continue
+                model = where.read(files[tile])
                 turned = turn_plate(model) if hold in PLATES and a.out else model
                 if turned != model:
                     models[(name, files[tile])] = turned
