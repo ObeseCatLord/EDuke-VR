@@ -179,7 +179,7 @@ def build(grp, assets, out, jobs, scratch):
     with zipfile.ZipFile(grp) as game:
         signature = 'ashock.def' if 'ashock.def' in game.namelist() else SIGNATURE
     chars = hand_chars()
-    steps = 6
+    steps = 7
     run('build_recipes.py', [f'sets={GAME}'], stage, env, "modelling Ion Fury's weapons from its own voxels", 1, steps)
     metas = sorted(p.stem for p in (stage / 'metadata/assets').glob(f'{GAME}_*.json'))
     if not metas:
@@ -214,7 +214,16 @@ def build(grp, assets, out, jobs, scratch):
         names = z.namelist()
     if f'vrpack/addons/{GAME}.zip' not in names:
         raise RuntimeError('the set has no Ion Fury overlay')
-    (scratch / 'zip' / f'{PACK}.zip').replace(out / f'{PACK}.zip')
+    built = scratch / 'zip' / f'{PACK}.zip'
+    say(f'  [7/{steps}] closing the hands round the grips...')
+    fitted = scratch / 'fitted.zip'
+    done = subprocess.run([sys.executable, *STEP_FLAGS, str(HERE / 'voxelpack/fit_grips.py'), str(built), '--out', str(fitted), '--jobs', str(jobs)],
+                          capture_output=True, text=True)
+    if done.returncode == 0 and fitted.is_file():
+        built = fitted
+    else:                                               # the solved poses still hold the weapons
+        say(f'  the grips were left as solved ({(done.stderr or done.stdout).strip()[-300:]})')
+    built.replace(out / f'{PACK}.zip')
     return len(metas)
 
 
