@@ -42,7 +42,7 @@ CHAINS = {'thumb': [2, 3, 4, 5], 'index': [7, 8, 9, 10], 'middle': [12, 13, 14, 
 FINGERS = ['index', 'middle', 'ring', 'little']
 RADIUS = H.HEIGHT['thumb'] * H.K * 500              # mm
 # Bars pressed flat on a wall, not guns: held crosswise by the end, panel to the player, as Duke's own hands do it.
-PLATES = ('hold_tripbomb', 'hold_vacation_tripbomb')
+PLATES = ('hold_tripbomb', 'hold_vacation_tripbomb', 'hold_amc_shared_trip')
 TILE_OFFSET = {'amc': 20400}                         # build_vr_def.py: the AMC build's models sit on moved tiles
 PLATE_TAG = -.004                                   # m: where along the bar's thickness the controller sits
 # Held in a fist: a gap in their shape is no trigger guard.

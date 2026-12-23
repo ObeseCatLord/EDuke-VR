@@ -129,6 +129,7 @@ def parse():
     p.add_argument('--trigger', type=float, default=0.0, help='trigger pull 0..1 (index finger curl)')
     p.add_argument('--offset', default='0,0,0', help='X,Y,Z metres added to the controller and every lab head pose '
                    '(moves the whole scene by less than a Build unit: the game rounds positions to whole units)')
+    p.add_argument('--left-hand', action='store_true', help='hold the weapons in the left hand')
     p.add_argument('--no-support', action='store_true', help='no off-hand support grip on two-handed models')
     p.add_argument('--offhand', action='store_true', help='draw the off hand relaxed at the lab\'s controller spot '
                    'when it does not support the weapon (as the lab captures show it)')
@@ -270,7 +271,7 @@ def run_once(args, out):
         folder = getattr(args, option[2:].replace('-', '_'))
         inner.append(f'{option}={folder.resolve()}')
         inputs.append(folder.resolve())
-    inner += [flag for flag, on in (('--no-support', args.no_support), ('--offhand', args.offhand),
+    inner += [flag for flag, on in (('--no-support', args.no_support), ('--left-hand', args.left_hand), ('--offhand', args.offhand),
                                     ('--keep-ppm', args.keep_ppm)) if on]
     start = time.monotonic()
     result = subprocess.run(sandbox_command(out, inputs) + inner)
@@ -390,7 +391,8 @@ def write_map(path):
 
 
 def spec_text(args, out_dir, items, width, height):
-    lines = [f'size {width} {height}', f'out {out_dir}', f'list {out_dir}/{items[0]["set"]}-list.txt', 'map modelview.map', f'shade {args.shade}', 'hand 1',
+    lines = [f'size {width} {height}', f'out {out_dir}', f'list {out_dir}/{items[0]["set"]}-list.txt', 'map modelview.map', f'shade {args.shade}',
+             f'hand {0 if args.left_hand else 1}',
              'eye left', 'ipd 0.063', f'key {KEY[0]} {KEY[1]} {KEY[2]}']
     if items[0].get('hands'):
         lines.append(f'hands {items[0]["hands"]}')
