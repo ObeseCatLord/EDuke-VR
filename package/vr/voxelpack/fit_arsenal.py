@@ -1,5 +1,5 @@
 """Check both rested hand skeletons against the model and seat buried poses.
-Only applies to the private AMC/SeriousTC catalog. Distances are in mm.
+Applies to the weapons listed in recipes/amc and recipes/serioustc/_arsenal.txt. Distances are in mm.
 """
 import csv
 import json

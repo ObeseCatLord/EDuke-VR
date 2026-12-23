@@ -255,7 +255,9 @@ static bool profileWheel();
 //                                    Shoots is a custom projectile with those PROJ_USERDATA bits, AMC's melee flag). KIND: swing (swing the hand to attack), kick (a foot weapon:
 //                                    the trigger as before), saw (a chainsaw: the trigger as before), charge (the
 //                                    trigger is held as Fire to charge and its release throws from the hand: the
-//                                    projectile the game then shoots leaves along the hand's release velocity).
+//                                    projectile the game then shoots leaves along the hand's release velocity),
+//                                    bow (with `hand off`: the off hand holds the bow in either melee mode; in Swing
+//                                    mode the main hand takes the string, pulls it back, which holds Fire, and lets go).
 //                                    Options: when VAR V / not VAR V / above VAR V / below VAR V (gamevar
 //                                    conditions, all must hold; the first line that holds is used);
 //                                    input FUNC (what a swing presses, default Fire; stock function name);
@@ -303,7 +305,7 @@ struct VRGameProfile
     struct RestGate { int var, value; int mode; int value2=0; };   // mode 0: var != 0, 1: ==, 2: !=, 3: < value, 4: > value, 5: value..value2
 
     struct Gadget { int item, tile, function, full; int var=-1; bool action=false; char label[20]{}; int select=-1; bool throwArm=false; };
-    enum MeleeKind { MeleeSwing, MeleeKick, MeleeSaw, MeleeCharge };
+    enum MeleeKind { MeleeSwing, MeleeKick, MeleeSaw, MeleeCharge, MeleeBow };
     static constexpr int MeleeOffHandSlot=-2;   // melee offhand ...: the off hand's own melee, whatever weapon is held
     struct Melee
     {
@@ -692,9 +694,9 @@ static VRGameProfile const &gameProfile()
             char const *slot=next();
             entry.weapon=slot && !Bstrcasecmp(slot,"any") ? MAX_WEAPONS : slot && !Bstrcasecmp(slot,"offhand") ? VRGameProfile::MeleeOffHandSlot : profileValue(slot);
             char const *kind=next();
-            static char const *const kinds[]={"swing","kick","saw","charge"};
+            static char const *const kinds[]={"swing","kick","saw","charge","bow"};
             entry.kind=-1;
-            for (int k=0;kind && k<4;++k) if (!Bstrcasecmp(kind,kinds[k])) entry.kind=k;
+            for (int k=0;kind && k<5;++k) if (!Bstrcasecmp(kind,kinds[k])) entry.kind=k;
             bool good=((unsigned)entry.weapon<=MAX_WEAPONS || entry.weapon==VRGameProfile::MeleeOffHandSlot) && entry.kind>=0;
             while (char const *option=next())
             {
@@ -1552,6 +1554,20 @@ static bool akimboOffPoseValid()
 
 // Two-handed aim (updateTwoHand): the off hand grips the weapon.
 static struct TwoHand { bool engaged=false, aims=false; int tile=-1; bool lastGrip=false; } twoHand;
+static struct Bow
+{
+    bool held=false;        // the main hand has the string
+    bool fire=false;        // pulled far enough: the game's Fire is held, and letting go looses
+    bool hover=false;       // the main hand is by the string: an arrow is shown on it
+    bool lastButtons=false;
+    float draw=0.f, full=.6f;              // metres the string is pulled back, and the model's full draw
+    float shift[3]={0.f,0.f,0.f};          // string hand: from the support pose to the nock (model metres)
+    int notch=0;
+    int32_t pressClock=0;                  // Fire stays pressed at least until then (a quick pluck still reaches the game)
+    double looseAt=-1., seenAt=0.;
+    XrQuaternionf looseAim{0,0,0,1};       // the arrow keeps the aim it was let go with until the game shoots it
+    uint32_t looseShots=0;
+} xrBow;
 
 // ---- Immersive melee (vr_melee 1, VR Setup > Melee: Swing; docs/vr/MELEE.md) ----
 // The game's own melee code stays in charge. A swing of the weapon hand presses the game's own input
@@ -1670,7 +1686,9 @@ static bool meleeSwingWeapon()
 {
     return vr_melee && xrMelee.kind==VRGameProfile::MeleeSwing;
 }
-static bool meleeOffHand() { return vr_melee && xrMelee.offHand; }
+static bool meleeOffHand() { return xrMelee.offHand && (vr_melee || xrMelee.kind==VRGameProfile::MeleeBow); }
+// Archery (`melee ... bow`): the main hand works the string (updateBow).
+static bool archery() { return vr_melee && xrMelee.kind==VRGameProfile::MeleeBow && xrMelee.offHand; }
 static int testPressFunction=-1;   // xr_press test hook
 static double testPressUntil;
 static void armMeleeThrow(int function)
@@ -2204,6 +2222,13 @@ static uint64_t updateMelee(uint32_t const down[2], bool cursorOn, uint64_t &str
         if (kind>=0 && now-lastWhy>2. && sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE"))
         { lastWhy=now; LOG_F(INFO,"VR melee idle: hand=%d armed=%d.",hand,xrMelee.armedGadgetFunction); }
         xrMelee.simValid=false; return press;
+    }
+    if (kind==VRGameProfile::MeleeBow)
+    {
+        // Only the string shoots: Fire is held while it is drawn, and the game looses when it is let go.
+        strip|=uint64_t(1)<<gamefunc_Fire;
+        if (xrBow.fire || int32_t(lockclock)-xrBow.pressClock<0) press|=uint64_t(1)<<gamefunc_Fire;
+        return press;
     }
     if (kind==VRGameProfile::MeleeCharge)
     {
@@ -3500,6 +3525,18 @@ static void publishInput()
         unsigned const off=unsigned(1-aimHand());
         blockedInputButtons[off] |= rawInput.hands[off].buttons & ButtonGrip;
         down[off] &= ~ButtonGrip;
+    }
+    // Nor does the hand on a bow's string, until it opens. (Not through blockedInputButtons: a blocked trigger there
+    // holds the shot itself back.)
+    {
+        static uint32_t busy[2];
+        for (unsigned hand=0;hand<2;++hand)
+        {
+            uint32_t const held=rawInput.hands[hand].buttons & (ButtonGrip|ButtonSelect);
+            if (xrBow.held && aimHand()>=0 && hand==unsigned(1-aimHand())) busy[hand]=held;
+            busy[hand]&=held;
+            down[hand] &= ~busy[hand];
+        }
     }
     if (aimHand()!=-2)
     {
@@ -6335,7 +6372,11 @@ static unsigned prepareHandSegments(std::vector<HandSegmentSample> &out, unsigne
         curlIndexFinger(joints,pull[hand]);
         // Weapon model frame (metres) -> model units -> Build through the held model's own transform.
         wire={support ? VRHandSupport : VRHandHold,pull[hand],heldModelFrame(*heldModel)};
+        if (support && xrBow.held)
+            for (auto &joint:joints) { joint.position.x+=xrBow.shift[0]-xrBow.draw; joint.position.y+=xrBow.shift[1]; joint.position.z+=xrBow.shift[2]; }
         placeHandJoints(joints,true,wire.frame,roots,bases);
+        // Others know the support pose only at the undrawn string: they see this fist where the hand is.
+        if (support && xrBow.held && input.gripValid && validPose(input.gripPose)) wire={VRHandFist,0.f,gripFrame(input.gripPose)};
         source=support ? "support" : "hold";
     }
     else if (tipWadShown() && hand==tipWadHand() && input.gripValid && validPose(input.gripPose)
@@ -8088,6 +8129,25 @@ bool prepareHandModel(HandModelSample &sample, WeaponVisual const &visual=crossh
     if (frame<0 && counter==0 && sample.presentation.family==XRWeaponFamily::StockPistol) frame=0; // Legacy stock idle only.
     if (frame<0) { heldReject("prepareHandModel#5"); return false; } // Positive counters never silently substitute rest.
     sample.context.cframe=sample.context.nframe=frame;
+    if (!offHand && archery())
+    {
+        // The string follows the hand: between the model's nocked and full-draw frames (its arrow is in both).
+        auto const index=[&](char const *n) { return md3_getframeindex(sample.context.modelid,n); };
+        int const rest=index("rest"), nocked=index("draw_00"), full=index("draw_full");
+        frame=rest>=0 ? rest : 0;
+        sample.context.interpol=0.f;
+        sample.context.cframe=sample.context.nframe=frame;
+        if ((xrBow.held || xrBow.hover) && nocked>=0 && full>=0)
+        {
+            sample.context.cframe=nocked; sample.context.nframe=full;
+            sample.context.interpol=std::max(0.f,std::min(1.f,xrBow.draw/xrBow.full));
+        }
+        else if (xrBow.held && xrBow.draw>.05f)
+        {
+            int const own=index(xrBow.draw>.15f ? "fire_07" : xrBow.draw>.1f ? "fire_06" : "fire_05");
+            if (own>=0) sample.context.cframe=sample.context.nframe=own;
+        }
+    }
     if (offHand) sample.context.instance=123;   // its own interpolation state
     if (sdlayer_getenv_cached("EDUKE32_XR_TEST_HELD") && !offHand)
     {
@@ -11424,8 +11484,114 @@ static void logPerf(eduke_xr::Runtime *runtime)
 }
 namespace
 {
+// ---- Archery. The off hand holds the bow. Squeezing the main hand's trigger or grip at the string takes it; pulling
+// back draws the string and arrow with the hand and holds the game's Fire, and the arrow lies on the line from that hand
+// over the bow hand, so both hands aim (the aim pose itself is turned, as for two-handed guns). Letting go looses.
+static bool updateBow()
+{
+    using namespace eduke_xr;
+    auto &b=xrBow;
+    auto const p=g_player[myconnectindex].ps;
+    int const hand=aimHand();
+    if (!archery() || hand<0 || !p || p->curr_weapon!=xrMelee.weapon) { b=Bow{}; return false; }
+    int const main=1-hand;
+    bool const log=sdlayer_getenv_cached("EDUKE32_XR_TEST_MELEE")!=nullptr;
+    double const now=meleeNow();
+    if (!recentered || !inputValid() || !(p->gm & MODE_GAME) || uiOverGame() || G_VRCursorActive() || p->dead_flag
+        || (unsigned)p->i>=MAXSPRITES || sprite[p->i].extra<=0 || p->holster_weapon
+        || !rawInput.hands[hand].aimValid || !rawInput.hands[hand].gripValid
+        || !validPose(rawInput.hands[hand].aimPose) || !validPose(rawInput.hands[hand].gripPose)) { b=Bow{}; return true; }
+    auto const &pull=rawInput.hands[main];
+    bool const pressed=pull.buttons & pull.activeButtons & (ButtonSelect|ButtonGrip);
+    if (!pull.gripValid || !validPose(pull.gripPose))
+    {
+        // A moment without tracking (the hand beside the head at full draw) keeps the string where it was.
+        if (b.held && now-b.seenAt<.5) return true;
+        b=Bow{}; b.lastButtons=pressed; return true;
+    }
+    // The nock and the palm in the model (MD3 x forward, y right, z up), from tags; without a model, a plain bow.
+    vec3f_t palm{}, nock{-.11f*64.f,0.f,.07f*64.f}, nockFull{}, support{};
+    int const tile=weaponModelTile(effectiveWeaponFamily()), model=tile>=0 ? md_tilehasmodel(tile,0) : -1;
+    if (model>=0 && (md3_gettagposition(model,hand ? "tag_palm_right" : "tag_palm_left",&palm) || md3_gettagposition(model,"tag_grip",&palm)))
+    {
+        bool const own=md3_gettagposition(model,"tag_nock",&nock);
+        if (!md3_gettagposition(model,"tag_support",&support)) support=own ? nock : palm;
+        if (!own) nock=support;
+        if (md3_gettagposition(model,"tag_nock_full",&nockFull) && nock.x-nockFull.x>.1f*64.f) b.full=(nock.x-nockFull.x)/64.f;
+        b.shift[0]=(nock.x-support.x)/64.f; b.shift[1]=(nock.y-support.y)/64.f; b.shift[2]=(nock.z-support.z)/64.f;
+    }
+    constexpr float Fingers=.07f;   // the grip pose is in the palm, the fingertips on the string are this far ahead
+    XrVector3f const rest={(nock.y-palm.y)/64.f,(nock.z-palm.z)/64.f,-(nock.x-palm.x)/64.f+Fingers};
+    auto &aim=rawInput.hands[hand].aimPose;
+    XrVector3f const G=rawInput.hands[hand].gripPose.position, O=pull.gripPose.position, V=vsub(O,G);
+    float const gap=vlength(vsub(V,rotate(aim.orientation,rest)));
+    bool const fresh=pressed && !b.lastButtons;
+    b.lastButtons=pressed; b.seenAt=now;
+    bool const loaded=p->ammo_amount[p->curr_weapon]>0;
+    bool const hoverWas=b.hover;
+    b.hover=!b.held && loaded && !p->kickback_pic && gap<.3f && !wheel.open;
+    if (b.hover && !hoverWas) inputRuntime->vibrate(main,.12f,.02f);
+    if (fresh && !b.held && gap<.22f && loaded && !wheel.open)
+    {
+        b.held=true; b.fire=false; b.draw=0.f; b.notch=0; b.looseAt=-1.;
+        inputRuntime->vibrate(main,.35f,.03f);
+        if (log) LOG_F(INFO,"VR bow: string taken hand=%d gap=%.3f.",main,gap);
+    }
+    if (b.held && pressed)
+    {
+        b.hover=false;
+        float const side=rest.x*rest.x+rest.y*rest.y, dist=vlength(V);
+        float const back=std::sqrt(std::max(.0025f,dist*dist-side));
+        b.draw=std::max(0.f,std::min(b.full,back-rest.z));
+        // Turn the bow so that the nock, on its line through the bow, lies in the pulling hand; eased in over the first
+        // centimetres, where two hands side by side say little about a direction.
+        if (dist>.08f)
+        {
+            auto const from=vnormal(rotate(aim.orientation,{rest.x,rest.y,back}),{0,0,1});
+            auto turn=quatBetween(from,vnormal(V,{0,0,1}));
+            float k=std::max(0.f,std::min(1.f,(b.draw-.02f)/.13f));
+            k=k*k*(3.f-2.f*k);
+            turn={turn.x*k,turn.y*k,turn.z*k,turn.w*k+1.f-k};
+            float const n=std::sqrt(turn.x*turn.x+turn.y*turn.y+turn.z*turn.z+turn.w*turn.w);
+            if (n>1e-3f) aim.orientation=multiply({turn.x/n,turn.y/n,turn.z/n,turn.w/n},aim.orientation);
+        }
+        b.looseAim=aim.orientation;
+        if (!b.fire && b.draw>.12f)
+        {
+            b.fire=true; b.pressClock=int32_t(lockclock)+3*TICSPERFRAME;
+            if (log) LOG_F(INFO,"VR bow: drawing, Fire held (weapon frame %d).",p->kickback_pic);
+        }
+        int const notch=int(b.draw/.06f);
+        if (notch>b.notch) inputRuntime->vibrate(main,.1f+.35f*b.draw/b.full,.012f);
+        b.notch=notch;
+    }
+    else if (b.held)
+    {
+        if (b.fire)
+        {
+            b.looseAt=now; b.looseShots=handFlashes[0].count;
+            inputRuntime->vibrate(main,.4f,.03f); inputRuntime->vibrate(hand,.8f,.06f);
+        }
+        if (log) LOG_F(INFO,"VR bow: %s draw=%.3f (weapon frame %d).",b.fire ? "loosed" : "string let go undrawn",b.draw,p->kickback_pic);
+        b.held=b.fire=false; b.draw=0.f;
+    }
+    if (b.looseAt>=0.)
+    {
+        // The game shoots a few tics after the string is let go (its own draw must finish first).
+        if (now-b.looseAt<.8 && handFlashes[0].count==b.looseShots && (now-b.looseAt<.15 || p->kickback_pic)) aim.orientation=b.looseAim;
+        else
+        {
+            if (log) LOG_F(INFO,"VR bow: %s %.0f ms after the release, ammo=%d.",handFlashes[0].count!=b.looseShots ? "arrow shot" : "no arrow",
+                           (now-b.looseAt)*1000.,p->ammo_amount[p->curr_weapon]);
+            b.looseAt=-1.;
+        }
+    }
+    return true;
+}
+
 static void updateTwoHand()
 {
+    if (updateBow()) { twoHand.engaged=twoHand.aims=twoHand.lastGrip=false; twoHand.tile=-1; return; }
     int const hand=aimHand();
     int const off=1-hand;
     vec3f_t palm{}, support{};
@@ -12570,7 +12736,7 @@ bool G_XRDrawRooms(int32_t smoothRatio)
             bool const holding=weaponModel && int(hand)==aimHand();
             bool const offHolding=offWeaponModel && int(hand)==akimboOffHand();
             // Two-handed: the off hand is drawn on the weapon's support, not at its controller.
-            bool const supporting=weaponModel && twoHand.engaged && aimHand()>=0 && int(hand)==1-aimHand();
+            bool const supporting=weaponModel && (twoHand.engaged || xrBow.held) && aimHand()>=0 && int(hand)==1-aimHand();
             HandModelSample const *held=holding || supporting ? &handModel : offHolding ? &offModel : hand==detonatorHand ? &detonator : nullptr;
             int const heldTile=holding || supporting || offHolding ? weaponModelTile(handModel.presentation.family)
                 : hand==detonatorHand ? XRHeldModelTileBase+HANDREMOTE_WEAPON : -1;

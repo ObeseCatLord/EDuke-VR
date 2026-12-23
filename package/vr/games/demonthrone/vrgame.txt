@@ -74,6 +74,10 @@ melee 2 swing when character 1 throwactor HAMMERPROJ hold Alt_Fire hit 12 cycle 
 melee 3 swing when character 1 hit 13 cycle 22
 melee 6 swing when character 1 hit 11 cycle 16
 melee 5 charge when character 1
+# His bow (slot 4) is held in the OFF hand and drawn by the main hand, as an archer does: the main hand takes the string
+# (trigger or grip), pulling back holds Fire (the script waits at full draw, WGR2PLAYER.CON 6058-6190), letting go looses
+# along the arrow. Button mode: still in the off hand, the main hand's trigger draws and looses.
+melee 4 bow when character 1 hand off
 kicktiles 9323,9324,9422,9423
 # The knight's shield (state barbaltfire, WGR2GAME.CON 21611: alt fire held with any weapon but the bow 4, the
 # lightning gauntlets 7 and the trip bomb 8 spawns BARB_BLOCKER, a blocking actor the script keeps 512 units ahead, which

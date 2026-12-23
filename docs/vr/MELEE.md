@@ -32,7 +32,7 @@ Reference: Ancient Dungeon VR (`work/melee-analysis/ANCIENT_DUNGEON_MELEE.md`, s
 | Duke 3D, Atomic, World Tour, DC / Nuclear Winter / Life's a Beach | — (Duke has no hand melee weapon) | mighty foot: selected kick and quick kick (they go where you look, the 3D boot swings) | pipe bomb (native immersive throw) | — (the game has none) |
 | Ion Fury | Electrifryer (slot 0) | — | bowling bomb (HANDBOMB) | — (none in the game) |
 | Alien Armageddon 5.66 | fists, vorpal blade / Wes's sword / Deanova's claws (slot 0) | chainsaw (slot 0 while it is on), all kicks | pipe bombs (HANDBOMB) | blade: AA's own facing block; a quick raise into a guard presses Use = AA's projectile parry |
-| Demon Throne 3.03 | knight: necrosword, hammer, axe, Armageddon sword in the weapon hand; his gauntlet punches are the bare VR hand (a fist) | gunslinger kick (his boot shown) and buzzsaw; both heroes' quick kicks (their boots shown) | the knight's hammer (trigger: hold, swing, let go), spear (charge: hold the trigger to charge, swing, release), grenades (HANDBOMB) | knight's shield worn on the **off hand**: raised in front of you, face to the front = alt fire held (BARB_BLOCKER) |
+| Demon Throne 3.03 | knight: necrosword, hammer, axe, Armageddon sword in the weapon hand; his gauntlet punches are the bare VR hand (a fist) | gunslinger kick (his boot shown) and buzzsaw; both heroes' quick kicks (their boots shown) | the knight's bow (off hand; the main hand draws the string, see Archery), hammer (trigger: hold, swing, let go), spear (charge: hold the trigger to charge, swing, release), grenades (HANDBOMB) | knight's shield worn on the **off hand**: raised in front of you, face to the front = alt fire held (BARB_BLOCKER) |
 | AMC Squad 5.2.2 | every weapon that shoots an AMC melee projectile (PROJ_USERDATA 131072): fists, daggers, katanas, swords, axes, morningstar, mop ...; the loadout melee (knife, silver knife, shovel, ice axe, frying pan, Jane's arm blade) with the **off hand**, whatever the weapon hand holds | temp chainsaw, kicks | Merlijn's dagger, Kagura's throwing stars, grenades (HANDBOMB) | raise the weapon into a guard = AMC's held block (Look_Left); its parry window opens when the guard goes up |
 | A.W.O.L. 1.3 | knife (key 1) | — | throwing knife (trigger with the knife out), grenades (gadget wheel arms them in the hand) | — (none in the game) |
 
@@ -168,6 +168,23 @@ bomb, mods' grenades) use the native immersive pipe bomb throw in Swing mode.
   once, its vertical speed after its first script tic (the script sets it from the view's pitch); its
   horizontal speed and any homing stay the script's (Demon Throne's hammer, HAMMERPROJ, spawned at frame 6
   with alt fire held). An off-hand weapon (`hand off`) throws with that hand's trigger.
+
+## Archery
+
+`melee SLOT bow hand off` (Demon Throne's knight, slot 4; `updateBow` in vr.cpp). The off hand holds the bow, in Button
+mode as well (there the main hand's trigger draws and looses as before). In Swing mode the main hand works the string:
+
+- Near the string (30 cm) an arrow appears on it; squeezing the trigger or grip within 22 cm takes it.
+- Pulled back 12 cm, Fire is held in the game, which plays its own draw and waits at full draw. Letting go looses. Let go
+  sooner than that, the string goes back and no arrow is spent. The arrow's speed and damage stay the game's.
+- The arrow lies on the line from the pulling hand over the bow hand: the aim pose itself is turned (as for two-handed
+  guns), so the model, crosshair and the shot sent to the server agree. The aim at the release is kept until the game
+  has shot the arrow, which takes a few tics.
+- The pulling hand buzzes as the draw grows, both hands on the release. That hand's trigger and grip do nothing else
+  while it holds the string.
+- The model blends between its frames `draw_00` and `draw_full` by the length of the draw (`tag_nock`, `tag_nock_full`:
+  where the string is held in them). `package/vr/voxelpack/bow_draw.py` adds these to a bow in a built pack; a bow
+  without them shows its fire_05..07 frames.
 - Projectiles a script shoots in one tic for one throw all use it (Kagura's fan of three stars).
 - AMC Squad: Merlijn's dagger (slot 1: `throwkey Look_Left`, AMC's alt fire throws it) and Kagura's stars
   (slot 1: `throwkey Look_Right`).

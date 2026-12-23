@@ -44,6 +44,17 @@ RADIUS = H.HEIGHT['thumb'] * H.K * 500              # mm
 # Bars pressed flat on a wall, not guns: held crosswise by the end, panel to the player, as Duke's own hands do it.
 PLATES = ('hold_tripbomb', 'hold_vacation_tripbomb', 'hold_amc_shared_trip')
 TILE_OFFSET = {'amc': 20400}                         # build_vr_def.py: the AMC build's models sit on moved tiles
+# Long guns whose stock came out of the voxeliser far thicker (60-180 mm) than a hand closes round: thinned from the
+# trigger back, then fitted. See slim_stock().
+SLIM = tuple("""
+hold_dt_lasergun hold_dt_bfg hold_dt_gauss hold_amc_james_abyssal hold_amc_mikko_panflute hold_amc_rusty_winchester
+hold_amc_rusty_alof hold_amc_zaxtor_z_plasma_rpg hold_amc_rusty_overunder hold_amc_temp_m60 hold_amc_james_auto5
+hold_amc_temp_plasma hold_amc_micky_stock hold_amc_highwire_rpkm hold_amc_highwire_ks23 hold_amc_rusty_autoshotgun
+hold_amc_mikko_nail hold_amc_rosa_trench hold_amc_micky_kobra hold_amc_micky_mc_gauss_rifle hold_amc_temp_ak114
+hold_amc_james_an94 hold_amc_highwire_akm hold_amc_maarten_crossbow hold_amc_sang_ppsh hold_amc_temp_mp40
+hold_amc_temp_garand hold_amc_highwire_golden_triple hold_amc_wheaton_mp44
+""".split())
+STOCK = .044                                        # m: how thick a thinned stock is at the hand
 PLATE_TAG = -.004                                   # m: where along the bar's thickness the controller sits
 # Held in a fist: a gap in their shape is no trigger guard.
 MELEE = re.compile(r'(axe|sword|blades?|saber|sabre|knife|dagger|katana|cutlass|guandao|_hammer|morningstar|staff|mop|talisman|tome|word|claw)$')
@@ -150,6 +161,94 @@ def plate_joints(joints, side, md3):
     j = np.array(joints)
     want = np.array([PLATE_TAG - .021, (q[:, 1].max() + .010) * (1 if side else -1), (q[:, 2].min() + q[:, 2].max()) / 2])
     j[:, :3] += want - j[H.JI['palm'], :3]
+    return j.tolist()
+
+
+def slim_stock(b, joints, trigger=None):
+    """The model with everything behind the trigger squeezed sideways to STOCK, blending into the receiver over 25 mm.
+
+    The squeeze depends on x alone and every triangle is cut where its slope changes, so no seam opens; the frames
+    share the first frame's squeeze. Returns the model, the factor (1 = thin enough already) and half its thickness (m)."""
+    palm = matrices(joints, 1)['palm'][:3, 3]
+    tris = md3_triangles(b)
+    lo = np.array([palm[0] - .03, -.16, palm[2] - .05])
+    field = solid_distance(tris, lo, np.array([palm[0] + .07, .16, palm[2] + .05]))
+    widths = (field < 0).sum(1) * GRID
+    width = float(np.percentile(widths[widths > .01], 75)) if (widths > .01).any() else 0
+    if width < STOCK * 1.1:
+        return b, 1.0, width / 2
+    factor = max(STOCK / width, 1 / 3)                      # a very wide body stays recognisable
+    front = palm[0] + .075
+    if trigger is not None and abs(trigger[0] - front) < .07:
+        front = max(front, trigger[0] + .01)
+    knots = np.array([front, front + .025])
+    head = list(struct.unpack_from('<4si64s9i', b, 0))
+    frames, at, surfaces = head[4], head[10], []
+    squeeze = lambda x: np.interp(x / 64 / 64, knots, (factor, 1.0))         # x in MD3 fixed point
+    for _ in range(head[6]):
+        s = struct.unpack_from('<4s64s10i', b, at)
+        nv, nt = s[5], s[6]
+        uv = np.frombuffer(b, '<f4', nv * 2, at + s[9]).reshape(-1, 2).astype(float)
+        v = np.frombuffer(b, '<i2', frames * nv * 4, at + s[10]).reshape(frames, nv, 4)
+        xyz, normals = v[..., :3].astype(float), v[..., 3]
+        idx = np.frombuffer(b, '<i4', nt * 3, at + s[7]).reshape(-1, 3)
+        pos, tex, nor = list(xyz.transpose(1, 0, 2)), list(uv), list(normals.T)
+        middle = {}
+
+        def cut(i, j, x):
+            key = (min(i, j), max(i, j), x)
+            if key not in middle:
+                i, j = key[:2]
+                t = (x - pos[i][0, 0]) / (pos[j][0, 0] - pos[i][0, 0])
+                middle[key] = len(pos)
+                pos.append(pos[i] + (pos[j] - pos[i]) * t)
+                tex.append(tex[i] + (tex[j] - tex[i]) * t)
+                nor.append(nor[i])
+            return middle[key]
+        faces = [tuple(f) for f in idx]
+        for x in knots * 64 * 64:
+            out = []
+            for f in faces:
+                side = [pos[i][0, 0] - x for i in f]
+                if min(side) > -1 or max(side) < 1:
+                    out.append(f)
+                    continue
+                parts = [[], []]
+                for k in range(3):
+                    i, j, a, c = f[k], f[(k + 1) % 3], side[k], side[(k + 1) % 3]
+                    if a <= 0:
+                        parts[0].append(i)
+                    if a >= 0:
+                        parts[1].append(i)
+                    if a * c < 0:
+                        m = cut(i, j, x)
+                        parts[0].append(m)
+                        parts[1].append(m)
+                out += [(q[0], q[k], q[k + 1]) for q in parts for k in range(1, len(q) - 1)]
+            faces = out
+        xyz = np.array(pos).transpose(1, 0, 2)
+        xyz[..., 1] *= squeeze(xyz[0, :, 0])
+        shaders = b[at + s[8]:at + s[8] + s[4] * 68]
+        body = struct.pack(f'<{len(faces) * 3}i', *np.array(faces).ravel()) + shaders + np.array(tex, '<f4').tobytes()
+        o_uv = 108 + len(faces) * 12 + len(shaders)
+        o_xyz = o_uv + len(tex) * 8
+        packed = np.concatenate([np.rint(xyz).astype('<i2'), np.array(nor).T[..., None].astype('<i2')], 2).tobytes()
+        surfaces.append(struct.pack('<4s64s10i', *s[:5], len(tex), len(faces), 108, 108 + len(faces) * 12, o_uv, o_xyz,
+                                    o_xyz + len(packed)) + body + packed)
+        at += s[11]
+    front_part = bytearray(b[:head[10]])
+    for i in range(frames * head[5]):
+        o = head[9] + i * 112
+        x, y = struct.unpack_from('<2f', front_part, o + 64)
+        struct.pack_into('<f', front_part, o + 68, y * float(squeeze(x * 64)))
+    whole = bytes(front_part) + b''.join(surfaces)
+    return whole[:104] + struct.pack('<i', len(whole)) + whole[108:], factor, width * factor / 2
+
+
+def slim_joints(joints, side, factor, half):
+    """The hand moved in with the side of the stock, and out of it when it was buried: the palm on its own side."""
+    j, out = np.array(joints), 1 if side else -1                           # MD3 y points right
+    j[:, 1] += out * max(j[H.JI['palm'], 1] * out * factor, half + .010) - j[H.JI['palm'], 1]
     return j.tolist()
 
 
@@ -494,7 +593,7 @@ def refit(job):
     before = broken(field, lo, mats)
     slack, housed = loose(field, lo, mats, trigger), hidden(field, lo, mats)
     plate = job[1] in PLATES
-    if job[1] in WORN or not plate and not (any(before.values()) or any(slack.values())):
+    if job[1] in WORN or not plate and job[1] not in SLIM and not (any(before.values()) or any(slack.values())):
         return job[0], job[1], job[2], (before, slack), None, None
     palm = mats['palm']
     across, up, ahead = -palm[:3, 1], -palm[:3, 0], -palm[:3, 2]      # out of the palm, toward the index, the fingers' way
@@ -582,7 +681,7 @@ def refit(job):
         for s, m in ((slack, mats), (tight, new)):
             s['flat'] = round(max(0.0, flat - np.mean([bend(m, f) for f in FINGERS[1:]])), 1)
     score = lambda b, s: sum(b.values()) + .5 * sum(min(v, 25) for v in s.values())
-    good = plate or score(after, tight) < .8 * score(before, slack)
+    good = plate or job[1] in SLIM or score(after, tight) < .8 * score(before, slack)
     return job[0], job[1], job[2], (before, slack), (after, tight), records(new, job[2]) if good else None
 
 
@@ -651,15 +750,18 @@ def main():
                     continue
                 model = where.read(files[tile])
                 turned = turn_plate(model) if hold in PLATES and a.out else model
+                trigger = triggers.get(hold[5:]) or triggers.get(f'{name}_{hold[5:]}')
+                factor, half = 1, 0
+                if hold in SLIM and a.out and len(poses.get((1, hold), [])) == 26:
+                    turned, factor, half = slim_stock(model, poses[(1, hold)], trigger)
                 if turned != model:
                     models[(name, files[tile])] = turned
                 for side in (1, 0):
                     if len(poses.get((side, hold), [])) == 26:
                         joints = poses[(side, hold)]
                         if turned != model:
-                            joints = plate_joints(joints, side, turned)
-                        jobs.append((name, hold, side, turned, joints,
-                                     triggers.get(hold[5:]) or triggers.get(f'{name}_{hold[5:]}')))
+                            joints = plate_joints(joints, side, turned) if hold in PLATES else slim_joints(joints, side, factor, half)
+                        jobs.append((name, hold, side, turned, joints, trigger))
         same = {}        # sets share weapons: fit each once
         for j in jobs:
             same.setdefault(hash((j[2], j[3], str(j[4:]))), []).append(j)

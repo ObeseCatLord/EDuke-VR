@@ -229,3 +229,13 @@ Synthesize senior review into docs/vr/PLAN.md with dispositions and test gates; 
 - Improved grip poses and swing detection, corrected duplicate paired models and added a glow when the Demon Throne shield is blocking.
 - Updated the Serious Sam TC models and increased the size of the Loverboy. Added grip inspection and adjustment tools for mod authors.
 - Added co-op respawns near the death location with a safe fallback and a way to skip the Serious Sam TC opening sequence.
+
+## 2026-12-22 — v1.0.5
+
+- Hands now wrap around the grip of every weapon, with natural thumbs and the index finger on the trigger. Trip mines are held as a bar.
+- Slimmed the over-thick stocks of 29 AMC Squad and Demon Throne weapons so a hand fits around them.
+- Fixed the previous weapon staying stuck in the hand, left-handed triggers and weapon wheels, and swings registering while a menu is open.
+- Multiplayer: hardened the game against malformed network data, and fixed map votes, levels that ended while a player was still loading, and new players inheriting the last player's weapons.
+- Demon Throne: the bow is held in the off hand. Take the arrow with the main hand, pull it back and let go.
+- Clearer Serious Sam TC weapon wheel variants and rescaled Classic models.
+- Checked on Linux with simulated controllers. The Windows and ARM builds were compiled but not played.

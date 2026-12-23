@@ -300,7 +300,8 @@ and the KHR simple controller.
   where the game has a block. Duke 3D itself has only the mighty foot, so nothing changes there.
   Demon Throne's knight wears his shield on the off hand (raise it in front of your face, its face to the front,
   to block; lower it to let go) and fights with the weapon hand; his gauntlet punches are your own hand, closed
-  into a fist and swung. Both heroes' kicks show their boots like the mighty foot.
+  into a fist and swung. His bow is in your off hand: squeeze the trigger or grip of your main hand at the string,
+  pull the arrow back and let go. Both hands aim it. Both heroes' kicks show their boots like the mighty foot.
   Details and per-weapon tuning: [MELEE.md](MELEE.md).
 - **Tipping** ("shake it baby"): use on a dancer and your off hand holds a wad
   of bills, made at launch from the game's own MONEY art in your GRP.
