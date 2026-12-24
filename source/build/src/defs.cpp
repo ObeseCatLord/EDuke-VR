@@ -146,9 +146,20 @@ static const char *skyfaces[6] =
 
 static int32_t defsparser(scriptfile *script);
 
+// The main definitions file once it has been read to its end, NULL before that. A model pack's module that
+// includes the game's own definitions again (so that it also works next to a mod's own def file) would load
+// every voxel in them a second time, for good, and override the modules loaded before it.
+static const char *g_mainDefDone;
+
 static void defsparser_include(const char *fn, const scriptfile *script, const char *cmdtokptr)
 {
     scriptfile *included;
+
+    if (cmdtokptr && g_mainDefDone && !Bstrcasecmp(fn, g_mainDefDone))
+    {
+        LOG_F(INFO, "%s: %s is already loaded", script->filename, fn);
+        return;
+    }
 
     included = scriptfile_fromfile(fn);
     if (EDUKE32_PREDICT_FALSE(!included))
@@ -3990,10 +4001,13 @@ int32_t loaddefinitionsfile(const char *fn)
     {
         LOG_F(INFO, "Loading %s", fn);
         defsparser(script);
+        g_mainDefDone = fn;
     }
 
     for (char const * m : g_defModules)
         defsparser_include(m, NULL, NULL);
+
+    g_mainDefDone = NULL;
 
     if (script)
         scriptfile_close(script);
